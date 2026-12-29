@@ -1,0 +1,2517 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B111E" id="metaThemeColor" />
+  <title>레드마 스포츠 (REDMA SPORTS) — AI 확률 · 기댓값(EV) 데이터 분석</title>
+  <link rel="icon" type="image/png" href="/sports/rs-logo.png?v=20261228" />
+  <link rel="shortcut icon" type="image/png" href="/sports/rs-logo.png?v=20261228" />
+  <link rel="apple-touch-icon" href="/sports/rs-logo.png?v=20261228" />
+  <script>
+    /* 테마 초기화(FOUC 방지): 기본 다크, 저장된 값이 light면 라이트 */
+    (function () {
+      try {
+        var t = localStorage.getItem('redma_sports_theme');
+        var dark = t !== 'light';
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      } catch (e) {}
+    })();
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', 'Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            bgBase: 'rgb(var(--c-bg) / <alpha-value>)',
+            cardBg: 'rgb(var(--c-card) / <alpha-value>)',
+            cardHover: 'rgb(var(--c-card-hover) / <alpha-value>)',
+            panel: 'rgb(var(--c-panel) / <alpha-value>)',
+            borderSubtle: 'var(--c-border)',
+            stadium: 'rgb(var(--c-stadium) / <alpha-value>)',
+            stadiumHi: 'rgb(var(--c-stadium-hi) / <alpha-value>)',
+            inkDark: 'rgb(var(--c-ink-dark) / <alpha-value>)',
+            emeraldAcc: 'rgb(var(--c-emerald) / <alpha-value>)',
+            coralRed: 'rgb(var(--c-coral) / <alpha-value>)',
+            mutedSlate: 'rgb(var(--c-muted) / <alpha-value>)',
+            ink: 'rgb(var(--c-ink) / <alpha-value>)',
+            ink2: 'rgb(var(--c-ink2) / <alpha-value>)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* ===== 테마 팔레트: Dark = Midnight Navy Charcoal / Light = Cool Gray ===== */
+    html.dark {
+      color-scheme: dark;
+      --c-bg: 11 17 30;          /* #0B111E */
+      --c-card: 19 28 46;        /* #131C2E */
+      --c-card-hover: 26 37 59;  /* #1A253B */
+      --c-panel: 26 37 59;       /* #1A253B : 내부 패널·입력 */
+      --c-elev: 30 43 68;        /* #1E2B44 : 칩·트랙 */
+      --c-border: rgba(148, 163, 184, 0.16);
+      --c-stadium: 0 229 155;    /* #00E59B */
+      --c-stadium-hi: 43 242 180;
+      --c-ink-dark: 4 26 18;
+      --c-emerald: 16 185 129;
+      --c-coral: 255 42 58;
+      --c-muted: 148 163 184;
+      --c-ink: 248 250 252;
+      --c-ink2: 203 213 225;
+      --c-ink-color: #f8fafc;
+      --c-muted-color: #94a3b8;
+      --c-line-color: rgba(148, 163, 184, 0.16);
+      --c-stadium-color: #00E59B;
+      --c-coral-color: #FF2A3A;
+      --c-scroll-track: #0B111E;
+      --c-scroll-thumb: #24314A;
+      --c-scroll-thumb-hover: #35486B;
+      --c-header-bg: rgba(11, 17, 30, 0.90);
+      --c-chat-head: rgba(8, 13, 24, 0.60);
+      --c-chat-foot: rgba(8, 13, 24, 0.80);
+      --c-toggle-off: #2B3A55;
+    }
+    html:not(.dark) {
+      color-scheme: light;
+      --c-bg: 244 247 251;       /* #F4F7FB */
+      --c-card: 255 255 255;     /* #FFFFFF */
+      --c-card-hover: 241 245 250;
+      --c-panel: 241 245 250;    /* #F1F5FA */
+      --c-elev: 226 232 240;     /* #E2E8F0 */
+      --c-border: #DCE3EE;
+      --c-stadium: 5 150 105;    /* #059669 */
+      --c-stadium-hi: 16 185 129;
+      --c-ink-dark: 4 26 18;
+      --c-emerald: 5 150 105;    /* #059669 */
+      --c-coral: 220 38 38;      /* #DC2626 */
+      --c-muted: 86 101 122;     /* #56657A — 흰 배경 가독성(AA) 확보 */
+      --c-ink: 15 23 42;         /* #0F172A */
+      --c-ink2: 51 65 85;        /* #334155 */
+      --c-ink-color: #0F172A;
+      --c-muted-color: #64748B;
+      --c-line-color: #DCE3EE;
+      --c-stadium-color: #059669;
+      --c-coral-color: #DC2626;
+      --c-scroll-track: #F4F7FB;
+      --c-scroll-thumb: #CBD5E1;
+      --c-scroll-thumb-hover: #94A3B8;
+      --c-header-bg: rgba(255, 255, 255, 0.88);
+      --c-chat-head: #F8FAFC;
+      --c-chat-foot: #F8FAFC;
+      --c-toggle-off: #CBD5E1;
+    }
+    html { background-color: rgb(var(--c-bg)); }
+    body {
+      background-color: rgb(var(--c-bg));
+      color: rgb(var(--c-ink));
+      font-family: 'Pretendard', 'Inter', system-ui, sans-serif;
+      transition: background-color .25s ease, color .25s ease;
+    }
+    html.dark header, html:not(.dark) header { background-color: var(--c-header-bg); transition: background-color .25s ease, border-color .25s ease; }
+    html:not(.dark) .bg-cardBg { box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px rgba(15, 23, 42, 0.04); }
+    /* 중립(zinc/slate) 유틸리티도 테마 변수에 맞춰 보정 */
+    html.dark .bg-zinc-800, html:not(.dark) .bg-zinc-800 { background-color: rgb(var(--c-elev)); }
+    html.dark .bg-zinc-900, html:not(.dark) .bg-zinc-900 { background-color: rgb(var(--c-card)); }
+    html.dark .border-zinc-800, html:not(.dark) .border-zinc-800 { border-color: var(--c-border); }
+    html.dark .bg-zinc-700, html:not(.dark) .bg-zinc-700 { background-color: var(--c-toggle-off); }
+    html.dark .bg-zinc-950\/60, html:not(.dark) .bg-zinc-950\/60 { background-color: var(--c-chat-head); }
+    html.dark .bg-zinc-950\/80, html:not(.dark) .bg-zinc-950\/80 { background-color: var(--c-chat-foot); }
+    /* 라이트 모드: 흰 배경 위 작은 글씨 가독성을 위해 텍스트 계열만 한 단계 깊게 (#059669/#DC2626 은 채움·뱃지 배경에 그대로 유지) */
+    html:not(.dark) .text-stadium, html:not(.dark) .hover\:text-stadium:hover { color: #047857; }
+    html:not(.dark) .text-emeraldAcc { color: #047857; }
+    html:not(.dark) .text-coralRed { color: #B91C1C; }
+    html:not(.dark) .text-amber-300 { color: #92400E; }
+    html:not(.dark) .bg-emeraldAcc\/15, html:not(.dark) .bg-stadium\/15 { background-color: rgba(5, 150, 105, 0.12); }
+    html:not(.dark) .bg-coralRed\/15 { background-color: rgba(220, 38, 38, 0.11); }
+    html:not(.dark) .text-cyan-300 { color: #0E7490; }
+    html:not(.dark) .border-white\/10 { border-color: rgba(15, 23, 42, 0.12); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .sport-pill { white-space: nowrap; flex: none; }
+    .nav-tab { white-space: nowrap; }
+    #desktopNav { flex-wrap: nowrap; }
+    #desktopNav .nav-tab { flex: none; }
+    /* 헤더 RS 로고·REDMA SPORTS 글자 클릭/키보드 = 현재 페이지(/sports/) 새로고침 (기본 3원칙 ①) */
+    .rs-brand { cursor: pointer; border-radius: 12px; transition: opacity .15s ease, transform .15s ease; -webkit-tap-highlight-color: transparent; }
+    .rs-brand:hover { opacity: .88; }
+    .rs-brand:active { transform: scale(.98); }
+    .rs-brand-logo { transition: transform .15s ease; }
+    .rs-brand:hover .rs-brand-logo { transform: scale(1.06); }
+    .rs-brand:focus-visible { outline: 2px solid rgb(var(--c-stadium)); outline-offset: 3px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--c-scroll-track); }
+    ::-webkit-scrollbar-thumb { background: var(--c-scroll-thumb); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--c-scroll-thumb-hover); }
+
+    /* 실시간 티커 애니메이션 */
+    @keyframes tickerMove {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-wrap {
+      --ticker-fade: 22px;
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--ticker-fade), #000 calc(100% - var(--ticker-fade)), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 var(--ticker-fade), #000 calc(100% - var(--ticker-fade)), transparent 100%);
+    }
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: tickerMove 36s linear infinite;
+      will-change: transform;
+    }
+    /* 간격을 아이템 폭에 포함시켜 -50% 지점에서 끊김 없이 이어지게 함 */
+    .ticker-track > span {
+      flex: none;
+      padding-right: 2.5rem;
+    }
+    .ticker-wrap:hover .ticker-track {
+      animation-play-state: paused;
+    }
+    @media (max-width: 640px) {
+      .ticker-wrap { --ticker-fade: 14px; }
+      .ticker-track > span { padding-right: 1.75rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .ticker-track { animation-duration: 90s; }
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(1.25); }
+    }
+    .live-dot { animation: pulseDot 1.4s ease-in-out infinite; }
+
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 토글 스위치 */
+    .toggle-checkbox:checked + .toggle-label {
+      background-color: var(--c-stadium-color);
+    }
+    .toggle-checkbox:checked + .toggle-label .toggle-knob {
+      transform: translateX(16px);
+      background-color: #041A12;
+    }
+  </style>
+<!-- RS_DIRECT_INTRO_STYLE_START -->
+<script id="rsDirectIntroGate">
+/* RS 직접 접속 인트로 스킵 판정 (첫 페인트 전 동기 실행)
+   - 허브 redmaai.com/ (root, NOT /sports/) 에서 3.0초 인트로를 직후 진입 · ?skipIntro=1 · ?from=hub 이면 /sports/ 자체 인트로 생략
+   - 그 외(주소창 직접 입력·북마크·카카오톡·다른 사이트·/sports/ 새로고침) → 3.0초 로고 인트로 재생 */
+(function(){
+  try{
+    var q = location.search || '';
+    var skip = (q.indexOf('skipIntro=1') !== -1) || (q.indexOf('from=hub') !== -1);
+    if(!skip && document.referrer){
+      try{
+        var u = new URL(document.referrer);
+        var host = (u.hostname || '').toLowerCase();
+        var path = u.pathname || '/';
+        if((host === 'redmaai.com' || host === 'www.redmaai.com') && (path === '/' || path === '/index.html')) skip = true;
+      }catch(e){}
+    }
+    if(skip) document.documentElement.classList.add('rs-skip-direct-intro');
+  }catch(e){}
+})();
+</script>
+<style id="rsDirectIntroStyle">
+/* ============ 06 · 레드마 스포츠 진입 인트로 — RS 3D 홀로그램 3.0초 (2026-12-27) ============
+   승인 시안(downloads/redma-sports-intro-mockup.png)을 잇는 업그레이드 —
+   딥 미드나잇 네이비(#0B111E) + 좌 크림슨·우 에메랄드 방사 글로우 + 평면 스타디움 레이더 링(심층 배경)
+   + 3D 원근 궤도 자이로 링 3겹: A 에메랄드(rotateX(68deg) rotateY(-18deg) · 정방향) /
+     B 크림슨(rotateX(70deg) rotateY(22deg) · 역방향) / C 시안(rotateX(52deg)) + 혜성 꼬리·궤도 입자
+   + 로고 뒤→앞 깊이 레이어(뒤쪽 반고리 흐리게 · 앞쪽 반고리 선명하게) + 원본 sports/rs-logo.webp(무수정)
+   + 홀로그램 라이트 스윕 1회 + 부유 호흡 + 깊이 펄스 링 + REDMA SPORTS + AI QUANT · PROBABILITY · EV.
+   총 3.0초(3000ms): 0~2.45 등장·유지 → 2.45~3.0 페이드아웃 → 대시보드 공개. 건너뛰기 없음.
+   (index.html #sportsIntroOverlay 3.0초 인트로와 같은 CSS 원본 — /sports/ 직접 접속용으로 재사용) */
+.redma-sports-intro{
+  --rsi-logo:clamp(156px, 20vmin, 190px);
+  --rsi-wm:calc(var(--rsi-logo) * .164); --rsi-sub:calc(var(--rsi-logo) * .07);
+  --rsi-orb:calc(var(--rsi-logo) * 3.0);      /* 3D 궤도 컨테이너 한 변 (모바일 390 에서도 화면 안에 들어오는 정사각형) */
+  --rsi-persp:900px;                          /* 3D 원근 깊이 perspective: 900px */
+  position:fixed; inset:0; z-index:999999;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:#0B111E; overflow:hidden;
+  cursor:default; opacity:1;
+  -webkit-user-select:none; user-select:none; -webkit-tap-highlight-color:transparent;
+  font-family:'Pretendard Variable','Pretendard','Noto Sans KR','Apple SD Gothic Neo',system-ui,sans-serif;
+  isolation:isolate;
+}
+.redma-sports-intro[hidden]{display:none}
+/* 배경: 좌 크림슨·우 에메랄드 방사형 글로우 + 가장자리 비네트 */
+.redma-sports-intro::before{
+  content:""; position:absolute; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(58% 76% at 24% 46%, rgba(255,42,58,.22) 0%, rgba(255,42,58,.07) 38%, rgba(255,42,58,0) 66%),
+    radial-gradient(58% 76% at 76% 46%, rgba(0,229,155,.20) 0%, rgba(0,229,155,.06) 38%, rgba(0,229,155,0) 66%),
+    radial-gradient(120% 120% at 50% 50%, rgba(11,17,30,0) 42%, rgba(3,6,12,.62) 100%),
+    #0B111E;
+  opacity:0;
+}
+.redma-sports-intro.is-playing{animation:rsiIn .22s ease-out both}
+.redma-sports-intro.is-playing::before{animation:rsiBgIn .55s ease-out both}
+
+.rsi-stage{position:relative; width:var(--rsi-logo); height:var(--rsi-logo); flex:0 0 auto}
+
+/* 1) 심층 배경 — 기존 평면 스타디움 레이더 링 (살짝 낮춰 3D 자이로 링이 주인공) */
+.rsi-rings{
+  position:absolute; z-index:1;
+  left:calc(50% - var(--rsi-logo) * 1.6); top:calc(50% - var(--rsi-logo) * 1.6);
+  width:calc(var(--rsi-logo) * 3.2); height:calc(var(--rsi-logo) * 3.2);
+  pointer-events:none; opacity:0;
+}
+.rsi-svg{display:block; width:100%; height:100%; overflow:visible; transform-origin:50% 50%}
+.redma-sports-intro.is-playing .rsi-rings{animation:rsiRingIn .78s cubic-bezier(.2,.75,.25,1) both}
+.redma-sports-intro.is-playing .rsi-svg{animation:rsiSpin 64s linear infinite}
+.redma-sports-intro.is-playing .rsi-pulse{animation:rsiPulse 1.35s ease-in-out .55s infinite both}
+
+/* 2) 로고 뒤에서 바깥으로 번지는 깊이 펄스 링 (transform·opacity만) */
+.rsi-pulses{position:absolute; z-index:2; left:50%; top:50%; width:0; height:0; pointer-events:none}
+.rsi-pulses i{
+  position:absolute; left:0; top:0;
+  width:calc(var(--rsi-logo) * 1.22); height:calc(var(--rsi-logo) * 1.22);
+  margin:calc(var(--rsi-logo) * -.61) 0 0 calc(var(--rsi-logo) * -.61);
+  border-radius:50%; border:2px solid rgba(0,229,155,.58);
+  box-shadow:0 0 18px rgba(0,229,155,.28), inset 0 0 14px rgba(0,229,155,.16);
+  opacity:0; will-change:transform,opacity;
+}
+.rsi-pulses i:nth-child(2){border-color:rgba(255,42,58,.46); box-shadow:0 0 16px rgba(255,42,58,.2), inset 0 0 12px rgba(255,42,58,.12)}
+.rsi-pulses i:nth-child(3){border-color:rgba(190,232,255,.42); box-shadow:0 0 14px rgba(140,220,255,.18), inset 0 0 12px rgba(140,220,255,.1)}
+
+/* 3) 3D 자이로 궤도 — 원근 900px + preserve-3d 틸트 평면.
+   뒤 레이어(.rsi-orb-back, z 3)는 로고 뒤 · 앞 레이어(.rsi-orb-front, z 6)는 로고 앞.
+   각 궤도 평면과 로고 평면(z=0)의 교차선은 스크린에서 기울기 m = tanB / sinA 인 직선 →
+   그 선 아래(z>0, 앞쪽 반고리)만 앞 레이어에, 위(뒤쪽 반고리)만 뒤 레이어에 잘라 그린다. (회전해도 선은 고정) */
+.rsi-orb{
+  position:absolute; z-index:3;
+  left:calc(50% - var(--rsi-orb) / 2); top:calc(50% - var(--rsi-orb) / 2);
+  width:var(--rsi-orb); height:var(--rsi-orb);
+  pointer-events:none; opacity:0;
+}
+.rsi-orb-back{z-index:3}
+.rsi-orb-front{z-index:6}
+.rsi-clip{position:absolute; inset:0; pointer-events:none}
+/* A: A=68° B=-18° → m=-0.350 → 왼 67.5% · 오른 32.5% */
+.rsi-clip-a-back{clip-path:polygon(0% 0%, 100% 0%, 100% 32.5%, 0% 67.5%)}
+.rsi-clip-a-front{clip-path:polygon(0% 67.5%, 100% 32.5%, 100% 100%, 0% 100%)}
+/* B: A=70° B=22° → m=+0.430 → 왼 28.5% · 오른 71.5% */
+.rsi-clip-b-back{clip-path:polygon(0% 0%, 100% 0%, 100% 71.5%, 0% 28.5%)}
+.rsi-clip-b-front{clip-path:polygon(0% 28.5%, 100% 71.5%, 100% 100%, 0% 100%)}
+/* C: A=52° B=0° → m=0 → 정확히 상/하 반 */
+.rsi-clip-c-back{clip-path:polygon(0% 0%, 100% 0%, 100% 50%, 0% 50%)}
+.rsi-clip-c-front{clip-path:polygon(0% 50%, 100% 50%, 100% 100%, 0% 100%)}
+.rsi-persp{position:absolute; inset:0; perspective:var(--rsi-persp); perspective-origin:50% 50%}
+.rsi-scene{position:absolute; inset:0; transform-style:preserve-3d}
+
+.rsi-orbit{position:absolute; left:50%; top:50%; border-radius:50%; box-sizing:border-box}
+.rsi-orbit-a{
+  width:calc(var(--rsi-logo) * 2.08); height:calc(var(--rsi-logo) * 2.08);
+  transform:translate(-50%,-50%) rotateX(68deg) rotateY(-18deg);
+  border:2px solid rgba(0,229,155,.44);
+  box-shadow:0 0 14px rgba(0,229,155,.3), inset 0 0 14px rgba(0,229,155,.22);
+}
+.rsi-orbit-b{
+  width:calc(var(--rsi-logo) * 1.86); height:calc(var(--rsi-logo) * 1.86);
+  transform:translate(-50%,-50%) rotateX(70deg) rotateY(22deg);
+  border:2px solid rgba(255,42,58,.44);
+  box-shadow:0 0 14px rgba(255,42,58,.3), inset 0 0 14px rgba(255,42,58,.2);
+}
+.rsi-orbit-c{
+  width:calc(var(--rsi-logo) * 1.42); height:calc(var(--rsi-logo) * 1.42);
+  transform:translate(-50%,-50%) rotateX(52deg);
+  border:1.5px solid rgba(150,232,255,.42);
+  box-shadow:0 0 12px rgba(120,220,255,.3), inset 0 0 12px rgba(120,220,255,.18);
+}
+.rsi-spin{position:absolute; inset:-2px; border-radius:50%; will-change:transform}
+.rsi-spin-a{--nr:calc(var(--rsi-logo) * 1.04 + 2px)}
+.rsi-spin-b{--nr:calc(var(--rsi-logo) * .93 + 2px)}
+.rsi-spin-c{inset:-1.5px}
+
+/* 혜성 꼬리(원호): 가장자리 3px 밴드만 남기는 방사형 마스크 + 원뿔 그라디언트 */
+.rsi-comet{
+  position:absolute; inset:0; border-radius:50%;
+  -webkit-mask:radial-gradient(circle closest-side, transparent calc(100% - 3.4px), #000 calc(100% - 2.7px));
+          mask:radial-gradient(circle closest-side, transparent calc(100% - 3.4px), #000 calc(100% - 2.7px));
+}
+.rsi-comet-a{background:conic-gradient(from 0deg, rgba(0,229,155,0) 0deg 232deg, rgba(0,229,155,.1) 258deg, rgba(0,229,155,.5) 314deg, rgba(111,243,207,.92) 346deg, #EFFFFA 358deg, rgba(255,255,255,0) 360deg)}
+.rsi-comet-b{background:conic-gradient(from 0deg, rgba(255,255,255,0) 0deg, #FFF1F2 2deg, rgba(255,107,120,.92) 14deg, rgba(255,42,58,.5) 46deg, rgba(255,42,58,.1) 102deg, rgba(255,42,58,0) 128deg 360deg)}
+.rsi-comet-c{
+  background:conic-gradient(from 0deg, rgba(160,235,255,0) 0deg 276deg, rgba(160,235,255,.28) 330deg, rgba(210,246,255,.8) 354deg, #F4FCFF 359deg, rgba(255,255,255,0) 360deg);
+  -webkit-mask:radial-gradient(circle closest-side, transparent calc(100% - 2.6px), #000 calc(100% - 2px));
+          mask:radial-gradient(circle closest-side, transparent calc(100% - 2.6px), #000 calc(100% - 2px));
+}
+
+/* 궤도 위 발광 입자(데이터 노드) — --ang 위치에서 궤도 반지름 --nr 만큼 떠서 회전 */
+.rsi-node{
+  position:absolute; left:50%; top:50%;
+  width:calc(var(--rsi-logo) * .05); height:calc(var(--rsi-logo) * .05);
+  margin:calc(var(--rsi-logo) * -.025) 0 0 calc(var(--rsi-logo) * -.025);
+  border-radius:50%;
+  background:radial-gradient(circle at 50% 50%, #fff 0 26%, var(--node-core) 48%, rgba(0,0,0,0) 74%);
+  box-shadow:0 0 calc(var(--rsi-logo) * .075) calc(var(--rsi-logo) * .012) var(--node-glow);
+  transform:rotate(var(--ang,0deg)) translateY(calc(-1 * var(--nr)));
+}
+.rsi-node-head{width:calc(var(--rsi-logo) * .072); height:calc(var(--rsi-logo) * .072); margin:calc(var(--rsi-logo) * -.036) 0 0 calc(var(--rsi-logo) * -.036)}
+.rsi-spin-a .rsi-node{--node-core:#6FF3CF; --node-glow:rgba(0,229,155,.82)}
+.rsi-spin-b .rsi-node{--node-core:#FF8A94; --node-glow:rgba(255,42,58,.82)}
+
+.redma-sports-intro.is-playing .rsi-orb-back{animation:rsiOrbBackIn .62s ease-out .04s both}
+.redma-sports-intro.is-playing .rsi-orb-front{animation:rsiOrbFrontIn .62s ease-out .04s both}
+.redma-sports-intro.is-playing .rsi-spin-a{animation:rsiSpinCW 2.9s linear 0s infinite}
+.redma-sports-intro.is-playing .rsi-spin-b{animation:rsiSpinCCW 3.3s linear 0s infinite}
+.redma-sports-intro.is-playing .rsi-spin-c{animation:rsiSpinCW 4.8s linear 0s infinite}
+
+/* 4) 로고 묶음(글로우·로고·스윕) — 3D 부유 호흡 */
+.rsi-logo-wrap{position:absolute; inset:0; z-index:5; pointer-events:none}
+.rsi-logo-glow{
+  position:absolute; z-index:1; left:-7%; top:-7%; width:114%; height:114%;
+  pointer-events:none; opacity:0; filter:blur(22px) saturate(1.35);
+  mix-blend-mode:screen;
+}
+.rsi-logo-glow img{display:block; width:100%; height:100%; object-fit:contain; border-radius:22%}
+.rsi-logo{
+  position:absolute; z-index:2; inset:0; display:block; width:100%; height:100%; object-fit:contain;
+  border-radius:22%; opacity:0; transform:scale(.74);
+  box-shadow:0 0 0 1px rgba(220,230,245,.05), 0 18px 44px rgba(0,0,0,.55);
+  will-change:transform,opacity;
+}
+/* 홀로그램 라이트 스윕(로고 1회 통과) — 대각선 광택 + 세로 스캔 라인, 로고 둥근 모서리로 클립 */
+.rsi-sheen{position:absolute; z-index:3; inset:0; border-radius:22%; overflow:hidden; pointer-events:none; opacity:0}
+.rsi-sheen-bar{
+  position:absolute; top:-25%; left:-55%; width:52%; height:150%;
+  background:linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(210,255,244,.03) 26%, rgba(225,255,248,.2) 47%, rgba(255,255,255,.42) 54%, rgba(210,255,244,.03) 74%, rgba(255,255,255,0) 100%);
+  transform:translateX(0) skewX(-14deg); will-change:transform;
+}
+.rsi-scan-line{
+  position:absolute; left:-10%; right:-10%; top:0; height:16%;
+  background:linear-gradient(180deg, rgba(111,243,207,0) 0%, rgba(111,243,207,.06) 45%, rgba(150,248,224,.42) 86%, rgba(240,255,251,.92) 100%);
+  mix-blend-mode:screen; opacity:0; will-change:transform,opacity;
+}
+.redma-sports-intro.is-playing .rsi-logo-wrap{animation:rsiFloat 2.6s ease-in-out .55s infinite both}
+.redma-sports-intro.is-playing .rsi-logo{animation:rsiLogoIn .58s cubic-bezier(.16,.84,.28,1) .05s both}
+.redma-sports-intro.is-playing .rsi-logo-glow{animation:rsiGlowIn .85s ease-out .08s both, rsiGlowPulse 1.4s ease-in-out .95s infinite alternate}
+.redma-sports-intro.is-playing .rsi-sheen{animation:rsiSheenVis .98s linear 1.02s both}
+.redma-sports-intro.is-playing .rsi-sheen-bar{animation:rsiSheenSweep .98s cubic-bezier(.3,.15,.3,1) 1.04s both}
+.redma-sports-intro.is-playing .rsi-scan-line{animation:rsiScanSweep .86s cubic-bezier(.35,.1,.45,.9) 1.22s both}
+.redma-sports-intro.is-playing .rsi-pulses i{animation:rsiDepthPulse 1.75s cubic-bezier(.2,.55,.3,1) infinite both}
+.redma-sports-intro.is-playing .rsi-pulses i:nth-child(2){animation-delay:.58s}
+.redma-sports-intro.is-playing .rsi-pulses i:nth-child(3){animation-delay:1.16s}
+
+.rsi-wordmark{
+  position:relative; z-index:2; margin-top:calc(var(--rsi-logo) * .155);
+  display:flex; align-items:baseline; gap:.34em;
+  font-family:'Pretendard Variable','Pretendard','Noto Sans KR','Apple SD Gothic Neo',sans-serif;
+  font-weight:900; font-size:var(--rsi-wm); line-height:1; letter-spacing:.01em;
+  white-space:nowrap; opacity:0; transform:translateY(10px);
+}
+.rsi-wm-red{color:#FF2A3A; text-shadow:0 0 20px rgba(255,42,58,.42)}
+.rsi-wm-green{color:#00E59B; text-shadow:0 0 20px rgba(0,229,155,.38)}
+.rsi-sub{
+  position:relative; z-index:2; margin-top:calc(var(--rsi-logo) * .062);
+  font-size:var(--rsi-sub); font-weight:600; line-height:1; letter-spacing:.3em;
+  padding-left:.3em; color:#BCC9DD; white-space:nowrap; opacity:0; transform:translateY(6px);
+}
+.redma-sports-intro.is-playing .rsi-wordmark{animation:rsiWordIn .42s cubic-bezier(.2,.8,.25,1) .46s both}
+.redma-sports-intro.is-playing .rsi-sub{animation:rsiSubIn .42s ease-out .66s both}
+.redma-sports-intro.is-leaving{pointer-events:none; animation:rsiOut .55s cubic-bezier(.4,0,.25,1) forwards}
+
+@keyframes rsiIn{from{opacity:0}to{opacity:1}}
+@keyframes rsiBgIn{from{opacity:0}to{opacity:1}}
+@keyframes rsiRingIn{0%{opacity:0;transform:scale(.7)}100%{opacity:.58;transform:scale(1)}}
+@keyframes rsiSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes rsiPulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes rsiOrbBackIn{from{opacity:0}to{opacity:.38}}
+@keyframes rsiOrbFrontIn{from{opacity:0}to{opacity:.97}}
+@keyframes rsiSpinCW{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes rsiSpinCCW{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}
+@keyframes rsiDepthPulse{0%{transform:scale(.6);opacity:0}18%{opacity:.85}100%{transform:scale(1.72);opacity:0}}
+@keyframes rsiFloat{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(0,calc(var(--rsi-logo) * -.028),0) scale(1.016)}}
+@keyframes rsiLogoIn{0%{opacity:0;transform:scale(.72)}65%{opacity:1}100%{opacity:1;transform:scale(1)}}
+@keyframes rsiGlowIn{0%{opacity:0;transform:scale(.78)}100%{opacity:.82;transform:scale(1)}}
+@keyframes rsiGlowPulse{from{opacity:.58}to{opacity:.86}}
+@keyframes rsiSheenVis{0%{opacity:1}92%{opacity:1}100%{opacity:0}}
+@keyframes rsiSheenSweep{0%{transform:translateX(0) skewX(-14deg)}100%{transform:translateX(410%) skewX(-14deg)}}
+@keyframes rsiScanSweep{0%{transform:translateY(-110%);opacity:0}12%{opacity:.95}85%{opacity:.8}100%{transform:translateY(700%);opacity:0}}
+@keyframes rsiWordIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes rsiSubIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+@keyframes rsiOut{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(1.045)}}
+
+@media (max-width:720px){
+  .redma-sports-intro{--rsi-logo:128px; --rsi-persp:620px}
+}
+@media (prefers-reduced-motion:reduce){
+  .redma-sports-intro{display:none !important}
+  .redma-sports-intro *{animation:none !important}
+}
+/* 직접 접속(/sports/)용 보정 — 허브(redmaai.com/)에서 3.0초 인트로를 본 직후엔 표시 안 함 · 첫 프레임부터 #0B111E 불투명 유지(대시보드 깜빡임 0) */
+html.rs-skip-direct-intro .redma-sports-intro{display:none !important}
+#rsDirectIntro.is-playing{animation:none; opacity:1}
+</style>
+<!-- RS_DIRECT_INTRO_STYLE_END -->
+</head>
+<body class="bg-bgBase text-ink antialiased selection:bg-stadium/20 selection:text-stadium min-h-screen flex flex-col">
+
+<!-- RS_DIRECT_INTRO_HTML_START -->
+<div class="redma-sports-intro" id="rsDirectIntro" aria-hidden="true">
+  <div class="rsi-stage">
+    <div class="rsi-rings" aria-hidden="true">
+<svg class="rsi-svg" viewBox="-800 -800 1600 1600" aria-hidden="true" focusable="false">
+  <defs>
+<linearGradient id="rsiLH" gradientUnits="userSpaceOnUse" x1="-800" y1="0" x2="800" y2="0">
+  <stop offset="0" stop-color="#FF2A3A" stop-opacity="0"/><stop offset=".3" stop-color="#FF6B78" stop-opacity=".14"/><stop offset=".5" stop-color="#DCE6F5" stop-opacity=".2"/><stop offset=".7" stop-color="#6FF3CF" stop-opacity=".14"/><stop offset="1" stop-color="#00E59B" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="rsiLV" gradientUnits="userSpaceOnUse" x1="0" y1="-800" x2="0" y2="800">
+  <stop offset="0" stop-color="#6FF3CF" stop-opacity="0"/><stop offset=".26" stop-color="#DCE6F5" stop-opacity=".13"/><stop offset=".5" stop-color="#DCE6F5" stop-opacity=".2"/><stop offset=".74" stop-color="#DCE6F5" stop-opacity=".13"/><stop offset="1" stop-color="#FF6B78" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="rsiLD1" gradientUnits="userSpaceOnUse" x1="-566" y1="-566" x2="566" y2="566">
+  <stop offset="0" stop-color="#FF6B78" stop-opacity="0"/><stop offset=".3" stop-color="#FF6B78" stop-opacity=".15"/><stop offset=".5" stop-color="#DCE6F5" stop-opacity=".2"/><stop offset=".7" stop-color="#6FF3CF" stop-opacity=".15"/><stop offset="1" stop-color="#6FF3CF" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="rsiLD2" gradientUnits="userSpaceOnUse" x1="566" y1="-566" x2="-566" y2="566">
+  <stop offset="0" stop-color="#6FF3CF" stop-opacity="0"/><stop offset=".3" stop-color="#6FF3CF" stop-opacity="0.15"/><stop offset=".5" stop-color="#DCE6F5" stop-opacity=".2"/><stop offset=".7" stop-color="#FF6B78" stop-opacity=".15"/><stop offset="1" stop-color="#FF6B78" stop-opacity="0"/>
+</linearGradient>
+<radialGradient id="rsiFade" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="800">
+  <stop offset=".62" stop-color="#ffffff" stop-opacity="1"/><stop offset="1" stop-color="#ffffff" stop-opacity=".2"/>
+</radialGradient>
+<mask id="rsiEdgeMask" maskUnits="userSpaceOnUse" x="-800" y="-800" width="1600" height="1600">
+  <rect x="-800" y="-800" width="1600" height="1600" fill="url(#rsiFade)"/>
+</mask>
+</defs>
+  <g mask="url(#rsiEdgeMask)">
+    <g class="rsi-xlines">
+  <line x1="-800" y1="0" x2="800" y2="0" stroke="url(#rsiLH)" stroke-width="3"/>
+  <line x1="0" y1="-800" x2="0" y2="800" stroke="url(#rsiLV)" stroke-width="3"/>
+  <line x1="-566" y1="-566" x2="566" y2="566" stroke="url(#rsiLD1)" stroke-width="3"/>
+  <line x1="566" y1="-566" x2="-566" y2="566" stroke="url(#rsiLD2)" stroke-width="3"/>
+</g>
+    <g class="rsi-thin">
+      <circle r="496" fill="none" stroke="#DCE6F5" stroke-width="3.5" stroke-opacity=".07"/>
+      <path d="M-34.6 494.8 A496 496 0 0 1 -34.6 -494.8" fill="none" stroke="#FF2A3A" stroke-width="3.8" stroke-opacity=".30"/>
+      <path d="M34.6 -494.8 A496 496 0 0 1 34.6 494.8" fill="none" stroke="#00E59B" stroke-width="3.8" stroke-opacity=".30"/>
+      <path d="M-437.9 232.9 A496 496 0 0 1 -437.9 -232.9" fill="none" stroke="#FF6B78" stroke-width="4.6" stroke-opacity=".50" stroke-linecap="round"/>
+      <path d="M437.9 -232.9 A496 496 0 0 1 437.9 232.9" fill="none" stroke="#6FF3CF" stroke-width="4.6" stroke-opacity=".50" stroke-linecap="round"/>
+      <circle r="641" fill="none" stroke="#DCE6F5" stroke-width="3.2" stroke-opacity=".08"/>
+      <path d="M-320.5 555.1 A641 641 0 0 1 -320.5 -555.1" fill="none" stroke="#FF2A3A" stroke-width="3.6" stroke-opacity=".30"/>
+      <path d="M320.5 -555.1 A641 641 0 0 1 320.5 555.1" fill="none" stroke="#00E59B" stroke-width="3.6" stroke-opacity=".30"/>
+      <path d="M-278.0 688.0 A742 742 0 0 1 -278.0 -688.0" fill="none" stroke="#FF2A3A" stroke-width="3.8" stroke-opacity=".30" stroke-linecap="round"/>
+      <path d="M278.0 -688.0 A742 742 0 0 1 278.0 688.0" fill="none" stroke="#00E59B" stroke-width="3.8" stroke-opacity=".30" stroke-linecap="round"/>
+      <circle r="361" fill="none" stroke="#DCE6F5" stroke-width="3.5" stroke-opacity=".07"/>
+      <path d="M-241.6 -268.3 A361 361 0 0 1 -0.0 -361.0" fill="none" stroke="#FF6B78" stroke-width="4.2" stroke-opacity=".46" stroke-linecap="round"/>
+      <path d="M-0.0 -361.0 A361 361 0 0 1 241.6 -268.3" fill="none" stroke="#6FF3CF" stroke-width="4.2" stroke-opacity=".46" stroke-linecap="round"/>
+      <path d="M232.0 276.5 A361 361 0 0 1 12.6 360.8" fill="none" stroke="#FF6B78" stroke-width="3.8" stroke-opacity=".32" stroke-linecap="round"/>
+      <path d="M-12.6 360.8 A361 361 0 0 1 -232.0 276.5" fill="none" stroke="#6FF3CF" stroke-width="3.8" stroke-opacity=".32" stroke-linecap="round"/>
+    </g>
+<g class="rsi-ticks">
+    <path d="M-177.0 -283.2 A334 334 0 0 1 -0.0 -334.0" fill="none" stroke="#FF6B78" stroke-width="12" stroke-opacity=".52" stroke-dasharray="1.7 6.7"/>
+    <path d="M-0.0 -334.0 A334 334 0 0 1 177.0 -283.2" fill="none" stroke="#6FF3CF" stroke-width="12" stroke-opacity=".52" stroke-dasharray="1.7 6.7"/>
+    <path d="M177.0 283.2 A334 334 0 0 1 0.0 334.0" fill="none" stroke="#FF2A3A" stroke-width="12" stroke-opacity=".34" stroke-dasharray="1.7 6.7"/>
+    <path d="M0.0 334.0 A334 334 0 0 1 -177.0 283.2" fill="none" stroke="#00E59B" stroke-width="12" stroke-opacity=".34" stroke-dasharray="1.7 6.7"/>
+    <path d="M-289.3 167.0 A334 334 0 0 1 -289.3 -167.0" fill="none" stroke="#FF2A3A" stroke-width="12" stroke-opacity=".46" stroke-dasharray="1.7 6.7"/>
+    <path d="M289.3 -167.0 A334 334 0 0 1 289.3 167.0" fill="none" stroke="#00E59B" stroke-width="12" stroke-opacity=".46" stroke-dasharray="1.7 6.7"/>
+    </g>
+    <g class="rsi-pulse">
+    <circle r="383" fill="none" stroke="#DCE6F5" stroke-width="3.2" stroke-opacity=".08"/>
+    <path d="M-373.2 86.2 A383 383 0 0 1 -373.2 -86.2" fill="none" stroke="#FF2A3A" stroke-width="14" stroke-opacity=".92" stroke-linecap="round"/>
+    <path d="M373.2 -86.2 A383 383 0 0 1 373.2 86.2" fill="none" stroke="#00E59B" stroke-width="14" stroke-opacity=".92" stroke-linecap="round"/>
+    <path d="M-284.6 256.3 A383 383 0 0 1 -362.1 124.7" fill="none" stroke="#FF2A3A" stroke-width="4.6" stroke-opacity=".55" stroke-linecap="round"/>
+    <path d="M-362.1 -124.7 A383 383 0 0 1 -284.6 -256.3" fill="none" stroke="#FF2A3A" stroke-width="4.6" stroke-opacity=".55" stroke-linecap="round"/>
+    <path d="M284.6 -256.3 A383 383 0 0 1 362.1 -124.7" fill="none" stroke="#00E59B" stroke-width="4.6" stroke-opacity=".55" stroke-linecap="round"/>
+    <path d="M362.1 124.7 A383 383 0 0 1 284.6 256.3" fill="none" stroke="#00E59B" stroke-width="4.6" stroke-opacity=".55" stroke-linecap="round"/>
+    <circle cx="326.2" cy="211.9" r="7" fill="#00E59B" fill-opacity=".88"/>
+    <circle cx="326.2" cy="-211.9" r="7" fill="#00E59B" fill-opacity=".88"/>
+    <circle cx="-326.2" cy="211.9" r="7" fill="#FF2A3A" fill-opacity=".88"/>
+    <circle cx="-326.2" cy="-211.9" r="7" fill="#FF2A3A" fill-opacity=".88"/>
+    </g>
+  </g>
+</svg>
+    </div>
+    <div class="rsi-pulses" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="rsi-orb rsi-orb-back" aria-hidden="true">
+      <div class="rsi-clip rsi-clip-a-back"><div class="rsi-persp"><div class="rsi-scene">
+        <div class="rsi-orbit rsi-orbit-a"><div class="rsi-spin rsi-spin-a">
+          <div class="rsi-comet rsi-comet-a"></div>
+          <i class="rsi-node rsi-node-head" style="--ang:0deg"></i>
+          <i class="rsi-node" style="--ang:152deg"></i>
+        </div></div>
+      </div></div></div>
+      <div class="rsi-clip rsi-clip-b-back"><div class="rsi-persp"><div class="rsi-scene">
+        <div class="rsi-orbit rsi-orbit-b"><div class="rsi-spin rsi-spin-b">
+          <div class="rsi-comet rsi-comet-b"></div>
+          <i class="rsi-node rsi-node-head" style="--ang:0deg"></i>
+          <i class="rsi-node" style="--ang:168deg"></i>
+        </div></div>
+      </div></div></div>
+      <div class="rsi-clip rsi-clip-c-back"><div class="rsi-persp"><div class="rsi-scene">
+        <div class="rsi-orbit rsi-orbit-c"><div class="rsi-spin rsi-spin-c">
+          <div class="rsi-comet rsi-comet-c"></div>
+        </div></div>
+      </div></div></div>
+    </div>
+    <div class="rsi-logo-wrap">
+      <div class="rsi-logo-glow" aria-hidden="true"><img src="rs-logo.webp" alt="" width="256" height="256" draggable="false"></div>
+      <img class="rsi-logo" src="rs-logo.webp" alt="레드마 스포츠 RS 로고" width="256" height="256" draggable="false">
+      <div class="rsi-sheen" aria-hidden="true"><i class="rsi-sheen-bar"></i><i class="rsi-scan-line"></i></div>
+    </div>
+    <div class="rsi-orb rsi-orb-front" aria-hidden="true">
+      <div class="rsi-clip rsi-clip-a-front"><div class="rsi-persp"><div class="rsi-scene">
+        <div class="rsi-orbit rsi-orbit-a"><div class="rsi-spin rsi-spin-a">
+          <div class="rsi-comet rsi-comet-a"></div>
+          <i class="rsi-node rsi-node-head" style="--ang:0deg"></i>
+          <i class="rsi-node" style="--ang:152deg"></i>
+        </div></div>
+      </div></div></div>
+      <div class="rsi-clip rsi-clip-b-front"><div class="rsi-persp"><div class="rsi-scene">
+        <div class="rsi-orbit rsi-orbit-b"><div class="rsi-spin rsi-spin-b">
+          <div class="rsi-comet rsi-comet-b"></div>
+          <i class="rsi-node rsi-node-head" style="--ang:0deg"></i>
+          <i class="rsi-node" style="--ang:168deg"></i>
+        </div></div>
+      </div></div></div>
+      <div class="rsi-clip rsi-clip-c-front"><div class="rsi-persp"><div class="rsi-scene">
+        <div class="rsi-orbit rsi-orbit-c"><div class="rsi-spin rsi-spin-c">
+          <div class="rsi-comet rsi-comet-c"></div>
+        </div></div>
+      </div></div></div>
+    </div>
+  </div>
+  <div class="rsi-wordmark"><span class="rsi-wm-red">REDMA</span><span class="rsi-wm-green">SPORTS</span></div>
+  <div class="rsi-sub">AI QUANT · PROBABILITY · EV</div>
+</div>
+<!-- RS_DIRECT_INTRO_HTML_END -->
+
+<!-- RS_DIRECT_INTRO_SCRIPT_START -->
+<script id="rsDirectIntroScript">
+/* ============ 레드마 스포츠 직접 접속(/sports/) RS 3D 홀로그램 로고 인트로 · 3.0초 ============
+   - 허브 06 인트로(23f3535 · index.html #sportsIntroOverlay)와 같은 3D 홀로그램 RS 로고·CSS·타이밍 그대로 재사용
+   - 총 3000ms: 0~2450 등장·유지 → 2450~3000 페이드아웃 → 대시보드 공개. 무조건 끝까지 재생(클릭·Esc 건너뛰기 없음)
+   - 스킵: 허브 redmaai.com/ 참조(referrer) · ?skipIntro=1 · ?from=hub · prefers-reduced-motion → 즉시 대시보드
+   - 페이드아웃 후 hidden 처리(display:none)해 아래 스크롤·클릭 100% 정상
+   - bfcache: pagehide 때 타이머 정리, pageshow(persisted) 때 오버레이 정리 */
+(function(){
+  var OV = document.getElementById('rsDirectIntro');
+  if(!OV) return;
+  var FADE_AT = 2450, TOTAL_MS = 3000;
+  var tFade = null, tEnd = null, done = false;
+
+  function prefersReduced(){
+    try{ return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+    catch(e){ return false; }
+  }
+  function clearTimers(){
+    if(tFade){ clearTimeout(tFade); tFade = null; }
+    if(tEnd){ clearTimeout(tEnd); tEnd = null; }
+  }
+  function finish(){
+    if(done) return;
+    done = true;
+    clearTimers();
+    OV.classList.remove('is-playing', 'is-leaving');
+    OV.hidden = true;
+    OV.setAttribute('aria-hidden', 'true');
+  }
+
+  if(document.documentElement.classList.contains('rs-skip-direct-intro') || prefersReduced()){
+    finish();
+    window.addEventListener('pageshow', function(e){ if(e.persisted) finish(); });
+    return;
+  }
+
+  OV.hidden = false;
+  OV.setAttribute('aria-hidden', 'false');
+  void OV.offsetWidth;                      /* 리플로우 강제 — 첫 프레임부터 재생 */
+  OV.classList.add('is-playing');
+  tFade = setTimeout(function(){ tFade = null; OV.classList.add('is-leaving'); }, FADE_AT);
+  tEnd  = setTimeout(function(){ tEnd = null; finish(); }, TOTAL_MS);
+
+  window.addEventListener('pagehide', function(){ if(!done) clearTimers(); });
+  window.addEventListener('pageshow', function(e){ if(e.persisted) finish(); });
+})();
+</script>
+<!-- RS_DIRECT_INTRO_SCRIPT_END -->
+
+
+  <!-- ==================== 상단 글로벌 네비게이션 ==================== -->
+  <header class="sticky top-0 z-40 bg-bgBase/90 backdrop-blur-xl border-b border-borderSubtle">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16 gap-2 sm:gap-4">
+        <!-- 로고 (클릭·Enter·Space = 레드마 스포츠 새로고침) -->
+        <div class="rs-brand flex items-center gap-2.5 sm:gap-3 shrink-0 cursor-pointer" role="button" tabindex="0" aria-label="레드마 스포츠 새로고침" title="새로고침" onclick="refreshSports()" onkeydown="if(event.key==='Enter'||event.key===' '||event.key==='Spacebar'){event.preventDefault();refreshSports();}">
+          <img src="rs-logo.webp" alt="REDMA SPORTS 로고" width="40" height="40" decoding="async" class="rs-brand-logo w-10 h-10 rounded-xl object-cover shrink-0" />
+          <div class="leading-none">
+            <div class="text-base sm:text-lg font-black tracking-tight"><span class="text-coralRed">REDMA</span> <span class="text-stadium">SPORTS</span></div>
+            <div class="text-[10px] font-medium text-mutedSlate mt-0.5 tracking-wide">레드마 스포츠 · AI 퀀트 분석</div>
+          </div>
+        </div>
+
+        <!-- 데스크톱 7대 탭 메뉴 -->
+        <nav class="hidden lg:flex items-center gap-1 bg-cardBg p-1 rounded-xl border border-borderSubtle" id="desktopNav">
+          <button data-tab="home" class="nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all bg-stadium text-inkDark">홈 / 라이브</button>
+          <button data-tab="match" class="nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all text-mutedSlate hover:text-ink">매치 센터</button>
+          <button data-tab="roi" class="nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all text-mutedSlate hover:text-ink">AI 성적표</button>
+          <button data-tab="optimizer" class="nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all text-mutedSlate hover:text-ink">조합 최적화기</button>
+          <button data-tab="insights" class="nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all text-mutedSlate hover:text-ink">인사이트 / 복기</button>
+          <button data-tab="paper" class="nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all text-mutedSlate hover:text-ink">모의 베팅 &amp; 켈리</button>
+          <button data-tab="lounge" class="nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all text-mutedSlate hover:text-ink flex items-center gap-1.5">토론 라운지 <span class="px-1 py-0.5 rounded bg-stadium text-inkDark text-[9px] font-black leading-none">NEW</span></button>
+        </nav>
+
+        <!-- 우측 상태 버튼 -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button type="button" id="themeToggle" onclick="toggleTheme()" aria-label="라이트/다크 모드 전환" title="라이트/다크 모드 전환" class="inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-2.5 lg:px-1.5 xl:px-2.5 py-1.5 rounded-lg bg-cardBg hover:bg-cardHover border border-borderSubtle hover:border-stadium/40 text-xs font-semibold text-ink2 hover:text-ink whitespace-nowrap shrink-0 transition-colors">
+            <span id="themeIcon" aria-hidden="true">☀️</span><span id="themeLabel" class="hidden sm:inline lg:hidden xl:inline">라이트</span>
+          </button>
+          <button onclick="switchTab('paper')" class="hidden sm:flex lg:hidden xl:flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-cardBg border border-borderSubtle hover:border-stadium/40 transition-colors text-xs">
+            <span class="text-mutedSlate">가상 시드</span>
+            <span id="headerBankroll" class="font-bold text-stadium tabular-nums">1,000,000원</span>
+          </button>
+          <button onclick="openTelegramModal()" class="px-2.5 py-1.5 rounded-lg bg-cardBg hover:bg-cardHover border border-borderSubtle hover:border-stadium/40 text-xs font-semibold text-ink transition-colors flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emeraldAcc live-dot"></span>
+            <span class="hidden sm:inline">알림 연동</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 모바일 가로 스크롤 탭 -->
+      <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-2.5" id="mobileNav">
+        <button data-tab="home" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-stadium text-inkDark">홈 / 라이브</button>
+        <button data-tab="match" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle">매치 센터</button>
+        <button data-tab="roi" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle">AI 성적표</button>
+        <button data-tab="optimizer" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle">조합 최적화기</button>
+        <button data-tab="insights" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle">인사이트 / 복기</button>
+        <button data-tab="paper" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle">모의 베팅 &amp; 켈리</button>
+        <button data-tab="lounge" class="nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle flex items-center gap-1">토론 라운지 <span class="px-1 py-0.5 rounded bg-stadium text-inkDark text-[9px] font-black leading-none">NEW</span></button>
+      </div>
+    </div>
+
+    <!-- [기능 1] 배당 급변동(스마트 머니) 실시간 알림 바 & 텔레그램 연동 -->
+    <div class="border-t border-borderSubtle bg-panel/60">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="px-1.5 py-0.5 rounded bg-coralRed/15 text-coralRed border border-coralRed/30 text-[10px] font-bold">LIVE</span>
+          <span class="text-[11px] font-semibold text-ink2 hidden sm:inline">스마트 머니</span>
+        </div>
+        <div class="flex-1 min-w-0 overflow-hidden ticker-wrap">
+          <div class="ticker-track flex items-center text-[11px] sm:text-xs text-ink2 tabular-nums whitespace-nowrap">
+            <span>🚨 <strong class="text-ink">[EPL]</strong> 아스널 승 <span class="text-coralRed font-semibold">1.85 → 1.62 급락</span> (AI 가치 대비 과열)</span>
+            <span>⚡ <strong class="text-ink">[KBO]</strong> LG 승 <span class="text-stadium font-semibold">1.72 → 1.94 상승</span> (Value Bet 진입)</span>
+            <span>📊 <strong class="text-ink">[NBA]</strong> 레이커스 vs 셀틱스 <span class="text-emeraldAcc font-semibold">언오버 224.5 → 221.0</span></span>
+            <span>⚠️ <strong class="text-ink">[라리가]</strong> 바르셀로나 핵심 MF <span class="text-coralRed font-semibold">출전 불투명</span> (승률 -4.2%p)</span>
+            <!-- Seamless loop clone -->
+            <span>🚨 <strong class="text-ink">[EPL]</strong> 아스널 승 <span class="text-coralRed font-semibold">1.85 → 1.62 급락</span> (AI 가치 대비 과열)</span>
+            <span>⚡ <strong class="text-ink">[KBO]</strong> LG 승 <span class="text-stadium font-semibold">1.72 → 1.94 상승</span> (Value Bet 진입)</span>
+            <span>📊 <strong class="text-ink">[NBA]</strong> 레이커스 vs 셀틱스 <span class="text-emeraldAcc font-semibold">언오버 224.5 → 221.0</span></span>
+            <span>⚠️ <strong class="text-ink">[라리가]</strong> 바르셀로나 핵심 MF <span class="text-coralRed font-semibold">출전 불투명</span> (승률 -4.2%p)</span>
+          </div>
+        </div>
+        <button onclick="openTelegramModal()" class="shrink-0 text-[11px] font-semibold text-stadium hover:underline flex items-center gap-1 whitespace-nowrap">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8l-1.69 7.97c-.13.57-.46.71-.94.44l-2.6-1.92-1.25 1.2c-.14.14-.26.26-.53.26l.19-2.64 4.81-4.35c.21-.19-.05-.29-.32-.1l-5.95 3.74-2.56-.8c-.56-.17-.57-.56.12-.83l10.01-3.86c.46-.17.87.11.71.89z"/></svg>
+          텔레그램 알림 연동
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 토스트 컨테이너 -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== 메인 콘텐츠 ==================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+
+    <!-- ==================== TAB 1: 홈 / 라이브 ==================== -->
+    <section id="view-home" class="tab-view space-y-4 sm:space-y-6 fade-in">
+      <!-- ROI 요약 스트립 -->
+      <div class="grid grid-cols-12 gap-2.5 sm:gap-4">
+        <div class="col-span-12 md:col-span-6 bg-cardBg border border-borderSubtle rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div>
+            <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emeraldAcc/10 border border-emeraldAcc/25 text-emeraldAcc text-[10px] font-bold mb-2">
+              광고 배너 0개 · 무로그인 핵심 지표 전체 공개
+            </div>
+            <h1 class="text-xl sm:text-2xl font-black tracking-tight text-ink">
+              감(感)은 버리고, <span class="text-stadium">확률과 기댓값(EV)</span>으로 본다.
+            </h1>
+          </div>
+          <p class="text-xs text-mutedSlate mt-2">
+            각 경기 카드에서 대중 승부예측 투표에 참여하고, AI 예측 승률과의 괴리율(과열/Value Bet)을 즉시 비교해 보세요.
+          </p>
+        </div>
+
+        <!-- KPI 3카드: 모바일에서는 3열 컴팩트 그리드, md 이상에서는 12열 그리드에 바로 편입 -->
+        <div class="col-span-12 md:col-span-6 grid grid-cols-3 gap-2 sm:gap-3 md:contents">
+          <div class="min-w-0 bg-cardBg border border-borderSubtle rounded-xl md:rounded-2xl p-2 sm:p-4 md:p-3 lg:p-5 md:col-span-2 flex flex-col justify-center">
+            <div class="text-[10px] sm:text-[11px] md:text-[10px] lg:text-[11px] font-medium text-mutedSlate leading-tight">30일 환수율 (ROI)</div>
+            <div class="text-lg sm:text-2xl md:text-lg lg:text-2xl xl:text-3xl font-black text-stadium tabular-nums mt-1 leading-none whitespace-nowrap">104.8%</div>
+            <div class="text-[9px] sm:text-[11px] md:text-[9px] lg:text-[11px] text-emeraldAcc mt-1 sm:mt-1.5 tabular-nums leading-tight">시장 대비 +26.4%p</div>
+          </div>
+
+          <div class="min-w-0 bg-cardBg border border-borderSubtle rounded-xl md:rounded-2xl p-2 sm:p-4 md:p-3 lg:p-5 md:col-span-2 flex flex-col justify-center">
+            <div class="text-[10px] sm:text-[11px] md:text-[10px] lg:text-[11px] font-medium text-mutedSlate leading-tight">최근 적중률</div>
+            <div class="text-lg sm:text-2xl md:text-lg lg:text-2xl xl:text-3xl font-black text-ink tabular-nums mt-1 leading-none whitespace-nowrap">63.2%</div>
+            <div class="text-[9px] sm:text-[11px] md:text-[9px] lg:text-[11px] text-mutedSlate mt-1 sm:mt-1.5 tabular-nums leading-tight">179 / 283 경기</div>
+          </div>
+
+          <div class="min-w-0 bg-cardBg border border-borderSubtle rounded-xl md:rounded-2xl p-2 sm:p-4 md:p-3 lg:p-5 md:col-span-2 flex flex-col justify-center">
+            <div class="text-[10px] sm:text-[11px] md:text-[10px] lg:text-[11px] font-medium text-mutedSlate leading-tight">최대 연패 (30일)</div>
+            <div class="text-lg sm:text-2xl md:text-lg lg:text-2xl xl:text-3xl font-black text-ink tabular-nums mt-1 leading-none whitespace-nowrap">4연패</div>
+            <div class="text-[9px] sm:text-[11px] md:text-[9px] lg:text-[11px] text-coralRed mt-1 sm:mt-1.5 tabular-nums leading-tight">MDD -11.2%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 종목 필터 -->
+      <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+        <div class="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar min-w-0 max-w-full" id="sportFilterPills">
+          <button data-sport="all" class="sport-pill shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stadium text-inkDark transition-all">전체 (6)</button>
+          <button data-sport="soccer" class="sport-pill shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle hover:text-ink transition-all">⚽ 축구</button>
+          <button data-sport="baseball" class="sport-pill shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle hover:text-ink transition-all">⚾ 야구</button>
+          <button data-sport="basketball" class="sport-pill shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle hover:text-ink transition-all">🏀 농구</button>
+          <button data-sport="volleyball" class="sport-pill shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle hover:text-ink transition-all">🏐 배구</button>
+        </div>
+        <span class="text-[11px] sm:text-xs text-mutedSlate">카드 클릭 시 <strong class="text-ink2">매치 센터</strong> 상세 분석 이동</span>
+      </div>
+
+      <!-- [기능 2 포함] 매치 카드 그리드 (AI vs 대중 승부예측 투표 & 역배당 심리 괴리율) -->
+      <div id="matchCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+
+      <!-- [기능 5] 리그별 '이변(Upset) 발생 지수' 히트맵 -->
+      <div class="bg-cardBg border border-borderSubtle rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-ink flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-stadium"></span>
+              리그별 이변(Upset) 발생 지수 히트맵
+            </h2>
+            <p class="text-xs text-mutedSlate mt-0.5">최근 2주간 정배당(인기팀) 안착률 vs 역배당 이변 빈도 — 타일을 클릭해 상세 코멘트를 확인하세요.</p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] text-mutedSlate">
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emeraldAcc"></span>정배 안정</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-400"></span>혼전</span>
+            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-coralRed"></span>이변 속출</span>
+          </div>
+        </div>
+
+        <div id="upsetHeatmapGrid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5"></div>
+        <div id="upsetDetailTip" class="bg-bgBase border border-borderSubtle rounded-xl px-4 py-3 text-xs text-ink2 flex flex-wrap items-center justify-between gap-2">
+          <span>리그 타일을 클릭하면 최근 2주간 이변 패턴과 AI 권장 접근 전략이 표시됩니다.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 매치 센터 ==================== -->
+    <section id="view-match" class="tab-view hidden space-y-6 fade-in">
+      <!-- 상단 선택기 -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-cardBg border border-borderSubtle rounded-2xl p-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <button onclick="switchTab('home')" class="px-3 py-1.5 rounded-lg bg-bgBase border border-borderSubtle text-xs font-semibold text-ink2 hover:text-ink transition-colors">← 목록</button>
+          <select id="matchSelector" onchange="selectMatch(this.value)" class="bg-bgBase border border-borderSubtle rounded-lg px-3 py-1.5 text-xs sm:text-sm font-semibold text-ink focus:outline-none focus:border-stadium"></select>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="sendCurrentMatchToKelly()" class="px-3.5 py-1.5 rounded-lg bg-stadium hover:bg-stadiumHi text-inkDark text-xs font-black transition-colors">
+            켈리 계산기로 보내기 →
+          </button>
+        </div>
+      </div>
+
+      <!-- 매치 헤더 & 실시간 변동 확률 바 -->
+      <div id="matchDetailHeader" class="bg-cardBg border border-borderSubtle rounded-2xl p-5 sm:p-6"></div>
+
+      <!-- 2단 그리드: SVG 5축 레이더 차트 + SVG 배당 변동 차트 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-cardBg border border-borderSubtle rounded-2xl p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-ink">팀 전력 5각형 레이더 차트</h3>
+              <p class="text-[11px] text-mutedSlate">결장자 토글 시 레이더가 실시간으로 재계산됩니다.</p>
+            </div>
+            <div id="radarLegend" class="flex items-center gap-3 text-[11px]"></div>
+          </div>
+          <div class="flex-1 flex items-center justify-center min-h-[260px]" id="radarChartContainer"></div>
+        </div>
+
+        <div class="bg-cardBg border border-borderSubtle rounded-2xl p-5 flex flex-col">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-sm font-bold text-ink">실시간 배당 흐름 (Line Movement)</h3>
+              <p class="text-[11px] text-mutedSlate">초기 배당(24h 전) → 현재 시장 배당 추이</p>
+            </div>
+            <span id="lineMoveBadge" class="px-2 py-0.5 rounded text-[10px] font-bold"></span>
+          </div>
+          <div class="flex-1 flex items-center justify-center min-h-[260px]" id="lineChartContainer"></div>
+        </div>
+      </div>
+
+      <!-- [기능 4] 핵심 변수 & 결장자 영향도(Impact Score) + 실시간 시뮬레이터 -->
+      <div class="bg-cardBg border border-borderSubtle rounded-2xl p-5 sm:p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-ink flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-coralRed"></span>
+              핵심 변수 &amp; 결장자 영향도 점수 (Impact Score)
+            </h3>
+            <p class="text-xs text-mutedSlate mt-0.5">각 선수의 <strong class="text-ink2">결장 반영 / 복귀 시뮬레이션</strong> 스위치를 눌러 승률과 레이더 차트 변화를 확인하세요.</p>
+          </div>
+          <span id="impactSummaryChip" class="px-2.5 py-1 rounded-lg bg-bgBase border border-borderSubtle text-xs font-semibold tabular-nums text-ink2"></span>
+        </div>
+        <div id="injuryImpactGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- 하단 2단: 종목 맞춤형 핵심 지표 + AI 3줄 브리핑 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-6 bg-cardBg border border-borderSubtle rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-ink">종목 맞춤형 핵심 지표 비교</h3>
+            <span id="detailMetricTag" class="text-[11px] font-semibold text-stadium"></span>
+          </div>
+          <div id="detailMetricsBars" class="space-y-4"></div>
+        </div>
+
+        <div class="lg:col-span-6 bg-cardBg border border-borderSubtle rounded-2xl p-5 space-y-3">
+          <h3 class="text-sm font-bold text-ink flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-stadium"></span>AI 3줄 정밀 브리핑
+          </h3>
+          <div id="detailBriefingList" class="space-y-2.5 text-xs sm:text-sm text-ink2 leading-relaxed"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: AI 성적표 (ROI) ==================== -->
+    <section id="view-roi" class="tab-view hidden space-y-6 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-ink">AI 투명 성적표 (ROI Dashboard)</h2>
+          <p class="text-xs sm:text-sm text-mutedSlate mt-0.5">시장 평균(인기팀 단순 베팅) 대비 레드마 AI의 누적 수익 곡선과 종목별 환수율입니다.</p>
+        </div>
+        <div class="inline-flex items-center p-1 rounded-xl bg-cardBg border border-borderSubtle" id="roiPeriodTabs">
+          <button data-period="7d" class="roi-period-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-mutedSlate hover:text-ink transition-all">7일</button>
+          <button data-period="30d" class="roi-period-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-stadium text-inkDark transition-all">30일</button>
+          <button data-period="season" class="roi-period-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-mutedSlate hover:text-ink transition-all">시즌 누적</button>
+        </div>
+      </div>
+
+      <div id="roiKpiGrid" class="grid grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+      <!-- SVG 누적 수익 곡선 -->
+      <div class="bg-cardBg border border-borderSubtle rounded-2xl p-5 sm:p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-ink">누적 수익 곡선 (Equity Curve)</h3>
+            <p class="text-xs text-mutedSlate">정액 베팅 기준 REDMA AI vs 시장 인기팀</p>
+          </div>
+          <div class="flex items-center gap-4 text-xs">
+            <span class="flex items-center gap-1.5 text-ink2"><span class="w-3 h-0.5 bg-stadium inline-block"></span>REDMA AI</span>
+            <span class="flex items-center gap-1.5 text-mutedSlate"><span class="w-3 h-0.5 bg-coralRed inline-block"></span>인기팀 평균</span>
+          </div>
+        </div>
+        <div id="equityCurveContainer" class="w-full min-h-[260px]"></div>
+      </div>
+
+      <!-- 종목별 ROI 테이블 -->
+      <div class="bg-cardBg border border-borderSubtle rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-borderSubtle">
+          <h3 class="text-sm font-bold text-ink">종목별 환수율 (ROI) 상세</h3>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-bgBase/60 border-b border-borderSubtle text-[11px] text-mutedSlate uppercase">
+              <tr>
+                <th class="py-3 px-4">종목</th>
+                <th class="py-3 px-4">분석 경기</th>
+                <th class="py-3 px-4">적중</th>
+                <th class="py-3 px-4">적중률</th>
+                <th class="py-3 px-4">환수율 (ROI)</th>
+                <th class="py-3 px-4">최대 연패</th>
+                <th class="py-3 px-4">MDD</th>
+              </tr>
+            </thead>
+            <tbody id="roiSportTableBody" class="divide-y divide-borderSubtle tabular-nums"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 조합 최적화기 ==================== -->
+    <section id="view-optimizer" class="tab-view hidden space-y-6 fade-in">
+      <div>
+        <h2 class="text-xl sm:text-2xl font-bold text-ink">고효율 기댓값(EV) 조합 최적화기</h2>
+        <p class="text-xs sm:text-sm text-mutedSlate mt-0.5">폴더 수와 최소 EV 기준을 선택하면, 현재 분석 경기에서 양(+)의 기댓값 조합을 자동 추출합니다.</p>
+      </div>
+
+      <div class="bg-cardBg border border-borderSubtle rounded-2xl p-5 grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
+        <div>
+          <label class="block text-xs font-semibold text-mutedSlate mb-2">목표 폴더 수</label>
+          <select id="optFolders" class="w-full bg-bgBase border border-borderSubtle rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:border-stadium">
+            <option value="2" selected>2폴더 (안정형)</option>
+            <option value="3">3폴더 (밸런스)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-mutedSlate mb-2">최소 단일 EV 필터</label>
+          <select id="optMinEv" class="w-full bg-bgBase border border-borderSubtle rounded-xl px-3 py-2.5 text-sm text-ink focus:outline-none focus:border-stadium">
+            <option value="1.00">EV ≥ 1.00 (전체 양수)</option>
+            <option value="1.08" selected>EV ≥ 1.08 (우량 픽)</option>
+            <option value="1.12">EV ≥ 1.12 (엄선 Value)</option>
+          </select>
+        </div>
+        <button onclick="runOptimizer()" class="w-full py-2.5 px-4 rounded-xl bg-stadium hover:bg-stadiumHi text-inkDark font-black text-sm transition-colors">
+          최적 조합 추출하기
+        </button>
+      </div>
+
+      <div id="optimizerResults" class="grid grid-cols-1 lg:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 5: 인사이트 / 복기 ==================== -->
+    <section id="view-insights" class="tab-view hidden space-y-6 fade-in">
+      <div>
+        <h2 class="text-xl sm:text-2xl font-bold text-ink">AI 인사이트 &amp; 이변 복기 리포트</h2>
+        <p class="text-xs sm:text-sm text-mutedSlate mt-0.5">미적중 경기도 숨기지 않고 퇴장·선발 난조·연전 피로 등 실패 원인을 데이터로 복기합니다.</p>
+      </div>
+      <div id="insightsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== TAB 6: 모의 베팅 & 켈리 계산기 ==================== -->
+    <section id="view-paper" class="tab-view hidden space-y-6 fade-in">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-bold text-ink">모의 베팅 &amp; 켈리 기준(Kelly) 자금 관리</h2>
+          <p class="text-xs sm:text-sm text-mutedSlate mt-0.5">수학적 최적 비중으로 베팅 금액을 계산하고, 가상 시드머니에 바로 적용해 검증하세요.</p>
+        </div>
+        <button onclick="resetBankroll()" class="px-3.5 py-1.5 rounded-lg bg-cardBg border border-borderSubtle hover:border-coralRed/50 text-xs font-semibold text-ink2 hover:text-coralRed transition-colors">
+          시드머니 초기화 (100만)
+        </button>
+      </div>
+
+      <!-- [기능 3] 켈리 기준(Kelly Criterion) 자금 관리 계산기 -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 bg-cardBg border border-borderSubtle rounded-2xl p-5 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm sm:text-base font-bold text-ink">켈리 기준(Kelly Criterion) 계산기</h3>
+            <div class="inline-flex p-0.5 rounded-lg bg-bgBase border border-borderSubtle text-[11px]" id="kellyFractionGroup">
+              <button data-frac="1" class="kelly-frac-btn px-2.5 py-1 rounded-md font-semibold text-mutedSlate">풀 켈리</button>
+              <button data-frac="0.5" class="kelly-frac-btn px-2.5 py-1 rounded-md font-bold bg-stadium text-inkDark">하프 켈리</button>
+              <button data-frac="0.25" class="kelly-frac-btn px-2.5 py-1 rounded-md font-semibold text-mutedSlate">쿼터 켈리</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2">
+              <label class="block text-xs text-mutedSlate mb-1.5">대상 픽 메모</label>
+              <input id="kellyLabel" type="text" value="아스널 승 (EPL)" class="w-full bg-bgBase border border-borderSubtle rounded-xl px-3.5 py-2 text-sm text-ink focus:outline-none focus:border-stadium" />
+            </div>
+            <div>
+              <label class="block text-xs text-mutedSlate mb-1.5">총 시드머니 (원)</label>
+              <input id="kellyBankroll" type="number" value="1000000" step="10000" oninput="calcKelly()" class="w-full bg-bgBase border border-borderSubtle rounded-xl px-3.5 py-2 text-sm text-ink tabular-nums focus:outline-none focus:border-stadium" />
+            </div>
+            <div>
+              <label class="block text-xs text-mutedSlate mb-1.5">AI 예측 승률 (%)</label>
+              <input id="kellyProb" type="number" value="54" step="0.5" min="1" max="99" oninput="calcKelly()" class="w-full bg-bgBase border border-borderSubtle rounded-xl px-3.5 py-2 text-sm text-ink tabular-nums focus:outline-none focus:border-stadium" />
+            </div>
+            <div>
+              <label class="block text-xs text-mutedSlate mb-1.5">시장 배당률 (배)</label>
+              <input id="kellyOdds" type="number" value="2.10" step="0.01" min="1.01" oninput="calcKelly()" class="w-full bg-bgBase border border-borderSubtle rounded-xl px-3.5 py-2 text-sm text-ink tabular-nums focus:outline-none focus:border-stadium" />
+            </div>
+            <div class="flex items-end">
+              <button onclick="applyKellyToPaperBet()" class="w-full py-2.5 px-4 rounded-xl bg-stadium hover:bg-stadiumHi text-inkDark font-black text-sm transition-colors">
+                모의 베팅에 적용하기
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 켈리 계산 결과 카드 -->
+        <div class="lg:col-span-5 bg-cardBg border border-stadium/30 rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="text-xs font-semibold text-stadium mb-3">산출 결과 (최적 자금 배분)</div>
+            <div class="grid grid-cols-2 gap-4">
+              <div class="bg-bgBase border border-borderSubtle rounded-xl p-3.5">
+                <div class="text-[11px] text-mutedSlate">적정 투입 비중</div>
+                <div id="kellyPctOut" class="text-2xl font-black text-ink tabular-nums mt-1">0.0%</div>
+              </div>
+              <div class="bg-bgBase border border-borderSubtle rounded-xl p-3.5">
+                <div class="text-[11px] text-mutedSlate">기댓값 (EV)</div>
+                <div id="kellyEvOut" class="text-2xl font-black text-stadium tabular-nums mt-1">0.00</div>
+              </div>
+              <div class="col-span-2 bg-bgBase border border-borderSubtle rounded-xl p-4">
+                <div class="text-[11px] text-mutedSlate">권장 투입 금액</div>
+                <div id="kellyAmountOut" class="text-3xl font-black text-stadium tabular-nums mt-1">0원</div>
+                <div id="kellyProfitOut" class="text-xs text-emeraldAcc tabular-nums mt-1.5">기대 수익금: 0원</div>
+              </div>
+            </div>
+          </div>
+          <p id="kellyAdvice" class="text-[11px] text-mutedSlate mt-4 leading-relaxed"></p>
+        </div>
+      </div>
+
+      <!-- 모의 베팅 히스토리 -->
+      <div class="bg-cardBg border border-borderSubtle rounded-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-borderSubtle flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-ink">모의 베팅 내역 (가상 시드머니 차감)</h3>
+          <div class="text-xs text-mutedSlate tabular-nums">
+            현재 잔고: <strong id="paperRemainBalance" class="text-ink">1,000,000원</strong>
+          </div>
+        </div>
+        <div id="paperHistoryList" class="divide-y divide-borderSubtle"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: 토론 라운지 (NEW) ==================== -->
+    <section id="view-lounge" class="tab-view hidden space-y-5 fade-in">
+      <!-- 상단 컨트롤 바: 실시간 방 개수 & 유저 채팅방 개설 -->
+      <div class="bg-cardBg border border-borderSubtle rounded-2xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-lg sm:text-xl font-bold text-ink flex items-center gap-2">
+              💬 토론 라운지
+            </h2>
+            <span id="loungeTotalRoomsBadge" class="px-2.5 py-1 rounded-full bg-stadium/15 text-stadium border border-stadium/30 text-[11px] font-bold tabular-nums">개설된 채팅방: 총 5개</span>
+            <span id="loungeTotalUsersBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emeraldAcc/10 text-emeraldAcc border border-emeraldAcc/25 text-[11px] font-bold tabular-nums">
+              <span class="w-1.5 h-1.5 rounded-full bg-emeraldAcc live-dot"></span>실시간 참여: 318명
+            </span>
+          </div>
+          <div id="loungeSportTabs" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar"></div>
+        </div>
+
+        <!-- 인라인 새 채팅방 개설 폼 -->
+        <form onsubmit="createChatRoom(event)" class="pt-3 border-t border-borderSubtle flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <span class="text-xs font-bold text-stadium shrink-0">+ 새 채팅방 개설</span>
+          <select id="newRoomSport" class="bg-bgBase border border-borderSubtle rounded-xl px-3 py-2 text-xs font-semibold text-ink focus:outline-none focus:border-stadium shrink-0">
+            <option value="soccer">⚽ 축구</option>
+            <option value="baseball">⚾ 야구</option>
+            <option value="basketball">🏀 농구</option>
+            <option value="volleyball">🏐 배구</option>
+          </select>
+          <input id="newRoomCreator" type="text" placeholder="개설자 닉네임 (선택)" class="sm:w-36 bg-bgBase border border-borderSubtle rounded-xl px-3 py-2 text-xs text-ink placeholder-mutedSlate/70 focus:outline-none focus:border-stadium shrink-0" />
+          <input id="newRoomTitle" type="text" placeholder="예: EPL 19R 아스널 vs 맨시티 언더/오버 의견 공유" class="flex-1 bg-bgBase border border-borderSubtle rounded-xl px-3.5 py-2 text-xs sm:text-sm text-ink placeholder-mutedSlate/70 focus:outline-none focus:border-stadium" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-stadium hover:bg-stadiumHi text-inkDark text-xs font-black transition-colors shrink-0">
+            개설하기
+          </button>
+        </form>
+      </div>
+
+      <!-- 메인 2:1 분할 레이아웃 (좌측 2/3 주제 보드 & 방 목록 : 우측 1/3 실시간 채팅창) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <!-- 좌측 2/3 -->
+        <div class="lg:col-span-2 min-w-0 w-full flex flex-col gap-4">
+          <!-- 현재 선택된 방의 주제 보드 -->
+          <div id="loungeTopicBoard" class="bg-cardBg border border-borderSubtle rounded-2xl p-5 space-y-4"></div>
+
+          <!-- 개설된 채팅방 목록 (내부 스크롤 유지) -->
+          <div class="bg-cardBg border border-borderSubtle rounded-2xl p-4 sm:p-5 flex-1 flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-bold text-ink">개설된 채팅방 목록</h3>
+              <span id="loungeListCountText" class="text-[11px] text-mutedSlate tabular-nums"></span>
+            </div>
+            <div id="loungeRoomList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+
+        <!-- 우측 1/3: 실시간 채팅창 (입장 전에는 입력창/전송 버튼 미노출) -->
+        <aside id="loungeChatPanel" class="lg:col-span-1 min-w-0 w-full flex flex-col h-[620px] bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden"></aside>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 푸터 -->
+  <footer class="border-t border-borderSubtle mt-10 py-6 bg-bgBase">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-mutedSlate">
+      <span><strong class="text-ink2">REDMA SPORTS (레드마 스포츠)</strong> — 데이터 통계·분석 정보 플랫폼 (직접 베팅 미중개)</span>
+      <span>© 2026 REDMA SPORTS.</span>
+    </div>
+  </footer>
+
+  <!-- ==================== 텔레그램 알림 연동 모달 ==================== -->
+  <div id="telegramModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="absolute inset-0 bg-black/75 backdrop-blur-sm" onclick="closeTelegramModal()"></div>
+    <div class="relative w-full max-w-md bg-cardBg border border-borderSubtle rounded-2xl p-6 shadow-2xl space-y-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="px-2 py-0.5 rounded bg-stadium/15 text-stadium text-[10px] font-bold">TELEGRAM BOT</span>
+          <h3 class="text-lg font-bold text-ink mt-2">텔레그램 실시간 알림 설정</h3>
+          <p class="text-xs text-mutedSlate mt-0.5">핵심 시그널 발생 시 봇으로 즉시 전송합니다.</p>
+        </div>
+        <button onclick="closeTelegramModal()" class="p-1.5 rounded-lg text-mutedSlate hover:text-ink hover:bg-cardHover">✕</button>
+      </div>
+
+      <div class="space-y-3 text-sm">
+        <div class="flex items-center justify-between p-3 rounded-xl bg-bgBase border border-borderSubtle">
+          <div>
+            <div class="font-semibold text-ink text-xs sm:text-sm">배당 급락 / 스마트 머니</div>
+            <div class="text-[11px] text-mutedSlate">초기 배당 대비 10% 이상 급변동 시</div>
+          </div>
+          <div class="relative inline-block w-9 h-5">
+            <input type="checkbox" id="tgOdds" class="toggle-checkbox sr-only" checked />
+            <label for="tgOdds" class="toggle-label block w-9 h-5 rounded-full bg-zinc-700 cursor-pointer transition-colors">
+              <span class="toggle-knob block w-4 h-4 rounded-full bg-white translate-x-0.5 translate-y-0.5 transition-transform"></span>
+            </label>
+          </div>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl bg-bgBase border border-borderSubtle">
+          <div>
+            <div class="font-semibold text-ink text-xs sm:text-sm">Value Bet (EV ≥ 1.12) 포착</div>
+            <div class="text-[11px] text-mutedSlate">시장 배당 대비 AI 승률 저평가 진입 시</div>
+          </div>
+          <div class="relative inline-block w-9 h-5">
+            <input type="checkbox" id="tgValue" class="toggle-checkbox sr-only" checked />
+            <label for="tgValue" class="toggle-label block w-9 h-5 rounded-full bg-zinc-700 cursor-pointer transition-colors">
+              <span class="toggle-knob block w-4 h-4 rounded-full bg-white translate-x-0.5 translate-y-0.5 transition-transform"></span>
+            </label>
+          </div>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl bg-bgBase border border-borderSubtle">
+          <div>
+            <div class="font-semibold text-ink text-xs sm:text-sm">결장자 · 선발 라인업 속보</div>
+            <div class="text-[11px] text-mutedSlate">승률 -5%p 이상 영향 주전 결장 시</div>
+          </div>
+          <div class="relative inline-block w-9 h-5">
+            <input type="checkbox" id="tgInjury" class="toggle-checkbox sr-only" />
+            <label for="tgInjury" class="toggle-label block w-9 h-5 rounded-full bg-zinc-700 cursor-pointer transition-colors">
+              <span class="toggle-knob block w-4 h-4 rounded-full bg-white translate-x-0.5 translate-y-0.5 transition-transform"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button onclick="sendTestTelegramAlert()" class="flex-1 py-2.5 rounded-xl bg-stadium hover:bg-stadiumHi text-inkDark text-xs font-black transition-colors">
+          테스트 알림 발송
+        </button>
+        <button onclick="closeTelegramModal()" class="px-4 py-2.5 rounded-xl bg-cardHover border border-borderSubtle text-ink2 text-xs font-bold">
+          저장 후 닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JavaScript ==================== -->
+  <script>
+    // ---------- 1. 매치 데이터 (6대 핵심 매치 + 결장자 영향도 + 대중 투표 기본값) ----------
+    const MATCHES = [
+      {
+        id: 'epl-ars-mci', sport: 'soccer', sportName: '축구', league: 'EPL',
+        venue: '에미레이츠 스타디움', status: 'LIVE 62\'', isLive: true, score: '1 : 0',
+        home: '아스널', away: '맨시티', hasDraw: true,
+        baseProbs: { home: 52, draw: 24, away: 24 },
+        odds: 2.12, lineLabels: ['24h전', '12h전', '6h전', '1h전', '현재'], lineData: [2.28, 2.22, 2.18, 2.14, 2.12],
+        crowdVotes: { home: 78, draw: 12, away: 10 },
+        radarBase: { home: [86, 91, 88, 92, 84], away: [90, 81, 79, 77, 73] },
+        metricTag: 'xG · 점유율 · 유효슈팅',
+        metrics: [
+          { label: 'xG (기대득점)', home: '2.18', away: '1.42', hPct: 61 },
+          { label: '볼 점유율', home: '53%', away: '47%', hPct: 53 },
+          { label: '유효 슈팅 효율', home: '39%', away: '28%', hPct: 58 }
+        ],
+        injuries: [
+          { id: 'saka', team: 'home', name: '부카요 사카 (결장)', impactText: '기대득점(xG) -0.42', probDelta: -8.5, radarIdx: 0, radarDelta: -10, activeOut: true },
+          { id: 'kdb', team: 'away', name: '케빈 더브라위너 (출전 불투명)', impactText: '찬스 창출 -0.35', probDelta: +6.0, radarIdx: 0, radarDelta: -9, activeOut: false }
+        ],
+        briefing: [
+          '• 아스널은 홈 5경기 0.4실점의 견고한 수비 라인을 유지 중이나, 사카 결장 시 우측 xG가 -0.42 감소합니다.',
+          '• 대중의 78%가 아스널 승에 몰리며 배당이 과열된 상태입니다. 하단 결장자 시뮬레이터로 적정 승률을 재점검하세요.',
+          '• 더브라위너까지 결장 확정 시 맨시티의 공격 레이팅이 크게 하락해 홈 승 가치가 회복됩니다.'
+        ]
+      },
+      {
+        id: 'kbo-lg-kia', sport: 'baseball', sportName: '야구', league: 'KBO',
+        venue: '잠실야구장', status: '오늘 18:30', isLive: false, score: 'VS',
+        home: 'LG 트윈스', away: 'KIA 타이거즈', hasDraw: false,
+        baseProbs: { home: 58, draw: 0, away: 42 },
+        odds: 1.94, lineLabels: ['24h전', '12h전', '6h전', '1h전', '현재'], lineData: [1.72, 1.78, 1.84, 1.89, 1.94],
+        crowdVotes: { home: 48, draw: 0, away: 52 },
+        radarBase: { home: [85, 86, 84, 88, 87], away: [87, 76, 77, 74, 71] },
+        metricTag: 'FIP · 불펜 피로도 · OPS',
+        metrics: [
+          { label: '선발 FIP (낮을수록 유리)', home: '2.92', away: '3.74', hPct: 59 },
+          { label: '불펜 피로도 안정성', home: '84점', away: '61점', hPct: 58 },
+          { label: '팀 OPS', home: '.792', away: '.775', hPct: 51 }
+        ],
+        injuries: [
+          { id: 'kia-rp', team: 'away', name: 'KIA 필승조 셋업맨 (연투 휴식)', impactText: '후반 실점률 +0.65', probDelta: +5.2, radarIdx: 4, radarDelta: -11, activeOut: true },
+          { id: 'lg-cf', team: 'home', name: 'LG 리드오프 (경미한 타박)', impactText: '출루율 -0.025', probDelta: -3.0, radarIdx: 0, radarDelta: -5, activeOut: false }
+        ],
+        briefing: [
+          '• 시장 배당이 1.72 → 1.94로 상승하며 AI 승률(58%) 기준 강력한 Value Bet(EV 1.13) 구간에 진입했습니다.',
+          '• 선발 FIP 격차(0.82)와 KIA 필승조 연투 피로도가 7회 이후 승부를 가르는 핵심 변수입니다.',
+          '• 대중 투표는 KIA 우세로 쏠려 있어 역배당/저평가 관점에서 접근 가치가 높습니다.'
+        ]
+      },
+      {
+        id: 'nba-lal-bos', sport: 'basketball', sportName: '농구', league: 'NBA',
+        venue: '크립토닷컴 아레나', status: 'LIVE 3Q 04:12', isLive: true, score: '78 : 82',
+        home: '레이커스', away: '셀틱스', hasDraw: false,
+        baseProbs: { home: 41, draw: 0, away: 59 },
+        odds: 1.86, lineLabels: ['24h전', '12h전', '6h전', '1h전', '현재'], lineData: [1.92, 1.90, 1.88, 1.87, 1.86],
+        crowdVotes: { home: 63, draw: 0, away: 37 },
+        radarBase: { home: [83, 76, 75, 79, 71], away: [93, 90, 88, 86, 84] },
+        metricTag: 'ORtg · DRtg · 리바운드',
+        metrics: [
+          { label: 'ORtg (공격 레이팅)', home: '113.5', away: '121.8', hPct: 48 },
+          { label: 'DRtg (수비 안정성)', home: '116.8', away: '109.2', hPct: 44 },
+          { label: '리바운드 마진', home: '-1.2', away: '+6.1', hPct: 38 }
+        ],
+        injuries: [
+          { id: 'lal-ad', team: 'home', name: '앤서니 데이비스 (출전 제한)', impactText: '수비 레이팅 +4.8', probDelta: -6.5, radarIdx: 1, radarDelta: -10, activeOut: false },
+          { id: 'bos-kp', team: 'away', name: '포르징기스 (결장)', impactText: '림 보호 -0.8블록', probDelta: +4.0, radarIdx: 1, radarDelta: -7, activeOut: true }
+        ],
+        briefing: [
+          '• 셀틱스의 3점 볼륨과 수비 레이팅 우위가 3쿼터까지 안정적으로 유지되고 있습니다.',
+          '• 대중은 레이커스 홈 팬덤 효과로 홈 승에 63% 몰렸으나, AI는 셀틱스 우세(59%)를 가리킵니다.',
+          '• 데이비스의 출전 시간 제한이 현실화될 경우 4쿼터 리바운드 격차가 크게 벌어질 수 있습니다.'
+        ]
+      },
+      {
+        id: 'vl-kal-hyn', sport: 'volleyball', sportName: '배구', league: 'V리그',
+        venue: '인천계양체육관', status: '오늘 19:00', isLive: false, score: 'VS',
+        home: '대한항공', away: '현대캐피탈', hasDraw: false,
+        baseProbs: { home: 54, draw: 0, away: 46 },
+        odds: 2.02, lineLabels: ['24h전', '12h전', '6h전', '1h전', '현재'], lineData: [1.98, 2.00, 2.01, 2.02, 2.02],
+        crowdVotes: { home: 56, draw: 0, away: 44 },
+        radarBase: { home: [88, 84, 83, 89, 82], away: [86, 85, 84, 80, 79] },
+        metricTag: '공격성공률 · 리시브 · 범실',
+        metrics: [
+          { label: '공격 성공률', home: '54.8%', away: '52.4%', hPct: 51 },
+          { label: '리시브 효율', home: '46.5%', away: '41.9%', hPct: 53 },
+          { label: '범실 안정성', home: '82점', away: '77점', hPct: 52 }
+        ],
+        injuries: [
+          { id: 'kal-s', team: 'home', name: '주전 아웃사이드 히터 (컨디션 저하)', impactText: '리시브 효율 -3.8%', probDelta: -4.2, radarIdx: 2, radarDelta: -7, activeOut: false }
+        ],
+        briefing: [
+          '• 리시브 효율과 홈 서브 득점 우위가 5세트 접전에서 대한항공의 집중력을 뒷받침합니다.',
+          '• 대중 투표(56%)와 AI 승률(54%)이 거의 일치해 과열 없는 적정 배당 구간입니다.',
+          '• 4세트 이상 접전 확률이 72%로 계산됩니다.'
+        ]
+      },
+      {
+        id: 'll-rma-bar', sport: 'soccer', sportName: '축구', league: '라리가',
+        venue: '산티아고 베르나베우', status: '내일 04:00', isLive: false, score: 'VS',
+        home: '레알 마드리드', away: '바르셀로나', hasDraw: true,
+        baseProbs: { home: 52, draw: 24, away: 24 },
+        odds: 2.15, lineLabels: ['24h전', '12h전', '6h전', '1h전', '현재'], lineData: [2.22, 2.20, 2.18, 2.16, 2.15],
+        crowdVotes: { home: 59, draw: 20, away: 21 },
+        radarBase: { home: [92, 85, 86, 94, 80], away: [89, 80, 84, 78, 79] },
+        metricTag: 'xG · 전환속도 · 유효슈팅',
+        metrics: [
+          { label: 'xG (기대득점)', home: '2.31', away: '2.05', hPct: 53 },
+          { label: '볼 점유율', home: '46%', away: '54%', hPct: 46 },
+          { label: '유효 슈팅 효율', home: '41%', away: '36%', hPct: 53 }
+        ],
+        injuries: [
+          { id: 'bar-mf', team: 'away', name: '핵심 미드필더 (출전 불투명)', impactText: '중원 탈압박 -8.2%', probDelta: +4.2, radarIdx: 2, radarDelta: -8, activeOut: true }
+        ],
+        briefing: [
+          '• 양 팀 합산 xG가 4.36으로 매우 높은 난타전 양상이 예상됩니다.',
+          '• 바르셀로나 핵심 미드필더 결장 변수 시 레알의 전환 속도가 크게 부각됩니다.',
+          '• 단승 EV(1.12)와 2.5 오버 옵션 모두 양호한 기댓값을 보입니다.'
+        ]
+      },
+      {
+        id: 'kbl-sk-db', sport: 'basketball', sportName: '농구', league: 'KBL',
+        venue: '잠실학생체육관', status: '오늘 17:00', isLive: false, score: 'VS',
+        home: '서울 SK', away: '원주 DB', hasDraw: false,
+        baseProbs: { home: 61, draw: 0, away: 39 },
+        odds: 1.88, lineLabels: ['24h전', '12h전', '6h전', '1h전', '현재'], lineData: [1.96, 1.94, 1.92, 1.90, 1.88],
+        crowdVotes: { home: 58, draw: 0, away: 42 },
+        radarBase: { home: [87, 84, 88, 86, 89], away: [85, 76, 77, 74, 67] },
+        metricTag: 'ORtg · DRtg · 연전 리스크',
+        metrics: [
+          { label: 'ORtg (공격 레이팅)', home: '115.4', away: '111.8', hPct: 52 },
+          { label: 'DRtg (수비 안정성)', home: '105.8', away: '113.9', hPct: 56 },
+          { label: '리바운드 마진', home: '+4.8', away: '-0.9', hPct: 62 }
+        ],
+        injuries: [
+          { id: 'db-b2b', team: 'away', name: '원주 DB 백투백 연전 누적', impactText: '4Q 득점 -3.8점', probDelta: +5.5, radarIdx: 4, radarDelta: -14, activeOut: true }
+        ],
+        briefing: [
+          '• 원주 DB의 백투백 연전 여파로 수비 복귀 속도가 저하되어 속공 1위 서울 SK에 유리합니다.',
+          '• EV 1.15로 오늘 KBL 매치업 중 가장 높은 기대수익비를 기록하고 있습니다.',
+          '• 후반 4쿼터 마핸(-3.5) 접근도 긍정적입니다.'
+        ]
+      }
+    ];
+
+    // ---------- 2. 리그별 이변(Upset) 발생 지수 데이터 ----------
+    const UPSET_LEAGUES = [
+      { code: 'EPL', rate: 38, avgOdds: 2.48, level: 'red', tip: '강팀 연전 피로 누적으로 중위권 팀 역배당 속출 — 정배 단폴더 지양 권장.' },
+      { code: '라리가', rate: 26, avgOdds: 2.15, level: 'yellow', tip: '홈/원정 편차가 커지며 원정 강팀의 무승부 이변이 잦은 구간.' },
+      { code: 'K리그', rate: 41, avgOdds: 2.62, level: 'red', tip: '최근 2주간 무승부·역배당 비율 급증 — xG 기반 언더독 검증 필수.' },
+      { code: 'KBO', rate: 33, avgOdds: 2.28, level: 'yellow', tip: '불펜 연투 팀 위주로 후반 역전 이변 빈번 — FIP와 필승조 휴식일 확인.' },
+      { code: 'MLB', rate: 29, avgOdds: 2.19, level: 'yellow', tip: '전반(F5)은 정배 안정적이나 후반 불펜 변수로 혼전 양상.' },
+      { code: 'NBA', rate: 19, avgOdds: 1.84, level: 'green', tip: '최근 2주간 상위권 팀 정배 안착률 81% — 안정적인 축마 조합에 적합.' },
+      { code: 'KBL', rate: 22, avgOdds: 1.91, level: 'green', tip: '백투백 일정 외에는 홈 정배당 강세 지속.' },
+      { code: 'V리그', rate: 17, avgOdds: 1.79, level: 'green', tip: '상위권 팀의 세트 집중력이 안정적이며 정배당 적중률이 가장 높음.' }
+    ];
+
+    // ---------- 3. ROI 기간별 데이터 ----------
+    const ROI_DATA = {
+      '7d': {
+        roi: '106.2%', diff: '+27.8%p', hitRate: '66.7%', record: '44 / 66', streak: '2연패', mdd: '-6.4%',
+        labels: ['D-7', 'D-6', 'D-5', 'D-4', 'D-3', 'D-2', '오늘'],
+        ai: [0, 1.4, 2.9, 2.1, 4.3, 5.1, 6.2],
+        fav: [0, -0.8, -1.2, -1.9, -2.1, -2.8, -3.4],
+        sports: [
+          { name: '⚽ 축구', total: 24, hit: 17, roi: '109.4%', streak: '1연패', mdd: '-4.2%' },
+          { name: '⚾ 야구', total: 16, hit: 10, roi: '103.2%', streak: '2연패', mdd: '-5.5%' },
+          { name: '🏀 농구', total: 16, hit: 11, roi: '106.1%', streak: '2연패', mdd: '-4.8%' },
+          { name: '🏐 배구', total: 10, hit: 6, roi: '101.8%', streak: '2연패', mdd: '-6.1%' }
+        ]
+      },
+      '30d': {
+        roi: '104.8%', diff: '+26.4%p', hitRate: '63.2%', record: '179 / 283', streak: '4연패', mdd: '-11.2%',
+        labels: ['D-30', 'D-25', 'D-20', 'D-15', 'D-10', 'D-5', '오늘'],
+        ai: [0, 2.8, 4.9, 8.2, 7.1, 11.4, 14.8],
+        fav: [0, -1.9, -3.8, -3.1, -6.2, -8.5, -11.6],
+        sports: [
+          { name: '⚽ 축구', total: 102, hit: 68, roi: '107.2%', streak: '3연패', mdd: '-8.4%' },
+          { name: '⚾ 야구', total: 68, hit: 41, roi: '102.9%', streak: '4연패', mdd: '-10.2%' },
+          { name: '🏀 농구', total: 69, hit: 44, roi: '104.5%', streak: '3연패', mdd: '-9.1%' },
+          { name: '🏐 배구', total: 44, hit: 26, roi: '101.1%', streak: '4연패', mdd: '-11.2%' }
+        ]
+      },
+      'season': {
+        roi: '103.9%', diff: '+24.9%p', hitRate: '62.8%', record: '812 / 1,293', streak: '5연패', mdd: '-14.2%',
+        labels: ['4월', '6월', '8월', '9월', '10월', '11월', '12월'],
+        ai: [0, 6.4, 12.1, 15.8, 22.4, 29.6, 36.2],
+        fav: [0, -4.2, -9.8, -14.1, -18.6, -24.2, -29.8],
+        sports: [
+          { name: '⚽ 축구', total: 460, hit: 299, roi: '106.1%', streak: '4연패', mdd: '-10.8%' },
+          { name: '⚾ 야구', total: 340, hit: 207, roi: '102.4%', streak: '5연패', mdd: '-13.6%' },
+          { name: '🏀 농구', total: 298, hit: 188, roi: '104.0%', streak: '4연패', mdd: '-11.9%' },
+          { name: '🏐 배구', total: 195, hit: 118, roi: '100.8%', streak: '5연패', mdd: '-14.2%' }
+        ]
+      }
+    };
+
+    const INSIGHTS = [
+      { tag: '[이변 복기 · EPL]', title: '첼시 vs 브라이튼 — 전반 18분 퇴장으로 무너진 기대득점 모델', desc: '경기 전 xG 우위(2.1 vs 1.2)로 정배당을 추천했으나, 이른 레드카드로 수적 열세에 놓이며 후반 역전 허용. 퇴장 리스크 가중치 점검 완료.' },
+      { tag: '[이변 복기 · KBO]', title: '선발 난조가 불러온 불펜 과부하와 후반 대량 실점', desc: 'FIP는 우수했으나 당일 습도 급상승으로 제구력이 흔들린 사례. 선발 투구 수 60구 이내 조기 강판 시 불펜 소모도 지수를 실시간 반영하도록 보정.' },
+      { tag: '[데이터 리서치 · NBA]', title: '백투백 원정 2일차에 나타나는 4쿼터 야투 급락 패턴', desc: '휴식일 24시간 미만 원정팀은 4쿼터 평균 득점이 3.8점 감소하며 수비 레이팅(DRtg)이 크게 악화됩니다.' },
+      { tag: '[자금 관리 · 켈리]', title: '왜 승률보다 켈리 분수(하프 켈리) 조절이 계좌를 지키는가', desc: '동일한 60% 승률이라도 풀 켈리 대비 하프 켈리(0.5x) 적용 시 최대 낙폭(MDD)을 45% 이상 줄이면서 장기 복리 성장을 유지할 수 있습니다.' }
+    ];
+
+    // ---------- 4. 전역 상태 ----------
+    let currentTab = 'home';
+    let currentSport = 'all';
+    let selectedMatchId = MATCHES[0].id;
+    let userVotes = {}; // { matchId: 'home' | 'draw' | 'away' }
+    let kellyFraction = 0.5;
+    let bankroll = 1000000;
+    let paperHistory = [];
+
+    // 토론 라운지 상태
+    let loungeSportFilter = 'all';
+    let chatRooms = [
+      {
+        id: 'room-1', sport: 'soccer', sportLabel: '축구', creator: '운영진', creatorType: '운영진',
+        title: 'EPL 아스널 vs 맨시티: 대중 78% 쏠림, 진짜 과열일까?',
+        users: 142,
+        summary: '아스널 홈 최근 5경기 0.4실점 vs 사카 결장 시 기대득점(xG) -0.42 감소. 배당 1.85 → 1.62 급락으로 AI는 과열 구간 경고 중.',
+        poll: { optA: '아스널 우세 (홈 방어력)', optB: '맨시티/무승부 (과열 회피)', countA: 84, countB: 54, voted: null },
+        messages: [
+          { role: 'pro', author: '김데이터', time: '20:08', text: '아스널 홈 xG 수치 보면 무승부 이상은 충분해 보이는데 배당 메리트가 많이 빠졌네요.' },
+          { role: 'bot', author: '레드마 리포터', time: '20:10', text: '📊 [자동 브리핑] 해당 경기 아스널 승 배당이 1.85 → 1.62로 하락했습니다. AI 가치 대비 과열 주의!' },
+          { role: 'user', author: '박분석', time: '20:12', text: '저도 쿼터 켈리로 아스널 쪽은 보류하고 라이브 흐름 보다가 들어가보려고요.' }
+        ]
+      },
+      {
+        id: 'room-2', sport: 'baseball', sportLabel: '야구', creator: '김데이터', creatorType: '유저',
+        title: 'KBO LG vs KIA 불펜 피로도 승부처 토론',
+        users: 64,
+        summary: '선발 FIP 격차 0.82 및 KIA 필승조 연투 휴식 변수 발생. 시장 배당이 1.72 → 1.94로 상승하며 Value Bet(EV 1.13) 진입.',
+        poll: { optA: 'LG 승 (불펜 우위)', optB: 'KIA 승 (타선 반등)', countA: 41, countB: 23, voted: null },
+        messages: [
+          { role: 'admin', author: '운영진', time: '19:45', text: '오늘 잠실 경기는 7회 이후 불펜 싸움이 핵심입니다. 필승조 연투 여부를 꼭 체크하세요.' },
+          { role: 'pro', author: '야구퀀트', time: '19:52', text: '배당이 1.94까지 올라온 건 확실히 저평가 구간 맞습니다.' }
+        ]
+      },
+      {
+        id: 'room-3', sport: 'basketball', sportLabel: '농구', creator: '박분석', creatorType: '유저',
+        title: 'NBA 보스턴 백투백 원정, 언더/오버 의견?',
+        users: 48,
+        summary: '셀틱스 수비 레이팅(DRtg) 109.2로 리그 최상위권. 레이커스 앤서니 데이비스 출전 제한 여부가 4쿼터 리바운드 변수.',
+        poll: { optA: '언더 (221.0 기준)', optB: '오버 (난타전)', countA: 29, countB: 19, voted: null },
+        messages: [
+          { role: 'bot', author: '레드마 리포터', time: '19:30', text: '📊 [자동 브리핑] 언오버 기준점이 224.5 → 221.0으로 하향 조정되었습니다.' },
+          { role: 'user', author: '코트비전', time: '19:38', text: '포르징기스 결장 감안해도 셀틱스 외곽 수비가 탄탄해서 언더 봅니다.' }
+        ]
+      },
+      {
+        id: 'room-4', sport: 'volleyball', sportLabel: '배구', creator: '스파이크', creatorType: '유저',
+        title: 'V리그 대한항공 vs 현대캐피탈 5세트 접전 예측',
+        users: 35,
+        summary: '리시브 효율 격차 4.6%p, 4세트 이상 접전 확률 72% 산출. 홈 서브 득점력이 막판 집중력 변수.',
+        poll: { optA: '대한항공 승', optB: '현대캐피탈 승', countA: 19, countB: 16, voted: null },
+        messages: [
+          { role: 'user', author: '스파이크', time: '19:15', text: '둘 다 폼이 좋아서 오늘은 배당보다 세트 오버 쪽이 편해 보여요.' }
+        ]
+      },
+      {
+        id: 'room-5', sport: 'soccer', sportLabel: '축구', creator: '운영진', creatorType: '운영진',
+        title: '오늘 프로토 2폴더 조합 공유 라운지',
+        users: 29,
+        summary: '기댓값(EV) 1.08 이상 우량 픽 위주로 조합 최적화기 결과를 자유롭게 공유하는 방입니다.',
+        poll: { optA: '안정형 (2폴더)', optB: '밸런스 (3폴더)', countA: 21, countB: 8, voted: null },
+        messages: [
+          { role: 'pro', author: '켈리마스터', time: '20:01', text: '서울 SK + LG 트윈스 2폴더 조합 EV가 꽤 깔끔하게 나오네요!' }
+        ]
+      }
+    ];
+    let activeRoomId = 'room-1';
+    let joinedRoomId = null; // null이면 대기 상태 (입력창/전송 버튼 숨김)
+    // ---------- 5. 탭 전환 ----------
+    // 헤더 RS 로고·REDMA SPORTS 글자 클릭/키보드 = 레드마 스포츠(/sports/) 제자리 새로고침 (허브로 이동하지 않음)
+    function refreshSports() { window.location.reload(); }
+    function switchTab(tabId) {
+      currentTab = tabId;
+      document.querySelectorAll('.tab-view').forEach(s => s.classList.add('hidden'));
+      document.getElementById(`view-${tabId}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const active = btn.dataset.tab === tabId;
+        if (btn.closest('#desktopNav')) {
+          btn.className = active
+            ? 'nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all bg-stadium text-inkDark flex items-center gap-1.5'
+            : 'nav-tab px-2 py-1.5 rounded-lg text-xs font-semibold transition-all text-mutedSlate hover:text-ink flex items-center gap-1.5';
+        } else {
+          btn.className = active
+            ? 'nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-stadium text-inkDark flex items-center gap-1'
+            : 'nav-tab shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle flex items-center gap-1';
+        }
+      });
+
+      if (tabId === 'home') renderMatchCards();
+      if (tabId === 'match') renderMatchCenter(selectedMatchId);
+      if (tabId === 'roi') renderRoiView('30d');
+      if (tabId === 'paper') { calcKelly(); renderPaperHistory(); }
+      if (tabId === 'lounge') renderLounge();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // ---------- 6. 유틸: 현재 결장 반영 실시간 확률 계산 ----------
+    function getEffectiveMatchState(m) {
+      let delta = 0;
+      const radarHome = [...m.radarBase.home];
+      const radarAway = [...m.radarBase.away];
+
+      m.injuries.forEach(inj => {
+        if (inj.activeOut) {
+          delta += inj.probDelta;
+          if (inj.team === 'home') {
+            radarHome[inj.radarIdx] = Math.max(45, Math.min(99, radarHome[inj.radarIdx] + inj.radarDelta));
+          } else {
+            radarAway[inj.radarIdx] = Math.max(45, Math.min(99, radarAway[inj.radarIdx] + inj.radarDelta));
+          }
+        }
+      });
+
+      let home = Math.round(Math.max(12, Math.min(88, m.baseProbs.home + delta)));
+      let draw = m.hasDraw ? m.baseProbs.draw : 0;
+      let away = Math.max(1, 100 - home - draw);
+      const ev = Number(((home / 100) * m.odds).toFixed(2));
+      return { home, draw, away, ev, delta, radarHome, radarAway };
+    }
+
+    // ---------- 7. TAB 1: 홈 매치 카드 + 대중 투표 & 괴리율 ----------
+    function renderMatchCards() {
+      const filtered = currentSport === 'all' ? MATCHES : MATCHES.filter(m => m.sport === currentSport);
+      document.getElementById('matchCardsGrid').innerHTML = filtered.map(m => {
+        const eff = getEffectiveMatchState(m);
+        const voted = userVotes[m.id];
+        const crowdGap = m.crowdVotes.home - eff.home;
+        const isOverheated = crowdGap >= 15;
+        const isValue = eff.ev >= 1.12;
+
+        const statusBadge = m.isLive
+          ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-coralRed"><span class="w-1.5 h-1.5 rounded-full bg-coralRed live-dot"></span>${m.status}</span>`
+          : `<span class="text-[11px] text-mutedSlate">${m.status}</span>`;
+
+        const divergenceBadge = isOverheated
+          ? `<span class="px-2 py-0.5 rounded bg-coralRed/15 text-coralRed border border-coralRed/30 text-[10px] font-bold tabular-nums">과열 경보: 대중 ${m.crowdVotes.home}% vs AI ${eff.home}% (+${crowdGap}%p)</span>`
+          : isValue
+            ? `<span class="px-2 py-0.5 rounded bg-stadium/15 text-stadium border border-stadium/30 text-[10px] font-bold tabular-nums">Value Bet · EV ${eff.ev.toFixed(2)}</span>`
+            : `<span class="px-2 py-0.5 rounded bg-zinc-800 text-mutedSlate text-[10px] font-semibold tabular-nums">EV ${eff.ev.toFixed(2)}</span>`;
+
+        const voteSection = voted
+          ? `
+            <div class="space-y-1.5 pt-1">
+              <div class="flex justify-between text-[10px] text-mutedSlate tabular-nums">
+                <span>대중 투표 (${voted === 'home' ? '홈 승' : voted === 'draw' ? '무승부' : '원정 승'} 완료)</span>
+                <span>홈 ${m.crowdVotes.home}% ${m.hasDraw ? `· 무 ${m.crowdVotes.draw}%` : ''} · 원정 ${m.crowdVotes.away}%</span>
+              </div>
+              <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden flex gap-0.5">
+                <div class="h-full bg-emeraldAcc" style="width:${m.crowdVotes.home}%"></div>
+                ${m.hasDraw ? `<div class="h-full bg-zinc-500" style="width:${m.crowdVotes.draw}%"></div>` : ''}
+                <div class="h-full bg-slate-400" style="width:${m.crowdVotes.away}%"></div>
+              </div>
+            </div>
+          `
+          : `
+            <div class="grid ${m.hasDraw ? 'grid-cols-3' : 'grid-cols-2'} gap-1.5 pt-1">
+              <button onclick="castVote(event, '${m.id}', 'home')" class="py-1.5 rounded-lg bg-bgBase hover:bg-cardHover border border-borderSubtle hover:border-stadium/50 text-[11px] font-semibold text-ink2 transition-colors">홈 승</button>
+              ${m.hasDraw ? `<button onclick="castVote(event, '${m.id}', 'draw')" class="py-1.5 rounded-lg bg-bgBase hover:bg-cardHover border border-borderSubtle hover:border-slate-400 text-[11px] font-semibold text-mutedSlate transition-colors">무</button>` : ''}
+              <button onclick="castVote(event, '${m.id}', 'away')" class="py-1.5 rounded-lg bg-bgBase hover:bg-cardHover border border-borderSubtle hover:border-stadium/50 text-[11px] font-semibold text-ink2 transition-colors">원정 승</button>
+            </div>
+          `;
+
+        return `
+          <article onclick="openMatchDetail('${m.id}')" class="cursor-pointer bg-cardBg border border-borderSubtle hover:border-stadium/50 rounded-2xl p-4 sm:p-5 transition-all flex flex-col justify-between gap-3.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-semibold text-ink2">${m.league}</span>
+              ${statusBadge}
+            </div>
+
+            <div class="flex items-center justify-between">
+              <div class="text-sm sm:text-base font-bold text-ink">${m.home} <span class="text-mutedSlate font-normal text-xs mx-1">${m.score}</span> ${m.away}</div>
+              <span class="text-xs font-bold text-ink tabular-nums">${m.odds.toFixed(2)}배</span>
+            </div>
+
+            <!-- AI 승률 바 -->
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] tabular-nums">
+                <span class="font-bold text-stadium">AI 홈 ${eff.home}%</span>
+                ${m.hasDraw ? `<span class="text-mutedSlate">무 ${eff.draw}%</span>` : ''}
+                <span class="text-ink2">원정 ${eff.away}%</span>
+              </div>
+              <div class="w-full h-1.5 bg-zinc-800 rounded-full overflow-hidden flex gap-0.5">
+                <div class="h-full bg-stadium transition-all duration-300" style="width:${eff.home}%"></div>
+                ${m.hasDraw ? `<div class="h-full bg-zinc-600" style="width:${eff.draw}%"></div>` : ''}
+                <div class="h-full bg-slate-500 transition-all duration-300" style="width:${eff.away}%"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              ${divergenceBadge}
+            </div>
+
+            <!-- 1클릭 대중 투표 -->
+            <div class="pt-2 border-t border-borderSubtle">
+              ${voteSection}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function castVote(event, matchId, side) {
+      event.stopPropagation();
+      userVotes[matchId] = side;
+      renderMatchCards();
+      showToast('대중 승부예측 투표가 반영되었습니다.');
+    }
+
+    document.querySelectorAll('.sport-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentSport = btn.dataset.sport;
+        document.querySelectorAll('.sport-pill').forEach(b => {
+          b.className = b.dataset.sport === currentSport
+            ? 'sport-pill shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-bold bg-stadium text-inkDark transition-all'
+            : 'sport-pill shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cardBg text-mutedSlate border border-borderSubtle hover:text-ink transition-all';
+        });
+        renderMatchCards();
+      });
+    });
+
+    // ---------- 8. [기능 5] 리그별 이변 히트맵 ----------
+    function renderUpsetHeatmap() {
+      document.getElementById('upsetHeatmapGrid').innerHTML = UPSET_LEAGUES.map((l, idx) => {
+        const style = l.level === 'red'
+          ? 'bg-coralRed/15 border-coralRed/40 text-coralRed'
+          : l.level === 'yellow'
+            ? 'bg-amber-400/15 border-amber-400/40 text-amber-300'
+            : 'bg-emeraldAcc/15 border-emeraldAcc/40 text-emeraldAcc';
+        return `
+          <button onclick="selectUpsetLeague(${idx})" class="p-3 rounded-xl border ${style} hover:scale-[1.03] transition-transform text-left">
+            <div class="text-xs font-bold text-ink">${l.code}</div>
+            <div class="text-lg font-black tabular-nums mt-0.5">${l.rate}%</div>
+            <div class="text-[10px] opacity-90 tabular-nums">평균 ${l.avgOdds}배</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectUpsetLeague(idx) {
+      const l = UPSET_LEAGUES[idx];
+      const tag = l.level === 'red' ? '이변 속출' : l.level === 'yellow' ? '혼전' : '정배 안정';
+      document.getElementById('upsetDetailTip').innerHTML = `
+        <span><strong class="text-ink">[${l.code} · ${tag}]</strong> ${l.tip}</span>
+        <span class="text-mutedSlate tabular-nums">이변율 ${l.rate}% · 평균 적중 배당 ${l.avgOdds}배</span>
+      `;
+    }
+
+    // ---------- 9. TAB 2: 매치 센터 (SVG 레이더 + SVG 배당 + 결장자 토글) ----------
+    function openMatchDetail(matchId) {
+      selectedMatchId = matchId;
+      switchTab('match');
+    }
+
+    function selectMatch(matchId) {
+      selectedMatchId = matchId;
+      renderMatchCenter(matchId);
+    }
+
+    function renderMatchCenter(matchId) {
+      const m = MATCHES.find(x => x.id === matchId) || MATCHES[0];
+      const sel = document.getElementById('matchSelector');
+      if (sel.options.length === 0) {
+        sel.innerHTML = MATCHES.map(x => `<option value="${x.id}">[${x.league}] ${x.home} vs ${x.away}</option>`).join('');
+      }
+      sel.value = m.id;
+
+      const eff = getEffectiveMatchState(m);
+
+      document.getElementById('matchDetailHeader').innerHTML = `
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-2 py-0.5 rounded bg-zinc-800 text-ink2 font-semibold">${m.league}</span>
+              <span class="text-mutedSlate">${m.venue}</span>
+              <span class="text-mutedSlate">· ${m.status}</span>
+            </div>
+            <div class="mt-2.5 flex items-center gap-3 text-xl sm:text-3xl font-black text-ink">
+              <span>${m.home}</span>
+              <span class="px-3 py-0.5 rounded-xl bg-bgBase border border-borderSubtle text-stadium text-base sm:text-xl tabular-nums">${m.score}</span>
+              <span>${m.away}</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="text-right">
+              <div class="text-[11px] text-mutedSlate">실시간 AI 홈 승률</div>
+              <div class="text-2xl font-black text-stadium tabular-nums">${eff.home}%</div>
+            </div>
+            <div class="px-3.5 py-2 rounded-xl bg-bgBase border border-borderSubtle text-center">
+              <div class="text-[10px] font-bold text-mutedSlate">EV (기댓값)</div>
+              <div class="text-xl font-black ${eff.ev >= 1.12 ? 'text-stadium' : 'text-ink'} tabular-nums">${eff.ev.toFixed(2)}</div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-4 w-full h-2 bg-zinc-800 rounded-full overflow-hidden flex gap-0.5">
+          <div class="h-full bg-stadium transition-all duration-300" style="width:${eff.home}%"></div>
+          ${m.hasDraw ? `<div class="h-full bg-zinc-600" style="width:${eff.draw}%"></div>` : ''}
+          <div class="h-full bg-slate-500 transition-all duration-300" style="width:${eff.away}%"></div>
+        </div>
+      `;
+
+      // SVG 레이더 차트
+      document.getElementById('radarLegend').innerHTML = `
+        <span class="flex items-center gap-1 text-ink2"><span class="w-2 h-2 rounded-full bg-stadium"></span>${m.home}</span>
+        <span class="flex items-center gap-1 text-mutedSlate"><span class="w-2 h-2 rounded-full bg-slate-400"></span>${m.away}</span>
+      `;
+      document.getElementById('radarChartContainer').innerHTML = buildRadarSVG(eff.radarHome, eff.radarAway);
+
+      // SVG 배당 변동 차트
+      const diffOdds = (m.lineData[m.lineData.length - 1] - m.lineData[0]).toFixed(2);
+      const lineBadge = document.getElementById('lineMoveBadge');
+      lineBadge.textContent = `${diffOdds > 0 ? '+' : ''}${diffOdds} (${diffOdds < 0 ? '하락 추세' : '상승 추세'})`;
+      lineBadge.className = diffOdds < 0
+        ? 'px-2 py-0.5 rounded bg-coralRed/15 text-coralRed border border-coralRed/30 text-[10px] font-bold tabular-nums'
+        : 'px-2 py-0.5 rounded bg-emeraldAcc/15 text-emeraldAcc border border-emeraldAcc/30 text-[10px] font-bold tabular-nums';
+      document.getElementById('lineChartContainer').innerHTML = buildLineSVG(m.lineLabels, m.lineData, 'var(--c-stadium-color)');
+
+      // [기능 4] 결장자 영향도 토글 패널
+      document.getElementById('impactSummaryChip').textContent = `결장 보정 합계: ${eff.delta > 0 ? '+' : ''}${eff.delta.toFixed(1)}%p`;
+      document.getElementById('injuryImpactGrid').innerHTML = m.injuries.map(inj => `
+        <div class="bg-bgBase border ${inj.activeOut ? 'border-coralRed/40' : 'border-borderSubtle'} rounded-xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-xs sm:text-sm font-bold text-ink">${inj.name}</div>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5 text-[10px] font-bold tabular-nums">
+              <span class="px-1.5 py-0.5 rounded bg-coralRed/15 text-coralRed">${inj.impactText}</span>
+              <span class="px-1.5 py-0.5 rounded ${inj.probDelta >= 0 ? 'bg-emeraldAcc/15 text-emeraldAcc' : 'bg-coralRed/15 text-coralRed'}">AI 홈 승률 ${inj.probDelta > 0 ? '+' : ''}${inj.probDelta}%p</span>
+            </div>
+          </div>
+          <button onclick="toggleInjury('${m.id}', '${inj.id}')" class="shrink-0 px-3 py-1.5 rounded-lg text-[11px] font-bold transition-colors ${inj.activeOut ? 'bg-coralRed/20 text-coralRed border border-coralRed/40' : 'bg-emeraldAcc/15 text-emeraldAcc border border-emeraldAcc/30'}">
+            ${inj.activeOut ? '결장 반영 중' : '복귀 시뮬레이션'}
+          </button>
+        </div>
+      `).join('');
+
+      // 종목 핵심 지표 바
+      document.getElementById('detailMetricTag').textContent = m.metricTag;
+      document.getElementById('detailMetricsBars').innerHTML = m.metrics.map(item => `
+        <div>
+          <div class="flex justify-between text-xs mb-1.5">
+            <span class="font-bold text-stadium tabular-nums">${item.home}</span>
+            <span class="text-mutedSlate font-medium">${item.label}</span>
+            <span class="font-semibold text-ink2 tabular-nums">${item.away}</span>
+          </div>
+          <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden flex gap-0.5">
+            <div class="h-full bg-stadium" style="width:${item.hPct}%"></div>
+            <div class="h-full bg-slate-500" style="width:${100 - item.hPct}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('detailBriefingList').innerHTML = m.briefing.map(t => `<p>${t}</p>`).join('');
+    }
+
+    function toggleInjury(matchId, injId) {
+      const m = MATCHES.find(x => x.id === matchId);
+      const inj = m.injuries.find(x => x.id === injId);
+      inj.activeOut = !inj.activeOut;
+      renderMatchCenter(matchId);
+      showToast(`${inj.name} — ${inj.activeOut ? '결장 반영됨' : '복귀 시뮬레이션 적용됨'}`);
+    }
+
+    function sendCurrentMatchToKelly() {
+      const m = MATCHES.find(x => x.id === selectedMatchId) || MATCHES[0];
+      const eff = getEffectiveMatchState(m);
+      document.getElementById('kellyLabel').value = `${m.home} 승 (${m.league})`;
+      document.getElementById('kellyProb').value = eff.home;
+      document.getElementById('kellyOdds').value = m.odds.toFixed(2);
+      document.getElementById('kellyBankroll').value = bankroll;
+      switchTab('paper');
+    }
+
+    // ---------- 10. 인라인 SVG 차트 빌더 ----------
+    function buildRadarSVG(homeVals, awayVals) {
+      const labels = ['공격력', '수비력', '최근 폼', '홈/원정', '체력'];
+      const cx = 150, cy = 135, r = 92;
+      const angle = i => (Math.PI * 2 * i) / 5 - Math.PI / 2;
+      const pt = (val, i) => {
+        const rad = (val / 100) * r;
+        return [cx + rad * Math.cos(angle(i)), cy + rad * Math.sin(angle(i))];
+      };
+
+      let grid = '';
+      [0.4, 0.6, 0.8, 1.0].forEach(level => {
+        const pts = labels.map((_, i) => pt(level * 100, i).join(',')).join(' ');
+        grid += `<polygon points="${pts}" fill="none" stroke="var(--c-line-color)" stroke-width="1" />`;
+      });
+
+      let axes = '', texts = '';
+      labels.forEach((lbl, i) => {
+        const [x, y] = pt(100, i);
+        const [tx, ty] = pt(122, i);
+        axes += `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="var(--c-line-color)" stroke-width="1" />`;
+        texts += `<text x="${tx}" y="${ty}" fill="var(--c-muted-color)" font-size="11" font-weight="600" text-anchor="middle" dominant-baseline="middle">${lbl}</text>`;
+      });
+
+      const homePts = homeVals.map((v, i) => pt(v, i).join(',')).join(' ');
+      const awayPts = awayVals.map((v, i) => pt(v, i).join(',')).join(' ');
+
+      return `
+        <svg viewBox="0 0 300 270" class="w-full max-w-[320px] h-auto">
+          ${grid}${axes}
+          <polygon points="${awayPts}" fill="rgba(148,163,184,0.16)" stroke="var(--c-muted-color)" stroke-width="1.5" />
+          <polygon points="${homePts}" fill="rgba(0,229,155,0.18)" stroke="var(--c-stadium-color)" stroke-width="2.2" />
+          ${texts}
+        </svg>
+      `;
+    }
+
+    function buildLineSVG(labels, values, color) {
+      const w = 440, h = 220, pad = 34;
+      const min = Math.min(...values) - 0.05;
+      const max = Math.max(...values) + 0.05;
+      const x = i => pad + (i / (values.length - 1)) * (w - pad * 2);
+      const y = v => h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
+
+      const pts = values.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+      const dots = values.map((v, i) => `
+        <circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${color}" />
+        <text x="${x(i)}" y="${y(v) - 10}" fill="var(--c-ink-color)" font-size="11" font-weight="700" text-anchor="middle">${v.toFixed(2)}</text>
+        <text x="${x(i)}" y="${h - 10}" fill="var(--c-muted-color)" font-size="10" text-anchor="middle">${labels[i]}</text>
+      `).join('');
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto">
+          <line x1="${pad}" y1="${h - pad}" x2="${w - pad}" y2="${h - pad}" stroke="var(--c-line-color)" stroke-width="1" />
+          <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+          ${dots}
+        </svg>
+      `;
+    }
+
+    function buildDualEquitySVG(labels, aiVals, favVals) {
+      const w = 720, h = 250, pad = 42;
+      const all = [...aiVals, ...favVals];
+      const min = Math.min(...all) - 2;
+      const max = Math.max(...all) + 2;
+      const x = i => pad + (i / (labels.length - 1)) * (w - pad * 2);
+      const y = v => h - pad - ((v - min) / (max - min || 1)) * (h - pad * 2);
+
+      const zeroY = y(0);
+      const aiPts = aiVals.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+      const favPts = favVals.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+      const xLabels = labels.map((l, i) => `<text x="${x(i)}" y="${h - 12}" fill="var(--c-muted-color)" font-size="11" text-anchor="middle">${l}</text>`).join('');
+
+      return `
+        <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto">
+          <line x1="${pad}" y1="${zeroY}" x2="${w - pad}" y2="${zeroY}" stroke="var(--c-line-color)" stroke-dasharray="4 4" stroke-width="1" />
+          <polyline points="${favPts}" fill="none" stroke="var(--c-coral-color)" stroke-width="2" stroke-dasharray="5 4" />
+          <polyline points="${aiPts}" fill="none" stroke="var(--c-stadium-color)" stroke-width="2.8" stroke-linecap="round" />
+          ${aiVals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="3.5" fill="var(--c-stadium-color)" />`).join('')}
+          ${xLabels}
+          <text x="10" y="${y(max) + 4}" fill="var(--c-muted-color)" font-size="10">+${Math.round(max)}%</text>
+          <text x="10" y="${zeroY + 4}" fill="var(--c-muted-color)" font-size="10">0%</text>
+          <text x="10" y="${y(min)}" fill="var(--c-muted-color)" font-size="10">${Math.round(min)}%</text>
+        </svg>
+      `;
+    }
+
+    // ---------- 11. TAB 3: ROI ----------
+    function renderRoiView(period) {
+      const d = ROI_DATA[period] || ROI_DATA['30d'];
+      document.querySelectorAll('.roi-period-btn').forEach(b => {
+        b.className = b.dataset.period === period
+          ? 'roi-period-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-stadium text-inkDark transition-all'
+          : 'roi-period-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold text-mutedSlate hover:text-ink transition-all';
+      });
+
+      document.getElementById('roiKpiGrid').innerHTML = `
+        <div class="bg-cardBg border border-borderSubtle rounded-2xl p-4"><div class="text-[11px] text-mutedSlate">환수율 (ROI)</div><div class="text-2xl font-black text-stadium tabular-nums mt-1">${d.roi}</div><div class="text-[11px] text-emeraldAcc mt-0.5">시장 대비 ${d.diff}</div></div>
+        <div class="bg-cardBg border border-borderSubtle rounded-2xl p-4"><div class="text-[11px] text-mutedSlate">적중률</div><div class="text-2xl font-black text-ink tabular-nums mt-1">${d.hitRate}</div><div class="text-[11px] text-mutedSlate mt-0.5">${d.record}</div></div>
+        <div class="bg-cardBg border border-borderSubtle rounded-2xl p-4"><div class="text-[11px] text-mutedSlate">최대 연패</div><div class="text-2xl font-black text-ink tabular-nums mt-1">${d.streak}</div><div class="text-[11px] text-mutedSlate mt-0.5">리스크 안정권</div></div>
+        <div class="bg-cardBg border border-borderSubtle rounded-2xl p-4"><div class="text-[11px] text-mutedSlate">최대 낙폭 (MDD)</div><div class="text-2xl font-black text-coralRed tabular-nums mt-1">${d.mdd}</div><div class="text-[11px] text-mutedSlate mt-0.5">고점 대비 최대 하락</div></div>
+      `;
+
+      document.getElementById('equityCurveContainer').innerHTML = buildDualEquitySVG(d.labels, d.ai, d.fav);
+
+      document.getElementById('roiSportTableBody').innerHTML = d.sports.map(s => `
+        <tr class="hover:bg-cardHover">
+          <td class="py-3 px-4 font-bold text-ink">${s.name}</td>
+          <td class="py-3 px-4 text-ink2">${s.total}경기</td>
+          <td class="py-3 px-4 text-ink2">${s.hit}경기</td>
+          <td class="py-3 px-4 text-ink font-semibold">${((s.hit / s.total) * 100).toFixed(1)}%</td>
+          <td class="py-3 px-4 text-stadium font-bold">${s.roi}</td>
+          <td class="py-3 px-4 text-ink2">${s.streak}</td>
+          <td class="py-3 px-4 text-coralRed font-semibold">${s.mdd}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.querySelectorAll('.roi-period-btn').forEach(btn => {
+      btn.addEventListener('click', () => renderRoiView(btn.dataset.period));
+    });
+
+    // ---------- 12. TAB 4: 조합 최적화기 ----------
+    function runOptimizer() {
+      const folders = parseInt(document.getElementById('optFolders').value, 10);
+      const minEv = parseFloat(document.getElementById('optMinEv').value);
+
+      let pool = MATCHES.map(m => ({ m, eff: getEffectiveMatchState(m) }))
+        .filter(x => x.eff.ev >= minEv)
+        .sort((a, b) => b.eff.ev - a.eff.ev);
+      if (pool.length < folders) pool = MATCHES.map(m => ({ m, eff: getEffectiveMatchState(m) })).sort((a, b) => b.eff.ev - a.eff.ev).slice(0, folders + 1);
+
+      const combos = [pool.slice(0, folders), pool.slice(1, folders + 1)].filter(c => c.length === folders);
+
+      document.getElementById('optimizerResults').innerHTML = combos.map((combo, i) => {
+        const totalOdds = combo.reduce((a, x) => a * x.m.odds, 1);
+        const totalProb = combo.reduce((a, x) => a * (x.eff.home / 100), 1);
+        const totalEv = totalOdds * totalProb;
+        const label = combo.map(x => `${x.m.home} 승`).join(' + ');
+
+        return `
+          <div class="bg-cardBg border border-borderSubtle hover:border-stadium/50 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-stadium">추천 조합 #${i + 1} (${folders}폴더)</span>
+              <span class="px-2 py-0.5 rounded bg-stadium/15 text-stadium text-[11px] font-black tabular-nums">합산 EV ${totalEv.toFixed(2)}</span>
+            </div>
+            <div class="space-y-2">
+              ${combo.map(x => `
+                <div class="flex justify-between text-xs bg-bgBase border border-borderSubtle rounded-lg px-3 py-2">
+                  <span class="text-ink2 font-semibold">${x.m.home} vs ${x.m.away}</span>
+                  <span class="text-stadium font-bold tabular-nums">${x.m.home} 승 (${x.m.odds.toFixed(2)})</span>
+                </div>
+              `).join('')}
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-borderSubtle text-xs">
+              <span class="text-mutedSlate tabular-nums">합산 배당 <strong class="text-ink">${totalOdds.toFixed(2)}배</strong> · 확률 <strong class="text-emeraldAcc">${(totalProb * 100).toFixed(1)}%</strong></span>
+              <button onclick="sendComboToPaper('${label}', ${totalOdds.toFixed(2)}, ${(totalProb * 100).toFixed(1)})" class="px-3 py-1.5 rounded-lg bg-stadium text-inkDark font-black hover:bg-stadiumHi transition-colors">
+                켈리 계산기로 보내기
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function sendComboToPaper(label, odds, prob) {
+      document.getElementById('kellyLabel').value = `[조합] ${label}`;
+      document.getElementById('kellyOdds').value = odds;
+      document.getElementById('kellyProb').value = prob;
+      document.getElementById('kellyBankroll').value = bankroll;
+      switchTab('paper');
+    }
+
+    // ---------- 13. TAB 5: 인사이트 / 복기 ----------
+    function renderInsights() {
+      document.getElementById('insightsGrid').innerHTML = INSIGHTS.map(item => `
+        <article class="bg-cardBg border border-borderSubtle rounded-2xl p-5 space-y-2.5">
+          <span class="px-2 py-0.5 rounded bg-stadium/15 text-stadium border border-stadium/30 text-[10px] font-bold">${item.tag}</span>
+          <h3 class="text-base font-bold text-ink">${item.title}</h3>
+          <p class="text-xs sm:text-sm text-mutedSlate leading-relaxed">${item.desc}</p>
+        </article>
+      `).join('');
+    }
+
+    // ---------- 14. [기능 3] TAB 6: 켈리 기준 계산기 & 모의 베팅 ----------
+    document.querySelectorAll('.kelly-frac-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        kellyFraction = parseFloat(btn.dataset.frac);
+        document.querySelectorAll('.kelly-frac-btn').forEach(b => {
+          b.className = parseFloat(b.dataset.frac) === kellyFraction
+            ? 'kelly-frac-btn px-2.5 py-1 rounded-md font-bold bg-stadium text-inkDark'
+            : 'kelly-frac-btn px-2.5 py-1 rounded-md font-semibold text-mutedSlate';
+        });
+        calcKelly();
+      });
+    });
+
+    function calcKelly() {
+      const br = Math.max(0, Number(document.getElementById('kellyBankroll').value) || 0);
+      const p = Math.max(0.01, Math.min(0.99, (Number(document.getElementById('kellyProb').value) || 0) / 100));
+      const odds = Math.max(1.01, Number(document.getElementById('kellyOdds').value) || 1.01);
+      const b = odds - 1;
+      const q = 1 - p;
+
+      const ev = p * odds;
+      const rawKelly = (b * p - q) / b;
+      const appliedPct = Math.max(0, rawKelly * kellyFraction);
+      const stake = Math.round((br * appliedPct) / 1000) * 1000;
+      const expectedProfit = Math.round(stake * (ev - 1));
+
+      document.getElementById('kellyPctOut').textContent = `${(appliedPct * 100).toFixed(1)}%`;
+      document.getElementById('kellyEvOut').textContent = ev.toFixed(2);
+      document.getElementById('kellyEvOut').className = `text-2xl font-black tabular-nums mt-1 ${ev >= 1 ? 'text-stadium' : 'text-coralRed'}`;
+      document.getElementById('kellyAmountOut').textContent = `${stake.toLocaleString()}원`;
+      document.getElementById('kellyProfitOut').textContent = `기대 수익금: ${expectedProfit > 0 ? '+' : ''}${expectedProfit.toLocaleString()}원`;
+      document.getElementById('kellyAdvice').textContent = ev > 1
+        ? `양(+)의 기댓값 구간입니다. 선택하신 켈리 분수(${kellyFraction}x) 기준으로 시드의 ${(appliedPct * 100).toFixed(1)}% 투입을 권장합니다.`
+        : '기댓값(EV)이 1.0 이하이므로 베팅을 보류(0원 투입)하는 것이 수학적으로 유리합니다.';
+      return { stake, ev, odds };
+    }
+
+    function applyKellyToPaperBet() {
+      const { stake, ev, odds } = calcKelly();
+      const label = document.getElementById('kellyLabel').value.trim() || '선택 픽';
+      if (stake <= 0) {
+        showToast('EV가 1.0 이하라 권장 투입 금액이 0원입니다.');
+        return;
+      }
+      if (stake > bankroll) {
+        showToast('보유 가상 시드머니가 부족합니다.');
+        return;
+      }
+      bankroll -= stake;
+      paperHistory.unshift({ label, odds, stake, ev });
+      updateBankrollUI();
+      renderPaperHistory();
+      showToast(`모의 베팅 적용: ${label} (${stake.toLocaleString()}원)`);
+    }
+
+    function resetBankroll() {
+      bankroll = 1000000;
+      paperHistory = [];
+      document.getElementById('kellyBankroll').value = bankroll;
+      updateBankrollUI();
+      renderPaperHistory();
+      calcKelly();
+      showToast('가상 시드머니를 1,000,000원으로 초기화했습니다.');
+    }
+
+    function updateBankrollUI() {
+      document.getElementById('headerBankroll').textContent = `${bankroll.toLocaleString()}원`;
+      document.getElementById('paperRemainBalance').textContent = `${bankroll.toLocaleString()}원`;
+    }
+
+    function renderPaperHistory() {
+      const el = document.getElementById('paperHistoryList');
+      if (paperHistory.length === 0) {
+        el.innerHTML = `<div class="py-10 text-center text-xs text-mutedSlate">아직 적용된 모의 베팅 내역이 없습니다. 상단 켈리 계산기에서 [모의 베팅에 적용하기]를 눌러보세요.</div>`;
+        return;
+      }
+      el.innerHTML = paperHistory.map(h => `
+        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+          <div>
+            <span class="font-bold text-ink">${h.label}</span>
+            <span class="text-mutedSlate ml-2 tabular-nums">${h.odds.toFixed(2)}배 · EV ${h.ev.toFixed(2)}</span>
+          </div>
+          <div class="text-right tabular-nums">
+            <span class="text-stadium font-bold">${h.stake.toLocaleString()}원 투입</span>
+            <span class="text-mutedSlate ml-2 text-[11px]">(적중 시 ${Math.round(h.stake * h.odds).toLocaleString()}원)</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    // ---------- 15. 텔레그램 모달 & 토스트 ----------
+    function openTelegramModal() {
+      const m = document.getElementById('telegramModal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    }
+    function closeTelegramModal() {
+      const m = document.getElementById('telegramModal');
+      m.classList.add('hidden'); m.classList.remove('flex');
+    }
+    function sendTestTelegramAlert() {
+      showToast('📨 [텔레그램 봇 테스트] 🚨 [KBO] LG 승 배당 1.72 → 1.94 (Value Bet 진입)');
+    }
+    function showToast(msg) {
+      const c = document.getElementById('toastContainer');
+      const el = document.createElement('div');
+      el.className = 'px-4 py-2.5 rounded-xl bg-panel border border-stadium/50 text-ink text-xs font-semibold shadow-2xl fade-in';
+      el.textContent = msg;
+      c.appendChild(el);
+      setTimeout(() => el.remove(), 3000);
+    }
+
+    // ---------- 15-2. TAB 7: 토론 라운지 로직 ----------
+    function renderLounge() {
+      const totalRooms = chatRooms.length;
+      const totalUsers = chatRooms.reduce((sum, r) => sum + r.users, 0);
+      document.getElementById('loungeTotalRoomsBadge').textContent = `개설된 채팅방: 총 ${totalRooms}개`;
+      document.getElementById('loungeTotalUsersBadge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emeraldAcc live-dot"></span>전체 참여: ${totalUsers.toLocaleString()}명`;
+
+      // 종목별 탭 + 실시간 방 개수
+      const sports = [
+        { key: 'all', label: '전체' },
+        { key: 'soccer', label: '축구' },
+        { key: 'baseball', label: '야구' },
+        { key: 'basketball', label: '농구' },
+        { key: 'volleyball', label: '배구' }
+      ];
+      document.getElementById('loungeSportTabs').innerHTML = sports.map(s => {
+        const cnt = s.key === 'all' ? chatRooms.length : chatRooms.filter(r => r.sport === s.key).length;
+        const active = loungeSportFilter === s.key;
+        return `<button onclick="setLoungeSportFilter('${s.key}')" class="shrink-0 px-3 py-1 rounded-lg text-xs font-semibold tabular-nums transition-colors ${active ? 'bg-stadium text-inkDark' : 'bg-bgBase text-mutedSlate border border-borderSubtle hover:text-ink'}">${s.label} (${cnt})</button>`;
+      }).join('');
+
+      const filtered = loungeSportFilter === 'all' ? chatRooms : chatRooms.filter(r => r.sport === loungeSportFilter);
+      if (!filtered.some(r => r.id === activeRoomId) && filtered.length > 0) {
+        activeRoomId = filtered[0].id;
+      }
+
+      document.getElementById('loungeListCountText').textContent = `표시 중 ${filtered.length}개 / 전체 ${totalRooms}개`;
+
+      // 좌측 2/3 방 목록 렌더링 (개설자 + 현재 인원 + 들어가기 아이콘 버튼)
+      document.getElementById('loungeRoomList').innerHTML = filtered.map(r => {
+        const isSelected = r.id === activeRoomId;
+        const isJoined = r.id === joinedRoomId;
+        const creatorBadge = r.creatorType === '운영진'
+          ? `<span class="px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30 text-[10px] font-bold shrink-0">운영진</span>`
+          : `<span class="px-1.5 py-0.5 rounded bg-zinc-800 text-ink2 text-[10px] font-semibold shrink-0">유저</span>`;
+
+        return `
+          <div onclick="selectChatRoom('${r.id}')" class="cursor-pointer w-full text-left p-3.5 rounded-xl border transition-all flex items-center justify-between gap-3 ${isJoined ? 'bg-stadium/10 border-stadium' : isSelected ? 'bg-cardHover border-stadium/40' : 'bg-bgBase border-borderSubtle hover:border-slate-600'}">
+            <div class="min-w-0 space-y-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                ${creatorBadge}
+                <span class="px-1.5 py-0.5 rounded bg-cardBg border border-borderSubtle text-[10px] font-semibold text-mutedSlate shrink-0">${r.sportLabel}</span>
+                <span class="text-xs sm:text-sm font-bold text-ink truncate">${r.title}</span>
+              </div>
+              <div class="flex items-center gap-2 text-[11px] text-mutedSlate tabular-nums">
+                <span>개설자: <strong class="text-ink2 font-medium">${r.creator}</strong></span>
+                <span>·</span>
+                <span class="text-emeraldAcc font-semibold">● 현재 ${r.users}명</span>
+              </div>
+            </div>
+            <button
+              type="button"
+              onclick="event.stopPropagation(); enterChatRoom('${r.id}')"
+              class="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-lg text-[11px] font-black transition-colors ${isJoined ? 'bg-emeraldAcc text-inkDark hover:bg-stadiumHi' : 'bg-stadium text-inkDark hover:bg-stadiumHi'}"
+              title="채팅방 들어가기"
+            >
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/>
+              </svg>
+              <span>${isJoined ? '참여 중' : '들어가기'}</span>
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      // 현재 선택된 방 주제 보드
+      const room = chatRooms.find(r => r.id === activeRoomId) || chatRooms[0];
+      if (!room) return;
+
+      const totalVotes = room.poll.countA + room.poll.countB;
+      const pctA = totalVotes > 0 ? Math.round((room.poll.countA / totalVotes) * 100) : 50;
+      const pctB = 100 - pctA;
+
+      document.getElementById('loungeTopicBoard').innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded ${room.creatorType === '운영진' ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30' : 'bg-stadium/15 text-stadium border border-stadium/30'} text-[10px] font-bold">개설자: ${room.creator}</span>
+            <span class="px-2 py-0.5 rounded bg-bgBase border border-borderSubtle text-ink2 text-[10px] font-semibold">${room.sportLabel}</span>
+          </div>
+          <span class="text-xs text-emeraldAcc font-semibold tabular-nums">● 현재 ${room.users}명 참여 중</span>
+        </div>
+        <div>
+          <h3 class="text-base sm:text-lg font-black text-ink">${room.title}</h3>
+          <p class="text-xs sm:text-sm text-mutedSlate mt-1.5 leading-relaxed">${room.summary}</p>
+        </div>
+        <!-- 주제 찬반/승부 투표 -->
+        <div class="bg-bgBase border border-borderSubtle rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between text-[11px] font-semibold">
+            <span class="text-stadium">${room.poll.optA} (${pctA}%)</span>
+            <span class="text-mutedSlate tabular-nums">총 ${totalVotes}표 참여</span>
+            <span class="text-ink2">${room.poll.optB} (${pctB}%)</span>
+          </div>
+          <div class="w-full h-2 bg-zinc-800 rounded-full overflow-hidden flex gap-0.5">
+            <div class="h-full bg-stadium transition-all duration-300" style="width:${pctA}%"></div>
+            <div class="h-full bg-slate-500 transition-all duration-300" style="width:${pctB}%"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-0.5">
+            <button onclick="voteRoomTopic('${room.id}', 'A')" class="py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${room.poll.voted === 'A' ? 'bg-stadium text-inkDark border-stadium' : 'bg-cardBg text-ink2 border-borderSubtle hover:border-stadium/50'}">
+              ${room.poll.voted === 'A' ? '✓ ' : ''}${room.poll.optA}
+            </button>
+            <button onclick="voteRoomTopic('${room.id}', 'B')" class="py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${room.poll.voted === 'B' ? 'bg-slate-200 text-inkDark border-slate-200' : 'bg-cardBg text-ink2 border-borderSubtle hover:border-slate-400'}">
+              ${room.poll.voted === 'B' ? '✓ ' : ''}${room.poll.optB}
+            </button>
+          </div>
+        </div>
+      `;
+
+      // 우측 1/3 채팅 패널 (입장 전 vs 입장 후 완전 분리)
+      const panel = document.getElementById('loungeChatPanel');
+      if (joinedRoomId === null) {
+        panel.innerHTML = `
+          <div class="shrink-0 w-full flex items-center justify-between px-4 py-3 border-b border-zinc-800 bg-zinc-950/60">
+            <span class="text-xs font-bold text-ink whitespace-nowrap">💬 실시간 채팅방</span>
+            <span class="text-[10px] text-mutedSlate whitespace-nowrap">입장 대기 중</span>
+          </div>
+          <div class="flex-1 w-full min-w-0 p-6 flex flex-col items-center justify-center text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-stadium/10 border border-stadium/30 flex items-center justify-center text-stadium">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/>
+              </svg>
+            </div>
+            <div class="space-y-1.5">
+              <h4 class="text-sm font-bold text-ink">채팅방을 선택하고 입장하세요</h4>
+              <p class="text-xs text-mutedSlate leading-relaxed">
+                좌측 목록의 <strong class="text-ink2">[들어가기]</strong> 아이콘을 누르면<br/>실시간 채팅창이 열립니다.
+              </p>
+            </div>
+            <div class="w-full min-w-0 bg-bgBase border border-borderSubtle rounded-xl p-3.5 text-left space-y-1">
+              <div class="flex items-center justify-between text-[10px]">
+                <span class="text-stadium font-bold whitespace-nowrap">선택된 방 미리보기</span>
+                <span class="text-emeraldAcc font-semibold tabular-nums whitespace-nowrap">● 현재 ${room.users}명</span>
+              </div>
+              <div class="text-xs font-bold text-ink truncate">${room.title}</div>
+              <div class="text-[11px] text-mutedSlate truncate">개설자: ${room.creator} · ${room.sportLabel}</div>
+            </div>
+            <button onclick="enterChatRoom('${room.id}')" class="w-full py-2.5 rounded-xl bg-stadium hover:bg-stadiumHi text-inkDark text-xs font-black transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15m3 0l3-3m0 0l-3-3m3 3H9"/>
+              </svg>
+              <span>→ 이 채팅방 입장하기</span>
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      // 입장 완료 상태: 실시간 대화 + [← 나가기] + 입력창/전송 버튼 노출
+      const joinedRoom = chatRooms.find(r => r.id === joinedRoomId) || room;
+      const messagesHtml = joinedRoom.messages.map(msg => {
+        const badge = msg.role === 'pro'
+          ? '<span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded bg-stadium/15 text-stadium text-[9px] font-black">Pro</span>'
+          : msg.role === 'admin'
+            ? '<span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded bg-amber-400/15 text-amber-300 text-[9px] font-black">운영진</span>'
+            : msg.role === 'bot'
+              ? '<span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded bg-cyan-400/15 text-cyan-300 text-[9px] font-black">AI 봇</span>'
+              : '<span class="shrink-0 whitespace-nowrap px-1.5 py-0.5 rounded bg-zinc-800 text-mutedSlate text-[9px] font-bold">일반</span>';
+
+        return `
+          <div class="w-full min-w-0 bg-bgBase border border-borderSubtle rounded-xl p-3 space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${badge}
+                <span class="text-xs font-bold text-ink truncate">${msg.author}</span>
+              </div>
+              <span class="shrink-0 whitespace-nowrap text-[10px] text-mutedSlate tabular-nums">${msg.time}</span>
+            </div>
+            <p class="text-xs text-ink2 leading-relaxed break-words whitespace-pre-wrap">${msg.text}</p>
+          </div>
+        `;
+      }).join('');
+
+      panel.innerHTML = `
+        <div class="shrink-0 w-full flex items-center justify-between gap-2 px-4 py-3 border-b border-zinc-800 bg-zinc-950/60">
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-bold text-ink truncate">● ${joinedRoom.title}</div>
+            <div class="text-[10px] text-mutedSlate mt-0.5 tabular-nums whitespace-nowrap">개설자: ${joinedRoom.creator} · <span class="text-emeraldAcc font-semibold">현재 ${joinedRoom.users}명</span></div>
+          </div>
+          <button onclick="leaveChatRoom()" class="shrink-0 whitespace-nowrap px-2.5 py-1.5 rounded-lg bg-bgBase hover:bg-cardHover border border-borderSubtle text-[11px] font-semibold text-ink2 transition-colors">
+            ← 나가기
+          </button>
+        </div>
+        <div id="loungeChatFeed" class="flex-1 w-full min-w-0 overflow-y-auto p-4 space-y-3">${messagesHtml}</div>
+        <form onsubmit="sendChatMessage(event)" class="shrink-0 w-full flex items-center gap-2 p-3 border-t border-zinc-800 bg-zinc-950/80">
+          <input id="loungeChatInput" type="text" placeholder="데이터 기반 의견을 남겨보세요..." class="flex-1 min-w-0 bg-bgBase border border-borderSubtle rounded-xl px-3 py-2 text-xs text-ink placeholder-mutedSlate/70 focus:outline-none focus:border-stadium" />
+          <button type="submit" class="shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl bg-stadium hover:bg-stadiumHi text-inkDark text-xs font-black transition-colors">
+            전송
+          </button>
+        </form>
+      `;
+      const feed = document.getElementById('loungeChatFeed');
+      if (feed) feed.scrollTop = feed.scrollHeight;
+    }
+
+    function setLoungeSportFilter(sportKey) {
+      loungeSportFilter = sportKey;
+      renderLounge();
+    }
+
+    function selectChatRoom(roomId) {
+      activeRoomId = roomId;
+      renderLounge();
+    }
+
+    function enterChatRoom(roomId) {
+      if (joinedRoomId === roomId) {
+        activeRoomId = roomId;
+        renderLounge();
+        return;
+      }
+      if (joinedRoomId) {
+        const prev = chatRooms.find(r => r.id === joinedRoomId);
+        if (prev && prev.users > 0) prev.users -= 1;
+      }
+      const room = chatRooms.find(r => r.id === roomId);
+      if (room) room.users += 1;
+      joinedRoomId = roomId;
+      activeRoomId = roomId;
+      renderLounge();
+      showToast(`[${room.title}] 채팅방에 입장했습니다.`);
+    }
+
+    function leaveChatRoom() {
+      if (joinedRoomId) {
+        const room = chatRooms.find(r => r.id === joinedRoomId);
+        if (room && room.users > 0) room.users -= 1;
+      }
+      joinedRoomId = null;
+      renderLounge();
+      showToast('채팅방에서 나왔습니다.');
+    }
+
+    function voteRoomTopic(roomId, choice) {
+      const room = chatRooms.find(r => r.id === roomId);
+      if (!room) return;
+      if (room.poll.voted === choice) return;
+      if (room.poll.voted === 'A') room.poll.countA--;
+      if (room.poll.voted === 'B') room.poll.countB--;
+      room.poll.voted = choice;
+      if (choice === 'A') room.poll.countA++;
+      else room.poll.countB++;
+      renderLounge();
+      showToast('토론 주제 투표가 반영되었습니다.');
+    }
+
+    function createChatRoom(event) {
+      event.preventDefault();
+      const titleInput = document.getElementById('newRoomTitle');
+      const creatorInput = document.getElementById('newRoomCreator');
+      const sportSelect = document.getElementById('newRoomSport');
+      const title = titleInput.value.trim();
+      if (!title) {
+        showToast('채팅방 제목을 입력해 주세요.');
+        return;
+      }
+      const creator = (creatorInput && creatorInput.value.trim()) || '익명 유저';
+      const sportMap = { soccer: '축구', baseball: '야구', basketball: '농구', volleyball: '배구' };
+      const sport = sportSelect.value;
+      const newId = `room-${Date.now()}`;
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      chatRooms.unshift({
+        id: newId,
+        sport,
+        sportLabel: sportMap[sport],
+        creator,
+        creatorType: '유저',
+        title,
+        users: 1,
+        summary: '유저가 직접 개설한 실시간 데이터 토론방입니다. AI 승률, 배당 변동, 결장자 이슈를 자유롭게 공유해 보세요.',
+        poll: { optA: '찬성 / 정배 우세', optB: '반대 / 역배 노림', countA: 1, countB: 0, voted: 'A' },
+        messages: [
+          { role: 'bot', author: '레드마 리포터', time: timeStr, text: `📊 새 채팅방 [${title}]이 개설되었습니다! 관련 배당 급변동 발생 시 이 방에 자동 브리핑됩니다.` }
+        ]
+      });
+
+      titleInput.value = '';
+      if (creatorInput) creatorInput.value = '';
+      loungeSportFilter = 'all';
+      activeRoomId = newId;
+      joinedRoomId = newId;
+      renderLounge();
+      showToast(`새 채팅방 [${title}]이 개설되어 입장했습니다. (총 ${chatRooms.length}개)`);
+    }
+
+    function sendChatMessage(event) {
+      event.preventDefault();
+      if (!joinedRoomId) return;
+      const input = document.getElementById('loungeChatInput');
+      if (!input) return;
+      const text = input.value.trim();
+      if (!text) return;
+      const room = chatRooms.find(r => r.id === joinedRoomId);
+      if (!room) return;
+
+      const now = new Date();
+      const timeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      room.messages.push({ role: 'user', author: '나 (회원)', time: timeStr, text });
+      input.value = '';
+      renderLounge();
+
+      // 가벼운 AI 봇 리액션 (체험용)
+      setTimeout(() => {
+        if (currentTab === 'lounge' && joinedRoomId === room.id) {
+          room.messages.push({
+            role: 'bot',
+            author: '레드마 리포터',
+            time: timeStr,
+            text: '💡 의견이 등록되었습니다. 현재 실시간 배당과 AI 기댓값(EV) 변동은 상단 티커와 매치 센터에서 함께 확인하세요.'
+          });
+          renderLounge();
+        }
+      }, 900);
+    }
+
+    // ---------- 16. 초기화 ----------
+    // ---------- 테마 전환 (라이트 / 다크) : 기본 다크, localStorage 저장 ----------
+    function applyTheme(mode) {
+      const dark = mode !== 'light';
+      document.documentElement.classList.toggle('dark', dark);
+      document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+      const ic = document.getElementById('themeIcon'), lb = document.getElementById('themeLabel');
+      if (ic) ic.textContent = dark ? '☀️' : '🌙';
+      if (lb) lb.textContent = dark ? '라이트' : '다크';
+      const btn = document.getElementById('themeToggle');
+      if (btn) btn.setAttribute('aria-pressed', dark ? 'false' : 'true');
+      const meta = document.getElementById('metaThemeColor');
+      if (meta) meta.setAttribute('content', dark ? '#0B111E' : '#F4F7FB');
+      try { localStorage.setItem('redma_sports_theme', dark ? 'dark' : 'light'); } catch (e) {}
+    }
+    function toggleTheme() {
+      applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      let savedTheme = 'dark';
+      try { savedTheme = localStorage.getItem('redma_sports_theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+      applyTheme(savedTheme);
+      renderMatchCards();
+      renderUpsetHeatmap();
+      renderInsights();
+      runOptimizer();
+      calcKelly();
+      renderPaperHistory();
+      renderLounge();
+    });
+  </script>
+
+  <!-- 🧰 내 도구 박스 (wonil-toolbox.js) — redmaai.com에 슈퍼마스터(소유자) 계정으로 로그인했을 때만 표시
+       · /sports/ 는 자체 로그인 UI가 없어 같은 도메인 redmaai.com 의 공유 Supabase Auth 세션
+         (localStorage 'sb-ggblsbarjqlquujqvfdw-auth-token')을 확인한다.
+       · 기본은 숨김: 비로그인·일반 회원·다른 관리자(admin@redmaai.com)는 DOM 자체를 만들지 않는다.
+       · 서버 RPC redma_my_access.is_admin(또는 redma_profiles.role==='admin') AND 소유자 이메일 정확 일치 일 때만
+         WonilToolbox.setAllowedForEmail(email) 로 표시한다. (redmaai.com/index.html 과 같은 기준) -->
+  <script src="../assets/wonil-toolbox.js?v=20261229d"></script>
+  <script>
+  (function () {
+    if (!window.WonilToolbox) return;
+    WonilToolbox.configure({ site: 'redmaai', label: '레드마 스포츠' });
+
+    var AUTH_LS_KEY = 'sb-ggblsbarjqlquujqvfdw-auth-token';   /* redmaai.com 공유 Supabase Auth 세션 키 (supabase-js v2 기본) */
+    var SB_URL = 'https://ggblsbarjqlquujqvfdw.supabase.co';
+    var SB_KEY = 'sb_publishable_YtpeEnAt-GVlT-mRHctUHw_PeoYJaAT';   /* 공개용 publishable(anon) 키 — redmaai.com/index.html 과 동일 */
+    var SB_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+    var client = null, running = false, rerun = false;
+
+    function deny() { try { WonilToolbox.setAllowed(false); } catch (e) {} }
+
+    /* 같은 도메인(redmaai.com) localStorage 에 저장된 로그인 세션이 있을 때만 서버 확인을 진행 */
+    function hasStoredSession() {
+      try {
+        var raw = localStorage.getItem(AUTH_LS_KEY);
+        if (!raw) return false;
+        var v = JSON.parse(raw);
+        return !!(v && (v.access_token || (v.user && v.user.id) || (v.currentSession && v.currentSession.access_token)));
+      } catch (e) { return false; }
+    }
+
+    /* supabase-js 는 세션이 실제로 있을 때만(비로그인 방문자 0요청) 그때 불러온다 */
+    function loadSupabase() {
+      return new Promise(function (resolve) {
+        if (window.supabase && typeof window.supabase.createClient === 'function') { resolve(window.supabase); return; }
+        var s = document.createElement('script');
+        s.src = SB_JS; s.async = true;
+        s.onload = function () { resolve(window.supabase || null); };
+        s.onerror = function () { resolve(null); };
+        document.head.appendChild(s);
+      });
+    }
+
+    function getClient() {
+      if (client) return Promise.resolve(client);
+      return loadSupabase().then(function (lib) {
+        if (!lib || typeof lib.createClient !== 'function') return null;
+        try {
+          client = lib.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false } });
+          try {
+            client.auth.onAuthStateChange(function (evt, session) { if (!session || evt === 'SIGNED_OUT') deny(); });
+          } catch (e) {}
+        } catch (e) { client = null; }
+        return client;
+      });
+    }
+
+    function verify() {
+      return getClient().then(function (sb) {
+        if (!sb) return false;
+        return sb.auth.getSession().then(function (res) {
+          var session = res && res.data && res.data.session;
+          if (!session || !session.user) return false;
+          return Promise.all([
+            sb.rpc('redma_my_access'),
+            sb.from('redma_profiles').select('email, role').eq('user_id', session.user.id).maybeSingle()
+          ]).then(function (out) {
+            var accRes = out[0] || {};
+            var profRes = out[1] || {};
+            if (accRes.error && profRes.error) return false;
+            var acc = accRes.data || {};
+            var prof = profRes.data || null;
+            var isAdmin = acc.is_admin === true || !!(prof && prof.role === 'admin');
+            var email = (prof && prof.email) || (session.user && session.user.email) || '';
+            if (isAdmin && WonilToolbox.isOwnerEmail(email)) return WonilToolbox.setAllowedForEmail(email);
+            return false;
+          });
+        });
+      });
+    }
+
+    function gate() {
+      if (running) { rerun = true; return; }
+      if (!hasStoredSession()) { deny(); return; }
+      running = true;
+      verify().then(function (ok) { if (!ok) deny(); }).catch(function () { deny(); }).then(function () {
+        running = false;
+        if (rerun) { rerun = false; gate(); }
+      });
+    }
+
+    /* 다른 탭(redmaai.com 본문)에서 로그인·로그아웃하면 같은 도메인 storage 이벤트로 즉시 반영 */
+    window.addEventListener('storage', function (e) { if (e.key === AUTH_LS_KEY || e.key === null) gate(); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) gate(); });
+    gate();
+  })();
+  </script>
+</body>
+</html>

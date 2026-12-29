@@ -1,0 +1,1310 @@
+{
+ "schema": "redma_extra_sites_v2_quinella",
+ "date": "20261227",
+ "date_label": "2026년 12월 27일 (일)",
+ "collected_at_kst": "2026-12-27 13:50:33",
+ "collected_label": "13:50 KST",
+ "method": "복승 적중 = 1·2순위가 실제 1·2착(순서 무관) / 복승 환수율 = 복승 적중 경주의 공식 복승 배당(qnl) 합 ÷ 대조 경주 수 × 100 (미적중 0) / 보조: 단승 적중 = 1순위가 1착, 3착 안 = 1순위가 1~3착 이내, 단승 환수율 = 단승 적중 경주 공식 단승 배당 합 ÷ 대조 경주 수 × 100. 사이트 자체 표기 수치는 사용하지 않고 공식 확정 결과와 1:1 대조. 상위 2두가 공개된 소스만 복승 기준 집계(quinella_eligible).",
+ "official": {
+  "data_file": "/workspace/web/redmaai-web/data/redma_ranking_20261227.json",
+  "generated_at_kst": "2026-12-27 13:50:25",
+  "updated_label": "13:50 KST",
+  "races_total": 17,
+  "races_finished": 7,
+  "same_md_races": [
+   "서울 1R",
+   "서울 2R",
+   "부경 1R",
+   "서울 3R",
+   "부경 2R",
+   "서울 4R",
+   "부경 3R"
+  ],
+  "odds_source": "한국마사회 공식 경주성적 상세 (race.kra.co.kr)",
+  "odds_fetched_at_kst": "2026-12-27 13:50:25",
+  "qnl_races": 6
+ },
+ "sites": [
+  {
+   "key": "kyungjureading",
+   "label": "경주읽기",
+   "url": "https://kyungjureading.co.kr/weekly",
+   "desc": "경주마다 AI 1순위 한 마리 (17경주 전체 공개 · 전체 공개 2경주)",
+   "status": "ok",
+   "n": 7,
+   "quinella_eligible": false,
+   "combo_hits": null,
+   "combo_n": 0,
+   "combo_pct": null,
+   "combo_pct_over_combo_n": null,
+   "combo_return_pct": null,
+   "combo_return_sum": null,
+   "combo_odds_missing": [],
+   "win_hits": 3,
+   "win_pct": 42.9,
+   "place_hits": 6,
+   "place_pct": 85.7,
+   "top3_cover_hits": null,
+   "top3_cover_pct": null,
+   "return_pct": 95.7,
+   "return_sum": 6.7,
+   "races": [
+    {
+     "key": "bk-1",
+     "meet": "부경",
+     "rc_no": 1,
+     "st_time": "11:25",
+     "picks": [
+      8
+     ],
+     "pick_name": "익스플로러",
+     "pick_prob": 56.3,
+     "identity_ok": true,
+     "win": true,
+     "combo": null,
+     "place": true,
+     "win_odds_hit": 1.4,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 8,
+      "hr_name": "익스플로러"
+     }
+    },
+    {
+     "key": "bk-2",
+     "meet": "부경",
+     "rc_no": 2,
+     "st_time": "12:45",
+     "picks": [
+      6
+     ],
+     "pick_name": "클러치윙",
+     "pick_prob": null,
+     "identity_ok": true,
+     "win": false,
+     "combo": null,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 2,
+      "hr_name": "마이럭키데이"
+     }
+    },
+    {
+     "key": "bk-3",
+     "meet": "부경",
+     "rc_no": 3,
+     "st_time": "13:35",
+     "picks": [
+      2
+     ],
+     "pick_name": "록뮤직",
+     "pick_prob": null,
+     "identity_ok": true,
+     "win": false,
+     "combo": null,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 6,
+      "hr_name": "희망가을"
+     }
+    },
+    {
+     "key": "sl-1",
+     "meet": "서울",
+     "rc_no": 1,
+     "st_time": "10:35",
+     "picks": [
+      8
+     ],
+     "pick_name": "서래봉",
+     "pick_prob": null,
+     "identity_ok": true,
+     "win": true,
+     "combo": null,
+     "place": true,
+     "win_odds_hit": 3.8,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 8,
+      "hr_name": "서래봉"
+     }
+    },
+    {
+     "key": "sl-2",
+     "meet": "서울",
+     "rc_no": 2,
+     "st_time": "11:00",
+     "picks": [
+      6
+     ],
+     "pick_name": "모닝벨",
+     "pick_prob": null,
+     "identity_ok": true,
+     "win": false,
+     "combo": null,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 10,
+      "hr_name": "왁스"
+     }
+    },
+    {
+     "key": "sl-3",
+     "meet": "서울",
+     "rc_no": 3,
+     "st_time": "12:05",
+     "picks": [
+      2
+     ],
+     "pick_name": "플라잉우노",
+     "pick_prob": null,
+     "identity_ok": true,
+     "win": true,
+     "combo": null,
+     "place": true,
+     "win_odds_hit": 1.5,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 2,
+      "hr_name": "플라잉우노"
+     }
+    },
+    {
+     "key": "sl-4",
+     "meet": "서울",
+     "rc_no": 4,
+     "st_time": "13:10",
+     "picks": [
+      6
+     ],
+     "pick_name": "서부킹",
+     "pick_prob": null,
+     "identity_ok": true,
+     "win": false,
+     "combo": null,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 10,
+      "hr_name": "글로벌카드"
+     }
+    }
+   ],
+   "pending_races": [
+    {
+     "meet": "부경",
+     "rc_no": 4,
+     "pick_name": "미스터선샤인"
+    },
+    {
+     "meet": "부경",
+     "rc_no": 5,
+     "pick_name": "파워풀메니피"
+    },
+    {
+     "meet": "부경",
+     "rc_no": 6,
+     "pick_name": "토함산닌자"
+    },
+    {
+     "meet": "부경",
+     "rc_no": 7,
+     "pick_name": "클러치위너"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 5,
+     "pick_name": "운주클리어"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 6,
+     "pick_name": "포인트윈드"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 7,
+     "pick_name": "송당스카이"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 8,
+     "pick_name": "고주일척"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 9,
+     "pick_name": "최고골드"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 10,
+     "pick_name": "그대만있다면"
+    }
+   ],
+   "identity_mismatch": [],
+   "meets_covered": [
+    "부경",
+    "서울"
+   ],
+   "sample_note": "1순위만 공개 — 복승 기준 집계 불가 (2두 미공개)",
+   "excluded_reason": "1두만 공개 — 복승(1·2순위) 기준 집계 불가",
+   "collected_at_kst": "13:50 KST",
+   "source": "live",
+   "source_html_sha256": "33f48cb321970180e6a2254a1a67519e7fd3f9ed625c2506723af680e86ff90f",
+   "site_claim_ignored": {
+    "trifecta_rate_pct": 6.8
+   },
+   "payload_mode": "preview",
+   "payload_trial": true,
+   "site_record": {
+    "races": 16651,
+    "top1Rate": 33.1,
+    "top3Rate": 63.9,
+    "favTop1Rate": 36.5,
+    "from": "2019-09-01"
+   },
+   "site_prev": {
+    "date": "2026-12-26",
+    "races": 17,
+    "top1": 3,
+    "top3": 10
+   },
+   "showcase_races": {
+    "28482": {
+     "why": "상금이 가장 큰 경주",
+     "rank_pred": [
+      {
+       "rank_pred": 1,
+       "chul_no": 8,
+       "hr_name": "그대만있다면",
+       "win_prob": 40,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 2,
+       "chul_no": 3,
+       "hr_name": "엘도라도놀부",
+       "win_prob": 12.9,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 3,
+       "chul_no": 1,
+       "hr_name": "정상히어로",
+       "win_prob": 10.9,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 4,
+       "chul_no": 10,
+       "hr_name": "문학축제",
+       "win_prob": 9.8,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 5,
+       "chul_no": 4,
+       "hr_name": "나노마신",
+       "win_prob": 6.9,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 6,
+       "chul_no": 7,
+       "hr_name": "스마일링프린스",
+       "win_prob": 5.6,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 7,
+       "chul_no": 9,
+       "hr_name": "마이티에버",
+       "win_prob": 4.6,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 8,
+       "chul_no": 6,
+       "hr_name": "블루레몬",
+       "win_prob": 3.2,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 9,
+       "chul_no": 5,
+       "hr_name": "페어스카이즈",
+       "win_prob": 2.5,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 10,
+       "chul_no": 2,
+       "hr_name": "스파크선더",
+       "win_prob": 2.2,
+       "final_rank": null,
+       "win_odds": null
+      },
+      {
+       "rank_pred": 11,
+       "chul_no": 11,
+       "hr_name": "히어로삭스",
+       "win_prob": 1.3,
+       "final_rank": null,
+       "win_odds": null
+      }
+     ]
+    },
+    "28455": {
+     "why": "확률이 가장 높은 경주",
+     "rank_pred": [
+      {
+       "rank_pred": 1,
+       "chul_no": 8,
+       "hr_name": "익스플로러",
+       "win_prob": 56.3,
+       "final_rank": 1,
+       "win_odds": 1.4
+      },
+      {
+       "rank_pred": 2,
+       "chul_no": 1,
+       "hr_name": "글로벌칸",
+       "win_prob": 28.9,
+       "final_rank": 2,
+       "win_odds": 3.4
+      },
+      {
+       "rank_pred": 3,
+       "chul_no": 7,
+       "hr_name": "올클리어",
+       "win_prob": 5.5,
+       "final_rank": 7,
+       "win_odds": 19.2
+      },
+      {
+       "rank_pred": 4,
+       "chul_no": 3,
+       "hr_name": "아이돌스타",
+       "win_prob": 4.4,
+       "final_rank": 4,
+       "win_odds": 19.3
+      },
+      {
+       "rank_pred": 5,
+       "chul_no": 9,
+       "hr_name": "그레이트머닝",
+       "win_prob": 1.7,
+       "final_rank": 5,
+       "win_odds": 14.5
+      },
+      {
+       "rank_pred": 6,
+       "chul_no": 6,
+       "hr_name": "게인더서밋",
+       "win_prob": 1.4,
+       "final_rank": 3,
+       "win_odds": 83.4
+      },
+      {
+       "rank_pred": 7,
+       "chul_no": 5,
+       "hr_name": "나에게오라",
+       "win_prob": 0.8,
+       "final_rank": 6,
+       "win_odds": 65.2
+      },
+      {
+       "rank_pred": 8,
+       "chul_no": 2,
+       "hr_name": "대풍별",
+       "win_prob": 0.6,
+       "final_rank": 8,
+       "win_odds": 47.7
+      },
+      {
+       "rank_pred": 9,
+       "chul_no": 4,
+       "hr_name": "올데이롱",
+       "win_prob": 0.4,
+       "final_rank": 9,
+       "win_odds": 122
+      }
+     ]
+    }
+   },
+   "full_public_races": [
+    1,
+    10
+   ],
+   "picks_raw": [
+    {
+     "race_id": 28455,
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 1,
+     "chul_no": 8,
+     "hr_name": "익스플로러",
+     "win_prob": 56.3,
+     "full_public": true,
+     "site_final_rank": 1,
+     "site_top1_hit": true,
+     "site_top3_hit": true,
+     "site_win_odds": 1.4
+    },
+    {
+     "race_id": 28456,
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 2,
+     "chul_no": 6,
+     "hr_name": "클러치윙",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": 3,
+     "site_top1_hit": false,
+     "site_top3_hit": true,
+     "site_win_odds": 2.5
+    },
+    {
+     "race_id": 28457,
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 3,
+     "chul_no": 2,
+     "hr_name": "록뮤직",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": 3.8
+    },
+    {
+     "race_id": 28458,
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 4,
+     "chul_no": 4,
+     "hr_name": "미스터선샤인",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28459,
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 5,
+     "chul_no": 8,
+     "hr_name": "파워풀메니피",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28460,
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 6,
+     "chul_no": 3,
+     "hr_name": "토함산닌자",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28461,
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 7,
+     "chul_no": 4,
+     "hr_name": "클러치위너",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28473,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 1,
+     "chul_no": 8,
+     "hr_name": "서래봉",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": 1,
+     "site_top1_hit": true,
+     "site_top3_hit": true,
+     "site_win_odds": 3.8
+    },
+    {
+     "race_id": 28474,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 2,
+     "chul_no": 6,
+     "hr_name": "모닝벨",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": 2,
+     "site_top1_hit": false,
+     "site_top3_hit": true,
+     "site_win_odds": 1.9
+    },
+    {
+     "race_id": 28475,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 3,
+     "chul_no": 2,
+     "hr_name": "플라잉우노",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": 1,
+     "site_top1_hit": true,
+     "site_top3_hit": true,
+     "site_win_odds": 1.5
+    },
+    {
+     "race_id": 28476,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 4,
+     "chul_no": 6,
+     "hr_name": "서부킹",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": 2,
+     "site_top1_hit": false,
+     "site_top3_hit": true,
+     "site_win_odds": 3.5
+    },
+    {
+     "race_id": 28477,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 5,
+     "chul_no": 8,
+     "hr_name": "운주클리어",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28478,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 6,
+     "chul_no": 6,
+     "hr_name": "포인트윈드",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28479,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 7,
+     "chul_no": 9,
+     "hr_name": "송당스카이",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28480,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 8,
+     "chul_no": 1,
+     "hr_name": "고주일척",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28481,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 9,
+     "chul_no": 7,
+     "hr_name": "최고골드",
+     "win_prob": null,
+     "full_public": false,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    },
+    {
+     "race_id": 28482,
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 10,
+     "chul_no": 8,
+     "hr_name": "그대만있다면",
+     "win_prob": 40,
+     "full_public": true,
+     "site_final_rank": null,
+     "site_top1_hit": null,
+     "site_top3_hit": null,
+     "site_win_odds": null
+    }
+   ],
+   "site_flag_check": {
+    "agree": 2,
+    "disagree": 0,
+    "site_unfinished": 11
+   }
+  },
+  {
+   "key": "oddscast",
+   "label": "오즈캐스트",
+   "url": "https://oddscast.bet/",
+   "desc": "오늘의 AI 마스터 픽 축마 + AI 컨센서스 2순위 (상위 2두 · 17경주 전체)",
+   "status": "ok",
+   "n": 7,
+   "quinella_eligible": true,
+   "combo_hits": 1,
+   "combo_n": 7,
+   "combo_pct": 14.3,
+   "combo_pct_over_combo_n": 14.3,
+   "combo_return_pct": 28.6,
+   "combo_return_sum": 2.0,
+   "combo_odds_missing": [],
+   "win_hits": 2,
+   "win_pct": 28.6,
+   "place_hits": 4,
+   "place_pct": 57.1,
+   "top3_cover_hits": null,
+   "top3_cover_pct": null,
+   "return_pct": 50.0,
+   "return_sum": 3.5,
+   "races": [
+    {
+     "key": "bk-1",
+     "meet": "부경",
+     "rc_no": 1,
+     "st_time": "11:25",
+     "picks": [
+      1,
+      8
+     ],
+     "pick_name": "글로벌칸",
+     "pick_prob": 51.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": true,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 2.0,
+     "official_winner": {
+      "chul_no": 8,
+      "hr_name": "익스플로러"
+     }
+    },
+    {
+     "key": "bk-2",
+     "meet": "부경",
+     "rc_no": 2,
+     "st_time": "12:45",
+     "picks": [
+      2,
+      5
+     ],
+     "pick_name": "마이럭키데이",
+     "pick_prob": 14.0,
+     "identity_ok": true,
+     "win": true,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 2.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 2,
+      "hr_name": "마이럭키데이"
+     }
+    },
+    {
+     "key": "bk-3",
+     "meet": "부경",
+     "rc_no": 3,
+     "st_time": "13:35",
+     "picks": [
+      2,
+      6
+     ],
+     "pick_name": "록뮤직",
+     "pick_prob": 25.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 6,
+      "hr_name": "희망가을"
+     }
+    },
+    {
+     "key": "sl-1",
+     "meet": "서울",
+     "rc_no": 1,
+     "st_time": "10:35",
+     "picks": [
+      11,
+      2
+     ],
+     "pick_name": "샤이닝선데이",
+     "pick_prob": 30.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 8,
+      "hr_name": "서래봉"
+     }
+    },
+    {
+     "key": "sl-2",
+     "meet": "서울",
+     "rc_no": 2,
+     "st_time": "11:00",
+     "picks": [
+      6,
+      5
+     ],
+     "pick_name": "모닝벨",
+     "pick_prob": 30.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 10,
+      "hr_name": "왁스"
+     }
+    },
+    {
+     "key": "sl-3",
+     "meet": "서울",
+     "rc_no": 3,
+     "st_time": "12:05",
+     "picks": [
+      2,
+      9
+     ],
+     "pick_name": "플라잉우노",
+     "pick_prob": 23.0,
+     "identity_ok": true,
+     "win": true,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 1.5,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 2,
+      "hr_name": "플라잉우노"
+     }
+    },
+    {
+     "key": "sl-4",
+     "meet": "서울",
+     "rc_no": 4,
+     "st_time": "13:10",
+     "picks": [
+      4,
+      10
+     ],
+     "pick_name": "루움축제",
+     "pick_prob": 26.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 10,
+      "hr_name": "글로벌카드"
+     }
+    }
+   ],
+   "pending_races": [
+    {
+     "meet": "부경",
+     "rc_no": 4,
+     "pick_name": "골든코드"
+    },
+    {
+     "meet": "부경",
+     "rc_no": 5,
+     "pick_name": "나인틴나인원"
+    },
+    {
+     "meet": "부경",
+     "rc_no": 6,
+     "pick_name": "토함산닌자"
+    },
+    {
+     "meet": "부경",
+     "rc_no": 7,
+     "pick_name": "파차마마"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 5,
+     "pick_name": "더퀸로즈"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 6,
+     "pick_name": "스위트송"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 7,
+     "pick_name": "신한에이스"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 8,
+     "pick_name": "고주일척"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 9,
+     "pick_name": "금아온포인트"
+    },
+    {
+     "meet": "서울",
+     "rc_no": 10,
+     "pick_name": "그대만있다면"
+    }
+   ],
+   "identity_mismatch": [],
+   "meets_covered": [
+    "부경",
+    "서울"
+   ],
+   "sample_note": "",
+   "collected_at_kst": "13:50 KST",
+   "source": "live",
+   "source_html_sha256": "42113fccc2db7a1d72d0bc7e31d64f7407f936f64918a0c96ccfe1425a205e60",
+   "site_claim_ignored": {
+    "place3_rate_pct": 54.5,
+    "win_rate_pct": 24.7
+   },
+   "picks_raw": [
+    {
+     "race_id": "390197",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 1,
+     "st_time": "11:25",
+     "rc_dist": 1200,
+     "chul_no": 1,
+     "hr_name": "글로벌칸",
+     "win_prob": 51.0,
+     "reason": "레이팅 76으로 최고, 폼 85와 내측 gate까지 갖춰 말 힘으로 지표 2위지만 1착으로 읽는다.",
+     "second": {
+      "chul_no": 8,
+      "hr_name": "익스플로러"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 1,
+     "payload_pick_name": "글로벌칸",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390198",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 2,
+     "st_time": "12:50",
+     "rc_dist": 1200,
+     "chul_no": 2,
+     "hr_name": "마이럭키데이",
+     "win_prob": 14.0,
+     "reason": "종합 1위(22.7점). 기수 점수 87.3 (출주마 중 상위).",
+     "second": {
+      "chul_no": 5,
+      "hr_name": "파워드림"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 2,
+     "payload_pick_name": "마이럭키데이",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390199",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 3,
+     "st_time": "13:35",
+     "rc_dist": 1400,
+     "chul_no": 2,
+     "hr_name": "록뮤직",
+     "win_prob": 25.0,
+     "reason": "종합 1위(27.7점). 기수 점수 87.3 (출주마 중 상위), 조교사 점수 72.1 (출주마 중 상위). 최근5위→3위.",
+     "second": {
+      "chul_no": 6,
+      "hr_name": "희망가을"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 2,
+     "payload_pick_name": "록뮤직",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390200",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 4,
+     "st_time": "14:25",
+     "rc_dist": 1400,
+     "chul_no": 1,
+     "hr_name": "골든코드",
+     "win_prob": 24.0,
+     "reason": "종합 1위(36.6점). 최근 폼 91.5 (출주마 중 상위), 레이팅 56.9 (출주마 중 상위). R하위35, 최근1위→2위→1위→7위→6위.",
+     "second": {
+      "chul_no": 4,
+      "hr_name": "미스터선샤인"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 1,
+     "payload_pick_name": "골든코드",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390201",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 5,
+     "st_time": "15:15",
+     "rc_dist": 1600,
+     "chul_no": 10,
+     "hr_name": "나인틴나인원",
+     "win_prob": 16.0,
+     "reason": "종합 1위(35.4점). 최근 폼 80.3 (출주마 중 상위), 기수 점수 87.3 (출주마 중 상위). R하위42, 최근3위→1위→7위→2위→2위, 거리적합◎.",
+     "second": {
+      "chul_no": 2,
+      "hr_name": "돌핀킥"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 10,
+     "payload_pick_name": "나인틴나인원",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390202",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 6,
+     "st_time": "16:05",
+     "rc_dist": 1800,
+     "chul_no": 3,
+     "hr_name": "토함산닌자",
+     "win_prob": 17.0,
+     "reason": "종합 1위(34.9점). 거리 적성 67.5 (출주마 중 상위). R하위48, 최근7위→1위→2위→4위→4위.",
+     "second": {
+      "chul_no": 4,
+      "hr_name": "플라잉더럭키"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 3,
+     "payload_pick_name": "토함산닌자",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390203",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 7,
+     "st_time": "16:55",
+     "rc_dist": 1200,
+     "chul_no": 5,
+     "hr_name": "파차마마",
+     "win_prob": 24.0,
+     "reason": "종합 1위(45.7점). 거리 적성 90.6 (출주마 중 상위), 트랙 적성 86.1 (출주마 중 상위). R중상78, 최근4위→3위→9위→2위→1위, 거리적합◎.",
+     "second": {
+      "chul_no": 4,
+      "hr_name": "클러치위너"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 5,
+     "payload_pick_name": "파차마마",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390187",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 1,
+     "st_time": "10:35",
+     "rc_dist": 1200,
+     "chul_no": 11,
+     "hr_name": "샤이닝선데이",
+     "win_prob": 30.0,
+     "reason": "말 점수 60으로 가장 높고 최근 3착으로 입상권이었으며 휴식도 적정해 2착 이상을 노립니다.",
+     "second": {
+      "chul_no": 2,
+      "hr_name": "눈부신미래"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 11,
+     "payload_pick_name": "샤이닝선데이",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390188",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 2,
+     "st_time": "11:00",
+     "rc_dist": 1200,
+     "chul_no": 6,
+     "hr_name": "모닝벨",
+     "win_prob": 30.0,
+     "reason": "유일하게 최근 2착 이력과 폼 85를 갖춘 경험마라 신인 위주 경주에서 기준점이 되는 말이다.",
+     "second": {
+      "chul_no": 5,
+      "hr_name": "리슨투런던"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 6,
+     "payload_pick_name": "모닝벨",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390189",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 3,
+     "st_time": "12:05",
+     "rc_dist": 1200,
+     "chul_no": 2,
+     "hr_name": "플라잉우노",
+     "win_prob": 23.0,
+     "reason": "최근 [2,6]에 폼 67.7로 이 조에서 유일하게 상승 신호가 뚜렷합니다.",
+     "second": {
+      "chul_no": 9,
+      "hr_name": "에이블스토리"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 2,
+     "payload_pick_name": "플라잉우노",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390190",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 4,
+     "st_time": "13:13",
+     "rc_dist": 1400,
+     "chul_no": 4,
+     "hr_name": "루움축제",
+     "win_prob": 26.0,
+     "reason": "종합 1위(50.6점). 최근 폼 86.3 (출주마 중 상위), 기세↑ 태그. R하위29, 최근1위→2위→6위→5위→9위, 등급↑불리.",
+     "second": {
+      "chul_no": 10,
+      "hr_name": "글로벌카드"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 4,
+     "payload_pick_name": "루움축제",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390191",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 5,
+     "st_time": "14:00",
+     "rc_dist": 1300,
+     "chul_no": 1,
+     "hr_name": "더퀸로즈",
+     "win_prob": 25.0,
+     "reason": "1번 내측 게이트와 레이팅 54로 3착권은 노려볼 만하나 거리 부적합이다.",
+     "second": {
+      "chul_no": 3,
+      "hr_name": "스터닝볼트"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 1,
+     "payload_pick_name": "더퀸로즈",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390192",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 6,
+     "st_time": "14:50",
+     "rc_dist": 1400,
+     "chul_no": 1,
+     "hr_name": "스위트송",
+     "win_prob": 18.0,
+     "reason": "종합 1위(32.8점). 최근 시장평가 74.0 (출주마 중 상위). R하위35, 최근6위→3위→4위→3위→11위.",
+     "second": {
+      "chul_no": 6,
+      "hr_name": "포인트윈드"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 1,
+     "payload_pick_name": "스위트송",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390193",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 7,
+     "st_time": "15:40",
+     "rc_dist": 1800,
+     "chul_no": 2,
+     "hr_name": "신한에이스",
+     "win_prob": 23.0,
+     "reason": "종합 1위(37.4점). 최근 폼 93.8 (출주마 중 상위), 경험치 63.9 (출주마 중 상위). R하위43, 최근1위→3위→1위→8위→3위, 거리적합◎.",
+     "second": {
+      "chul_no": 9,
+      "hr_name": "송당스카이"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 2,
+     "payload_pick_name": "신한에이스",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390194",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 8,
+     "st_time": "16:30",
+     "rc_dist": 1800,
+     "chul_no": 1,
+     "hr_name": "고주일척",
+     "win_prob": 21.0,
+     "reason": "종합 1위(39.2점). 최근 폼 82.0 (출주마 중 상위), 거리 적성 85.7 (출주마 중 상위). R하위54, 최근1위→5위→4위→1위→2위, 거리적합◎.",
+     "second": {
+      "chul_no": 10,
+      "hr_name": "퍼지스텝"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 1,
+     "payload_pick_name": "고주일척",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390195",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 9,
+     "st_time": "17:25",
+     "rc_dist": 1300,
+     "chul_no": 10,
+     "hr_name": "금아온포인트",
+     "win_prob": 27.0,
+     "reason": "종합 1위(40.9점). 최근 폼 83.0 (출주마 중 상위), 기수 점수 75.0 (출주마 중 상위). R하위43, 최근1위→5위→1위→7위→6위, 등급↑불리.",
+     "second": {
+      "chul_no": 7,
+      "hr_name": "최고골드"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 10,
+     "payload_pick_name": "금아온포인트",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "390196",
+     "meet_raw": "서울",
+     "meet": "서울",
+     "rc_no": 10,
+     "st_time": "17:55",
+     "rc_dist": 1400,
+     "chul_no": 8,
+     "hr_name": "그대만있다면",
+     "win_prob": 31.0,
+     "reason": "종합 1위(51.3점). 트랙 적성 80.0 (출주마 중 상위), 레이팅 94.5 (출주마 중 상위). R상위80, 최근1위→94위→1위→1위→1위, 장기휴식281일, 거리적합◎.",
+     "second": {
+      "chul_no": 3,
+      "hr_name": "엘도라도놀부"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 8,
+     "payload_pick_name": "그대만있다면",
+     "predicted_before_race": true
+    }
+   ],
+   "list_vs_payload": {
+    "same": 17,
+    "diff": 0
+   }
+  }
+ ],
+ "fetch_evidence": {
+  "kyungjureading": {
+   "url": "https://kyungjureading.co.kr/weekly",
+   "source": "live",
+   "error": null,
+   "html_sha256": "33f48cb321970180e6a2254a1a67519e7fd3f9ed625c2506723af680e86ff90f",
+   "html_bytes": 120745
+  },
+  "oddscast": {
+   "url": "https://oddscast.bet/",
+   "source": "live",
+   "error": null,
+   "html_sha256": "42113fccc2db7a1d72d0bc7e31d64f7407f936f64918a0c96ccfe1425a205e60",
+   "html_bytes": 304328
+  }
+ }
+}

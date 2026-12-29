@@ -1,0 +1,2336 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>🎬 블라인드 레이스 · 레드겜</title>
+<link rel="icon" type="image/png" href="../../assets/favicon-256.png">
+<script>
+/* 첫 화면 깜빡임 방지: 저장값(redmaai.com과 공유) → 조회값 → 기본(사이트와 동일한 라이트) */
+(function(){
+  var t = null;
+  try { var q = new URLSearchParams(location.search).get('theme'); if (q === 'dark' || q === 'light') t = q; } catch(e){}
+  if (!t) { try { t = localStorage.getItem('redmaai-theme') === 'dark' ? 'dark' : 'light'; } catch(e){ t = 'light'; } }
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<style>
+  @font-face{font-family:'Pretendard Variable';font-style:normal;font-weight:45 920;font-display:swap;src:url('assets/PretendardVariable.woff2') format('woff2');}
+
+  /* ============ 따뜻한 종이 라이트 · 눈 부신 빛 없는 차분한 다크 (제로 글로우) ============ */
+  :root, html[data-theme="light"] {
+    --font: 'Pretendard Variable','Pretendard','Noto Sans KR','Apple SD Gothic Neo',-apple-system,BlinkMacSystemFont,sans-serif;
+    --bg: #F1ECE1;
+    --bg-2: #E7E0D0;
+    --card: #FFFCF4;
+    --card-2: #F4EDDD;
+    --card-tr: rgba(255, 252, 244, .80);
+    --ink: #1B1815;
+    --ink-2: #584F44;
+    --ink-3: #6C6253;
+    --border: #C9BFA8;
+    --border-strong: #A99C82;
+    --border-soft: #DFD6C2;
+    --accent: #9A5B12;
+    --accent-strong: #7A4307;
+    --accent-bg: #FBEFD3;
+    --accent-border: #D9A441;
+    --on-accent: #FFFFFF;
+    --red: #BE123C;
+    --red-b: #9F1239;
+    --red-bg: #FBE3E8;
+    --red-border: #E08FA1;
+    --green: #1F6B3B;
+    --green-bg: #DCEFE0;
+    --green-border: #8CC39D;
+    --shadow: 0 3px 0 rgba(27,24,21,.10);
+    --overlay: rgba(28,22,12,.50);
+    --track: #E3DAC6;
+    --chip: #EFE7D6;
+    --chip-ink: #1B1815;
+    /* 반도체 × AI 경주마 팔레트 (라이트: 슬레이트 블루 · 앤티크 골드) */
+    --gold: #9A7420;
+    --gold-deep: #7C5B12;
+    --steel: #2D5F8B;
+    --crimson: #BE123C;
+    --seg-closer: #7C8698;
+    --ic-pins: #9A7420;
+    --ic-body: #2D5F8B;
+    --ic-mark: #2D5F8B;
+    --ic-hot: #9A7420;
+    --on-gold: #FFFFFF;
+    --on-steel: #FFFFFF;
+    /* 절제된 금속 단추 */
+    --btn-edge: linear-gradient(135deg, #C9B58A 0%, #8E7B54 38%, #D8C69C 62%, #8A774F 100%);
+    --btn-face-a: linear-gradient(180deg, #FFFDF8 0%, #F1E7D3 100%);
+    --btn-tick: #9A7420;
+  }
+  html[data-theme="dark"] {
+    --bg: #0C0F16;
+    --bg-2: #111725;
+    --card: #141924;
+    --card-2: #1B2230;
+    --card-tr: rgba(15, 20, 31, .78);
+    --ink: #EEF1F6;
+    --ink-2: #A6B1C2;
+    --ink-3: #8A96AB;
+    --border: #303A4C;
+    --border-strong: #48566E;
+    --border-soft: #242D3D;
+    --accent: #E0A84E;
+    --accent-strong: #F3C677;
+    --accent-bg: rgba(224,168,78,.14);
+    --accent-border: rgba(224,168,78,.6);
+    --on-accent: #1B1815;
+    --red: #FB7185;
+    --red-b: #E11D48;
+    --red-bg: rgba(225,29,72,.16);
+    --red-border: rgba(225,29,72,.55);
+    --green: #7CC79C;
+    --green-bg: #16362A;
+    --green-border: #2E6B4D;
+    --shadow: 0 3px 0 rgba(0,0,0,.35);
+    --overlay: rgba(4,7,12,.62);
+    --track: #1E2635;
+    --chip: #1E2736;
+    --chip-ink: #EEF1F6;
+    /* 반도체 × AI 경주마 팔레트 (다크: 브러시드 골드 · 스틸 블루 + 레드마 크림슨 헤어라인) */
+    --gold: #DEB652;
+    --gold-deep: #C8A24A;
+    --steel: #5B9BD5;
+    --crimson: #EF2632;
+    --seg-closer: #7E8AA0;
+    --ic-pins: #DEB652;
+    --ic-body: #5B9BD5;
+    --ic-mark: #DEB652;
+    --ic-hot: #EF2632;
+    --on-gold: #1B1408;
+    --on-steel: #0A1018;
+    --btn-edge: linear-gradient(135deg, #3B4658 0%, #1B2330 40%, #4A586F 64%, #1D2533 100%);
+    --btn-face-a: linear-gradient(180deg, #1A2232 0%, #101623 100%);
+    --btn-tick: #DEB652;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  button, a { font-family: inherit; }
+  button { color: inherit; }
+  button:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+
+  .app { max-width: 1280px; margin: 0 auto; padding: 6px 20px 16px; }
+
+  /* ============ 상단 바 ============ */
+  .topbar { display: flex; align-items: center; gap: 10px; padding: 4px 2px 8px; border-bottom: 1.5px solid var(--border); }
+  .back-btn {
+    height: 44px; padding: 0 15px; border-radius: 12px; flex: 0 0 auto;
+    border: 2px solid var(--accent-border); background: var(--accent-bg); color: var(--accent-strong);
+    font-size: 15px; font-weight: 900; cursor: pointer; text-decoration: none;
+    display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    box-shadow: var(--shadow);
+    transition: background .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .back-btn:hover { background: var(--accent); color: var(--on-accent); border-color: var(--accent-strong); }
+  .back-btn:active { transform: translateY(1px); }
+  .brand { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 9px; }
+  .brand-mark { width: 34px; height: 34px; flex: 0 0 auto; display: block; object-fit: contain; }
+  .brand-mark.rg-emblem { filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .30)); }
+  .brand-logo { font-size: 24px; font-weight: 900; letter-spacing: -0.025em; line-height: 1.05; white-space: nowrap; display: flex; align-items: center; gap: 7px; }
+  .brand-logo .blind { color: var(--red-b); }
+  .brand-logo .race { color: var(--ink); }
+  html[data-theme="dark"] .brand-logo .blind { color: #FF5A66; }
+  .brand-tag {
+    font-size: 11.5px; font-weight: 900; letter-spacing: .06em; color: var(--accent);
+    border: 1.5px solid var(--accent-border); background: var(--accent-bg);
+    border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+  }
+  .tb-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+  .tool-btn {
+    height: 44px; padding: 0 14px; border-radius: 12px;
+    border: 1.5px solid var(--border); background: var(--card); color: var(--ink);
+    font-size: 15.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px;
+  }
+  .tool-btn:hover { background: var(--card-2); }
+  .tool-btn.off { color: var(--ink-3); background: var(--card-2); border-style: dashed; }
+  /* ✕ 닫기 — 화면 밖(레드겜 목록)으로 나가는 버튼, 다크·라이트 모두 또렷하게 */
+  .close-btn {
+    height: 44px; min-width: 44px; padding: 0 13px; border-radius: 12px; flex: 0 0 auto;
+    border: 2px solid var(--red-border); background: var(--red-bg); color: var(--red-b);
+    font-size: 14.5px; font-weight: 900; line-height: 1; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    box-shadow: var(--shadow);
+    transition: background .15s ease, color .15s ease, border-color .15s ease, transform .1s ease;
+  }
+  .close-btn .c-x { font-size: 18px; line-height: 1; font-weight: 900; }
+  .close-btn:hover { background: var(--red-b); border-color: var(--red-b); color: #FFFFFF; }
+  .close-btn:active { transform: translateY(1px); }
+  html[data-theme="dark"] .close-btn { color: #FFE1E6; border-color: rgba(251,113,133,.78); background: rgba(225,29,72,.26); }
+  html[data-theme="dark"] .close-btn:hover { background: #E11D48; border-color: #FB7185; color: #FFFFFF; }
+
+  /* ============ 라운드 바 ============ */
+  .round-bar { display: flex; align-items: center; gap: 10px; padding: 10px 2px 0; flex-wrap: wrap; }
+  .round-tabs { display: flex; gap: 8px; flex: 0 0 auto; }
+  .round-tab {
+    height: 48px; padding: 0 16px; border-radius: 12px; cursor: pointer; min-width: 0;
+    border: 2px solid var(--border); background: var(--card); color: var(--ink);
+    display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+  }
+  .round-tab .rt-name { font-size: 16px; font-weight: 900; letter-spacing: .01em; }
+  .round-tab .rt-st { font-size: 11.5px; font-weight: 800; color: var(--ink-3); }
+  .round-tab:hover { background: var(--card-2); }
+  .round-tab.active { border-color: var(--accent); background: var(--accent-bg); }
+  .round-tab.active .rt-name { color: var(--accent-strong); }
+  .round-tab.done .rt-st { color: var(--green); }
+  .rule-strip {
+    flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 7px;
+    font-size: 13px; font-weight: 800; color: var(--ink-2);
+    word-break: keep-all;
+  }
+  .rule-strip .lock { color: var(--crimson); display: inline-flex; }
+  .rule-strip .rs-text { min-width: 0; word-break: keep-all; }
+  .rule-strip .rs-nowrap { white-space: nowrap; }
+  .pts-pill {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+    height: 40px; padding: 0 13px; border-radius: 11px;
+    border: 1.5px solid var(--border); background: var(--card);
+    font-size: 13.5px; font-weight: 800; color: var(--ink-2); white-space: nowrap;
+  }
+  .pts-pill b { color: var(--accent-strong); font-size: 15px; font-weight: 900; }
+
+  /* ============ 레이아웃 (모바일: 세로 1단 → PC ≥980px: 좌측 영상·번호 고르기 / 우측 레드마 AI 자료 7종) ============ */
+  .layout { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+  .col-left, .col-right { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .pick-actions { display: flex; flex-direction: column; gap: 9px; }
+
+  /* --- 영상 카드 --- */
+  .video-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 10px; box-shadow: var(--shadow); }
+  .video-frame { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #070B12; }
+  .video-frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
+  .video-mask {
+    position: absolute; left: 0; right: 0; top: 0; height: 44px; z-index: 7;
+    display: flex; align-items: center; gap: 9px; padding: 0 14px;
+    background: #090D14; border-bottom: 1px solid rgba(222,182,82,.42);
+    color: #E9EEF6; font-size: 13px; font-weight: 800; letter-spacing: .01em;
+    pointer-events: none; white-space: nowrap; overflow: hidden;
+  }
+  .video-mask svg { width: 20px; height: 20px; flex: 0 0 auto; }
+  .video-mask .vm-rt { color: #DEB652; }
+  .video-mask .vm-spacer { flex: 1 1 auto; }
+  .video-mask .vm-right { font-size: 11.5px; font-weight: 800; color: #9AA7B8; letter-spacing: .04em; }
+
+  .video-poster {
+    position: absolute; inset: 0; z-index: 5; padding: 52px 18px 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+    background-image: linear-gradient(180deg, rgba(7,10,17,.80) 0%, rgba(7,10,17,.86) 55%, rgba(7,10,17,.92) 100%), url('assets/booster-ai-chip-dark.webp');
+    background-size: cover; background-position: center 46%;
+    color: #F1F4F9;
+  }
+  .vp-eyebrow { font-size: 12.5px; font-weight: 900; letter-spacing: .12em; color: #DEB652; }
+  .vp-title { font-size: clamp(19px, 2.1vw, 27px); font-weight: 900; letter-spacing: -0.02em; line-height: 1.2; margin: 0; word-break: keep-all; }
+  .vp-sub { font-size: 13.5px; font-weight: 700; color: #B4BFCE; margin: 0; word-break: keep-all; }
+  .vp-note { font-size: 11.5px; font-weight: 700; color: #8B98AB; margin: 2px 0 0; }
+  .vp-state { font-size: 13px; font-weight: 800; color: #F3C677; min-height: 18px; }
+  .vp-mark { width: 46px; height: 46px; margin-bottom: 2px; }
+
+  .video-end {
+    position: absolute; inset: 0; z-index: 6; padding: 52px 16px 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; text-align: center;
+    background: rgba(6,9,15,.90); color: #F1F4F9;
+  }
+  .video-end .ve-t { font-size: 20px; font-weight: 900; }
+  .video-end .ve-s { font-size: 13.5px; font-weight: 700; color: #B4BFCE; }
+  .video-end .ve-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+  .video-error {
+    position: absolute; inset: 0; z-index: 6; padding: 52px 16px 14px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; text-align: center;
+    background: rgba(6,9,15,.94); color: #F1F4F9;
+  }
+  .video-error .ve-t { font-size: 20px; font-weight: 900; }
+  .video-error .ve-s { font-size: 13.5px; font-weight: 700; color: #B4BFCE; word-break: keep-all; }
+  .video-error .ve-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
+
+  .video-credit { display: flex; align-items: center; gap: 8px; padding: 8px 4px 2px; font-size: 12.5px; font-weight: 700; color: var(--ink-2); flex-wrap: wrap; }
+  .video-credit .vc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--crimson); flex: 0 0 auto; }
+  .video-credit b { color: var(--ink); font-weight: 900; }
+
+  /* --- 정답 고르기 카드 --- */
+  .pick-card { background: var(--card); border: 1.5px solid var(--border); border-radius: 18px; padding: 12px 12px 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 9px; }
+  .pk-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .pk-head h2 { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: -0.02em; }
+  .pk-note { font-size: 12px; font-weight: 700; color: var(--ink-3); }
+  .practice-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; font-weight: 900; color: var(--accent-strong); background: var(--accent-bg); border: 1.5px solid var(--accent-border); border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
+  .practice-badge[hidden], .chipbtn[hidden] { display: none !important; }
+
+  .slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .slot {
+    position: relative; min-height: 78px; border-radius: 13px; cursor: pointer; padding: 5px 4px 4px;
+    border: 2px solid var(--border); background: var(--card-2); color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  }
+  .slot:hover { background: var(--card); }
+  .slot .sl-rank { font-size: 12.5px; font-weight: 900; letter-spacing: .02em; color: var(--ink-2); display: inline-flex; align-items: center; gap: 4px; }
+  .slot .sl-rank i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; }
+  .slot[data-rank="1"] .sl-rank i { background: var(--gold); }
+  .slot[data-rank="2"] .sl-rank i { background: var(--steel); }
+  .slot[data-rank="3"] .sl-rank i { background: var(--seg-closer); }
+  .slot .sl-no { font-size: 30px; font-weight: 900; line-height: 1.04; font-variant-numeric: tabular-nums; }
+  .slot .sl-no.empty { color: var(--ink-3); font-weight: 800; }
+  .slot .sl-no small { font-size: 14px; font-weight: 800; margin-left: 1px; color: var(--ink-2); }
+  .slot.active { border-color: var(--accent); background: var(--accent-bg); }
+  .slot.filled { background: var(--card); border-color: var(--border-strong); }
+  .slot.filled.active { border-color: var(--accent); }
+  .slot.shake { animation: shake .32s ease; }
+  @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)} }
+
+  .pad { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+  .num {
+    position: relative; height: 50px; border-radius: 11px; cursor: pointer;
+    border: 1.5px solid var(--border); background: var(--card-2); color: var(--ink);
+    font-size: 22px; font-weight: 900; font-variant-numeric: tabular-nums;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .num:hover { background: var(--card); border-color: var(--border-strong); }
+  .num .nr { position: absolute; top: 1px; right: 4px; font-size: 9.5px; font-weight: 900; color: var(--accent-strong); letter-spacing: -0.01em; }
+  .num.used { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-strong); }
+  .num:disabled, .slot:disabled { cursor: default; opacity: .62; }
+  .pad-note { font-size: 12px; font-weight: 800; color: var(--ink-3); min-height: 16px; text-align: center; }
+  .pad-note:empty { display: none; }
+  .pad-note.warn { color: var(--red-b); }
+  html[data-theme="dark"] .pad-note.warn { color: var(--red); }
+
+  .reward-line { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .reward-line .rw { border: 1.5px solid var(--border); border-radius: 9px; background: var(--card-2); padding: 4px 2px 3px; text-align: center; font-size: 11.5px; font-weight: 800; color: var(--ink-2); white-space: nowrap; }
+  .reward-line .rw b { display: block; font-size: 12.5px; font-weight: 900; color: var(--ink); letter-spacing: -0.02em; }
+  .reward-line .rw.gold { border-color: var(--accent-border); background: var(--accent-bg); }
+  .reward-line .rw.gold b { color: var(--accent-strong); }
+  .reward-note { font-size: 11px; font-weight: 700; color: var(--ink-3); line-height: 1.45; text-align: center; }
+  .reward-note b { color: var(--ink-2); font-weight: 900; }
+
+  /* --- 🔒 선택 확정 (번호 확정 → 수정 불가 → 영상 열림) --- */
+  .confirm-row { display: flex; flex-direction: column; gap: 6px; }
+  .chipbtn.confirm { --cb-edge: linear-gradient(135deg, #FFF1C4 0%, #B98B2C 35%, #F3D37E 62%, #A2741E 100%); --cb-face: linear-gradient(180deg, #EFC460 0%, #BE8B22 100%); --cb-ink: #1B1408; --cb-ink-2: #3E2D08; --cb-tick: #1B1408; }
+  html[data-theme="light"] .chipbtn.confirm { --cb-edge: linear-gradient(135deg, #F3D98F 0%, #9A7420 40%, #E7C97A 70%, #8A6516 100%); --cb-face: linear-gradient(180deg, #B98A26 0%, #8C670F 100%); --cb-ink: #FFFFFF; --cb-ink-2: #FFEFC9; --cb-tick: #FFF1C4; }
+  .chipbtn.confirm .cb-main { font-size: 18px; }
+  .chipbtn.confirm .cb-face { min-height: 50px; }
+  .chipbtn.shake { animation: shake .32s ease; }
+  .pick-lock-badge { display: flex; align-items: center; justify-content: center; gap: 4px 10px; flex-wrap: wrap; padding: 7px 12px; border-radius: 12px; border: 1.5px solid var(--green-border); background: var(--green-bg); color: var(--ink); font-size: 13px; font-weight: 900; text-align: center; line-height: 1.3; }
+  .pick-lock-badge .plb-t { color: var(--green); white-space: nowrap; }
+  .pick-lock-badge .plb-p { display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pick-lock-badge .plb-p em { font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--ink-2); }
+  .pick-lock-badge .plb-p b { font-size: 15px; font-weight: 900; }
+  .pick-lock-badge .plb-p.empty b { color: var(--ink-3); }
+
+  /* 영상 잠금 레이어 · 안내 문구 */
+  .vp-lock-layer { position: absolute; inset: 0; z-index: 9; display: block; padding: 0; margin: 0; border: 0; background: transparent; cursor: not-allowed; -webkit-appearance: none; appearance: none; }
+  .vp-lock-layer:focus-visible { outline: 2px solid #DEB652; outline-offset: -3px; }
+  .video-poster.is-locked #playBtn { opacity: .5; filter: grayscale(.55); }
+  .vp-state.is-lock { color: #FFB4BE; }
+  .vp-state.is-ok { color: #8FE0AF; }
+
+  /* 영상 시청 중 자동 공개 안내 · 폴백 링크 (영상 끝나면 결과 자동 공개) */
+  .auto-note { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 8; display: inline-flex; align-items: center; gap: 5px; max-width: calc(100% - 20px); padding: 5px 12px; border-radius: 999px; background: rgba(6,9,15,.78); border: 1px solid rgba(222,182,82,.5); color: #F3C677; font-size: 12px; font-weight: 800; letter-spacing: -0.01em; white-space: nowrap; pointer-events: none; }
+  .reveal-fallback { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 9; display: inline-flex; align-items: center; gap: 5px; max-width: calc(100% - 16px); padding: 8px 15px; border-radius: 999px; background: rgba(9,13,20,.94); border: 1.5px solid #D9A441; color: #F3C677; font-family: inherit; font-size: 13px; font-weight: 900; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .reveal-fallback:hover { background: #1A2233; }
+  .reveal-fallback:active { transform: translateX(-50%) translateY(1px); }
+  .reveal-fallback:focus-visible { outline: 2.5px solid #F3C677; outline-offset: 2px; }
+  /* 자동 재생이 브라우저 정책으로 막혔을 때만 1.5초 뒤 나타나는 탭 재생 버튼 */
+  .yt-tap-fallback { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 9; display: inline-flex; align-items: center; gap: 5px; max-width: calc(100% - 16px); padding: 9px 18px; border-radius: 999px; background: rgba(9,13,20,.94); border: 1.5px solid #D9A441; color: #F3C677; font-family: inherit; font-size: 13.5px; font-weight: 900; white-space: nowrap; cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,.45); }
+  .yt-tap-fallback:hover { background: #1A2233; }
+  .yt-tap-fallback:active { transform: translateX(-50%) translateY(1px); }
+  .yt-tap-fallback:focus-visible { outline: 2.5px solid #F3C677; outline-offset: 2px; }
+
+  /* 선택 확정 확인 모달 */
+  .cf-card { width: min(420px, 100%); text-align: center; padding: 20px 18px 16px; }
+  .cf-card h2 { font-size: 21px; margin: 3px 0 8px; }
+  .cf-picks { display: flex; justify-content: center; gap: 7px; flex-wrap: wrap; margin: 0 0 10px; }
+  .cf-pick { display: inline-flex; align-items: baseline; gap: 5px; padding: 5px 11px; border-radius: 11px; border: 1.5px solid var(--border); background: var(--card-2); font-size: 12.5px; font-weight: 900; color: var(--ink-2); }
+  .cf-pick b { font-size: 19px; font-weight: 900; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .cf-pick.empty { border-style: dashed; color: var(--ink-3); }
+  .cf-pick.empty b { font-size: 16px; color: var(--ink-3); }
+  .cf-msg { margin: 0 0 12px; font-size: 13.5px; font-weight: 800; color: var(--ink-2); line-height: 1.5; word-break: keep-all; }
+  .cf-msg b { color: var(--red); }
+  .cf-actions { display: flex; gap: 8px; }
+  .cf-actions .chipbtn { flex: 1 1 0; min-width: 0; }
+  .cf-actions .chipbtn .cb-face { min-height: 46px; padding: 6px 10px; justify-content: center; }
+  .cf-actions .chipbtn .cb-main { font-size: 15.5px; }
+
+  .brand-mark { display: block; }
+  .brand-mark svg, .vp-mark svg, .ai-mark svg, .cb-ico svg { width: 100%; height: 100%; display: block; }
+
+  /* ============ 칩 × AI 버튼 (모따기 + 핀 틱) ============ */
+  .chipbtn {
+    --cb-edge: var(--btn-edge);
+    --cb-face: var(--btn-face-a);
+    --cb-ink: var(--ink);
+    --cb-ink-2: var(--ink-2);
+    --cb-tick: var(--btn-tick);
+    position: relative; display: inline-flex; align-items: stretch; border: 0; padding: 0; background: transparent;
+    cursor: pointer; text-decoration: none; color: var(--cb-ink); text-align: left; width: 100%;
+    -webkit-appearance: none; appearance: none;
+  }
+  .chipbtn .cb-edge {
+    position: absolute; inset: 0; pointer-events: none;
+    clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+    background: var(--cb-edge);
+  }
+  .chipbtn .cb-face {
+    position: relative; flex: 1 1 auto; margin: 1.6px; display: flex; align-items: center; gap: 10px;
+    padding: 9px 14px 9px 13px; min-height: 58px; width: calc(100% - 3.2px);
+    clip-path: polygon(8.6px 0, calc(100% - 8.6px) 0, 100% 8.6px, 100% calc(100% - 8.6px), calc(100% - 8.6px) 100%, 8.6px 100%, 0 calc(100% - 8.6px), 0 8.6px);
+    background: var(--cb-face); color: var(--cb-ink);
+  }
+  .chipbtn .cb-pins { position: absolute; top: 3px; left: 16px; display: flex; gap: 3px; pointer-events: none; }
+  .chipbtn .cb-pins i { width: 1.6px; height: 4.6px; background: var(--cb-tick); border-radius: 1px; display: block; }
+  .chipbtn .cb-pins.br { top: auto; left: auto; right: 16px; bottom: 3px; }
+  .chipbtn:hover .cb-face { filter: brightness(1.045) saturate(1.04); }
+  .chipbtn:active { transform: translateY(1px); }
+  .chipbtn .cb-ico { flex: 0 0 auto; width: 30px; height: 30px; display: block; }
+  .chipbtn .cb-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+  .chipbtn .cb-main { font-size: 17px; font-weight: 900; letter-spacing: -0.01em; line-height: 1.15; white-space: nowrap; }
+  .chipbtn .cb-sub { font-size: 11.5px; font-weight: 800; color: var(--cb-ink-2); line-height: 1.25; }
+  .chipbtn .cb-arrow { flex: 0 0 auto; font-size: 18px; font-weight: 900; margin-left: auto; padding-left: 6px; }
+  .chipbtn[disabled], .chipbtn.is-disabled { cursor: not-allowed; opacity: .56; }
+  .chipbtn[disabled]:active, .chipbtn.is-disabled:active { transform: none; }
+  .chipbtn[disabled]:hover .cb-face, .chipbtn.is-disabled:hover .cb-face { filter: none; }
+
+
+  .chipbtn.ai .cb-face { background-color: #131B29; }
+  html[data-theme="light"] .chipbtn.ai .cb-face { background-color: #F7F0E0; }
+  .chipbtn.cta .cb-face { background-color: #CB2832; }
+  html[data-theme="light"] .chipbtn.cta .cb-face { background-color: #AF1436; }
+  .chipbtn.line .cb-face { background-color: var(--card-2); }
+  .chipbtn.promo .cb-face { background-color: #C49A3D; }
+  html[data-theme="light"] .chipbtn.promo .cb-face { background-color: #275F8E; }
+  /* 레드마 AI에게 묻기 (다크 스틸 + 골드 핀 / 라이트 화이트 + 슬레이트 헤어라인) */
+  .chipbtn.ai { --cb-edge: linear-gradient(135deg, #5B9BD5 0%, #2B4A6B 28%, #DEB652 50%, #2A4564 74%, #5B9BD5 100%); --cb-face: linear-gradient(180deg, #182233 0%, #0E1522 100%); --cb-ink: #F3F7FD; --cb-ink-2: #A9BAD0; --cb-tick: #DEB652; }
+  html[data-theme="light"] .chipbtn.ai { --cb-edge: linear-gradient(135deg, #2D5F8B 0%, #9A7420 50%, #2D5F8B 100%); --cb-face: linear-gradient(180deg, #FFFDF7 0%, #EFE6D2 100%); --cb-ink: #14202D; --cb-ink-2: #4E5A68; --cb-tick: #9A7420; }
+  html[data-theme="dark"] .chipbtn.ai .cb-face { box-shadow: inset 0 1px 0 rgba(239,38,50,.55); }
+
+  /* 주요 CTA (크림슨 하드웨어) */
+  .chipbtn.cta { --cb-edge: linear-gradient(135deg, #F0C465 0%, #B8862A 34%, #F5D07E 58%, #A77924 100%); --cb-face: linear-gradient(180deg, #E53944 0%, #B41C27 100%); --cb-ink: #FFFFFF; --cb-ink-2: #FFE9EB; --cb-tick: #F5D07E; }
+  html[data-theme="light"] .chipbtn.cta { --cb-edge: linear-gradient(135deg, #9A7420 0%, #C9A24A 35%, #7C5B12 65%, #B9923C 100%); --cb-face: linear-gradient(180deg, #C8193F 0%, #96102E 100%); --cb-ink: #FFFFFF; --cb-ink-2: #FFE9EB; --cb-tick: #F1D08A; }
+  .chipbtn.cta .cb-main { font-size: 19px; }
+
+  /* 보조 (그만하기 · AI 추천 채우기) */
+  .chipbtn.line { --cb-edge: linear-gradient(135deg, var(--border-strong) 0%, var(--border) 40%, var(--border-strong) 70%, var(--border) 100%); --cb-face: var(--card-2); --cb-ink: var(--ink); --cb-ink-2: var(--ink-2); --cb-tick: var(--gold); }
+  .chipbtn.line .cb-face { min-height: 46px; padding: 6px 12px; }
+  .chipbtn.line .cb-main { font-size: 15px; }
+  .chipbtn.line .cb-arrow { font-size: 15px; }
+
+  /* 레드마 AI 실제 경주 픽 보러가기 (브러시드 골드 / 네이비) */
+  .chipbtn.promo { --cb-edge: linear-gradient(135deg, #FFF1C4 0%, #B98B2C 35%, #F3D37E 62%, #A2741E 100%); --cb-face: linear-gradient(180deg, #E3BB5C 0%, #A97E22 100%); --cb-ink: #1B1408; --cb-ink-2: #3E2D08; --cb-tick: #1B1408; }
+  html[data-theme="light"] .chipbtn.promo { --cb-edge: linear-gradient(135deg, #C9A24A 0%, #9A7420 40%, #D4B060 68%, #7C5B12 100%); --cb-face: linear-gradient(180deg, #2F6EA3 0%, #1E4A73 100%); --cb-ink: #FFFFFF; --cb-ink-2: #CFE2F5; --cb-tick: #E3C372; }
+  .chipbtn.promo .cb-face { min-height: 50px; padding: 7px 14px; }
+  .chipbtn.promo .cb-main { font-size: 16px; }
+
+  /* ============ 레드마 AI 추리 패널 ============ */
+  .ai-panel { margin-top: 0; border-radius: 18px; border: 1.5px solid var(--accent-border); background: var(--card); box-shadow: var(--shadow); padding: 14px 16px 14px; position: relative; overflow: hidden; }
+  .ai-panel::before { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent 0, transparent 60%, var(--accent-bg) 100%); opacity: .55; }
+  .ai-panel > * { position: relative; }
+  .ai-head { display: flex; align-items: center; gap: 11px; }
+  .ai-head .ai-mark { width: 40px; height: 40px; flex: 0 0 auto; }
+  .ai-head h3 { margin: 0; font-size: 19px; font-weight: 900; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ai-head .ai-badge { font-size: 11.5px; font-weight: 900; color: var(--accent-strong); background: var(--accent-bg); border: 1.5px solid var(--accent-border); border-radius: 999px; padding: 2px 9px; letter-spacing: .02em; }
+  .ai-head p { margin: 3px 0 0; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .ai-picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+  @media (max-width: 860px) { .ai-picks { grid-template-columns: 1fr; } }
+  .aip { border: 1.5px solid var(--border); border-radius: 13px; background: var(--card-2); padding: 10px 12px 10px; display: grid; grid-template-columns: auto 1fr; column-gap: 10px; row-gap: 6px; align-items: center; }
+  .aip .aip-rk { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; font-weight: 900; color: var(--accent-strong); letter-spacing: .03em; }
+  .aip .aip-rk .aip-sc { color: var(--ink-2); font-weight: 800; letter-spacing: 0; }
+  .aip .aip-no { width: 58px; height: 54px; border-radius: 12px; display: flex; align-items: baseline; justify-content: center; gap: 1px; padding-top: 10px; font-size: 27px; font-weight: 900; line-height: 1; background: var(--chip); color: var(--chip-ink); border: 1.5px solid var(--border-strong); font-variant-numeric: tabular-nums; }
+  .aip .aip-no small { font-size: 12.5px; font-weight: 800; }
+  .aip .aip-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+  .aip .aip-tags span { font-size: 11.5px; font-weight: 800; color: var(--ink); background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+  .aip .aip-tags span.hi { color: var(--accent-strong); border-color: var(--accent-border); background: var(--accent-bg); }
+  .aip .aip-style { grid-column: 1 / -1; font-size: 12px; font-weight: 800; color: var(--ink-2); }
+  .ai-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .ai-note { font-size: 12.5px; font-weight: 800; color: var(--ink-2); }
+  .ai-note b { color: var(--accent-strong); }
+  .ai-actions { display: flex; gap: 8px; flex-wrap: wrap; flex: 0 1 auto; }
+  .ai-actions .chipbtn { width: auto; }
+
+  /* ============ 레드마 AI 자료 7종 (AI 칩 배경) ============ */
+  .charts-panel { position: relative; isolation: isolate; margin-top: 0; border-radius: 20px; border: 1.5px solid var(--border); overflow: hidden; box-shadow: var(--shadow); background: #0B1019; }
+  .charts-bg { position: absolute; inset: 0; z-index: -2; background-size: cover; background-position: center 46%; background-repeat: no-repeat; background-image: url('assets/booster-ai-chip-light.webp'); }
+  html[data-theme="dark"] .charts-bg { background-image: url('assets/booster-ai-chip-dark.webp'); background-position: center 44%; }
+  .charts-scrim { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  html[data-theme="light"] .charts-scrim {
+    background:
+      linear-gradient(180deg, rgba(250,247,239,.42) 0%, rgba(250,247,239,.08) 26%, rgba(250,247,239,.16) 66%, rgba(250,247,239,.52) 100%),
+      linear-gradient(90deg, rgba(250,247,239,.16) 0%, rgba(250,247,239,.00) 42%, rgba(250,247,239,.00) 64%, rgba(250,247,239,.22) 100%);
+  }
+  html[data-theme="dark"] .charts-scrim {
+    background:
+      linear-gradient(180deg, rgba(7,10,17,.50) 0%, rgba(7,10,17,.16) 28%, rgba(7,10,17,.28) 68%, rgba(7,10,17,.62) 100%),
+      linear-gradient(90deg, rgba(7,10,17,.32) 0%, rgba(7,10,17,.00) 44%, rgba(7,10,17,.00) 62%, rgba(7,10,17,.32) 100%);
+  }
+  .charts-inner { position: relative; padding: 16px 16px 14px; }
+  .charts-head { display: flex; align-items: center; gap: 12px; padding: 2px 4px 12px; flex-wrap: wrap; }
+  .charts-head .ch-ico { width: 40px; height: 40px; flex: 0 0 auto; display: grid; place-items: center; border-radius: 11px; border: 1.5px solid var(--accent-border); background: var(--card); }
+  .charts-head .ch-ico svg { width: 28px; height: 28px; }
+  .charts-head h2 { margin: 0; font-size: 24px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .charts-head .ch-count { font-size: 12px; font-weight: 900; color: var(--accent-strong); border: 1.5px solid var(--accent-border); background: var(--accent-bg); border-radius: 999px; padding: 2px 9px; letter-spacing: .03em; }
+  .charts-head p { margin: 3px 0 0; font-size: 13px; font-weight: 800; color: var(--ink-2); }
+  .charts-head .ch-round { margin-left: auto; font-size: 12.5px; font-weight: 900; color: var(--ink-2); border: 1.5px solid var(--border); background: var(--card-tr); border-radius: 999px; padding: 5px 12px; white-space: nowrap; }
+
+  .charts-tabs { display: none; }
+  .charts-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+  @media (max-width: 1180px) { .charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--card-tr); border: 1.5px solid var(--border); border-radius: 14px; padding: 9px 11px 10px;
+    -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+  }
+  .chart-card.span2 { grid-column: span 2; }
+  @media (max-width: 640px) { .chart-card.span2 { grid-column: auto; } }
+  .chead { display: flex; align-items: center; gap: 7px; min-height: 26px; }
+  .chead .cico { width: 25px; height: 25px; flex: 0 0 auto; display: grid; place-items: center; }
+  .chead .cico svg { width: 25px; height: 25px; display: block; }
+  .chead .ctitle { font-size: 15.5px; font-weight: 900; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ccap { margin: 4px 0 6px; font-size: 11.5px; font-weight: 700; color: var(--ink-2); line-height: 1.25; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 16px; }
+  .ccap .cap-badge { font-size: 11px; font-weight: 900; color: var(--accent-strong); border: 1px solid var(--accent-border); background: var(--accent-bg); border-radius: 6px; padding: 1px 5px; white-space: nowrap; }
+  .crows { display: flex; flex-direction: column; gap: 3px; }
+  .crow { display: grid; align-items: center; column-gap: 6px; height: 22px; }
+  .crow.bar-row { grid-template-columns: 27px minmax(0, 1fr) auto; }
+  .crow.bar-row.has-sub { grid-template-columns: 27px minmax(0, 1fr) auto auto; }
+  .crow.spark-row { grid-template-columns: 27px auto 1fr auto; }
+  .crow.style-row { grid-template-columns: 27px minmax(0, 1fr) auto; }
+  .cno {
+    width: 27px; height: 19px; border-radius: 6px; background: var(--chip); color: var(--chip-ink);
+    font-size: 12.5px; font-weight: 900; display: grid; place-items: center; font-variant-numeric: tabular-nums;
+    border: 1px solid var(--border-soft);
+  }
+  .bar { height: 9px; border-radius: 99px; background: var(--track); overflow: hidden; min-width: 20px; }
+  .bar i { display: block; height: 100%; border-radius: 99px; background: var(--steel); min-width: 5px; }
+  .bar i.hi { background: var(--gold); }
+  .bar i.est { background: repeating-linear-gradient(135deg, var(--steel) 0 4px, transparent 4px 7px); opacity: .8; }
+  .val { font-size: 13.5px; font-weight: 900; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 30px; }
+  .val small { font-size: 10.5px; font-weight: 800; color: var(--ink-3); margin-left: 1px; }
+  .val .n { font-size: 10.5px; font-weight: 800; color: var(--ink-2); margin-left: 3px; font-style: normal; }
+  .val .n.est { color: var(--accent-strong); }
+  .sub { font-size: 10.8px; font-weight: 800; color: var(--ink-2); white-space: nowrap; text-align: right; }
+  .dl { font-size: 10.5px; font-weight: 900; padding: 1px 3px; border-radius: 5px; margin-left: 2px; display: inline-block; line-height: 1.25; }
+  .dl.up { color: var(--green); background: var(--green-bg); }
+  .dl.down { color: var(--red); background: var(--red-bg); }
+  .dl.flat { color: var(--ink-3); background: transparent; padding: 0; }
+  .spark { display: inline-flex; gap: 3px; align-items: center; }
+  .spark b { width: 21px; height: 19px; border-radius: 5px; font-size: 11.5px; font-weight: 900; display: grid; place-items: center; font-variant-numeric: tabular-nums; }
+  .spark b.o1 { background: var(--gold); color: var(--on-gold); }
+  .spark b.o23 { background: var(--steel); color: var(--on-steel); }
+  .spark b.o4 { background: var(--track); color: var(--ink); border: 1px solid var(--border); }
+  .trend { font-size: 12px; font-weight: 900; margin-right: 2px; }
+  .trend.up { color: var(--green); }
+  .trend.down { color: var(--red); }
+  .trend.flat { color: var(--ink-3); }
+  .stack { display: flex; height: 12px; border-radius: 4px; overflow: hidden; background: var(--track); min-width: 20px; }
+  .stack i { display: block; height: 100%; }
+  .stack i.s0 { background: var(--crimson); }
+  .stack i.s1 { background: var(--gold); }
+  .stack i.s2 { background: var(--steel); }
+  .stack i.s3 { background: var(--seg-closer); }
+  .dom { font-size: 11.5px; font-weight: 900; text-align: right; white-space: nowrap; min-width: 62px; }
+  .dom small { font-weight: 800; color: var(--ink-3); margin-left: 2px; font-size: 10px; }
+  .style-legend { display: flex; align-items: center; gap: 9px; margin-top: 7px; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 11px; font-weight: 800; color: var(--ink-2); flex-wrap: wrap; }
+  .style-legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .style-legend i { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+  .style-legend i.s0 { background: var(--crimson); } .style-legend i.s1 { background: var(--gold); } .style-legend i.s2 { background: var(--steel); } .style-legend i.s3 { background: var(--seg-closer); }
+
+  .charts-foot { margin: 11px 4px 0; font-size: 11.5px; font-weight: 700; color: var(--ink-2); line-height: 1.5; background: var(--card-tr); border: 1px solid var(--border); border-radius: 10px; padding: 8px 11px; }
+  .charts-foot b { color: var(--ink); font-weight: 900; }
+
+  /* ============ PC (≥980px) — 좌측: 영상 + 1·2·3착 번호 고르기 · 우측: 레드마 AI 자료 7종 (한 화면, 스크롤 0) ============ */
+  @media (min-width: 980px) {
+    html, body { height: 100%; }
+    body { overflow: hidden; }
+    .app { height: 100dvh; max-width: 1240px; padding: 6px 14px 10px; display: flex; flex-direction: column; }
+    .topbar { padding: 2px 2px 6px; }
+    .back-btn, .tool-btn { height: 38px; font-size: 14px; padding: 0 12px; border-radius: 10px; }
+    .close-btn { height: 38px; min-width: 40px; font-size: 13.5px; padding: 0 11px; border-radius: 10px; }
+    .close-btn .c-x { font-size: 16px; }
+    .brand-logo { font-size: 21px; }
+    .brand-mark { width: 32px; height: 32px; }
+    .round-bar { padding: 6px 2px 0; gap: 8px; flex-wrap: nowrap; }
+    .round-tab { height: 38px; padding: 0 12px; gap: 6px; border-radius: 10px; }
+    .round-tab .rt-name { font-size: 14.5px; }
+    .round-tab .rt-st { font-size: 10.5px; }
+    .rule-strip { font-size: 12px; line-height: 1.3; }
+    .pts-pill { height: 34px; font-size: 12.5px; padding: 0 11px; border-radius: 10px; }
+    .pts-pill b { font-size: 14px; }
+
+    .layout { flex: 1 1 auto; min-height: 0; margin-top: 8px; display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr); gap: 12px; align-items: stretch; }
+    .col-left { gap: 8px; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+    .col-right { gap: 10px; min-height: 0; overflow: hidden; }
+
+    /* 좌측 — 영상 + 번호 고르기 */
+    .video-card { flex: 0 0 auto; padding: 8px 8px 6px; border-radius: 16px; }
+    .video-frame { aspect-ratio: auto; height: clamp(220px, calc(100dvh - 452px), 430px); border-radius: 11px; }
+    .video-mask { height: 36px; font-size: 12px; padding: 0 11px; }
+    .video-mask svg { width: 17px; height: 17px; }
+    .video-poster { padding: 40px 16px 10px; gap: 5px; }
+    .vp-mark { width: 34px; height: 34px; }
+    .vp-title { font-size: 22px; }
+    .vp-sub { font-size: 12.5px; }
+    .vp-note { font-size: 11px; margin-top: 0; }
+    .video-credit { padding: 5px 4px 0; font-size: 11.5px; }
+
+    .pick-card { flex: 1 0 auto; min-height: 0; padding: 9px 12px 9px; gap: 6px; border-radius: 16px; overflow: hidden; }
+    .pk-head { align-items: center; }
+    .pk-head h2 { font-size: 15.5px; }
+    .pk-note { font-size: 11px; }
+    .slots { gap: 7px; }
+    .slot { min-height: 52px; border-radius: 11px; padding: 3px 4px; }
+    .slot .sl-rank { font-size: 11px; }
+    .slot .sl-no { font-size: 24px; }
+    .slot .sl-no small { font-size: 12px; }
+    .pad { grid-template-columns: repeat(var(--n, 10), minmax(0, 1fr)); gap: 4px; }
+    .num { height: 38px; font-size: 18px; border-radius: 9px; }
+    .num .nr { font-size: 8px; top: 0; right: 2px; }
+    .pick-actions { flex-direction: row; gap: 8px; align-items: stretch; }
+    .pick-actions .chipbtn { flex: 1 1 0; min-width: 0; }
+    .pick-actions .chipbtn .cb-face { min-height: 44px; padding: 5px 10px; gap: 7px; }
+    .pick-actions .chipbtn .cb-ico { width: 24px; height: 24px; }
+    .pick-actions .chipbtn .cb-main { font-size: 15px; white-space: normal; }
+    .pick-actions .chipbtn.cta .cb-main { font-size: 17px; }
+    .pick-actions .chipbtn .cb-sub { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pick-actions .chipbtn .cb-arrow { display: none; }
+    .reward-line { gap: 4px; }
+    .reward-line .rw { display: flex; align-items: center; justify-content: center; gap: 3px; padding: 2px 3px; font-size: 10.5px; border-radius: 7px; }
+    .reward-line .rw b { display: inline; font-size: 11px; }
+    .reward-note { display: none; }
+
+    /* 우측 — 레드마 AI 추리 + 레드마 AI 자료 7종 탭 */
+    .ai-panel { flex: 0 0 auto; max-height: 44%; overflow-y: auto; scrollbar-width: thin; padding: 9px 11px 10px; border-radius: 16px; }
+    .ai-head { gap: 8px; }
+    .ai-head .ai-mark { width: 28px; height: 28px; }
+    .ai-head h3 { font-size: 15px; }
+    .ai-head .ai-badge { font-size: 10.5px; padding: 1px 7px; }
+    .ai-head p { display: none; }
+    .ai-picks { gap: 6px; margin-top: 7px; }
+    .aip { padding: 6px 8px; column-gap: 7px; row-gap: 4px; border-radius: 10px; }
+    .aip .aip-rk { font-size: 11px; }
+    .aip .aip-no { width: 40px; height: 36px; font-size: 19px; border-radius: 9px; padding-top: 7px; }
+    .aip .aip-tags span { font-size: 10px; padding: 1px 4px; border-radius: 5px; }
+    .aip .aip-style { font-size: 10.5px; }
+    .ai-foot { margin-top: 6px; gap: 6px; }
+    .ai-note { display: none; }
+    .ai-actions { gap: 6px; }
+    .ai-actions .chipbtn.line .cb-face { min-height: 38px; padding: 4px 9px; }
+    .ai-actions .chipbtn.line .cb-main { font-size: 12.5px; }
+    .ai-actions .chipbtn.promo .cb-face { min-height: 38px; padding: 4px 9px; }
+    .ai-actions .chipbtn.promo .cb-main { font-size: 12.5px; }
+
+    .charts-panel { flex: 1 1 auto; min-height: 0; display: flex; border-radius: 16px; }
+    .charts-inner { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; padding: 11px 13px 10px; }
+    .charts-head { padding: 0 2px 8px; gap: 8px; flex-wrap: nowrap; }
+    .charts-head .ch-ico { width: 32px; height: 32px; border-radius: 9px; }
+    .charts-head .ch-ico svg { width: 22px; height: 22px; }
+    .charts-head h2 { font-size: 18px; gap: 6px; }
+    .charts-head .ch-count { font-size: 10.5px; padding: 1px 8px; }
+    .charts-head p { display: none; }
+    .charts-head .ch-round { font-size: 11.5px; padding: 4px 10px; }
+    .charts-tabs { display: flex; gap: 5px; margin: 0 2px 8px; flex-wrap: wrap; }
+    .ct-tab { height: 30px; padding: 0 9px; border-radius: 9px; border: 1.5px solid var(--border); background: var(--card-tr); color: var(--ink-2); font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+    .ct-tab:hover { background: var(--card); color: var(--ink); }
+    .ct-tab.active { border-color: var(--accent); background: var(--accent-bg); color: var(--accent-strong); font-weight: 900; }
+    .charts-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding-right: 2px; }
+    .charts-grid { display: block; }
+    .chart-card { display: none; padding: 11px 13px 12px; border-radius: 13px; }
+    .chart-card.active { display: block; }
+    .chead .ctitle { font-size: 15.5px; }
+    .ccap { margin: 3px 0 7px; font-size: 11.5px; }
+    .crows { gap: 3px; }
+    .crow { height: 26px; }
+    .cno { width: 29px; height: 21px; font-size: 13px; }
+    .val { font-size: 14px; }
+    .spark b { width: 24px; height: 21px; font-size: 12.5px; }
+    .dom { font-size: 12.5px; }
+    .sub { font-size: 11px; }
+    .charts-foot { margin: 10px 0 0; font-size: 11px; padding: 7px 10px; }
+    .foot-note { display: none; }
+  }
+
+  /* ============ 설명 카드 접기/펴기 (기본 접힘 · 2026-12-27) ============ */
+  .exp-h { margin: 0; }
+  .exp-head {
+    width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 0; margin: 0; border: 0; background: transparent; color: var(--ink);
+    font-family: inherit; font-size: inherit; font-weight: 900; letter-spacing: -0.02em; line-height: 1.25;
+    text-align: left; cursor: pointer; border-radius: 8px;
+  }
+  .exp-title { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+  .exp-toggle {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px;
+    padding: 3px 9px; border-radius: 999px; border: 1.5px solid var(--accent-border);
+    background: var(--accent-bg); color: var(--accent-strong);
+    font-size: 11.5px; font-weight: 900; line-height: 1.15; letter-spacing: 0; white-space: nowrap;
+    transition: transform .12s ease;
+  }
+  .exp-head:hover .exp-toggle { filter: brightness(.97); }
+  .exp-head:active .exp-toggle { transform: translateY(1px); }
+  .exp-head:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+  .exp-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .28s ease, opacity .2s ease; }
+  .exp-card.open > .exp-body { grid-template-rows: 1fr; opacity: 1; }
+  .exp-body-in { overflow: hidden; min-height: 0; }
+  @media (prefers-reduced-motion: reduce) { .exp-body { transition: none; } }
+
+  /* 산출 근거 (레드마 AI 자료 7종 하단) */
+  .charts-foot { margin: 11px 4px 0; background: var(--card-tr); border: 1px solid var(--border); border-radius: 10px; padding: 7px 11px; }
+  .charts-foot .exp-h { font-size: 12px; font-weight: 900; color: var(--ink); letter-spacing: -0.01em; }
+  .charts-foot .exp-toggle { padding: 2px 8px; font-size: 11px; }
+  .charts-foot .exp-content { padding-top: 7px; }
+  .charts-foot .calc-text { margin: 0; font-size: 11.5px; font-weight: 700; color: var(--ink-2); line-height: 1.5; }
+  .charts-foot .calc-text b { color: var(--ink); font-weight: 900; }
+
+  /* ============ 하단 안내 스트립 — 📖 게임 방법 · 💎 포인트 안내 (기본 접힘 · 2026-12-27) ============
+     2단 레이아웃 바로 아래 전폭 행 (PC 2열 · 모바일 ≤720px 1열 세로) — 레드마리오 하단 카드 행과 같은 결 */
+  .guide-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; align-items: start; }
+  .how-guide, .reward-guide {
+    min-width: 0; background: var(--card); border: 1.5px solid var(--border); border-radius: 16px;
+    padding: 9px 13px 9px; box-shadow: var(--shadow);
+  }
+  .how-guide .exp-h, .reward-guide .exp-h { font-size: 13.5px; font-weight: 900; }
+  .how-guide .exp-toggle, .reward-guide .exp-toggle { padding: 2px 9px; font-size: 11px; }
+  .how-guide .exp-content { padding-top: 8px; }
+  .how-guide .how { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+  .how-guide .how li { display: flex; gap: 7px; align-items: flex-start; font-size: 12.5px; line-height: 1.42; font-weight: 700; color: var(--ink-2); word-break: keep-all; }
+  .how-guide .how li b { color: var(--ink); font-weight: 900; }
+  .how-guide .how .num { flex: 0 0 19px; height: 19px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 900; font-size: 11.5px; display: grid; place-items: center; margin-top: 1px; }
+  .how-guide .how-sub { color: var(--ink-3); font-weight: 700; }
+  .reward-guide .exp-content { padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+
+  /* 레드마 AI의 추리 */
+  .ai-panel .ai-head > div { flex: 1 1 auto; min-width: 0; }
+  .ai-head h3.exp-h { display: block; }
+  .ai-head .exp-title { flex-wrap: wrap; row-gap: 4px; }
+  .ai-panel .exp-content { padding-top: 8px; }
+  .ai-panel .exp-content > p { margin: 0 0 2px; font-size: 13px; font-weight: 700; color: var(--ink-2); }
+  .ai-panel .ai-picks { margin-top: 0; }
+
+  @media (min-width: 980px) {
+    .charts-foot { margin: 10px 0 0; padding: 6px 10px; }
+    .charts-foot .exp-h { font-size: 11.5px; }
+    .ai-head h3.exp-h { font-size: 15px; }
+    .ai-panel .exp-content > p { display: none; }
+
+    /* 하단 안내 스트립 — 앱 고정 높이(100dvh) 맨 아래 한 줄, 잘림 0 */
+    .guide-strip { flex: 0 0 auto; margin-top: 8px; gap: 10px; }
+    .how-guide, .reward-guide { padding: 7px 12px 8px; border-radius: 14px; }
+    .how-guide .exp-h, .reward-guide .exp-h { font-size: 12.5px; }
+    .how-guide .exp-toggle, .reward-guide .exp-toggle { padding: 2px 8px; font-size: 10.5px; }
+    .how-guide .exp-content, .reward-guide .exp-content { padding-top: 7px; }
+    .how-guide .how { gap: 4px; }
+    .how-guide .how li { font-size: 12px; line-height: 1.38; }
+
+    /* 안내를 펼치면 영상 높이를 줄여 번호 고르기 카드·펼친 안내가 한 화면에 다 보이게 */
+    body:has(#guideStrip .exp-card.open) .video-frame { height: clamp(160px, calc(100dvh - 545px), 430px); }
+    body:has(#guideStrip .exp-card.open) .video-end,
+    body:has(#guideStrip .exp-card.open) .video-error { padding-top: 28px; gap: 6px; }
+  }
+
+  /* PC 짧은 화면(1280×720·허브 iframe 714px 등) — 번호 고르기 카드가 잘리지 않게 */
+  @media (min-width: 980px) and (max-height: 800px) {
+    .pick-card { gap: 4px; padding: 7px 10px 8px; }
+    .guide-strip { margin-top: 6px; }
+    .how-guide, .reward-guide { padding: 6px 12px 6px; }
+    .slot { min-height: 46px; }
+    .num { height: 35px; }
+    .pick-actions .chipbtn .cb-face { min-height: 40px; }
+    /* 짧은 화면에서 안내를 펼치면 영상 포스터도 압축 — 포스터 내용이 영상 프레임을 넘지 않게 */
+    body:has(#guideStrip .exp-card.open) .video-poster { padding-top: 18px; gap: 3px; }
+    body:has(#guideStrip .exp-card.open) .vp-mark,
+    body:has(#guideStrip .exp-card.open) .vp-sub,
+    body:has(#guideStrip .exp-card.open) .vp-note { display: none; }
+  }
+
+  /* PC 아주 짧은 화면(허브 iframe 최소 600px 등) — 영상 포스터도 압축해 겹침 0 */
+  @media (min-width: 980px) and (max-height: 700px) {
+    .video-poster { padding-top: 22px; }
+    .video-poster .vp-mark, .video-poster .vp-note { display: none; }
+  }
+
+  /* 모바일 ≤720px — 안내 스트립 1열 세로 배치 */
+  @media (max-width: 720px) {
+    .guide-strip { grid-template-columns: 1fr; gap: 10px; margin-top: 10px; }
+    .how-guide, .reward-guide { border-radius: 15px; padding: 9px 12px 10px; }
+  }
+
+  /* ============ 결과 모달 ============ */
+  .modal { position: fixed; inset: 0; z-index: 60; background: var(--overlay); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .modal-card {
+    position: relative; width: min(560px, 100%); max-height: calc(100vh - 32px); overflow-y: auto;
+    background: var(--card); border-radius: 20px; border: 1.5px solid var(--accent-border); padding: 20px 20px 18px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.35);
+  }
+  .modal-card::before { content: ''; position: absolute; inset: 0; border-radius: 18px; pointer-events: none; background: linear-gradient(180deg, var(--accent-bg) 0%, transparent 32%); opacity: .8; }
+  .modal-card > * { position: relative; }
+  .modal-card > .modal-x { position: absolute; top: 10px; right: 10px; z-index: 3; }
+  .modal-x { position: absolute; top: 10px; right: 10px; width: 38px; height: 38px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--card-2); color: var(--ink); font-size: 16px; font-weight: 900; cursor: pointer; }
+  .res-eyebrow { font-size: 12.5px; font-weight: 900; letter-spacing: .08em; color: var(--accent-strong); }
+  .modal-card h2 { margin: 2px 0 10px; font-size: 23px; font-weight: 900; letter-spacing: -0.03em; }
+  .res-official { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .ofc { border: 1.5px solid var(--border); border-radius: 13px; background: var(--card-2); padding: 8px 6px 7px; text-align: center; }
+  .ofc .ofc-r { font-size: 12px; font-weight: 900; color: var(--ink-2); display: inline-flex; align-items: center; gap: 4px; }
+  .ofc .ofc-r i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+  .ofc[data-rank="1"] .ofc-r i { background: var(--gold); }
+  .ofc[data-rank="2"] .ofc-r i { background: var(--steel); }
+  .ofc[data-rank="3"] .ofc-r i { background: var(--seg-closer); }
+  .ofc .ofc-n { font-size: 30px; font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
+  .ofc .ofc-n small { font-size: 14px; font-weight: 800; color: var(--ink-2); margin-left: 1px; }
+  .res-compare { margin-top: 10px; display: flex; flex-direction: column; gap: 5px; }
+  .rc-row { display: grid; grid-template-columns: 46px 1fr 1fr 26px; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 800; padding: 5px 8px; border-radius: 9px; background: var(--card-2); }
+  .rc-row .rc-k { font-weight: 900; color: var(--ink-2); }
+  .rc-row .rc-mine, .rc-row .rc-real { font-variant-numeric: tabular-nums; }
+  .rc-row .rc-mine em { font-style: normal; font-size: 11px; font-weight: 900; color: var(--green); background: var(--green-bg); border-radius: 5px; padding: 1px 4px; margin-left: 2px; }
+  .rc-row .rc-mark { text-align: right; font-weight: 900; }
+  .rc-row.ok .rc-mark { color: var(--green); }
+  .rc-row.no .rc-mark { color: var(--red); }
+  .res-verdict { margin-top: 12px; padding: 11px 13px; border-radius: 13px; border: 1.5px solid var(--border); background: var(--card-2); font-size: 18px; font-weight: 900; letter-spacing: -0.02em; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .res-verdict b { font-size: 24px; font-weight: 900; color: var(--accent-strong); }
+  .res-verdict.win { border-color: var(--green-border); background: var(--green-bg); }
+  .res-verdict.win b { color: var(--green); }
+  .res-verdict.lose { border-color: var(--border); }
+  .res-verdict.lose b { color: var(--ink-2); font-size: 20px; }
+  .res-sub { margin-top: 7px; font-size: 12.5px; font-weight: 800; color: var(--ink-2); line-height: 1.45; }
+  .res-sub b { color: var(--ink); }
+  .res-promo { margin-top: 12px; }
+  .res-actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .res-actions .chipbtn { flex: 1 1 150px; }
+  .res-links { margin-top: 10px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .res-links a { font-size: 12.5px; font-weight: 800; color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; }
+
+  .foot-note { margin: 12px 2px 0; font-size: 12px; font-weight: 700; color: var(--ink-3); line-height: 1.55; }
+
+  /* 토스트 */
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%) translateY(20px); z-index: 70; background: var(--card); color: var(--ink); border: 1.5px solid var(--accent-border); border-radius: 12px; padding: 10px 16px; font-size: 13.5px; font-weight: 800; box-shadow: 0 8px 24px rgba(0,0,0,.25); opacity: 0; pointer-events: none; transition: opacity .18s ease, transform .18s ease; max-width: min(92vw, 460px); text-align: center; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ============ 모바일 ============ */
+  @media (max-width: 760px) {
+    .app { padding: 4px 12px 14px; }
+    .topbar { gap: 6px; }
+    .back-btn { padding: 0 10px; font-size: 13.5px; height: 42px; }
+    .brand { gap: 5px; }
+    .brand-mark { width: 28px; height: 28px; }
+    .brand-logo { font-size: 16px; gap: 4px; }
+    .brand-tag { display: none; }
+    .tool-btn { padding: 0 9px; font-size: 13px; height: 42px; }
+    .tool-btn .t-label { display: none; }
+    .close-btn { width: 42px; min-width: 42px; height: 42px; padding: 0; }
+    .close-btn .c-label { display: none; }
+    .tool-btn .t-label.show-sm { display: inline; }
+    .round-bar { gap: 7px; padding-top: 8px; }
+    .round-tabs { width: 100%; }
+    .round-tab { flex: 1 1 0; min-width: 0; justify-content: center; flex-direction: column; padding: 0 4px; height: 54px; gap: 1px; overflow: hidden; }
+    .round-tab .rt-name { font-size: 14.5px; line-height: 1.1; }
+    .round-tab .rt-st { font-size: 10.5px; line-height: 1.15; }
+    .round-tab .st-word { display: none; }
+    .rule-strip { flex: 1 1 100%; font-size: 12px; }
+    .pts-pill { margin-left: auto; }
+    .pk-head h2 { font-size: 17.5px; }
+    .pad { gap: 5px; }
+    .num { height: 48px; font-size: 20px; }
+    .slot { min-height: 72px; }
+    .slot .sl-no { font-size: 27px; }
+    .chrome-hide-m { display: none; }
+    .charts-inner { padding: 12px 10px 12px; }
+    .charts-head h2 { font-size: 21px; }
+    .charts-head .ch-round { margin-left: 0; }
+    .chead .ctitle { font-size: 14.5px; }
+    .sub .hide-m { display: none; }
+    .chipbtn .cb-main { font-size: 16px; }
+    .ai-panel { padding: 12px 11px; }
+    .rc-row { grid-template-columns: 30px 1.25fr 1fr 20px; font-size: 12.3px; gap: 4px; padding: 5px 6px; }
+    .rc-row .rc-mine em { font-size: 10px; padding: 1px 3px; }
+  }
+  @media (max-width: 640px) {
+    .vp-mark { display: none; }
+    .vp-note { display: none; }
+    .vm-right { display: none; }
+    .vp-title { font-size: 19px; }
+    .vp-sub { font-size: 12.5px; }
+    .video-poster { padding: 48px 12px 8px; gap: 6px; }
+    .vp-eyebrow { font-size: 11.5px; }
+    .video-mask { height: 40px; font-size: 12px; padding: 0 10px; }
+    .auto-note { font-size: 11px; padding: 4px 10px; bottom: 8px; }
+    .reveal-fallback { font-size: 12px; padding: 7px 13px; bottom: 8px; }
+    .yt-tap-fallback { font-size: 12px; padding: 7px 14px; bottom: 8px; }
+  }
+  @media (max-width: 420px) {
+    .brand-logo { font-size: 15px; }
+    .brand-mark { width: 26px; height: 26px; }
+    .back-btn { padding: 0 8px; font-size: 12.5px; gap: 3px; }
+    .tool-btn { padding: 0 7px; }
+  }
+  /* 아주 좁은 화면(모바일 레드겜 iframe 358px 이하·소형 폰) — 상단바가 겹치지 않게 */
+  @media (max-width: 380px) {
+    .brand-mark { display: none; }
+    .brand-logo { font-size: 14px; }
+  }
+  @media (max-width: 340px) {
+    .back-btn .b-long { display: none; }
+    .tool-btn { padding: 0 5px; }
+    .close-btn { width: 40px; min-width: 40px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <a class="back-btn" id="backBtn" href="../../index.html#redgame" aria-label="레드겜 목록으로 돌아가기">← <span class="b-long">레드겜 </span>목록</a>
+    <div class="brand">
+      <img class="brand-mark rg-emblem" src="../../assets/redgame-logos/01-blind-race.webp" alt="" width="512" height="512">
+      <div class="brand-logo"><span class="blind">블라인드</span><span class="race">레이스</span></div>
+      <span class="brand-tag">GAME 01 · 영상 추리</span>
+    </div>
+    <div class="tb-right">
+      <button type="button" class="tool-btn" id="soundBtn" aria-pressed="true" aria-label="효과음 켜기·끄기"><span id="soundIco">🔊</span><span id="soundTxt" class="t-label">소리 ON</span></button>
+      <button type="button" class="tool-btn" id="themeBtn" aria-pressed="false" aria-label="다크·라이트 모드 전환"><span id="themeIco">🌙</span><span id="themeTxt" class="t-label">다크</span></button>
+      <button type="button" class="close-btn" id="closeBtn" aria-label="블라인드 레이스 닫기 · 레드겜으로 돌아가기" title="닫기 · 레드겜으로 돌아가기"><span class="c-x" aria-hidden="true">✕</span><span class="c-label" aria-hidden="true">닫기</span></button>
+    </div>
+  </header>
+
+  <div class="round-bar">
+    <div class="round-tabs" id="roundTabs" role="tablist" aria-label="라운드 선택"></div>
+    <div class="rule-strip">
+      <span class="lock" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>
+      <span class="rs-text">날짜 · 경마장 · 기수명 · 마명 · 배당 모두 가림 — 번호와 <span class="rs-nowrap">레드마 AI 자료 7종</span>만으로 1·2·3착을 추리하세요.</span>
+    </div>
+    <div class="pts-pill" id="ptsPill">오늘 모은 포인트 <b id="ptsToday">0</b> / 150P</div>
+  </div>
+
+  <main class="layout">
+    <div class="col-left">
+    <section class="video-card" aria-label="공식 경주 영상">
+      <div class="video-frame" id="videoFrame">
+        <div class="video-mask" id="videoMask">
+          <span id="vmIcon" aria-hidden="true"></span>
+          <span>🎬 공식 경주 영상 · <span class="vm-rt" id="vmRound">ROUND 1</span></span>
+          <span class="vm-spacer"></span>
+          <span class="vm-right">KRBC RACE OFFICIAL</span>
+        </div>
+        <div class="video-poster" id="videoPoster">
+          <span class="vp-mark" id="vpMark" aria-hidden="true"></span>
+          <div class="vp-eyebrow" id="vpEyebrow">ROUND 1 · 공식 경주 영상</div>
+          <p class="vp-title">영상을 보고 <b>1·2·3착</b>을 추리하세요</p>
+          <p class="vp-sub">날짜·경마장·이름·배당 없이, 번호와 레드마 AI 자료 7종만으로!</p>
+          <button type="button" class="chipbtn cta" id="playBtn" style="width:auto;min-width:210px">
+            <span class="cb-edge"></span>
+            <span class="cb-face"><span class="cb-ico" id="playIco" aria-hidden="true"></span><span class="cb-txt"><span class="cb-main">영상 재생</span></span></span>
+            <span class="cb-pins" aria-hidden="true"><i></i><i></i><i></i></span><span class="cb-pins br" aria-hidden="true"><i></i><i></i><i></i></span>
+          </button>
+          <div class="vp-state" id="vpState" role="status" aria-live="polite"></div>
+          <p class="vp-note">재생하면 한국마사회 공식 영상이 이 화면에서 열립니다.</p>
+          <button type="button" class="vp-lock-layer" id="vpLockLayer" hidden aria-label="영상 잠금 — 먼저 번호를 선택하고 선택 확정을 눌러 주세요"></button>
+        </div>
+        <div class="video-end" id="videoEnd" hidden>
+          <div class="ve-t">🏁 영상이 끝났어요</div>
+          <div class="ve-s">정답과 포인트가 자동으로 공개됐어요.</div>
+          <div class="ve-btns">
+            <button type="button" class="chipbtn line" id="replayBtn" style="width:auto"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">🔄 다시 보기</span></span></span></button>
+            <button type="button" class="chipbtn cta" id="endRevealBtn" style="width:auto" aria-label="결과 다시 보기"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">🏆 결과 다시 보기</span></span></span></button>
+          </div>
+        </div>
+        <div class="video-error" id="videoError" hidden role="alert">
+          <div class="ve-t">⚠️ 영상 안내</div>
+          <div class="ve-s" id="ytErrorText">이 영상은 유튜브 정책상 외부 재생이 제한되어 있어요.</div>
+          <div class="ve-btns">
+            <a class="chipbtn line" id="ytDirectLink" href="https://www.youtube.com/" target="_blank" rel="noopener" style="width:auto"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">유튜브에서 직접 보기 ↗</span></span></span></a>
+            <button type="button" class="chipbtn cta" id="ytRetryBtn" style="width:auto"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">🔄 다시 시도</span></span></span></button>
+          </div>
+        </div>
+        <div class="auto-note" id="autoRevealNote" hidden><span aria-hidden="true">🏁</span> 영상이 끝나면 결과가 자동 공개돼요!</div>
+        <button type="button" class="reveal-fallback" id="revealFallbackBtn" hidden>🏁 영상 끝났어요 · 결과 보기</button>
+        <button type="button" class="yt-tap-fallback" id="ytTapFallback" hidden aria-label="영상 재생 — 자동 재생이 막혔을 때 한 번 눌러 재생">▶ 영상 재생</button>
+      </div>
+      <div class="video-credit">
+        <span class="vc-dot" aria-hidden="true"></span>
+        <span>영상 출처: <b>한국마사회 공식 경마방송 KRBC RACE</b></span>
+      </div>
+    </section>
+
+    <section class="pick-card" id="pickCard" aria-label="1·2·3착 번호 고르기">
+      <div class="pk-head">
+        <h2>🎯 1·2·3착 번호 고르기</h2>
+        <span class="pk-note" id="pkNote">칸을 누르고 번호를 고르세요</span>
+        <span class="practice-badge" id="practiceBadge" hidden>🔁 연습 리플레이 · 포인트 추가 적립 없음</span>
+      </div>
+      <div class="slots" id="slots" role="group" aria-label="1착·2착·3착 선택 칸">
+        <button type="button" class="slot active" data-idx="0" data-rank="1" aria-label="1착 번호"><span class="sl-rank"><i></i>1착</span><span class="sl-no empty">–</span></button>
+        <button type="button" class="slot" data-idx="1" data-rank="2" aria-label="2착 번호"><span class="sl-rank"><i></i>2착</span><span class="sl-no empty">–</span></button>
+        <button type="button" class="slot" data-idx="2" data-rank="3" aria-label="3착 번호"><span class="sl-rank"><i></i>3착</span><span class="sl-no empty">–</span></button>
+      </div>
+      <div class="pad" id="pad" role="group" aria-label="번호 선택"></div>
+      <div class="pad-note" id="padNote"></div>
+
+      <div class="confirm-row" id="confirmRow" hidden>
+        <button type="button" class="chipbtn confirm" id="confirmPickBtn" hidden aria-label="선택 확정 — 확정 후에는 번호를 바꿀 수 없습니다">
+          <span class="cb-edge"></span>
+          <span class="cb-face">
+            <span class="cb-txt"><span class="cb-main">🔒 선택 확정</span><span class="cb-sub">확정 후에는 번호를 바꿀 수 없어요 · 확정하면 영상이 열립니다</span></span>
+            <span class="cb-arrow" aria-hidden="true">›</span>
+          </span>
+          <span class="cb-pins" aria-hidden="true"><i></i><i></i><i></i></span><span class="cb-pins br" aria-hidden="true"><i></i><i></i><i></i></span>
+        </button>
+        <div class="pick-lock-badge" id="pickLockBadge" hidden role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="pick-actions">
+      <button type="button" class="chipbtn ai" id="hintBtn" aria-label="레드마 AI에게 묻기 — 사용 시 해당 라운드 포인트 50% 지급, 차감 0">
+        <span class="cb-edge"></span>
+        <span class="cb-face">
+          <span class="cb-ico" id="hintIco" aria-hidden="true"></span>
+          <span class="cb-txt"><span class="cb-main">레드마 AI에게 묻기</span><span class="cb-sub">사용 시 해당 라운드 포인트 50% 지급 · 차감 0</span></span>
+          <span class="cb-arrow" aria-hidden="true">›</span>
+        </span>
+        <span class="cb-pins" aria-hidden="true"><i></i><i></i><i></i></span><span class="cb-pins br" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+
+      <button type="button" class="chipbtn line" id="practiceBtn" hidden aria-label="이 라운드 다시 도전 (연습 리플레이 · 포인트 추가 적립 없음)">
+        <span class="cb-edge"></span>
+        <span class="cb-face">
+          <span class="cb-txt"><span class="cb-main">🔄 다시 도전 (연습)</span><span class="cb-sub">포인트 추가 적립 없음</span></span>
+          <span class="cb-arrow" aria-hidden="true">›</span>
+        </span>
+        <span class="cb-pins" aria-hidden="true"><i></i><i></i><i></i></span><span class="cb-pins br" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+
+      <button type="button" class="chipbtn line" id="resultAgainBtn" hidden aria-label="결과 다시 보기">
+        <span class="cb-edge"></span>
+        <span class="cb-face">
+          <span class="cb-txt"><span class="cb-main">🏆 결과 다시 보기</span><span class="cb-sub" id="resultAgainSub">이미 정답을 확인한 라운드</span></span>
+          <span class="cb-arrow" aria-hidden="true">›</span>
+        </span>
+        <span class="cb-pins" aria-hidden="true"><i></i><i></i><i></i></span><span class="cb-pins br" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+
+      </div>
+    </section>
+    </div>
+
+    <aside class="col-right">
+  <section class="ai-panel exp-card" id="aiPanel" hidden aria-live="polite" aria-label="레드마 AI의 추리">
+    <div class="ai-head">
+      <span class="ai-mark" id="aiMark" aria-hidden="true"></span>
+      <div>
+        <h3 class="exp-h"><button type="button" class="exp-head" aria-expanded="false" aria-controls="expAi"><span class="exp-title">🤖 레드마 AI의 추리 <span class="ai-badge">레드마 AI 자료 7종 분석</span></span><span class="exp-toggle">▸ 펴기</span></button></h3>
+      </div>
+    </div>
+    <div class="exp-body" id="expAi" aria-hidden="true" inert><div class="exp-body-in"><div class="exp-content">
+      <p>번호별 7가지 지표를 레드마 AI 방식으로 묶어 읽은 결과예요. 아래 3두가 AI가 고른 1·2·3착 후보입니다.</p>
+      <div class="ai-picks" id="aiPicks"></div>
+      <div class="ai-foot">
+        <div class="ai-note" id="aiNote">이 라운드는 힌트를 사용해서 포인트를 <b>50%</b>만 지급해요 · 차감 <b>0</b></div>
+        <div class="ai-actions">
+          <button type="button" class="chipbtn line" id="useAiBtn"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">AI 추천 3두로 채우기</span></span><span class="cb-arrow" aria-hidden="true">›</span></span></button>
+          <a class="chipbtn promo" id="promoAi" href="https://redmaai.com/" target="_blank" rel="noopener"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">레드마 AI 실제 경주 픽 보러가기 →</span></span></span></a>
+        </div>
+      </div>
+    </div></div></div>
+  </section>
+
+  <section class="charts-panel" id="chartsPanel" aria-label="레드마 AI 자료 7종">
+    <div class="charts-bg" aria-hidden="true"></div>
+    <div class="charts-scrim" aria-hidden="true"></div>
+    <div class="charts-inner">
+      <div class="charts-head">
+        <span class="ch-ico" id="chIcon" aria-hidden="true"></span>
+        <div>
+          <h2>레드마 AI 자료 7종 <span class="ch-count">번호만 · 익명 지표</span></h2>
+          <p>레이팅 · 최근 3경기 · 거리 적성 · 주로 적성 · 전개 스타일 · 조교 컨디션 · 게이트·부담중량</p>
+        </div>
+        <span class="ch-round" id="chRound">ROUND 1</span>
+      </div>
+      <div class="charts-tabs" id="chartTabs" role="tablist" aria-label="레드마 AI 자료 7종 선택"></div>
+      <div class="charts-body">
+      <div class="charts-grid" id="chartsGrid"></div>
+      <div class="charts-foot exp-card" id="calcCard">
+        <h3 class="exp-h"><button type="button" class="exp-head" aria-expanded="false" aria-controls="expCalc"><span class="exp-title">🧮 산출 근거</span><span class="exp-toggle">▸ 펴기</span></button></h3>
+        <div class="exp-body" id="expCalc" aria-hidden="true" inert><div class="exp-body-in"><div class="exp-content">
+          <p class="calc-text">한국마사회 출전표 · 최근 24개월 경주성적(공공데이터) · 당일 기상 예보를 번호별로 익명 집계했습니다.
+          거리 적성은 해당 거리대(±10%) 성적, 주로 적성은 당일 주로 조건과 같은 함수율 구간 성적, 전개 스타일은 최근 5경기의 1코너 통과 위치, 조교 컨디션은 조교 횟수(60%)와 공백주(40%), 게이트·부담중량은 부담중량(55%)과 같은 경마장·거리대 24개월 게이트 성적(45%)을 반영했습니다.
+          표본이 적거나 없는 항목은 전체 성적으로 보정해 <b>추정</b>으로 표시(n0)합니다. 기수명·마명·배당·날짜·경마장은 어디에도 표시하지 않습니다.</p>
+        </div></div></div>
+      </div>
+      </div>
+    </div>
+  </section>
+    </aside>
+  </main>
+
+  <!-- ============ 하단 안내 스트립 — 📖 게임 방법 · 💎 포인트 안내 (기본 접힘 · 2026-12-27) ============ -->
+  <section class="guide-strip" id="guideStrip" aria-label="게임 방법 · 포인트 안내">
+    <div class="how-guide exp-card" id="howGuide">
+      <h3 class="exp-h"><button type="button" class="exp-head" aria-expanded="false" aria-controls="expHow"><span class="exp-title">📖 게임 방법</span><span class="exp-toggle">▸ 펴기</span></button></h3>
+      <div class="exp-body" id="expHow" aria-hidden="true" inert><div class="exp-body-in"><div class="exp-content">
+        <ol class="how">
+          <li><span class="num">1</span><div><b>레드마 AI 자료 7종 먼저 확인!</b> 날짜·마명·기수명·배당 없이 실제 성적 데이터만 공개돼요.</div></li>
+          <li><span class="num">2</span><div><b>1·2·3착 번호를 고르고</b> <b>🔒 선택 확정</b>을 눌러요. <span class="how-sub">확정 후에는 번호를 바꿀 수 없어요.</span></div></li>
+          <li><span class="num">3</span><div><b>영상을 끝까지 시청</b>하면 정답과 포인트가 <b>자동 공개</b>돼요!</div></li>
+          <li><span class="num">4</span><div>막히면 <b>레드마 AI에게 묻기!</b> <span class="how-sub">힌트 사용 시 보상 50% · 하루 최대 150P · 연습 리플레이는 0P</span></div></li>
+        </ol>
+      </div></div></div>
+    </div>
+
+    <div class="reward-guide exp-card" id="ptGuide">
+      <h3 class="exp-h"><button type="button" class="exp-head" aria-expanded="false" aria-controls="expReward"><span class="exp-title">💎 포인트 안내</span><span class="exp-toggle">▸ 펴기</span></button></h3>
+      <div class="exp-body" id="expReward" aria-hidden="true" inert><div class="exp-body-in"><div class="exp-content">
+        <div class="reward-line" aria-label="포인트 규칙">
+          <span class="rw"><b>1착</b> +20P</span>
+          <span class="rw"><b>1·2착</b> +40P</span>
+          <span class="rw"><b>1·2·3착</b> +80P</span>
+          <span class="rw gold"><b>순서 완벽</b> +120P</span>
+        </div>
+        <div class="reward-note">하루 최대 <b>150P</b> · 틀려도 차감 <b>0</b> · 현금 구매/환전 불가(적립 전용) · 포인트 자동 적립은 2단계 연동 예정입니다.</div>
+      </div></div></div>
+    </div>
+  </section>
+
+  <p class="foot-note">※ 레드겜은 경주 사이 쉬는 시간에 가볍게 즐기는 무료 오락용 게임입니다. 게임에서 잃는 포인트는 0이며, 포인트는 현금 구매·환전 불가(적립 전용)입니다. 공식 1·2·3착과 영상은 한국마사회 공식 기록·공식 방송을 그대로 사용합니다.</p>
+</div>
+
+<!-- ============ 결과 모달 ============ -->
+<div class="modal" id="resultModal" hidden role="dialog" aria-modal="true" aria-labelledby="resTitle">
+  <div class="modal-card" role="document">
+    <button type="button" class="modal-x" id="resClose" aria-label="닫기">✕</button>
+    <div class="res-eyebrow" id="resEyebrow">ROUND 1 · 정답 공개</div>
+    <h2 id="resTitle">공식 1·2·3착</h2>
+    <div class="res-official" id="resOfficial"></div>
+    <div class="res-compare" id="resCompare"></div>
+    <div class="res-verdict" id="resVerdict"></div>
+    <div class="res-sub" id="resSub"></div>
+    <a class="chipbtn promo res-promo" id="promoRes" href="https://redmaai.com/" target="_blank" rel="noopener">
+      <span class="cb-edge"></span>
+      <span class="cb-face"><span class="cb-txt"><span class="cb-main">레드마 AI 실제 경주 픽 보러가기 →</span><span class="cb-sub">매 경마일 핵심 경주 픽 · 유료 구독 패스</span></span></span>
+    </a>
+    <div class="res-actions">
+      <button type="button" class="chipbtn line" id="resReplayBtn"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">🔄 다시 도전 (연습)</span><span class="cb-sub">포인트 추가 적립 없음</span></span></span></button>
+      <button type="button" class="chipbtn cta" id="nextBtn"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main" id="nextMain">다음 라운드 →</span></span></span><span class="cb-pins" aria-hidden="true"><i></i><i></i><i></i></span></button>
+      <button type="button" class="chipbtn line" id="quitBtn"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">그만하기</span></span></span></button>
+    </div>
+    <div class="res-links">
+      <a id="resYt" href="#" target="_blank" rel="noopener">공식 영상 원본 보기 ↗</a>
+      <a id="resAgain" href="#">결과 다시 보기</a>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 선택 확정 확인 모달 ============ -->
+<div class="modal" id="confirmModal" hidden role="dialog" aria-modal="true" aria-labelledby="cfTitle">
+  <div class="modal-card cf-card" role="document">
+    <button type="button" class="modal-x" id="cfClose" aria-label="닫기">✕</button>
+    <div class="res-eyebrow" id="cfEyebrow">ROUND 1 · 선택 확정</div>
+    <h2 id="cfTitle">선택을 확정할까요?</h2>
+    <div class="cf-picks" id="cfPicks"></div>
+    <p class="cf-msg">확정 후에는 <b>번호를 바꿀 수 없습니다</b>.<br>확정하면 영상이 열리고, 영상이 끝나면 결과가 자동 공개돼요!</p>
+    <div class="cf-actions">
+      <button type="button" class="chipbtn line" id="cfCancelBtn"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">취소</span></span></span></button>
+      <button type="button" class="chipbtn cta" id="cfOkBtn"><span class="cb-edge"></span><span class="cb-face"><span class="cb-txt"><span class="cb-main">🔒 확정</span></span></span><span class="cb-pins" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script id="blindData" type="application/json">{"schema":"redma_blind_race_anon_v1","rounds":[{"rid":"R1","video":"Esv_FdHEWVc","n":10,"horses":[{"no":1,"rating":49.0,"rdelta":0,"recent3":[6,6,1],"r3_avg":4.33,"r3_score":63.0,"dist_idx":75,"dist_n":5,"track_idx":51,"track_n":5,"style":{"도주":60,"선행":0,"선입":40,"추입":0},"style_n":5,"style_dom":"도주","early_speed":75.6,"trng":6,"ptin":2,"fresh":100.0,"budam":55.0,"windec":0.0,"gate_bucket":"in","gate_rate":32.4,"gate_base":30.6,"gate_n":2510,"hist_n":12,"trng_pct":0,"train_idx":40,"weight_score":52,"gate_score":55,"gate_idx":54,"ai_raw":-0.896,"ai_score":72,"ai_rank":6},{"no":2,"rating":57.0,"rdelta":-1,"recent3":[6,9,4],"r3_avg":6.33,"r3_score":40.7,"dist_idx":47,"dist_n":43,"track_idx":52,"track_n":24,"style":{"도주":0,"선행":20,"선입":40,"추입":40},"style_n":5,"style_dom":"선입","early_speed":33.3,"trng":8,"ptin":6,"fresh":80.0,"budam":59.0,"windec":0.5,"gate_bucket":"in","gate_rate":32.4,"gate_base":30.6,"gate_n":2510,"hist_n":44,"trng_pct":40,"train_idx":56,"weight_score":27,"gate_score":55,"gate_idx":40,"ai_raw":-3.342,"ai_score":60,"ai_rank":10},{"no":3,"rating":55.0,"rdelta":3,"recent3":[3,3,2],"r3_avg":2.67,"r3_score":81.5,"dist_idx":75,"dist_n":4,"track_idx":85,"track_n":2,"style":{"도주":40,"선행":40,"선입":20,"추입":0},"style_n":5,"style_dom":"도주","early_speed":77.8,"trng":6,"ptin":3,"fresh":100.0,"budam":58.0,"windec":1.5,"gate_bucket":"in","gate_rate":32.4,"gate_base":30.6,"gate_n":2510,"hist_n":7,"trng_pct":0,"train_idx":40,"weight_score":31,"gate_score":55,"gate_idx":42,"ai_raw":2.762,"ai_score":89,"ai_rank":3},{"no":4,"rating":50.0,"rdelta":11,"recent3":[1,1,5],"r3_avg":2.33,"r3_score":85.2,"dist_idx":81,"dist_n":5,"track_idx":87,"track_n":5,"style":{"도주":80,"선행":20,"선입":0,"추입":0},"style_n":5,"style_dom":"도주","early_speed":86.0,"trng":7,"ptin":3,"fresh":100.0,"budam":55.5,"windec":-4.5,"gate_bucket":"in","gate_rate":32.4,"gate_base":30.6,"gate_n":2510,"hist_n":10,"trng_pct":20,"train_idx":52,"weight_score":59,"gate_score":55,"gate_idx":57,"ai_raw":4.757,"ai_score":99,"ai_rank":1},{"no":5,"rating":55.0,"rdelta":3,"recent3":[2,2,5],"r3_avg":3,"r3_score":77.8,"dist_idx":62,"dist_n":22,"track_idx":62,"track_n":12,"style":{"도주":40,"선행":60,"선입":0,"추입":0},"style_n":5,"style_dom":"선행","early_speed":84.4,"trng":8,"ptin":2,"fresh":100.0,"budam":58.0,"windec":2.0,"gate_bucket":"mid","gate_rate":30.2,"gate_base":30.6,"gate_n":1912,"hist_n":29,"trng_pct":40,"train_idx":64,"weight_score":30,"gate_score":49,"gate_idx":38,"ai_raw":1.308,"ai_score":82,"ai_rank":4},{"no":6,"rating":54.0,"rdelta":-1,"recent3":[7,7,5],"r3_avg":6.33,"r3_score":40.7,"dist_idx":47,"dist_n":23,"track_idx":46,"track_n":9,"style":{"도주":0,"선행":20,"선입":20,"추입":60},"style_n":5,"style_dom":"추입","early_speed":32.2,"trng":10,"ptin":4,"fresh":100.0,"budam":57.5,"windec":4.0,"gate_bucket":"mid","gate_rate":30.2,"gate_base":30.6,"gate_n":1912,"hist_n":23,"trng_pct":80,"train_idx":88,"weight_score":29,"gate_score":49,"gate_idx":38,"ai_raw":-3.294,"ai_score":60,"ai_rank":9},{"no":7,"rating":42.0,"rdelta":7,"recent3":[1,2,1],"r3_avg":1.33,"r3_score":96.3,"dist_idx":84,"dist_n":2,"track_idx":60,"track_n":6,"style":{"도주":80,"선행":20,"선입":0,"추입":0},"style_n":5,"style_dom":"도주","early_speed":91.1,"trng":10,"ptin":9,"fresh":65.0,"budam":51.5,"windec":-6.5,"gate_bucket":"mid","gate_rate":30.2,"gate_base":30.6,"gate_n":1912,"hist_n":12,"trng_pct":80,"train_idx":74,"weight_score":88,"gate_score":49,"gate_idx":70,"ai_raw":3.78,"ai_score":94,"ai_rank":2},{"no":8,"rating":50.0,"rdelta":7,"recent3":[1,5,8],"r3_avg":4.67,"r3_score":59.3,"dist_idx":59,"dist_n":16,"track_idx":52,"track_n":9,"style":{"도주":20,"선행":0,"선입":20,"추입":60},"style_n":5,"style_dom":"추입","early_speed":37.8,"trng":9,"ptin":8,"fresh":65.0,"budam":55.5,"windec":4.5,"gate_bucket":"out","gate_rate":28.8,"gate_base":30.6,"gate_n":1967,"hist_n":24,"trng_pct":60,"train_idx":62,"weight_score":40,"gate_score":45,"gate_idx":42,"ai_raw":-1.363,"ai_score":70,"ai_rank":7},{"no":9,"rating":41.0,"rdelta":1,"recent3":[3,3,5],"r3_avg":3.67,"r3_score":70.4,"dist_idx":68,"dist_n":11,"track_idx":65,"track_n":7,"style":{"도주":0,"선행":20,"선입":40,"추입":40},"style_n":5,"style_dom":"선입","early_speed":33.3,"trng":7,"ptin":2,"fresh":100.0,"budam":51.0,"windec":-9.0,"gate_bucket":"out","gate_rate":28.8,"gate_base":30.6,"gate_n":1967,"hist_n":16,"trng_pct":20,"train_idx":52,"weight_score":96,"gate_score":45,"gate_idx":73,"ai_raw":-0.84,"ai_score":72,"ai_rank":5},{"no":10,"rating":45.0,"rdelta":0,"recent3":[5,6,8],"r3_avg":6.33,"r3_score":40.7,"dist_idx":54,"dist_n":11,"track_idx":59,"track_n":7,"style":{"도주":0,"선행":0,"선입":80,"추입":20},"style_n":5,"style_dom":"선입","early_speed":43.5,"trng":11,"ptin":12,"fresh":65.0,"budam":53.0,"windec":0.0,"gate_bucket":"out","gate_rate":28.8,"gate_base":30.6,"gate_n":1967,"hist_n":14,"trng_pct":100,"train_idx":86,"weight_score":64,"gate_score":45,"gate_idx":56,"ai_raw":-2.872,"ai_score":62,"ai_rank":8}],"ai_top3":[4,7,3],"ai_reasons":[{"no":4,"score":99,"rank":1,"line":"레이팅 50 (▲11) · 최근 3경기 평균 2.3위 · 거리 적성 81 · 주로 적성 87 · 조교 52 · 게이트·부담 57","style_dom":"도주","style_pct":{"도주":80,"선행":20,"선입":0,"추입":0},"style_n":5},{"no":7,"score":94,"rank":2,"line":"레이팅 42 (▲7) · 최근 3경기 평균 1.3위 · 거리 적성 84 · 주로 적성 60 · 조교 74 · 게이트·부담 70","style_dom":"도주","style_pct":{"도주":80,"선행":20,"선입":0,"추입":0},"style_n":5},{"no":3,"score":89,"rank":3,"line":"레이팅 55 (▲3) · 최근 3경기 평균 2.7위 · 거리 적성 75 · 주로 적성 85 · 조교 40 · 게이트·부담 42","style_dom":"도주","style_pct":{"도주":40,"선행":40,"선입":20,"추입":0},"style_n":5}],"official":[7,4,1],"moisture_band":"건조","weather":{"precip":0.1,"humidity":70.0}},{"rid":"R2","video":"ME4Ngg02168","n":11,"horses":[{"no":1,"rating":54.0,"rdelta":0,"recent3":[7,5,1],"r3_avg":4.33,"r3_score":66.7,"dist_idx":57,"dist_n":16,"track_idx":63,"track_n":6,"style":{"도주":40,"선행":60,"선입":0,"추입":0},"style_n":5,"style_dom":"선행","early_speed":76.0,"trng":11,"ptin":4,"fresh":100.0,"budam":52.5,"windec":0.0,"gate_bucket":"in","gate_rate":29.6,"gate_base":27.8,"gate_n":3391,"hist_n":16,"trng_pct":50,"train_idx":70,"weight_score":71,"gate_score":56,"gate_idx":64,"ai_raw":-1.085,"ai_score":75,"ai_rank":7},{"no":2,"rating":58.0,"rdelta":0,"recent3":[3,1,1],"r3_avg":1.67,"r3_score":93.3,"dist_idx":89,"dist_n":2,"track_idx":94,"track_n":1,"style":{"도주":67,"선행":33,"선입":0,"추입":0},"style_n":3,"style_dom":"도주","early_speed":87.5,"trng":17,"ptin":6,"fresh":80.0,"budam":53.5,"windec":-2.5,"gate_bucket":"in","gate_rate":29.6,"gate_base":27.8,"gate_n":3391,"hist_n":3,"trng_pct":100,"train_idx":92,"weight_score":68,"gate_score":56,"gate_idx":63,"ai_raw":5.801,"ai_score":99,"ai_rank":1},{"no":3,"rating":63.0,"rdelta":0,"recent3":[10,9,1],"r3_avg":6.67,"r3_score":43.3,"dist_idx":74,"dist_n":4,"track_idx":65,"track_n":4,"style":{"도주":20,"선행":20,"선입":20,"추입":40},"style_n":5,"style_dom":"추입","early_speed":50.6,"trng":17,"ptin":9,"fresh":65.0,"budam":57.0,"windec":-0.5,"gate_bucket":"in","gate_rate":29.6,"gate_base":27.8,"gate_n":3391,"hist_n":11,"trng_pct":100,"train_idx":86,"weight_score":34,"gate_score":56,"gate_idx":44,"ai_raw":-0.276,"ai_score":78,"ai_rank":5},{"no":4,"rating":64.0,"rdelta":-1,"recent3":[7,7,3],"r3_avg":5.67,"r3_score":53.3,"dist_idx":58,"dist_n":7,"track_idx":57,"track_n":6,"style":{"도주":0,"선행":40,"선입":60,"추입":0},"style_n":5,"style_dom":"선입","early_speed":60.4,"trng":10,"ptin":3,"fresh":100.0,"budam":54.5,"windec":-0.5,"gate_bucket":"in","gate_rate":29.6,"gate_base":27.8,"gate_n":3391,"hist_n":12,"trng_pct":42,"train_idx":65,"weight_score":55,"gate_score":56,"gate_idx":56,"ai_raw":-0.749,"ai_score":76,"ai_rank":6},{"no":5,"rating":65.0,"rdelta":5,"recent3":[1,2,4],"r3_avg":2.33,"r3_score":86.7,"dist_idx":70,"dist_n":11,"track_idx":81,"track_n":3,"style":{"도주":40,"선행":40,"선입":20,"추입":0},"style_n":5,"style_dom":"도주","early_speed":79.6,"trng":12,"ptin":5,"fresh":100.0,"budam":58.0,"windec":2.5,"gate_bucket":"mid","gate_rate":28.2,"gate_base":27.8,"gate_n":2617,"hist_n":14,"trng_pct":58,"train_idx":75,"weight_score":19,"gate_score":51,"gate_idx":34,"ai_raw":4.655,"ai_score":95,"ai_rank":2},{"no":6,"rating":53.0,"rdelta":0,"recent3":[5,10,6],"r3_avg":7,"r3_score":40.0,"dist_idx":48,"dist_n":10,"track_idx":52,"track_n":9,"style":{"도주":0,"선행":20,"선입":20,"추입":60},"style_n":5,"style_dom":"추입","early_speed":33.1,"trng":9,"ptin":4,"fresh":100.0,"budam":52.5,"windec":0.0,"gate_bucket":"mid","gate_rate":28.2,"gate_base":27.8,"gate_n":2617,"hist_n":22,"trng_pct":33,"train_idx":60,"weight_score":71,"gate_score":51,"gate_idx":62,"ai_raw":-5.255,"ai_score":60,"ai_rank":11},{"no":7,"rating":59.0,"rdelta":-1,"recent3":[7,7,3],"r3_avg":5.67,"r3_score":53.3,"dist_idx":55,"dist_n":13,"track_idx":60,"track_n":7,"style":{"도주":0,"선행":40,"선입":40,"추입":20},"style_n":5,"style_dom":"선행","early_speed":49.8,"trng":11,"ptin":6,"fresh":80.0,"budam":55.0,"windec":-0.5,"gate_bucket":"mid","gate_rate":28.2,"gate_base":27.8,"gate_n":2617,"hist_n":15,"trng_pct":50,"train_idx":62,"weight_score":51,"gate_score":51,"gate_idx":51,"ai_raw":-2.644,"ai_score":69,"ai_rank":9},{"no":8,"rating":62.0,"rdelta":2,"recent3":[3,1,3],"r3_avg":2.33,"r3_score":86.7,"dist_idx":76,"dist_n":10,"track_idx":80,"track_n":4,"style":{"도주":60,"선행":40,"선입":0,"추입":0},"style_n":5,"style_dom":"도주","early_speed":88.0,"trng":16,"ptin":6,"fresh":80.0,"budam":56.5,"windec":1.0,"gate_bucket":"out","gate_rate":25.6,"gate_base":27.8,"gate_n":3305,"hist_n":10,"trng_pct":92,"train_idx":87,"weight_score":35,"gate_score":43,"gate_idx":39,"ai_raw":4.082,"ai_score":93,"ai_rank":3},{"no":9,"rating":64.0,"rdelta":-1,"recent3":[9,4,6],"r3_avg":6.33,"r3_score":46.7,"dist_idx":49,"dist_n":17,"track_idx":42,"track_n":9,"style":{"도주":0,"선행":40,"선입":60,"추입":0},"style_n":5,"style_dom":"선입","early_speed":48.9,"trng":8,"ptin":3,"fresh":100.0,"budam":57.5,"windec":0.0,"gate_bucket":"out","gate_rate":25.6,"gate_base":27.8,"gate_n":3305,"hist_n":25,"trng_pct":25,"train_idx":55,"weight_score":29,"gate_score":43,"gate_idx":35,"ai_raw":-4.072,"ai_score":64,"ai_rank":10},{"no":10,"rating":60.0,"rdelta":0,"recent3":[11,1,4],"r3_avg":5.33,"r3_score":56.7,"dist_idx":52,"dist_n":15,"track_idx":65,"track_n":5,"style":{"도주":80,"선행":20,"선입":0,"추입":0},"style_n":5,"style_dom":"도주","early_speed":92.0,"trng":5,"ptin":6,"fresh":80.0,"budam":53.5,"windec":0.0,"gate_bucket":"out","gate_rate":25.6,"gate_base":27.8,"gate_n":3305,"hist_n":17,"trng_pct":0,"train_idx":32,"weight_score":63,"gate_score":43,"gate_idx":54,"ai_raw":-1.881,"ai_score":72,"ai_rank":8},{"no":11,"rating":58.0,"rdelta":0,"recent3":[5,2,5],"r3_avg":4,"r3_score":70.0,"dist_idx":78,"dist_n":6,"track_idx":74,"track_n":4,"style":{"도주":60,"선행":20,"선입":20,"추입":0},"style_n":5,"style_dom":"도주","early_speed":76.0,"trng":15,"ptin":6,"fresh":80.0,"budam":54.5,"windec":0.0,"gate_bucket":"out","gate_rate":25.6,"gate_base":27.8,"gate_n":3305,"hist_n":8,"trng_pct":83,"train_idx":82,"weight_score":54,"gate_score":43,"gate_idx":49,"ai_raw":1.423,"ai_score":84,"ai_rank":4}],"ai_top3":[2,5,8],"ai_reasons":[{"no":2,"score":99,"rank":1,"line":"레이팅 58 · 최근 3경기 평균 1.7위 · 거리 적성 89 · 주로 적성 94 · 조교 92 · 게이트·부담 63","style_dom":"도주","style_pct":{"도주":67,"선행":33,"선입":0,"추입":0},"style_n":3},{"no":5,"score":95,"rank":2,"line":"레이팅 65 (▲5) · 최근 3경기 평균 2.3위 · 거리 적성 70 · 주로 적성 81 · 조교 75 · 게이트·부담 34","style_dom":"도주","style_pct":{"도주":40,"선행":40,"선입":20,"추입":0},"style_n":5},{"no":8,"score":93,"rank":3,"line":"레이팅 62 (▲2) · 최근 3경기 평균 2.3위 · 거리 적성 76 · 주로 적성 80 · 조교 87 · 게이트·부담 39","style_dom":"도주","style_pct":{"도주":60,"선행":40,"선입":0,"추입":0},"style_n":5}],"official":[2,11,10],"moisture_band":"건조","weather":{"precip":0.0,"humidity":58.0}},{"rid":"R3","video":"k2YAzj6d0WI","n":10,"horses":[{"no":1,"rating":16.0,"rdelta":0,"recent3":[9,9,3],"r3_avg":7,"r3_score":33.3,"dist_idx":63,"dist_n":3,"track_idx":81,"track_n":2,"style":{"도주":60,"선행":0,"선입":20,"추입":20},"style_n":5,"style_dom":"도주","early_speed":67.8,"trng":8,"ptin":2,"fresh":100.0,"budam":58.5,"windec":0.5,"gate_bucket":"in","gate_rate":32.4,"gate_base":30.6,"gate_n":2510,"hist_n":5,"trng_pct":50,"train_idx":70,"weight_score":32,"gate_score":55,"gate_idx":42,"ai_raw":2.6,"ai_score":96,"ai_rank":2},{"no":2,"rating":13.0,"rdelta":2,"recent3":[3,3,8],"r3_avg":4.67,"r3_score":59.3,"dist_idx":50,"dist_n":15,"track_idx":50,"track_n":10,"style":{"도주":20,"선행":40,"선입":20,"추입":20},"style_n":5,"style_dom":"선행","early_speed":64.4,"trng":7,"ptin":2,"fresh":100.0,"budam":57.0,"windec":1.0,"gate_bucket":"in","gate_rate":32.4,"gate_base":30.6,"gate_n":2510,"hist_n":17,"trng_pct":33,"train_idx":60,"weight_score":39,"gate_score":55,"gate_idx":46,"ai_raw":3.216,"ai_score":99,"ai_rank":1},{"no":3,"rating":14.0,"rdelta":0,"recent3":[8,7,10],"r3_avg":8.33,"r3_score":18.5,"dist_idx":25,"dist_n":19,"track_idx":30,"track_n":9,"style":{"도주":0,"선행":0,"선입":20,"추입":80},"style_n":5,"style_dom":"추입","early_speed":6.7,"trng":5,"ptin":12,"fresh":65.0,"budam":57.5,"windec":0.5,"gate_bucket":"in","gate_rate":32.4,"gate_base":30.6,"gate_n":2510,"hist_n":19,"trng_pct":0,"train_idx":26,"weight_score":37,"gate_score":55,"gate_idx":45,"ai_raw":-5.583,"ai_score":60,"ai_rank":10},{"no":4,"rating":3.0,"rdelta":1,"recent3":[4,4,7],"r3_avg":5,"r3_score":55.6,"dist_idx":54,"dist_n":4,"track_idx":68,"track_n":2,"style":{"도주":0,"선행":60,"선입":20,"추입":20},"style_n":5,"style_dom":"선행","early_speed":54.4,"trng":6,"ptin":2,"fresh":100.0,"budam":52.0,"windec":1.0,"gate_bucket":"in","gate_rate":32.4,"gate_base":30.6,"gate_n":2510,"hist_n":8,"trng_pct":17,"train_idx":50,"weight_score":66,"gate_score":55,"gate_idx":61,"ai_raw":2.113,"ai_score":94,"ai_rank":4},{"no":5,"rating":12.0,"rdelta":1,"recent3":[4,4,6],"r3_avg":4.67,"r3_score":59.3,"dist_idx":49,"dist_n":3,"track_idx":47,"track_n":4,"style":{"도주":20,"선행":0,"선입":20,"추입":60},"style_n":5,"style_dom":"추입","early_speed":37.8,"trng":6,"ptin":2,"fresh":100.0,"budam":56.5,"windec":1.0,"gate_bucket":"mid","gate_rate":30.2,"gate_base":30.6,"gate_n":1912,"hist_n":7,"trng_pct":17,"train_idx":50,"weight_score":41,"gate_score":49,"gate_idx":45,"ai_raw":1.45,"ai_score":91,"ai_rank":5},{"no":6,"rating":5.0,"rdelta":0,"recent3":[5,5,3],"r3_avg":4.33,"r3_score":63.0,"dist_idx":46,"dist_n":5,"track_idx":47,"track_n":5,"style":{"도주":20,"선행":20,"선입":20,"추입":40},"style_n":5,"style_dom":"추입","early_speed":44.4,"trng":7,"ptin":2,"fresh":100.0,"budam":53.0,"windec":0.0,"gate_bucket":"mid","gate_rate":30.2,"gate_base":30.6,"gate_n":1912,"hist_n":10,"trng_pct":33,"train_idx":60,"weight_score":63,"gate_score":49,"gate_idx":57,"ai_raw":0.879,"ai_score":89,"ai_rank":6},{"no":7,"rating":1.0,"rdelta":0,"recent3":[6,6,9],"r3_avg":7,"r3_score":33.3,"dist_idx":27,"dist_n":7,"track_idx":29,"track_n":5,"style":{"도주":0,"선행":20,"선입":20,"추입":60},"style_n":5,"style_dom":"추입","early_speed":26.7,"trng":6,"ptin":2,"fresh":100.0,"budam":51.0,"windec":0.0,"gate_bucket":"mid","gate_rate":30.2,"gate_base":30.6,"gate_n":1912,"hist_n":10,"trng_pct":17,"train_idx":50,"weight_score":74,"gate_score":49,"gate_idx":63,"ai_raw":-4.363,"ai_score":65,"ai_rank":9},{"no":8,"rating":10.0,"rdelta":0,"recent3":[8,6,4],"r3_avg":6,"r3_score":44.4,"dist_idx":45,"dist_n":28,"track_idx":31,"track_n":10,"style":{"도주":0,"선행":0,"선입":20,"추입":80},"style_n":5,"style_dom":"추입","early_speed":26.7,"trng":11,"ptin":4,"fresh":100.0,"budam":55.5,"windec":0.5,"gate_bucket":"out","gate_rate":28.8,"gate_base":30.6,"gate_n":1967,"hist_n":28,"trng_pct":100,"train_idx":100,"weight_score":48,"gate_score":45,"gate_idx":47,"ai_raw":-0.293,"ai_score":83,"ai_rank":7},{"no":9,"rating":4.0,"rdelta":-1,"recent3":[7,7,6],"r3_avg":6.67,"r3_score":37.0,"dist_idx":42,"dist_n":34,"track_idx":43,"track_n":14,"style":{"도주":0,"선행":20,"선입":60,"추입":20},"style_n":5,"style_dom":"선입","early_speed":44.4,"trng":7,"ptin":2,"fresh":100.0,"budam":52.5,"windec":0.0,"gate_bucket":"out","gate_rate":28.8,"gate_base":30.6,"gate_n":1967,"hist_n":35,"trng_pct":33,"train_idx":60,"weight_score":66,"gate_score":45,"gate_idx":56,"ai_raw":-2.475,"ai_score":74,"ai_rank":8},{"no":10,"rating":19.0,"rdelta":1,"recent3":[4,4,4],"r3_avg":4,"r3_score":66.7,"dist_idx":53,"dist_n":21,"track_idx":51,"track_n":13,"style":{"도주":0,"선행":20,"선입":20,"추입":60},"style_n":5,"style_dom":"추입","early_speed":28.9,"trng":5,"ptin":2,"fresh":100.0,"budam":60.0,"windec":0.5,"gate_bucket":"out","gate_rate":28.8,"gate_base":30.6,"gate_n":1967,"hist_n":29,"trng_pct":0,"train_idx":40,"weight_score":23,"gate_score":45,"gate_idx":33,"ai_raw":2.457,"ai_score":96,"ai_rank":3}],"ai_top3":[2,1,10],"ai_reasons":[{"no":2,"score":99,"rank":1,"line":"레이팅 13 (▲2) · 최근 3경기 평균 4.7위 · 거리 적성 50 · 주로 적성 50 · 조교 60 · 게이트·부담 46","style_dom":"선행","style_pct":{"도주":20,"선행":40,"선입":20,"추입":20},"style_n":5},{"no":1,"score":96,"rank":2,"line":"레이팅 16 · 최근 3경기 평균 7.0위 · 거리 적성 63 · 주로 적성 81 · 조교 70 · 게이트·부담 42","style_dom":"도주","style_pct":{"도주":60,"선행":0,"선입":20,"추입":20},"style_n":5},{"no":10,"score":96,"rank":3,"line":"레이팅 19 (▲1) · 최근 3경기 평균 4.0위 · 거리 적성 53 · 주로 적성 51 · 조교 40 · 게이트·부담 33","style_dom":"추입","style_pct":{"도주":0,"선행":20,"선입":20,"추입":60},"style_n":5}],"official":[2,5,6],"moisture_band":"건조","weather":{"precip":0.2,"humidity":72.0}}]}</script>
+<script>
+(() => {
+  'use strict';
+
+  /* ============================================================
+     데이터 · 설정
+  ============================================================ */
+  const DATA = JSON.parse(document.getElementById('blindData').textContent);
+  const ROUNDS = DATA.rounds;
+  const GO_BACK = '../../index.html#redgame';
+  const PROMO_URL = 'https://redmaai.com/';
+  const YT_WATCH = 'https://www.youtube.com/watch?v=';
+  const DAILY_CAP = 150;
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+
+  const REWARD = { 1: 20, 12: 40, 123: 80, perfect: 120 };
+  const STYLE_KEYS = ['도주', '선행', '선입', '추입'];
+  const STYLE_CLS = { '도주': 's0', '선행': 's1', '선입': 's2', '추입': 's3' };
+  const CHART_TABS = [
+    ['rating', '레이팅', '레이팅 그래프'],
+    ['recent', '최근3', '최근 3경기 평균 순위'],
+    ['dist', '거리', '거리 적성 지수'],
+    ['moist', '주로', '주로(함수율) 적성 지수'],
+    ['style', '스타일', '전개 스타일 분포'],
+    ['train', '조교', '조교 컨디션 점수'],
+    ['gate', '게이트', '게이트·부담중량 유리도']
+  ];
+  let chartTab = 'rating';
+  const isWidePC = () => { try { return window.matchMedia('(min-width: 980px)').matches; } catch (e) { return false; } };
+
+  function todayStr() {
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+
+  /* ============================================================
+     저장값 (테마 · 소리 · 오늘의 포인트)
+  ============================================================ */
+  function loadDaily() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem('redma_blind_daily_v1') || 'null'); } catch (e) { d = null; }
+    const t = todayStr();
+    if (!d || d.d !== t) d = { d: t, total: 0, rounds: {}, hints: {} };
+    if (!d.rounds) d.rounds = {};
+    if (!d.hints) d.hints = {};
+    return d;
+  }
+  function saveDaily() { try { localStorage.setItem('redma_blind_daily_v1', JSON.stringify(state.daily)); } catch (e) {} }
+  /* 연습 리플레이 상태(당일 한정) — 오늘 포인트(state.daily)와는 완전히 분리 */
+  function loadPractice() {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem('redma_blind_practice_v1') || 'null'); } catch (e) { p = null; }
+    if (!p || p.d !== todayStr() || !p.rounds || typeof p.rounds !== 'object') p = { d: todayStr(), rounds: {} };
+    return p;
+  }
+  function savePractice() { try { localStorage.setItem('redma_blind_practice_v1', JSON.stringify(state.practice)); } catch (e) {} }
+  /* 선택 확정(잠금) 상태 — 라운드별 당일 한정. 새로고침·영상 시청 후에도 번호를 바꿀 수 없게 localStorage에 보관 */
+  function loadPickLock() {
+    let p = null;
+    try { p = JSON.parse(localStorage.getItem('redma_blind_picklock_v1') || 'null'); } catch (e) { p = null; }
+    if (!p || p.d !== todayStr() || !p.rounds || typeof p.rounds !== 'object') p = { d: todayStr(), rounds: {} };
+    return p;
+  }
+  function savePickLock() { try { localStorage.setItem('redma_blind_picklock_v1', JSON.stringify(state.picklock)); } catch (e) {} }
+
+  const state = {
+    ri: 0,
+    picks: [null, null, null],
+    active: 0,
+    daily: loadDaily(),
+    practice: loadPractice(),
+    picklock: loadPickLock(),
+    practiceHint: {},
+    sound: true,
+    ytState: -1,
+    playing: false,
+  };
+  try { state.sound = localStorage.getItem('redma_blind_sound') !== 'off'; } catch (e) {}
+
+  const cur = () => ROUNDS[state.ri];
+  const rid = () => cur().rid;
+  const hintUsed = (r) => !!state.daily.hints[r || rid()];
+  const settled = (r) => state.daily.rounds[r || rid()] || null;
+  /* 완료 후 '연습 리플레이' 중인가 — 오늘 포인트 레코드는 그대로 두고 입력만 다시 연다 */
+  const practiceOn = (r) => { const k = r || rid(); return !!state.daily.rounds[k] && !!state.practice.rounds[k]; };
+  /* 완료됐고 연습 모드도 아니어서 결과 보기만 가능한 잠금 상태 */
+  const locked = (r) => { const k = r || rid(); return !!state.daily.rounds[k] && !state.practice.rounds[k]; };
+  /* AI 추리 패널 표시 여부 (첫 도전 힌트 사용 또는 연습 중 힌트) */
+  const hintShown = (r) => { const k = r || rid(); return hintUsed(k) || (practiceOn(k) && !!state.practiceHint[k]); };
+  /* 🔒 선택 확정 — 완료된 라운드(결과 보기)는 입력 잠금, 진행 중 라운드는 '선택 확정'을 눌러야 영상이 열린다 */
+  const pickLockEntry = (r) => { const k = r || rid(); return state.picklock.rounds[k] || null; };
+  const pickCount = () => state.picks.filter(v => v != null).length;
+  const pickLocked = (r) => {
+    const k = r || rid();
+    if (locked(k)) return true;
+    const e = pickLockEntry(k);
+    if (!e || !Array.isArray(e.pick)) return false;
+    return practiceOn(k) ? !!e.practice : !e.practice;
+  };
+  const videoLocked = () => !pickLocked();
+
+  /* ============================================================
+     SVG 아트 — 반도체 마이크로칩 × AI 경주마
+  ============================================================ */
+  const CHIP_PINS = '<g class="ic-pins" fill="none" stroke="var(--ic-pins)" stroke-width="1.3" stroke-linecap="round">' +
+    '<path d="M10 2.2v2.8M14 2.2v2.8M18 2.2v2.8M10 23v2.8M14 23v2.8M18 23v2.8M2.2 10h2.8M2.2 14h2.8M2.2 18h2.8M23 10h2.8M23 14h2.8M23 18h2.8"/></g>';
+  const CHIP_BODY = '<rect x="5" y="5" width="18" height="18" rx="4" fill="none" stroke="var(--ic-body)" stroke-width="1.5"/>';
+
+  const ICONS = {
+    rating: '<svg viewBox="0 0 28 28" aria-hidden="true">' + CHIP_PINS + CHIP_BODY +
+      '<g fill="var(--ic-mark)"><rect x="8.9" y="15.4" width="2.3" height="4" rx="0.6"/><rect x="12.85" y="12.7" width="2.3" height="6.7" rx="0.6"/><rect x="16.8" y="9.7" width="2.3" height="9.7" rx="0.6"/></g>' +
+      '<path d="M18.6 8.4l1.2-1.2 1.2 1.2" fill="none" stroke="var(--ic-hot)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    recent: '<svg viewBox="0 0 28 28" aria-hidden="true">' + CHIP_PINS + CHIP_BODY +
+      '<path d="M9.4 17.7 13.5 13.8 17.2 15.5 19.8 10.3" fill="none" stroke="var(--ic-mark)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle cx="9.4" cy="17.7" r="1.45" fill="var(--ic-mark)"/><circle cx="13.5" cy="13.8" r="1.45" fill="var(--ic-mark)"/><circle cx="17.2" cy="15.5" r="1.45" fill="var(--ic-mark)"/><circle cx="19.9" cy="10.3" r="1.7" fill="var(--ic-hot)"/></svg>',
+    dist: '<svg viewBox="0 0 28 28" aria-hidden="true">' + CHIP_PINS + CHIP_BODY +
+      '<path d="M8.7 19.5h10.6M10.5 16.4h7.2M12.3 13.3h4.2M14 10.4h1.8" fill="none" stroke="var(--ic-mark)" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path d="M19.4 9.2v6.4" fill="none" stroke="var(--ic-hot)" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    moist: '<svg viewBox="0 0 28 28" aria-hidden="true">' + CHIP_PINS + CHIP_BODY +
+      '<path d="M14 9.1c2.1 2.5 3.3 4.1 3.3 5.8a3.3 3.3 0 1 1-6.6 0c0-1.7 1.2-3.3 3.3-5.8z" fill="var(--ic-mark)"/>' +
+      '<path d="M10.5 19.9c1.05.65 2.1.65 3.3 0s2.25-.65 3.3 0" fill="none" stroke="var(--ic-hot)" stroke-width="1.5" stroke-linecap="round"/></svg>',
+    style: '<svg viewBox="0 0 28 28" aria-hidden="true">' + CHIP_PINS + CHIP_BODY +
+      '<circle cx="9.3" cy="10.5" r="1.45" fill="var(--ic-hot)"/><path d="M11.7 10.5h5" fill="none" stroke="var(--ic-pins)" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<circle cx="10.7" cy="13.9" r="1.45" fill="var(--ic-mark)"/><path d="M13.1 13.9h5" fill="none" stroke="var(--ic-mark)" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<circle cx="12.3" cy="17.2" r="1.45" fill="var(--ic-mark)"/><path d="M14.7 17.2h4.4" fill="none" stroke="var(--ic-mark)" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<circle cx="14.1" cy="20.4" r="1.45" fill="var(--ic-body)"/><path d="M16.5 20.4h3" fill="none" stroke="var(--ic-body)" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    train: '<svg viewBox="0 0 28 28" aria-hidden="true">' + CHIP_PINS + CHIP_BODY +
+      '<path d="M8.3 14.5h2.8l1.5-4.2 2.5 8.2 1.6-4h2.8" fill="none" stroke="var(--ic-mark)" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle cx="20.3" cy="14.5" r="1.25" fill="var(--ic-hot)"/></svg>',
+    gate: '<svg viewBox="0 0 28 28" aria-hidden="true">' + CHIP_PINS + CHIP_BODY +
+      '<path d="M9.6 20v-7.6a4.4 4.4 0 0 1 8.8 0V20" fill="none" stroke="var(--ic-mark)" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path d="M9.6 16.3h8.8" fill="none" stroke="var(--ic-hot)" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<circle cx="14" cy="12.3" r="1.25" fill="var(--ic-hot)"/></svg>',
+  };
+
+  /* 와이어프레임 AI 말머리 × 칩 노드 (咫尺 버튼·브랜드 마크) */
+  function horseMark(extra) {
+    return '<svg viewBox="0 0 32 32" ' + (extra || 'aria-hidden="true"') + ' fill="none">' +
+      '<g stroke="var(--ic-pins)" stroke-width="1.3" stroke-linecap="round">' +
+      '<path d="M11.5 1.9v3.1M16 1.9v3.1M20.5 1.9v3.1M11.5 27v3.1M16 27v3.1M20.5 27v3.1M1.9 11.5h3.1M1.9 16h3.1M1.9 20.5h3.1M27 11.5h3.1M27 16h3.1M27 20.5h3.1"/></g>' +
+      '<rect x="5" y="5" width="22" height="22" rx="4.6" stroke="var(--ic-body)" stroke-width="1.5"/>' +
+      '<path d="M10.9 23.6 13.2 18.3 12.2 12.3 15.5 8.7 19.7 9 21.5 11.6 24 13.6 21.5 16 17.7 15.7 16.5 19.5 14.5 23.6Z" stroke="var(--ic-mark)" stroke-width="1.45" stroke-linejoin="round"/>' +
+      '<path d="M15.5 8.7 16.1 6.7 17.5 8.5" stroke="var(--ic-mark)" stroke-width="1.45" stroke-linejoin="round"/>' +
+      '<path d="M13.2 18.3 17.7 15.7M12.2 12.3 17.7 15.7M15.5 8.7 17.7 15.7M19.7 9 17.7 15.7M16.5 19.5 21.5 16" stroke="var(--ic-hot)" stroke-width="1.05" stroke-linecap="round" opacity=".9"/>' +
+      '<circle cx="17.7" cy="15.7" r="1.15" fill="var(--ic-hot)"/>' +
+      '<circle cx="13.2" cy="18.3" r="0.9" fill="var(--ic-pins)"/><circle cx="12.2" cy="12.3" r="0.9" fill="var(--ic-pins)"/>' +
+      '<circle cx="18.8" cy="11.9" r="0.95" fill="var(--ic-mark)"/>' +
+      '</svg>';
+  }
+  const PLAY_ICON = '<svg viewBox="0 0 30 30" width="30" height="30" aria-hidden="true"><path d="M11 7.6 22 15 11 22.4Z" fill="#FFFFFF"/></svg>';
+  const CHIP_ICON = '<svg viewBox="0 0 28 28" aria-hidden="true">' + CHIP_PINS +
+    '<rect x="6.5" y="6.5" width="15" height="15" rx="3.2" fill="none" stroke="var(--ic-body)" stroke-width="1.5"/>' +
+    '<rect x="10" y="10" width="8" height="8" rx="1.4" fill="var(--ic-hot)"/>' +
+    '<path d="M14 10v8M10 14h8" stroke="#FFFFFF" stroke-width="1.1" opacity=".85"/></svg>';
+
+  /* ============================================================
+     사운드 (가볍고 맑은 Web Audio — 과한 소리 없음)
+  ============================================================ */
+  let audioCtx = null;
+  function ac() {
+    if (!state.sound) return null;
+    try {
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; audioCtx = new AC(); }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      return audioCtx;
+    } catch (e) { return null; }
+  }
+  function tone(freq, dur, type, gain, delay) {
+    const c = ac(); if (!c) return;
+    const t0 = c.currentTime + (delay || 0);
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(gain || 0.05, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(g); g.connect(c.destination);
+    o.start(t0); o.stop(t0 + dur + 0.02);
+  }
+  const SFX = {
+    pick: () => { tone(780, 0.06, 'triangle', 0.045, 0); tone(1040, 0.05, 'sine', 0.028, 0.045); },
+    slot: () => tone(560, 0.05, 'sine', 0.04, 0),
+    hint: () => { tone(523.25, 0.09, 'triangle', 0.045, 0); tone(659.25, 0.09, 'triangle', 0.045, 0.08); tone(783.99, 0.14, 'triangle', 0.05, 0.16); },
+    reveal: () => { tone(392, 0.11, 'sine', 0.05, 0); tone(523.25, 0.16, 'sine', 0.05, 0.07); },
+    win: () => { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.16, 'triangle', 0.055, i * 0.095)); tone(1318.5, 0.3, 'sine', 0.04, 0.4); },
+    lose: () => { tone(392, 0.16, 'sine', 0.045, 0); tone(329.6, 0.24, 'sine', 0.04, 0.13); },
+    click: () => tone(440, 0.035, 'sine', 0.03, 0),
+    err: () => { tone(220, 0.09, 'triangle', 0.04, 0); tone(196, 0.12, 'triangle', 0.04, 0.09); },
+  };
+
+  /* ============================================================
+     테마 · 소리 토글
+     + 레드겜 허브(iframe) 연결: 테마 동기화 · ← 레드겜 목록 복귀 (crossword·ladder와 동일 패턴)
+  ============================================================ */
+  const IS_EMBED = (function () { try { return window.parent !== window; } catch (e) { return false; } })();
+  function postRgScore(score, points) {
+    try {
+      if (!IS_EMBED) return;
+      window.parent.postMessage({ source: 'redgame-blind-race', type: 'rg-score', game: 'blind-race',
+        score: Math.max(0, Math.floor(Number(score) || 0)),
+        points: Math.max(0, Math.floor(Number(points) || 0)) }, '*');
+    } catch (e) {}
+  }
+  const themeBtn = $('#themeBtn'), soundBtn = $('#soundBtn');
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    const dark = t === 'dark';
+    $('#themeIco').textContent = dark ? '☀️' : '🌙';
+    $('#themeTxt').textContent = dark ? '라이트' : '다크';
+    themeBtn.setAttribute('aria-pressed', dark ? 'true' : 'false');
+  }
+  applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light');
+  themeBtn.addEventListener('click', () => {
+    if (IS_EMBED) {
+      try { window.parent.postMessage({ source: 'redgame-blind-race', type: 'rg-toggle-theme' }, '*'); } catch (e) {}
+      SFX.click();
+      return;
+    }
+    const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+    try { localStorage.setItem('redmaai-theme', next); } catch (e) {}
+    SFX.click();
+  });
+  window.addEventListener('message', (ev) => {
+    const d = ev.data;
+    if (!d || typeof d !== 'object') return;
+    if (d.type === 'rg-theme' && (d.theme === 'dark' || d.theme === 'light')) applyTheme(d.theme);
+  });
+  function exitToRedgame() {
+    if (IS_EMBED) {
+      try { window.parent.postMessage({ source: 'redgame-blind-race', type: 'rg-back' }, '*'); } catch (e) {}
+    } else {
+      location.href = GO_BACK;
+    }
+  }
+  const backBtnEl = $('#backBtn');
+  if (backBtnEl) backBtnEl.addEventListener('click', (ev) => {
+    if (IS_EMBED) { ev.preventDefault(); exitToRedgame(); }
+  });
+  const closeBtnEl = $('#closeBtn');
+  if (closeBtnEl) closeBtnEl.addEventListener('click', () => { SFX.click(); exitToRedgame(); });
+  function applySound() {
+    $('#soundIco').textContent = state.sound ? '🔊' : '🔇';
+    $('#soundTxt').textContent = state.sound ? '소리 ON' : '소리 OFF';
+    soundBtn.classList.toggle('off', !state.sound);
+    soundBtn.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
+  }
+  soundBtn.addEventListener('click', () => {
+    state.sound = !state.sound;
+    try { localStorage.setItem('redma_blind_sound', state.sound ? 'on' : 'off'); } catch (e) {}
+    applySound();
+    if (state.sound) SFX.click();
+  });
+
+  /* ============================================================
+     토스트
+  ============================================================ */
+  let toastTimer = 0;
+  function toast(msg) {
+    const el = $('#toast');
+    el.textContent = msg; el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  /* ============================================================
+     라운드 탭 · 포인트 표시
+  ============================================================ */
+  function renderRoundTabs() {
+    const wrap = $('#roundTabs');
+    wrap.innerHTML = ROUNDS.map((r, i) => {
+      const st = settled(r.rid);
+      const active = i === state.ri;
+      const status = st ? ('✓ <span class="st-word">완료 </span>+' + st.capped + 'P') : (hintUsed(r.rid) ? '힌트 사용' : '도전 전');
+      return '<button type="button" class="round-tab' + (active ? ' active' : '') + (st ? ' done' : '') + '" role="tab" aria-selected="' + active + '" data-ri="' + i + '">' +
+        '<span class="rt-name">ROUND ' + (i + 1) + '</span><span class="rt-st">' + status + '</span></button>';
+    }).join('');
+    $$('.round-tab', wrap).forEach(b => b.addEventListener('click', () => switchRound(+b.dataset.ri)));
+  }
+  function renderPoints() {
+    $('#ptsToday').textContent = state.daily.total;
+  }
+
+  /* ============================================================
+     영상 (포스터 → 클릭 시 iframe 생성, 재생 상태 감지)
+  ============================================================ */
+  let ytFrame = null, ytListenTimer = 0, ytFallbackTimer = 0, ytRevealTimer = 0, ytListened = false;
+  let ytTapTimer = 0, ytStartAt = 0;
+  let ytPlayMs = 0, ytClock = 0, ytDuration = 0, ytCurTime = 0;
+  const YT_FALLBACK_SEC = 90; // 영상 종료 이벤트가 오지 않을 때만 나타나는 폴백 기준(시청 누적 초)
+
+  function ytCmd(func, args) {
+    if (ytFrame && ytFrame.contentWindow) {
+      ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'command', func: func, args: args || [] }), 'https://www.youtube.com');
+    }
+  }
+  function revealVideo() { $('#videoPoster').hidden = true; }
+  function showAutoNote(on) { const el = $('#autoRevealNote'); if (el) el.hidden = !on; }
+  function showRevealFallback(on) {
+    const el = $('#revealFallbackBtn'); if (!el) return;
+    if (on && !pickLocked()) return; // 영상을 보기 전(확정 전)에는 절대 보이지 않는다
+    el.hidden = !on;
+  }
+  function hideTapFallback() { const el = $('#ytTapFallback'); if (el) el.hidden = true; }
+  function maybeShowTapFallback(force) {
+    const el = $('#ytTapFallback'); if (!el) return;
+    if (!ytFrame || !pickLocked() || state.ytState === 1 || state.ytState === 3 || state.playing) { el.hidden = true; return; }
+    if (!$('#videoError').hidden || !$('#videoEnd').hidden) { el.hidden = true; return; }
+    if (!force && Date.now() - ytStartAt < 1500) return;
+    el.hidden = false;
+    showAutoNote(false);
+  }
+  /* 자동 재생이 브라우저 정책으로 막혔을 때만 1.5초 뒤 '▶ 영상 재생' 버튼을 띄운다 */
+  function armTapFallback() {
+    clearTimeout(ytTapTimer);
+    ytStartAt = Date.now();
+    hideTapFallback();
+    ytTapTimer = setTimeout(() => { maybeShowTapFallback(true); }, 1500);
+  }
+  function stopYtClock() { if (ytClock) { clearInterval(ytClock); ytClock = 0; } }
+  function ytTickOnce() {
+    if (!ytFrame || !state.playing) return;
+    const sec = ytPlayMs / 1000;
+    const limit = ytDuration > 0 ? Math.max(YT_FALLBACK_SEC, ytDuration + 2) : YT_FALLBACK_SEC;
+    const atEnd = ytDuration > 0 && ytCurTime >= ytDuration - 0.8 && sec >= ytDuration - 1.5;
+    if (atEnd || sec >= limit) { showAutoNote(false); showRevealFallback(true); }
+  }
+  function startYtClock() {
+    if (ytClock) return;
+    ytClock = setInterval(() => { if (!state.playing || !ytFrame) return; ytPlayMs += 250; ytTickOnce(); }, 250);
+  }
+  function clearYt() {
+    clearInterval(ytListenTimer); clearTimeout(ytFallbackTimer); clearTimeout(ytRevealTimer); clearTimeout(ytTapTimer);
+    ytTapTimer = 0; ytStartAt = 0; hideTapFallback();
+    stopYtClock(); ytPlayMs = 0; ytDuration = 0; ytCurTime = 0;
+    if (ytFrame) { try { ytFrame.remove(); } catch (e) {} }
+    ytFrame = null; state.ytState = -1; state.playing = false; ytListened = false;
+    showAutoNote(false); showRevealFallback(false);
+    const err = $('#videoError'); if (err) err.hidden = true;
+  }
+  /* 영상 잠금 UI — 번호를 선택하고 '선택 확정'하기 전에는 영상을 열 수 없다 */
+  function renderVideoLock() {
+    const poster = $('#videoPoster'); if (!poster) return;
+    const play = $('#playBtn'), layer = $('#vpLockLayer'), st = $('#vpState');
+    const vlock = videoLocked();
+    const done = locked();
+    poster.classList.toggle('is-locked', vlock);
+    if (play) { play.disabled = vlock; play.classList.toggle('is-locked', vlock); play.setAttribute('aria-disabled', vlock ? 'true' : 'false'); }
+    if (layer) layer.hidden = !vlock;
+    if (st) {
+      st.classList.toggle('is-lock', vlock);
+      st.classList.toggle('is-ok', !vlock && !done);
+      if (vlock) st.textContent = '🔒 먼저 번호를 확정하면 영상이 열립니다';
+      else if (!done) st.textContent = '✅ 확정 완료! 영상을 끝까지 보면 결과가 자동 공개돼요';
+      else st.textContent = '';
+    }
+  }
+  function resetVideoUI() {
+    const poster = $('#videoPoster');
+    clearTimeout(ytTapTimer); hideTapFallback();
+    poster.hidden = false;
+    $('#vpState').textContent = '';
+    $('#videoEnd').hidden = true;
+    stopYtClock(); ytPlayMs = 0; ytDuration = 0; ytCurTime = 0;
+    showAutoNote(false); showRevealFallback(false);
+    const err = $('#videoError'); if (err) err.hidden = true;
+    const r = cur();
+    $('#vmRound').textContent = 'ROUND ' + (state.ri + 1);
+    $('#vpEyebrow').textContent = 'ROUND ' + (state.ri + 1) + ' · 공식 경주 영상';
+    renderVideoLock();
+  }
+  function showYtError(code) {
+    let text;
+    if (code === 101 || code === 150) text = '이 영상은 유튜브 정책상 외부 재생이 제한되어 있어요. 유튜브에서 직접 볼 수 있어요.';
+    else if (code === 153) text = '영상 연결 정보를 확인하지 못했어요. 다시 시도해 주세요.';
+    else if (code === 100) text = '영상을 찾을 수 없어요.';
+    else if (code === 2) text = '영상 주소가 올바르지 않아요.';
+    else if (code === 5) text = '이 브라우저에서는 영상을 재생할 수 없어요.';
+    else text = '영상을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+    const err = $('#videoError');
+    const msg = $('#ytErrorText');
+    if (msg) msg.textContent = text;
+    const link = $('#ytDirectLink');
+    if (link) link.href = YT_WATCH + cur().video;
+    $('#videoPoster').hidden = true;
+    $('#videoEnd').hidden = true;
+    if (err) err.hidden = false;
+    $('#vpState').textContent = '';
+    state.playing = false;
+    clearTimeout(ytTapTimer); hideTapFallback();
+    stopYtClock(); showAutoNote(false); showRevealFallback(false);
+  }
+  function startVideo() {
+    if (videoLocked()) { nudgeToPicker(); return; }
+    const r = cur();
+    // 확정 클릭과 같은 사용자 제스처 안에서 포스터·잠금 레이어를 즉시 걷는다
+    const layer = $('#vpLockLayer'); if (layer) layer.hidden = true;
+    revealVideo();
+    // 이미 플레이어가 만들어져 있으면 죽은 버튼이 되지 않게 다시 보여 주고 재생을 요청한다
+    if (ytFrame) {
+      $('#videoEnd').hidden = true;
+      $('#videoError').hidden = true;
+      ytPlayMs = 0; ytDuration = 0; ytCurTime = 0;
+      showRevealFallback(false); showAutoNote(true);
+      armTapFallback();
+      if (state.ytState === 0) ytCmd('seekTo', [0, true]);
+      ytCmd('playVideo');
+      return;
+    }
+    const validOrigin = /^https?:\/\//.test(location.origin || '');
+    const origin = validOrigin ? encodeURIComponent(location.origin) : '';
+    const src = 'https://www.youtube.com/embed/' + r.video + '?rel=0&modestbranding=1&playsinline=1&iv_load_policy=3&cc_load_policy=0&enablejsapi=1&autoplay=1&mute=0' + (origin ? '&origin=' + origin : '');
+    const f = document.createElement('iframe');
+    f.id = 'ytFrame';
+    f.title = '공식 경주 영상 (ROUND ' + (state.ri + 1) + ')';
+    f.src = src;
+    f.allow = 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    f.setAttribute('allowfullscreen', '');
+    f.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+    f.addEventListener('load', () => { if (ytFrame === f) revealVideo(); });
+    $('#videoFrame').insertBefore(f, $('#videoPoster'));
+    ytFrame = f;
+    ytPlayMs = 0; ytDuration = 0; ytCurTime = 0;
+    state.ytState = -1; state.playing = false;
+    showRevealFallback(false); showAutoNote(true);
+    $('#videoEnd').hidden = true;
+    $('#videoError').hidden = true;
+    $('#vpState').textContent = '영상 연결 중… 잠시만 기다려 주세요';
+    armTapFallback();
+    // 자동 재생이 막혀도 포스터는 이미 걷혔고, 1.5초 안에 재생 상태가 안 되면 탭 재생 버튼이 뜬다
+    clearTimeout(ytRevealTimer);
+    ytRevealTimer = setTimeout(() => { if (ytFrame === f) revealVideo(); }, 1200);
+    // listening 메시지를 몇 번 보내 onReady/onStateChange 를 받는다
+    let tries = 0;
+    clearInterval(ytListenTimer);
+    ytListenTimer = setInterval(() => {
+      if (!ytFrame) { clearInterval(ytListenTimer); return; }
+      tries++;
+      try { ytFrame.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 'ytFrame', channel: 'widget' }), 'https://www.youtube.com'); } catch (e) {}
+      if (tries > 12) clearInterval(ytListenTimer);
+    }, 500);
+    clearTimeout(ytFallbackTimer);
+    ytFallbackTimer = setTimeout(() => {
+      if (!ytFrame || ytFrame !== f || ytListened || state.playing) return;
+      showYtError(0);
+    }, 10000);
+  }
+  function onYtEvent(d) {
+    if (d.event === 'onReady') {
+      ytListened = true;
+      revealVideo();
+      ytCmd('playVideo');
+      return;
+    }
+    if (d.event === 'onError') {
+      showYtError(d.info);
+      return;
+    }
+    if (d.event === 'onStateChange') {
+      const s = d.info;
+      state.ytState = s;
+      if (s === 1 || s === 3) { // playing / buffering
+        state.playing = s === 1;
+        clearTimeout(ytTapTimer); hideTapFallback();
+        revealVideo();
+        $('#videoEnd').hidden = true;
+        $('#vpState').textContent = '';
+        showAutoNote(true);
+        showRevealFallback(false);
+        if (s === 1) startYtClock(); else stopYtClock();
+      } else if (s === 0) { // ended → 결과·포인트 자동 공개
+        state.playing = false;
+        clearTimeout(ytTapTimer); hideTapFallback();
+        stopYtClock(); ytPlayMs = 0;
+        showAutoNote(false); showRevealFallback(false);
+        $('#videoEnd').hidden = false;
+        autoRevealOnEnd();
+      } else {
+        state.playing = false;
+        stopYtClock();
+        maybeShowTapFallback(false);
+      }
+      return;
+    }
+    if ((d.event === 'initialDelivery' || d.event === 'infoDelivery') && d.info) {
+      if (typeof d.info.currentTime === 'number') ytCurTime = d.info.currentTime;
+      if (typeof d.info.duration === 'number' && d.info.duration > 0) ytDuration = d.info.duration;
+      if (d.info.videoData && d.info.videoData.errorCode) showYtError(d.info.videoData.errorCode);
+    }
+  }
+  window.addEventListener('message', (ev) => {
+    if (!/^https:\/\/(www\.|m\.)?youtube(-nocookie)?\.com$/.test(ev.origin)) return;
+    let d = ev.data;
+    if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { return; } }
+    if (d && typeof d === 'object' && typeof d.event === 'string') onYtEvent(d);
+  });
+  /* 잠긴 영상을 누르면 — 번호 고르기로 안내(스크롤 + 토스트 + 확정 버튼 흔들기) */
+  function nudgeToPicker() {
+    SFX.err();
+    toast('🔒 먼저 번호를 선택하고 「선택 확정」을 눌러 주세요');
+    try {
+      const pc = $('#pickCard');
+      if (pc) pc.scrollIntoView({ behavior: 'smooth', block: isWidePC() ? 'nearest' : 'center' });
+    } catch (e) {}
+    if (pickCount() > 0) {
+      const b = $('#confirmPickBtn');
+      if (b) { b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); setTimeout(() => b.classList.remove('shake'), 420); }
+    } else {
+      const slots = $$('#slots .slot');
+      const s0 = slots[state.active] || slots[0];
+      if (s0) { s0.classList.remove('shake'); void s0.offsetWidth; s0.classList.add('shake'); setTimeout(() => s0.classList.remove('shake'), 420); }
+    }
+  }
+  $('#playBtn').addEventListener('click', () => { if (videoLocked()) { nudgeToPicker(); return; } SFX.click(); startVideo(); });
+  const lockLayerEl = $('#vpLockLayer');
+  if (lockLayerEl) lockLayerEl.addEventListener('click', () => { if (videoLocked()) nudgeToPicker(); });
+  const ytTapBtn = $('#ytTapFallback');
+  if (ytTapBtn) ytTapBtn.addEventListener('click', () => {
+    SFX.click();
+    hideTapFallback();
+    if (!ytFrame) { startVideo(); return; }
+    armTapFallback();
+    ytCmd('playVideo');
+  });
+  $('#replayBtn').addEventListener('click', () => {
+    SFX.click();
+    $('#videoEnd').hidden = true;
+    $('#videoError').hidden = true;
+    ytPlayMs = 0; ytDuration = 0; ytCurTime = 0;
+    showRevealFallback(false); showAutoNote(true);
+    if (ytFrame) { revealVideo(); armTapFallback(); ytCmd('seekTo', [0, true]); ytCmd('playVideo'); }
+    else startVideo();
+  });
+  $('#ytRetryBtn').addEventListener('click', () => {
+    SFX.click();
+    clearYt();
+    resetVideoUI();
+    startVideo();
+  });
+  $('#endRevealBtn').addEventListener('click', () => { onReveal(); });
+  /* 90초 시청 후에도 종료 이벤트가 오지 않을 때만 나타나는 폴백 링크 */
+  $('#revealFallbackBtn').addEventListener('click', () => {
+    if (!pickLocked()) return;
+    SFX.click(); showRevealFallback(false); onReveal();
+  });
+
+  /* ============================================================
+     정답 고르기 (슬롯 · 번호 패드)
+  ============================================================ */
+  function renderConfirm() {
+    const lk = locked();
+    const pl = pickLocked();
+    const row = $('#confirmRow'), btn = $('#confirmPickBtn'), badge = $('#pickLockBadge');
+    if (!row || !btn || !badge) return;
+    const some = state.picks.some(v => v != null);
+    const showBtn = !lk && !pl && some;
+    const showBadge = !lk && pl;
+    row.hidden = !(showBtn || showBadge);
+    btn.hidden = !showBtn;
+    btn.disabled = !showBtn;
+    btn.setAttribute('aria-disabled', showBtn ? 'false' : 'true');
+    badge.hidden = !showBadge;
+    if (showBadge) {
+      const labels = ['1착', '2착', '3착'];
+      badge.innerHTML = '<span class="plb-t">🔒 확정됨 · 수정 불가</span>' + state.picks.map((v, i) =>
+        '<span class="plb-p' + (v == null ? ' empty' : '') + '"><em>' + labels[i] + '</em><b>' + (v == null ? '–' : v + '번') + '</b></span>').join('');
+    } else {
+      badge.innerHTML = '';
+    }
+  }
+  function renderSlots() {
+    const st = settled();
+    const lk = locked();
+    const prac = practiceOn();
+    const pl = pickLocked();
+    const dis = lk || pl;
+    $$('#slots .slot').forEach((el) => {
+      const i = +el.dataset.idx;
+      const val = state.picks[i];
+      const no = el.querySelector('.sl-no');
+      if (val == null) { no.className = 'sl-no empty'; no.textContent = '–'; }
+      else { no.className = 'sl-no'; no.innerHTML = val + '<small>번</small>'; }
+      el.classList.toggle('active', i === state.active && !dis);
+      el.classList.toggle('filled', val != null);
+      el.disabled = dis;
+      el.classList.toggle('practice', prac);
+    });
+    // 패드
+    const r = cur();
+    const pad = $('#pad');
+    const usedBy = {};
+    state.picks.forEach((n, i) => { if (n != null) usedBy[n] = i; });
+    if (pad.dataset.rid !== r.rid) {
+      pad.dataset.rid = r.rid;
+      let html = '';
+      for (let n = 1; n <= r.n; n++) html += '<button type="button" class="num" data-no="' + n + '" aria-label="' + n + '번">' + n + '</button>';
+      pad.innerHTML = html;
+      pad.style.setProperty('--n', r.n);
+      $$('.num', pad).forEach(b => b.addEventListener('click', () => onPickNumber(+b.dataset.no)));
+    }
+    $$('.num', pad).forEach(b => {
+      const n = +b.dataset.no;
+      const i = usedBy[n];
+      b.classList.toggle('used', i !== undefined);
+      b.disabled = dis;
+      const old = b.querySelector('.nr'); if (old) old.remove();
+      if (i !== undefined) { const s = document.createElement('span'); s.className = 'nr'; s.textContent = (i + 1) + '착'; b.appendChild(s); }
+    });
+    // 정답 확인 버튼은 없다 — 영상이 끝나면 결과가 자동으로 공개된다.
+    // 이미 완료한 라운드(비연습)만 '🏆 결과 다시 보기' 버튼을 보여 준다.
+    const some = state.picks.some(v => v != null);
+    const ra = $('#resultAgainBtn');
+    if (ra) {
+      ra.hidden = !lk;
+      const rsub = $('#resultAgainSub');
+      if (rsub && lk) rsub.textContent = '이미 정답을 확인한 라운드 · +' + st.capped + 'P 적립됨';
+    }
+    if (lk) {
+      $('#pkNote').textContent = '완료된 라운드입니다';
+    } else if (prac) {
+      $('#pkNote').textContent = pl ? '연습 리플레이 · 영상이 끝나면 결과가 자동 공개돼요' : '연습 리플레이 중 · 추가 적립 0P';
+    } else {
+      $('#pkNote').textContent = pl ? '선택 확정 완료 · 영상이 끝나면 결과가 자동 공개돼요'
+        : (some ? '선택을 확인했으면 🔒 선택 확정!' : '칸을 누르고 번호를 고르세요');
+    }
+    // 연습 배지 · 다시 도전 버튼
+    const pbadge = $('#practiceBadge'); if (pbadge) pbadge.hidden = !prac;
+    const pbtn = $('#practiceBtn'); if (pbtn) pbtn.hidden = !lk;
+    // 힌트 버튼 문구 (잠긴 상태에서는 연습 버튼이 그 자리를 대신한다)
+    $('#hintBtn').hidden = lk;
+    if (lk) {
+      $('#hintBtn').classList.add('is-disabled');
+      $('#hintBtn').setAttribute('aria-disabled', 'true');
+    } else if (prac) {
+      $('#hintBtn').classList.remove('is-disabled');
+      $('#hintBtn').setAttribute('aria-disabled', 'false');
+      $('#hintBtn .cb-sub').textContent = hintShown() ? '연습 리플레이 · AI 추리 열림 · 포인트 적립 없음' : '연습 리플레이 · 사용해도 포인트 적립 없음';
+    } else if (hintUsed()) {
+      $('#hintBtn').classList.remove('is-disabled');
+      $('#hintBtn').setAttribute('aria-disabled', 'false');
+      $('#hintBtn .cb-sub').textContent = '힌트 사용됨 · 이 라운드 포인트 50% 지급 · 차감 0';
+    } else {
+      $('#hintBtn').classList.remove('is-disabled');
+      $('#hintBtn').setAttribute('aria-disabled', 'false');
+      $('#hintBtn .cb-sub').textContent = '사용 시 해당 라운드 포인트 50% 지급 · 차감 0';
+    }
+    // AI 추천 채우기 — 확정 후에는 번호를 바꿀 수 없으므로 막는다
+    const ua = $('#useAiBtn');
+    if (ua) { ua.classList.toggle('is-disabled', dis); ua.setAttribute('aria-disabled', dis ? 'true' : 'false'); }
+    renderConfirm();
+  }
+  function setPadNote(msg, warn) {
+    const el = $('#padNote');
+    el.textContent = msg || '';
+    el.classList.toggle('warn', !!warn);
+  }
+  function onSlotClick(i) {
+    if (locked() || pickLocked()) return;
+    state.active = i; SFX.slot(); setPadNote(''); renderSlots();
+  }
+  function onPickNumber(n) {
+    if (locked() || pickLocked()) return;
+    const prev = state.picks.indexOf(n);
+    if (prev >= 0 && prev !== state.active) state.picks[prev] = null;
+    state.picks[state.active] = n;
+    const nextEmpty = state.picks.findIndex(v => v == null);
+    if (nextEmpty >= 0) state.active = nextEmpty;
+    setPadNote('');
+    SFX.pick();
+    renderSlots();
+  }
+  $$('#slots .slot').forEach(el => el.addEventListener('click', () => onSlotClick(+el.dataset.idx)));
+
+  /* ============================================================
+     레드마 AI 추리 패널
+  ============================================================ */
+  function styleSummary(h) {
+    const pct = h.style || {};
+    const parts = STYLE_KEYS.filter(k => (pct[k] || 0) > 0).map(k => k + ' ' + pct[k] + '%');
+    return parts.length ? parts.join(' · ') : '자료 없음';
+  }
+  function tagList(h) {
+    const tags = [];
+    if (h.rating != null) tags.push('<span' + (h.rdelta > 0 ? ' class="hi"' : '') + '>레이팅 ' + Math.round(h.rating) + (h.rdelta ? (h.rdelta > 0 ? ' ▲' + h.rdelta : ' ▼' + Math.abs(h.rdelta)) : '') + '</span>');
+    if (h.r3_avg != null) tags.push('<span>최근3 평균 ' + h.r3_avg.toFixed(1) + '위</span>');
+    tags.push('<span' + (h.dist_idx >= 75 ? ' class="hi"' : '') + '>거리 ' + h.dist_idx + (h.dist_n ? '' : ' 추정') + '</span>');
+    tags.push('<span' + (h.track_idx >= 75 ? ' class="hi"' : '') + '>주로 ' + h.track_idx + (h.track_n ? '' : ' 추정') + '</span>');
+    tags.push('<span' + (h.train_idx >= 75 ? ' class="hi"' : '') + '>조교 ' + h.train_idx + '</span>');
+    tags.push('<span' + (h.gate_idx >= 70 ? ' class="hi"' : '') + '>게이트·부담 ' + h.gate_idx + '</span>');
+    return tags.join('');
+  }
+  function renderAiPanel() {
+    const panel = $('#aiPanel');
+    if (!hintShown() || locked()) { panel.hidden = true; return; }
+    const r = cur();
+    const byNo = {};
+    r.horses.forEach(h => byNo[h.no] = h);
+    $('#aiPicks').innerHTML = r.ai_top3.map((no, i) => {
+      const h = byNo[no];
+      return '<div class="aip">' +
+        '<div class="aip-rk"><span>' + (i + 1) + '순위 추천</span><span class="aip-sc">AI 종합 ' + h.ai_score + '점</span></div>' +
+        '<div class="aip-no">' + no + '<small>번</small></div>' +
+        '<div class="aip-tags">' + tagList(h) + '</div>' +
+        '<div class="aip-style">전개 스타일 · ' + styleSummary(h) + '</div>' +
+        '</div>';
+    }).join('');
+    const note = $('#aiNote');
+    if (note) note.innerHTML = practiceOn()
+      ? '연습 리플레이 · 포인트 추가 적립 없음 · 차감 <b>0</b>'
+      : '이 라운드는 힌트를 사용해서 포인트를 <b>50%</b>만 지급해요 · 차감 <b>0</b>';
+    panel.hidden = false;
+  }
+  $('#hintBtn').addEventListener('click', () => {
+    if (locked()) { toast('이미 정답을 확인한 라운드예요 — 🔄 다시 도전 (연습)으로 다시 풀어 볼 수 있어요'); return; }
+    if (practiceOn()) {
+      if (!state.practiceHint[rid()]) {
+        state.practiceHint[rid()] = true;
+        SFX.hint();
+        renderAiPanel(); renderSlots();
+        toast('🤖 레드마 AI의 추리가 열렸어요 — 연습 리플레이 · 포인트 추가 적립 없음');
+        if (window.RGExp) window.RGExp.open($('#aiPanel'));
+      } else {
+        SFX.click();
+      }
+      renderSlots();
+      if (!isWidePC()) $('#aiPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (!hintUsed()) {
+      state.daily.hints[rid()] = true; saveDaily();
+      SFX.hint();
+      renderAiPanel(); renderRoundTabs();
+      toast('🤖 레드마 AI의 추리가 열렸어요 — 이 라운드 포인트는 50% 지급');
+      if (window.RGExp) window.RGExp.open($('#aiPanel'));
+    } else {
+      SFX.click();
+    }
+    renderSlots();
+    if (!isWidePC()) $('#aiPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  $('#useAiBtn').addEventListener('click', () => {
+    if (locked()) return;
+    if (pickLocked()) { SFX.err(); toast('🔒 이미 선택을 확정했어요 — 번호를 바꿀 수 없습니다'); return; }
+    state.picks = cur().ai_top3.slice(0, 3);
+    state.active = state.picks.findIndex(v => v == null);
+    if (state.active < 0) state.active = 2;
+    SFX.pick(); setPadNote('');
+    renderSlots();
+    if (!isWidePC()) $('#pickCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('레드마 AI 추천 3두를 채웠어요 — 🔒 선택 확정을 눌러 주세요');
+  });
+
+  /* ============================================================
+     🔒 선택 확정 — 번호 확정 → 수정 불가 잠금 → 영상 열림
+  ============================================================ */
+  function openConfirmModal() {
+    if (locked()) return;
+    if (pickLocked()) { toast('🔒 이미 선택을 확정했어요'); return; }
+    if (!state.picks.some(v => v != null)) {
+      SFX.err();
+      setPadNote('먼저 1착·2착·3착 중 번호를 하나 이상 골라 주세요', true);
+      toast('🔒 먼저 번호를 하나 이상 선택해 주세요');
+      return;
+    }
+    SFX.click();
+    $('#cfEyebrow').textContent = 'ROUND ' + (state.ri + 1) + ' · 선택 확정';
+    const labels = ['1착', '2착', '3착'];
+    $('#cfPicks').innerHTML = state.picks.map((v, i) =>
+      '<span class="cf-pick' + (v == null ? ' empty' : '') + '" data-rank="' + (i + 1) + '"><span>' + labels[i] + '</span><b>' + (v == null ? '–' : v + '번') + '</b></span>').join('');
+    $('#confirmModal').hidden = false;
+    document.body.style.overflow = 'hidden';
+    try { $('#cfOkBtn').focus({ preventScroll: true }); } catch (e) {}
+  }
+  function closeConfirmModal() {
+    const cm = $('#confirmModal');
+    if (!cm || cm.hidden) return;
+    cm.hidden = true;
+    if ($('#resultModal').hidden) document.body.style.overflow = '';
+  }
+  function confirmPickNow() {
+    if (locked() || pickLocked()) { closeConfirmModal(); return; }
+    if (!state.picks.some(v => v != null)) { closeConfirmModal(); return; }
+    state.picklock.rounds[rid()] = { pick: state.picks.slice(), practice: practiceOn(), at: Date.now() };
+    savePickLock();
+    closeConfirmModal();
+    SFX.slot();
+    renderRoundTabs(); renderAiPanel(); renderSlots(); renderVideoLock();
+    toast('✅ 확정 완료! 영상이 자동 재생돼요');
+    // 확정 클릭과 같은 제스처 안에서 즉시 영상 iframe 을 붙이고 자동 재생한다 (포스터·잠금 레이어 바로 걷음)
+    startVideo();
+    try {
+      const vf = $('#videoFrame');
+      if (vf && !isWidePC()) {
+        const rc = vf.getBoundingClientRect();
+        if (rc.top < 0 || rc.bottom > (window.innerHeight || 0)) vf.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    } catch (e) {}
+  }
+  $('#confirmPickBtn').addEventListener('click', openConfirmModal);
+  $('#cfOkBtn').addEventListener('click', () => { SFX.click(); confirmPickNow(); });
+  $('#cfCancelBtn').addEventListener('click', () => { SFX.click(); closeConfirmModal(); });
+  $('#cfClose').addEventListener('click', () => { SFX.click(); closeConfirmModal(); });
+  $('#confirmModal').addEventListener('click', (e) => { if (e.target.id === 'confirmModal') closeConfirmModal(); });
+
+  /* ============================================================
+     정답 판정 · 결과 모달
+  ============================================================ */
+  function judge(picks, official) {
+    const [p1, p2, p3] = picks;
+    const [a1, a2, a3] = official;
+    /* 1~3개만 고른 부분 선택도 판정 — 비어 있는 칸(null)은 무시하고 고른 개수가 같을 때만 세트 적중 */
+    const same = (x, y) => {
+      const a = x.filter(v => v != null), b = y.filter(v => v != null);
+      if (!a.length || a.length !== b.length) return false;
+      return a.slice().sort((m, n) => m - n).join(',') === b.slice().sort((m, n) => m - n).join(',');
+    };
+    if (p1 === a1 && p2 === a2 && p3 === a3) return { base: 120, key: 'perfect', label: '1·2·3착 순서까지 완벽 적중!' };
+    if (same([p1, p2, p3], [a1, a2, a3])) return { base: 80, key: '123', label: '1·2·3착 모두 적중! (순서 무관)' };
+    if (same([p1, p2], [a1, a2])) return { base: 40, key: '12', label: '1·2착 적중! (순서 무관)' };
+    if (p1 === a1) return { base: 20, key: '1', label: '1착 적중!' };
+    return { base: 0, key: '0', label: '아쉽네요! 이번 라운드는 차감 0P' };
+  }
+
+  /* 영상 종료(onStateChange: 0) → 결과·포인트 모달 자동 공개 */
+  function autoRevealOnEnd() {
+    if (!pickLocked()) return;
+    if (!$('#resultModal').hidden) return;
+    onReveal();
+  }
+
+  function onReveal() {
+    const st = settled();
+    if (locked()) { showModal(st, true); return; }
+    const r = cur();
+    if (!pickLocked()) {
+      setPadNote('먼저 번호를 고르고 🔒 선택 확정을 눌러 주세요', true);
+      nudgeToPicker();
+      return;
+    }
+    if (!state.picks.some(v => v != null)) {
+      SFX.err();
+      setPadNote('번호를 하나 이상 골라 주세요', true);
+      return;
+    }
+    const j = judge(state.picks, r.official);
+    if (practiceOn()) {
+      /* 연습 리플레이 — 판정만 보여 주고 오늘 포인트/기록은 절대 건드리지 않는다 */
+      const recP = { pick: state.picks.slice(), hint: hintShown(), base: j.base, earned: 0, capped: 0, key: j.key, label: j.label, practice: true };
+      SFX.reveal();
+      setTimeout(() => { if (j.base > 0) SFX.win(); else SFX.lose(); }, 180);
+      showModal(recP, false);
+      return;
+    }
+    const usedHint = hintUsed();
+    const earned = usedHint ? Math.floor(j.base / 2) : j.base;
+    const room = Math.max(0, DAILY_CAP - state.daily.total);
+    const capped = Math.min(earned, room);
+    const rec = { pick: state.picks.slice(), hint: usedHint, base: j.base, earned: earned, capped: capped, key: j.key, label: j.label };
+    state.daily.rounds[rid()] = rec;
+    state.daily.total += capped;
+    saveDaily();
+    SFX.reveal();
+    setTimeout(() => { if (j.base > 0) SFX.win(); else SFX.lose(); }, 180);
+    renderRoundTabs(); renderPoints(); renderAiPanel(); renderSlots();
+    postRgScore(rec.base, rec.earned);
+    showModal(rec, false);
+  }
+  function showModal(rec, replayMode) {
+    const r = cur();
+    const isPrac = !!(rec && rec.practice);
+    const st = isPrac ? rec : (state.daily.rounds[r.rid] || rec);
+    const pick = st.pick || rec.pick;
+    const off = r.official;
+    $('#resEyebrow').textContent = 'ROUND ' + (state.ri + 1) + ' · 정답 공개';
+    $('#resTitle').textContent = '공식 1·2·3착';
+    $('#resOfficial').innerHTML = off.map((no, i) => '<div class="ofc" data-rank="' + (i + 1) + '"><div class="ofc-r"><i></i>' + (i + 1) + '착</div><div class="ofc-n">' + no + '<small>번</small></div></div>').join('');
+    const set123 = st.base >= 80, set12 = st.base >= 40;
+    $('#resCompare').innerHTML = [0, 1, 2].map(i => {
+      let ok = pick[i] === off[i], note = '';
+      if (!ok) {
+        if (set123 && off.indexOf(pick[i]) >= 0) { ok = true; note = '순서 무관'; }
+        else if (set12 && i < 2 && off.slice(0, 2).indexOf(pick[i]) >= 0) { ok = true; note = '순서 무관'; }
+      }
+      return '<div class="rc-row ' + (ok ? 'ok' : 'no') + '"><span class="rc-k">' + (i + 1) + '착</span><span class="rc-mine">내 선택 <b>' + (pick[i] == null ? '–' : pick[i] + '번') + '</b>' + (note ? ' <em>' + note + '</em>' : '') + '</span><span class="rc-real">공식 <b>' + off[i] + '번</b></span><span class="rc-mark">' + (ok ? '✓' : '✗') + '</span></div>';
+    }).join('');
+    const v = $('#resVerdict');
+    if (st.base > 0) {
+      v.className = 'res-verdict win';
+      v.innerHTML = '<span>🎯 ' + st.label + '</span><b>' + (isPrac ? '연습 · +0P' : '+' + st.capped + 'P') + '</b>';
+    } else {
+      v.className = 'res-verdict lose';
+      v.innerHTML = '<span>' + (isPrac ? st.label.replace('이번 라운드는 차감 0P', '연습 리플레이 · 차감 0P') : st.label) + '</span><b>' + (isPrac ? '연습 · 0P' : '차감 0P') + '</b>';
+    }
+    const parts = [];
+    if (isPrac) {
+      parts.push('연습 리플레이 — 오늘 포인트는 첫 도전에서 이미 반영됨 (추가 적립 0P)');
+      if (st.base > 0) parts.push('기본 <b>+' + st.base + 'P</b> 상당 적중');
+      parts.push('오늘 모은 포인트 <b>' + state.daily.total + ' / 150P</b>');
+      $('#resSub').innerHTML = parts.join(' · ');
+      $('#resYt').href = YT_WATCH + r.video;
+      const lastP = state.ri >= ROUNDS.length - 1;
+      $('#nextMain').textContent = lastP ? 'ROUND 1 보기 →' : '다음 라운드 →';
+      $('#resAgain').style.display = 'inline';
+      const modalP = $('#resultModal');
+      const tstP = $('#toast'); if (tstP) { clearTimeout(toastTimer); tstP.classList.remove('show'); }
+      modalP.hidden = false;
+      document.body.style.overflow = 'hidden';
+      const focusP = $('#resClose'); try { focusP.focus({ preventScroll: true }); } catch (e) {}
+      return;
+    }
+    if (st.base > 0) {
+      parts.push('기본 <b>+' + st.base + 'P</b>');
+      if (st.hint) parts.push('레드마 AI 힌트 사용 → <b>50%</b> 지급 (<b>' + st.earned + 'P</b>)');
+      if (st.capped < st.earned) parts.push('하루 최대 150P 도달로 <b>' + st.capped + 'P</b>만 적립');
+    } else {
+      parts.push('틀려도 차감은 <b>0P</b>예요. 다른 라운드에 도전해 보세요!');
+      if (st.hint) parts.push('레드마 AI 힌트 사용 (포인트 50% 지급)');
+    }
+    parts.push('오늘 모은 포인트 <b>' + state.daily.total + ' / 150P</b>');
+    $('#resSub').innerHTML = parts.join(' · ');
+    $('#resYt').href = YT_WATCH + r.video;
+    const last = state.ri >= ROUNDS.length - 1;
+    $('#nextMain').textContent = last ? 'ROUND 1 보기 →' : '다음 라운드 →';
+    $('#resAgain').style.display = replayMode ? 'none' : 'inline';
+    const modal = $('#resultModal');
+    const tst = $('#toast'); if (tst) { clearTimeout(toastTimer); tst.classList.remove('show'); }
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+    const focusEl = $('#resClose'); try { focusEl.focus({ preventScroll: true }); } catch (e) {}
+  }
+  function closeModal() {
+    $('#resultModal').hidden = true;
+    document.body.style.overflow = '';
+  }
+  $('#resClose').addEventListener('click', () => { SFX.click(); closeModal(); });
+  $('#resultModal').addEventListener('click', (e) => { if (e.target.id === 'resultModal') closeModal(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (!$('#confirmModal').hidden) { closeConfirmModal(); return; }
+    if (!$('#resultModal').hidden) closeModal();
+  });
+  $('#resAgain').addEventListener('click', (e) => { e.preventDefault(); closeModal(); });
+  /* ============================================================
+     🔄 다시 도전 — 완료한 라운드를 연습 리플레이로 다시 열기
+     (오늘 포인트 state.daily 는 손대지 않는다)
+  ============================================================ */
+  function enterPractice(i) {
+    if (i != null) state.ri = i;
+    const k = rid();
+    if (!settled(k)) { toast('아직 이 라운드를 완료하지 않았어요'); return; }
+    state.practice.rounds[k] = true; savePractice();
+    state.practiceHint[k] = false;
+    if (state.picklock.rounds[k]) { delete state.picklock.rounds[k]; savePickLock(); }
+    state.picks = [null, null, null]; state.active = 0;
+    clearYt();
+    resetVideoUI();
+    setPadNote('');
+    $('#pad').dataset.rid = '';
+    renderRoundTabs(); renderPoints(); renderCharts(); renderAiPanel(); renderSlots();
+    toast('🔄 연습 리플레이 시작 — 포인트 추가 적립 없음');
+    try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {}
+  }
+  $('#practiceBtn').addEventListener('click', () => { SFX.click(); enterPractice(state.ri); });
+  $('#resReplayBtn').addEventListener('click', () => { SFX.click(); closeModal(); enterPractice(state.ri); });
+  $('#quitBtn').addEventListener('click', () => {
+    SFX.click();
+    closeModal();
+    if (IS_EMBED) {
+      /* 허브로 복귀 + 다음 입장 때 깨끗한 ROUND 1 화면이 열리도록 게임 화면 초기화 */
+      try { window.parent.postMessage({ source: 'redgame-blind-race', type: 'rg-back' }, '*'); } catch (e) {}
+      setTimeout(() => { try { location.replace(location.pathname + location.search); } catch (e) { try { location.reload(); } catch (e2) {} } }, 60);
+    } else {
+      location.href = GO_BACK;
+    }
+  });
+  $('#nextBtn').addEventListener('click', () => {
+    SFX.click();
+    closeModal();
+    switchRound((state.ri + 1) % ROUNDS.length);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  $('#resultAgainBtn').addEventListener('click', onReveal);
+  $('#promoAi').addEventListener('click', () => toast('레드마 AI 실제 경주 픽 페이지로 이동합니다'));
+  $('#promoRes').addEventListener('click', () => toast('레드마 AI 실제 경주 픽 페이지로 이동합니다'));
+
+  /* ============================================================
+     레드마 AI 자료 7종 차트
+  ============================================================ */
+  function normPct(v, min, max) {
+    if (max == null || min == null) return 0;
+    if (max === min) return 60;
+    return 22 + 78 * (v - min) / (max - min);
+  }
+  function barRow(h, pct, valHtml, opts) {
+    opts = opts || {};
+    const cls = 'crow bar-row' + (opts.sub ? ' has-sub' : '');
+    return '<div class="' + cls + '" title="' + h.no + '번 · ' + (opts.tip || '') + '">' +
+      '<span class="cno">' + h.no + '</span>' +
+      '<span class="bar"><i class="' + (opts.hi ? 'hi' : '') + (opts.est ? ' est' : '') + '" style="width:' + Math.max(0, Math.min(100, pct)).toFixed(1) + '%"></i></span>' +
+      '<span class="val">' + valHtml + '</span>' +
+      (opts.sub ? '<span class="sub">' + opts.sub + '</span>' : '') +
+      '</div>';
+  }
+
+  function setChartTab(id) {
+    chartTab = id;
+    $$('#chartsGrid .chart-card').forEach(c => c.classList.toggle('active', c.dataset.chart === id));
+    $$('#chartTabs .ct-tab').forEach(b => {
+      const on = b.dataset.chartTab === id;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+  }
+  function renderCharts() {
+    const r = cur();
+    const hs = r.horses.slice().sort((a, b) => a.no - b.no);
+    const nH = r.n;
+
+    // 1. 레이팅
+    const ratings = hs.map(h => h.rating).filter(v => v != null);
+    const rMin = Math.min.apply(null, ratings), rMax = Math.max.apply(null, ratings);
+    let c1 = hs.map(h => {
+      if (h.rating == null) return barRow(h, 0, '–', { tip: '레이팅 자료 없음', est: true });
+      const dl = h.rdelta > 0 ? '<span class="dl up">▲' + h.rdelta + '</span>' : (h.rdelta < 0 ? '<span class="dl down">▼' + Math.abs(h.rdelta) + '</span>' : '<span class="dl flat">–</span>');
+      return barRow(h, normPct(h.rating, rMin, rMax), Math.round(h.rating) + dl, { hi: h.rating === rMax, tip: '레이팅 ' + Math.round(h.rating) + (h.rdelta ? ' (' + (h.rdelta > 0 ? '+' : '') + h.rdelta + ')' : '') });
+    }).join('');
+
+    // 2. 최근 3경기 평균 순위
+    const avgs = hs.map(h => h.r3_avg).filter(v => v != null);
+    const aMin = Math.min.apply(null, avgs);
+    let c2 = hs.map(h => {
+      const r3 = h.recent3 || [];
+      if (!r3.length) return '<div class="crow spark-row"><span class="cno">' + h.no + '</span><span class="spark">–</span><span></span><span class="val">자료 없음</span></div>';
+      const cells = r3.map(o => {
+        const cls = o === 1 ? 'o1' : (o <= 3 ? 'o23' : (o <= 6 ? 'o4' : 'o4'));
+        return '<b class="' + cls + '">' + o + '</b>';
+      }).join('');
+      let trend = '', tc = 'flat';
+      if (r3.length >= 2) {
+        if (r3[0] < r3[r3.length - 1]) { trend = '↗'; tc = 'up'; }
+        else if (r3[0] > r3[r3.length - 1]) { trend = '↘'; tc = 'down'; }
+        else trend = '→';
+      }
+      return '<div class="crow spark-row" title="' + h.no + '번 · 최근 3경기 순위 ' + r3.join(', ') + ' · 평균 ' + h.r3_avg.toFixed(1) + '위">' +
+        '<span class="cno">' + h.no + '</span><span class="spark">' + cells + '</span>' +
+        '<span style="text-align:right"><span class="trend ' + tc + '">' + trend + '</span></span>' +
+        '<span class="val"' + (h.r3_avg === aMin ? ' style="color:var(--accent-strong)"' : '') + '>' + h.r3_avg.toFixed(1) + '<small>위</small></span></div>';
+    }).join('');
+
+    // 3. 거리 적성
+    let c3 = hs.map(h => barRow(h, h.dist_idx, h.dist_idx + '<span class="n' + (h.dist_n ? '' : ' est') + '">' + (h.dist_n ? 'n' + h.dist_n : '추정') + '</span>', { hi: h.dist_idx >= 75, est: !h.dist_n, tip: '거리 적성 ' + h.dist_idx + ' · 표본 ' + h.dist_n + '경기' })).join('');
+
+    // 4. 주로(함수율) 적성
+    let c4 = hs.map(h => barRow(h, h.track_idx, h.track_idx + '<span class="n' + (h.track_n ? '' : ' est') + '">' + (h.track_n ? 'n' + h.track_n : '추정') + '</span>', { hi: h.track_idx >= 75, est: !h.track_n, tip: '주로 적성 ' + h.track_idx + ' · 표본 ' + h.track_n + '경기' })).join('');
+
+    // 5. 전개 스타일
+    let c5 = hs.map(h => {
+      const s = h.style || {};
+      let segs = '';
+      STYLE_KEYS.forEach((k, i) => { const w = s[k] || 0; if (w > 0) segs += '<i class="s' + i + '" style="width:' + w + '%"></i>'; });
+      if (!h.style_n) segs = '<i class="s3" style="width:100%;opacity:.25"></i>';
+      const dom = h.style_n ? (h.style_dom + '<small>' + (s[h.style_dom] || 0) + '%</small>') : '자료 없음';
+      return '<div class="crow style-row" title="' + h.no + '번 · 최근 ' + h.style_n + '경기 전개: ' + styleSummary(h) + '">' +
+        '<span class="cno">' + h.no + '</span><span class="stack">' + segs + '</span><span class="dom">' + dom + '</span></div>';
+    }).join('');
+
+    // 6. 조교 컨디션
+    let c6 = hs.map(h => barRow(h, h.train_idx, h.train_idx, {
+      hi: h.train_idx >= 80,
+      est: false,
+      sub: (h.trng != null ? '조교 ' + h.trng + '회' : '조교 –') + ' · ' + (h.ptin != null ? h.ptin + '주' : '–'),
+      tip: '조교 컨디션 ' + h.train_idx + ' (조교 ' + h.trng + '회, 공백 ' + h.ptin + '주)'
+    })).join('');
+
+    // 7. 게이트·부담중량
+    let c7 = hs.map(h => {
+      const wd = h.windec ? (h.windec > 0 ? '▲' + h.windec : '▼' + Math.abs(h.windec)) : '';
+      const gb = h.gate_bucket === 'in' ? '내측' : (h.gate_bucket === 'out' ? '외측' : '중간');
+      const sub = '<span class="hide-m">부담 ' + (h.budam != null ? h.budam + 'kg' + (wd ? ' ' + wd : '') + ' · ' : '') + '</span>' + h.no + '번 게이트(' + gb + ')';
+      return barRow(h, h.gate_idx, h.gate_idx, { hi: h.gate_idx >= 72, sub: sub, tip: '게이트·부담중량 유리도 ' + h.gate_idx + ' (부담 ' + h.budam + 'kg' + (wd ? ' ' + wd : '') + ', ' + h.no + '번 게이트 ' + gb + ')' });
+    }).join('');
+
+    const condBadge = '<span class="cap-badge">당일 주로: ' + r.moisture_band + ' · 예보 강수 ' + r.weather.precip + 'mm</span>';
+    const cards = [
+      { id: 'rating', title: '레이팅 그래프', cap: '능력치 지수 막대 · ▲▼ 직전 대비', body: c1 },
+      { id: 'recent', title: '최근 3경기 평균 순위', cap: '왼쪽이 가장 최근 · 작을수록 좋음', body: c2 },
+      { id: 'dist', title: '거리 적성 지수', cap: '해당 거리대(±10%) 성적 · 0~100', body: c3 },
+      { id: 'moist', title: '주로(함수율) 적성 지수', cap: condBadge + ' 같은 함수율 구간 성적 · 0~100', body: c4 },
+      { id: 'style', title: '전개 스타일 분포', cap: '최근 5경기 1코너 통과 위치 비율', body: c5 + '<div class="style-legend"><span><i class="s0"></i>도주</span><span><i class="s1"></i>선행</span><span><i class="s2"></i>선입</span><span><i class="s3"></i>추입</span></div>' },
+      { id: 'train', title: '조교 컨디션 점수', cap: '조교 횟수 60% + 공백주 40% · 0~100', body: c6 },
+      { id: 'gate', title: '게이트·부담중량 유리도', cap: '부담중량 55% + 게이트 성적 45% · 높을수록 유리', body: c7, span2: true },
+    ];
+    $('#chartsGrid').innerHTML = cards.map(c =>
+      '<article class="chart-card' + (c.span2 ? ' span2' : '') + '" data-chart="' + c.id + '">' +
+      '<div class="chead"><span class="cico">' + ICONS[c.id] + '</span><span class="ctitle">' + c.title + '</span></div>' +
+      '<div class="ccap">' + c.cap + '</div>' +
+      '<div class="crows">' + c.body + '</div></article>').join('');
+    $('#chartTabs').innerHTML = CHART_TABS.map(t =>
+      '<button type="button" class="ct-tab" role="tab" aria-selected="false" data-chart-tab="' + t[0] + '" title="' + t[2] + '">' + t[1] + '</button>').join('');
+    $$('#chartTabs .ct-tab').forEach(b => b.addEventListener('click', () => { SFX.click(); setChartTab(b.dataset.chartTab); }));
+    setChartTab(chartTab);
+    $('#chRound').textContent = 'ROUND ' + (state.ri + 1) + ' · ' + nH + '두';
+  }
+
+  /* ============================================================
+     라운드 전환
+  ============================================================ */
+  function switchRound(i) {
+    if (i === state.ri && state._booted) { return; }
+    state.ri = i;
+    state._booted = true;
+    clearYt();
+    const st = settled();
+    const pe = pickLockEntry();
+    if (st && !practiceOn()) { state.picks = st.pick.slice(); state.active = 0; }
+    else if (pe && Array.isArray(pe.pick) && (practiceOn() ? !!pe.practice : !pe.practice)) { state.picks = pe.pick.slice(); state.active = 0; }
+    else { state.picks = [null, null, null]; state.active = 0; }
+    resetVideoUI();
+    setPadNote('');
+    $('#pad').dataset.rid = '';
+    renderRoundTabs(); renderPoints(); renderCharts(); renderAiPanel(); renderSlots();
+    renderPoints();
+  }
+
+  /* ============================================================
+     부팅
+  ============================================================ */
+  $('#vpMark').innerHTML = horseMark();
+  $('#aiMark').innerHTML = horseMark();
+  $('#hintIco').innerHTML = horseMark();
+  $('#playIco').innerHTML = PLAY_ICON;
+  $('#chIcon').innerHTML = CHIP_ICON;
+  $('#vmIcon').innerHTML = CHIP_ICON;
+  applySound();
+  switchRound(0);
+
+  // 검증용 훅
+  window.__blindRace = {
+    getState: () => ({
+      ri: state.ri, rid: rid(), picks: state.picks.slice(), active: state.active,
+      hintUsed: hintUsed(), settled: settled(), daily: JSON.parse(JSON.stringify(state.daily)),
+      practiceOn: practiceOn(), locked: locked(), practice: JSON.parse(JSON.stringify(state.practice)),
+      pickLocked: pickLocked(), videoLocked: videoLocked(), picklock: JSON.parse(JSON.stringify(state.picklock)),
+      sound: state.sound, theme: document.documentElement.getAttribute('data-theme'),
+      playing: state.playing, ytState: state.ytState,
+    }),
+    judge, ROUNDS: ROUNDS.map(r => ({ rid: r.rid, n: r.n, video: r.video })),
+    /* 검증용: YouTube 상태 메시지·시청 누적 시간을 직접 넣어 자동 공개/폴백을 확인 */
+    ytEvent: (d) => onYtEvent(d),
+    setPlayedSec: (sec, cur, dur) => {
+      ytPlayMs = Math.max(0, Number(sec) || 0) * 1000;
+      if (typeof cur === 'number') ytCurTime = cur;
+      if (typeof dur === 'number') ytDuration = dur;
+      ytTickOnce();
+    },
+    videoUI: () => ({ ytState: state.ytState, playing: state.playing, playMs: ytPlayMs, duration: ytDuration, curTime: ytCurTime,
+      autoNote: !$('#autoRevealNote').hidden, fallback: !$('#revealFallbackBtn').hidden, videoEnd: !$('#videoEnd').hidden,
+      posterHidden: $('#videoPoster').hidden, lockHidden: $('#vpLockLayer').hidden, hasFrame: !!ytFrame,
+      frameSrc: ytFrame ? ytFrame.src : '', tapFallback: !$('#ytTapFallback').hidden }),
+  };
+})();
+</script>
+<script>
+/* ===== 설명 카드 접기/펴기 (기본 접힘 · 제목 행/버튼 어디를 눌러도 토글) ===== */
+(function () {
+  function setExp(card, open) {
+    if (!card) return;
+    var head = card.querySelector('.exp-head');
+    var body = card.querySelector('.exp-body');
+    var tg = card.querySelector('.exp-toggle');
+    card.classList.toggle('open', open);
+    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (tg) tg.textContent = open ? '▾ 접기' : '▸ 펴기';
+    if (body) {
+      body.setAttribute('aria-hidden', open ? 'false' : 'true');
+      if (open) body.removeAttribute('inert'); else body.setAttribute('inert', '');
+    }
+  }
+  window.RGExp = { setExp: setExp, open: function (card) { setExp(card, true); } };
+  Array.prototype.forEach.call(document.querySelectorAll('.exp-card'), function (card) {
+    setExp(card, card.classList.contains('open'));
+    var head = card.querySelector('.exp-head');
+    if (head) head.addEventListener('click', function (e) {
+      e.preventDefault();
+      setExp(card, !card.classList.contains('open'));
+    });
+  });
+})();
+</script>
+</body>
+</html>

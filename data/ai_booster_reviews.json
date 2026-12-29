@@ -1,0 +1,4573 @@
+{
+  "schema": "redma_ai_booster_reviews_v1",
+  "app": "레드마 AI",
+  "generated_at": "2026-12-27 22:26",
+  "bet_unit": 10000,
+  "review_time": "18:31",
+  "badge_rule": {
+    "dan": "단승 픽 적중 = 1착 픽 마번이 실제 1착",
+    "ssang": "쌍승 픽 적중 = 1착·2착 픽 마번이 순서까지 실제 1·2착과 일치",
+    "bok": "복승 픽 적중 = 실제 1·2착 두 마번이 우리 1·2·3착 픽 3번호 안에 모두 포함(순서 무관)",
+    "sam": "삼복승 픽 적중 = 실제 1·2·3착 세 마번이 우리 1·2·3착 픽 3번호와 완전히 일치(순서 무관)"
+  },
+  "source": {
+    "backtest_csv": "work_redma_analyzer/redma_backtest_v2.csv",
+    "picks_csv": "work_redma_analyzer/redma_picks_20261225.csv",
+    "results_cache": "work_redma_analyzer/cache/results/*.json (실제 1~3착 보강, 선택)",
+    "confirmed_odds": "odds_cache/confirmed_odds.json — 한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표의 확정 배당률(단승식·복승식·쌍승식·삼복승식)",
+    "note": "테스트 구간(2026-08-08~2026-12-20, 60경마일 990경주)의 실측 CSV에서 계산했습니다. 1경주 10,000원 고정 베팅 · 적중 시 확정 우승 배당(winOdds)으로 정산. 복기 배지는 캐시의 실제 1~3착으로만 계산하고, 착순 기록이 빠진 경주는 그 배지를 비워 둡니다(지어내지 않음). 최근 5경마일 핵심 4경주(20경주)의 행별 확정 배당(win_odds·qnl_odds·exa_odds·tla_odds)은 한국마사회 공식 경주성적 상세(race.kra.co.kr)의 '배당률' 표에서 옮겼고, 경주성적정보 OpenAPI 캐시의 1~3착·winOdds·plcOdds와 교차 확인한 경주만 채웠습니다. 확인되지 않으면 null(배지 옆 '미제공'). 2026-12-27 경주는 경주 종료 직후 실시간 수집(sync_live_results.py)으로 확정 결과를 반영했습니다(전체 17경주 · 핵심 4경주 4/4 완료). 공식 확정 배당과 경주성적정보 OpenAPI의 1~3착·winOdds·plcOdds를 교차 확인한 값만 채웠습니다."
+  },
+  "cumulative": {
+    "days": 60,
+    "core4_days": 60,
+    "date_range": [
+      "2026-08-08",
+      "2026-12-20"
+    ],
+    "core4": {
+      "races": 240,
+      "hits": 107,
+      "hit_rate_pct": 44.58,
+      "top3_cover_hits": 179,
+      "top3_cover_pct": 74.58,
+      "stake": 2400000,
+      "return": 2273000,
+      "roi_pct": 94.71,
+      "net_profit": -127000,
+      "badges": {
+        "races": 240,
+        "races_with_top3": 239,
+        "dan": {
+          "hits": 107,
+          "decided": 240
+        },
+        "ssang": {
+          "hits": 37,
+          "decided": 239
+        },
+        "bok": {
+          "hits": 89,
+          "decided": 239
+        },
+        "sam": {
+          "hits": 22,
+          "decided": 239
+        }
+      }
+    },
+    "all": {
+      "races": 990,
+      "hits": 310,
+      "hit_rate_pct": 31.31,
+      "top3_cover_hits": 638,
+      "top3_cover_pct": 64.44,
+      "stake": 9900000,
+      "return": 8587000,
+      "roi_pct": 86.74,
+      "net_profit": -1313000,
+      "badges": {
+        "races": 990,
+        "races_with_top3": 987,
+        "dan": {
+          "hits": 310,
+          "decided": 990
+        },
+        "ssang": {
+          "hits": 89,
+          "decided": 989
+        },
+        "bok": {
+          "hits": 280,
+          "decided": 989
+        },
+        "sam": {
+          "hits": 73,
+          "decided": 987
+        }
+      }
+    },
+    "delta": {
+      "hit_rate_pp": 13.27,
+      "roi_pp": 7.97,
+      "badge_pp": {
+        "dan": 13.27,
+        "ssang": 6.48,
+        "bok": 8.93,
+        "sam": 1.81
+      }
+    }
+  },
+  "days": [
+    {
+      "date": "20261227",
+      "date_iso": "2026-12-27",
+      "weekday": "일",
+      "status": "done",
+      "review_at": "2026-12-27 18:31",
+      "races_total": 17,
+      "meets_summary": "서울 10경주 · 부경 7경주",
+      "kpi": {
+        "races": 4,
+        "hits": 2,
+        "hit_rate_pct": 50.0,
+        "stake": 120000,
+        "return": 133000,
+        "roi_pct": 110.83,
+        "net_profit": 13000,
+        "basis": "복승 3구멍(3두 박스)",
+        "top3_cover_hits": 3,
+        "top3_cover_pct": 75.0
+      },
+      "all": {
+        "races": 17,
+        "hits": 7,
+        "hit_rate_pct": 41.18,
+        "stake": 510000,
+        "return": 647000,
+        "roi_pct": 126.86,
+        "net_profit": 137000,
+        "basis": "복승 3구멍(3두 박스)"
+      },
+      "core4": [
+        {
+          "rank": 1,
+          "meet": "서울",
+          "rc_no": 3,
+          "st_time": "12:05",
+          "rc_dist": 1200,
+          "n_entries": 11,
+          "n_with_history": 9,
+          "coverage_pct": 81.8,
+          "pick_no": 2,
+          "pick_name": "플라잉우노",
+          "pick_prob_pct": 48.74,
+          "pick_odds": 1.5,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 2,
+              "name": "플라잉우노"
+            },
+            {
+              "ord": 2,
+              "chul_no": 9,
+              "name": "에이블스토리"
+            },
+            {
+              "ord": 3,
+              "chul_no": 5,
+              "name": "아트피처"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            2,
+            9,
+            5
+          ],
+          "top3_cover": 1,
+          "profit": 83000,
+          "stake": 30000,
+          "return": 113000,
+          "winner_no": 2,
+          "winner_name": "플라잉우노",
+          "winner_odds": 1.5,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 2,
+              "hr_name": "플라잉우노",
+              "win_odds": 1.5,
+              "place_odds": 1.1
+            },
+            {
+              "ord": 2,
+              "chul_no": 5,
+              "hr_name": "아트피처",
+              "win_odds": 18.5,
+              "place_odds": 2.7
+            },
+            {
+              "ord": 3,
+              "chul_no": 9,
+              "hr_name": "에이블스토리",
+              "win_odds": 6.6,
+              "place_odds": 2.0
+            }
+          ],
+          "core_score": 79.5,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": false,
+            "bok": true,
+            "sam": true
+          },
+          "odds": {
+            "win_odds": 1.5,
+            "plc_odds": 1.1,
+            "exa_odds": 14.6,
+            "qnl_odds": 11.3,
+            "tla_odds": 22.5,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261227&realRcNo=3"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 11.3,
+            "win_pair": [
+              2,
+              5
+            ],
+            "stake": 30000,
+            "return": 113000,
+            "profit": 83000
+          }
+        },
+        {
+          "rank": 2,
+          "meet": "서울",
+          "rc_no": 8,
+          "st_time": "16:30",
+          "rc_dist": 1800,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 1,
+          "pick_name": "고주일척",
+          "pick_prob_pct": 39.33,
+          "pick_odds": 2.3,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 1,
+              "name": "고주일척"
+            },
+            {
+              "ord": 2,
+              "chul_no": 3,
+              "name": "타이거로어"
+            },
+            {
+              "ord": 3,
+              "chul_no": 10,
+              "name": "퍼지스텝"
+            }
+          ],
+          "ord": 6,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            1,
+            3,
+            10
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 3,
+          "winner_name": "타이거로어",
+          "winner_odds": 4.3,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 3,
+              "hr_name": "타이거로어",
+              "win_odds": 4.3,
+              "place_odds": 1.6
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "hr_name": "관악산레오",
+              "win_odds": 18.9,
+              "place_odds": 2.9
+            },
+            {
+              "ord": 3,
+              "chul_no": 10,
+              "hr_name": "퍼지스텝",
+              "win_odds": 3.2,
+              "place_odds": 1.4
+            }
+          ],
+          "core_score": 76.85,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 4.3,
+            "plc_odds": 1.6,
+            "exa_odds": 51.2,
+            "qnl_odds": 32.0,
+            "tla_odds": 31.2,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261227&realRcNo=8"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 32.0,
+            "win_pair": [
+              3,
+              8
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 3,
+          "meet": "부경",
+          "rc_no": 1,
+          "st_time": "11:25",
+          "rc_dist": 1200,
+          "n_entries": 9,
+          "n_with_history": 5,
+          "coverage_pct": 55.6,
+          "pick_no": 1,
+          "pick_name": "글로벌칸",
+          "pick_prob_pct": 53.09,
+          "pick_odds": 3.4,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 1,
+              "name": "글로벌칸"
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "name": "익스플로러"
+            },
+            {
+              "ord": 3,
+              "chul_no": 9,
+              "name": "그레이트머닝"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            1,
+            8,
+            9
+          ],
+          "top3_cover": 1,
+          "profit": -10000,
+          "stake": 30000,
+          "return": 20000,
+          "winner_no": 8,
+          "winner_name": "익스플로러",
+          "winner_odds": 1.4,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 8,
+              "hr_name": "익스플로러",
+              "win_odds": 1.4,
+              "place_odds": 1.1
+            },
+            {
+              "ord": 2,
+              "chul_no": 1,
+              "hr_name": "글로벌칸",
+              "win_odds": 3.4,
+              "place_odds": 1.3
+            },
+            {
+              "ord": 3,
+              "chul_no": 6,
+              "hr_name": "게인더서밋",
+              "win_odds": 83.4,
+              "place_odds": 8.0
+            }
+          ],
+          "core_score": 70.51,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.4,
+            "plc_odds": 1.1,
+            "exa_odds": 2.8,
+            "qnl_odds": 2.0,
+            "tla_odds": 19.2,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261227&realRcNo=1"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 2.0,
+            "win_pair": [
+              8,
+              1
+            ],
+            "stake": 30000,
+            "return": 20000,
+            "profit": -10000
+          }
+        },
+        {
+          "rank": 4,
+          "meet": "부경",
+          "rc_no": 7,
+          "st_time": "16:55",
+          "rc_dist": 1200,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 4,
+          "pick_name": "클러치위너",
+          "pick_prob_pct": 28.52,
+          "pick_odds": 2.1,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 4,
+              "name": "클러치위너"
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "name": "트윈레인보우"
+            },
+            {
+              "ord": 3,
+              "chul_no": 5,
+              "name": "파차마마"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            4,
+            8,
+            5
+          ],
+          "top3_cover": 0,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 10,
+          "winner_name": "오픈스카이",
+          "winner_odds": 18.7,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 10,
+              "hr_name": "오픈스카이",
+              "win_odds": 18.7,
+              "place_odds": 3.6
+            },
+            {
+              "ord": 2,
+              "chul_no": 4,
+              "hr_name": "클러치위너",
+              "win_odds": 2.1,
+              "place_odds": 1.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 8,
+              "hr_name": "트윈레인보우",
+              "win_odds": 8.5,
+              "place_odds": 2.1
+            }
+          ],
+          "core_score": 62.19,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 18.7,
+            "plc_odds": 3.6,
+            "exa_odds": 66.1,
+            "qnl_odds": 17.5,
+            "tla_odds": 33.6,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261227&realRcNo=7"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 17.5,
+            "win_pair": [
+              10,
+              4
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        }
+      ],
+      "takeaway": "전체 17경주 대비 핵심 4경주 (복승 3구멍 기준): 복승 3구멍 적중률 50% vs 41.18% (+8.82%p) · 환수율 110.83% vs 126.86% (-16.03%p) · 손익 +13,000원 vs +137,000원",
+      "delta": {
+        "hit_rate_pp": 8.82,
+        "roi_pp": -16.03,
+        "badge_pp": {
+          "dan": -4.41,
+          "ssang": -5.88,
+          "bok": 8.82,
+          "sam": 13.24
+        }
+      },
+      "badge_counts": {
+        "races": 4,
+        "races_with_top3": 4,
+        "dan": {
+          "hits": 1,
+          "decided": 4
+        },
+        "ssang": {
+          "hits": 0,
+          "decided": 4
+        },
+        "bok": {
+          "hits": 2,
+          "decided": 4
+        },
+        "sam": {
+          "hits": 1,
+          "decided": 4
+        }
+      },
+      "all_badge_counts": {
+        "races": 17,
+        "races_with_top3": 17,
+        "dan": {
+          "hits": 5,
+          "decided": 17
+        },
+        "ssang": {
+          "hits": 1,
+          "decided": 17
+        },
+        "bok": {
+          "hits": 7,
+          "decided": 17
+        },
+        "sam": {
+          "hits": 2,
+          "decided": 17
+        }
+      },
+      "live_updated_at": "2026-12-27 18:37 KST",
+      "races_completed": 17,
+      "core4_completed": 4,
+      "note_tail": "2026-12-27 경주는 경주 종료 직후 실시간 수집(sync_live_results.py)으로 확정 결과를 반영했습니다(전체 17경주 · 핵심 4경주 4/4 완료). 공식 확정 배당과 경주성적정보 OpenAPI의 1~3착·winOdds·plcOdds를 교차 확인한 값만 채웠습니다.",
+      "q3": {
+        "basis": "복승 3구멍(3두 박스)",
+        "holes": 3,
+        "hole_unit": 10000,
+        "stake_per_race": 30000,
+        "core4": {
+          "races": 4,
+          "hits": 2,
+          "hit_rate_pct": 50.0,
+          "stake": 120000,
+          "return": 133000,
+          "roi_pct": 110.83,
+          "net_profit": 13000,
+          "basis": "복승 3구멍(3두 박스)",
+          "top3_cover_hits": 3,
+          "top3_cover_pct": 75.0
+        },
+        "all": {
+          "races": 17,
+          "hits": 7,
+          "hit_rate_pct": 41.18,
+          "stake": 510000,
+          "return": 647000,
+          "roi_pct": 126.86,
+          "net_profit": 137000,
+          "basis": "복승 3구멍(3두 박스)"
+        },
+        "all_source": "공식 확정 배당(confirmed_odds) + redma_picks CSV",
+        "rows": [
+          {
+            "meet": "서울",
+            "rc_no": 3,
+            "hit": true,
+            "qnl": 11.3,
+            "ret": 113000,
+            "stake": 30000,
+            "profit": 83000,
+            "win_pair": [
+              2,
+              5
+            ]
+          },
+          {
+            "meet": "서울",
+            "rc_no": 8,
+            "hit": false,
+            "qnl": 32.0,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              3,
+              8
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 1,
+            "hit": true,
+            "qnl": 2.0,
+            "ret": 20000,
+            "stake": 30000,
+            "profit": -10000,
+            "win_pair": [
+              8,
+              1
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 7,
+            "hit": false,
+            "qnl": 17.5,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              10,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "date": "20261226",
+      "date_iso": "2026-12-26",
+      "weekday": "토",
+      "status": "done",
+      "review_at": "2026-12-26 18:31",
+      "races_total": 17,
+      "meets_summary": "서울 11경주 · 제주 6경주",
+      "kpi": {
+        "races": 4,
+        "hits": 0,
+        "hit_rate_pct": 0.0,
+        "stake": 120000,
+        "return": 0,
+        "roi_pct": 0.0,
+        "net_profit": -120000,
+        "basis": "복승 3구멍(3두 박스)",
+        "top3_cover_hits": 3,
+        "top3_cover_pct": 75.0
+      },
+      "all": {
+        "races": 17,
+        "hits": 3,
+        "hit_rate_pct": 17.65,
+        "stake": 510000,
+        "return": 301000,
+        "roi_pct": 59.02,
+        "net_profit": -209000,
+        "basis": "복승 3구멍(3두 박스)"
+      },
+      "core4": [
+        {
+          "rank": 1,
+          "meet": "서울",
+          "rc_no": 10,
+          "st_time": "17:25",
+          "rc_dist": 1200,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 2,
+          "pick_name": "싱싱내쉬",
+          "pick_prob_pct": 50.14,
+          "pick_odds": 1.4,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 2,
+              "name": "싱싱내쉬"
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "name": "무초마초라피도"
+            },
+            {
+              "ord": 3,
+              "chul_no": 5,
+              "name": "무빙볼케이노"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            2,
+            8,
+            5
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 2,
+          "winner_name": "싱싱내쉬",
+          "winner_odds": 1.4,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 2,
+              "hr_name": "싱싱내쉬",
+              "win_odds": 1.4,
+              "place_odds": 1.0
+            },
+            {
+              "ord": 2,
+              "chul_no": 11,
+              "hr_name": "스톰크라운",
+              "win_odds": 9.3,
+              "place_odds": 1.7
+            },
+            {
+              "ord": 3,
+              "chul_no": 10,
+              "hr_name": "두손으뜸",
+              "win_odds": 23.4,
+              "place_odds": 5.2
+            }
+          ],
+          "core_score": 83.37,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.4,
+            "plc_odds": 1.0,
+            "exa_odds": 6.3,
+            "qnl_odds": 4.8,
+            "tla_odds": 31.8,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261226&realRcNo=10"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 4.8,
+            "win_pair": [
+              2,
+              11
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 2,
+          "meet": "제주",
+          "rc_no": 4,
+          "st_time": "14:50",
+          "rc_dist": 1110,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 3,
+          "pick_name": "블랙타이거",
+          "pick_prob_pct": 41.11,
+          "pick_odds": 1.8,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 3,
+              "name": "블랙타이거"
+            },
+            {
+              "ord": 2,
+              "chul_no": 7,
+              "name": "세련미"
+            },
+            {
+              "ord": 3,
+              "chul_no": 10,
+              "name": "거승태자"
+            }
+          ],
+          "ord": 3,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            3,
+            7,
+            10
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 7,
+          "winner_name": "세련미",
+          "winner_odds": 7.0,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 7,
+              "hr_name": "세련미",
+              "win_odds": 7.0,
+              "place_odds": 1.7
+            },
+            {
+              "ord": 2,
+              "chul_no": 4,
+              "hr_name": "대보",
+              "win_odds": 6.6,
+              "place_odds": 1.4
+            },
+            {
+              "ord": 3,
+              "chul_no": 3,
+              "hr_name": "블랙타이거",
+              "win_odds": 1.8,
+              "place_odds": 1.2
+            }
+          ],
+          "core_score": 77.43,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 7.0,
+            "plc_odds": 1.7,
+            "exa_odds": 27.8,
+            "qnl_odds": 12.5,
+            "tla_odds": 7.1,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261226&realRcNo=4"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 12.5,
+            "win_pair": [
+              7,
+              4
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 3,
+          "meet": "서울",
+          "rc_no": 8,
+          "st_time": "16:05",
+          "rc_dist": 1400,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 2,
+          "pick_name": "다나은스타",
+          "pick_prob_pct": 31.6,
+          "pick_odds": 3.2,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 2,
+              "name": "다나은스타"
+            },
+            {
+              "ord": 2,
+              "chul_no": 6,
+              "name": "라온스나이퍼"
+            },
+            {
+              "ord": 3,
+              "chul_no": 3,
+              "name": "핫피버"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            2,
+            6,
+            3
+          ],
+          "top3_cover": 0,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 9,
+          "winner_name": "특급기상",
+          "winner_odds": 4.9,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 9,
+              "hr_name": "특급기상",
+              "win_odds": 4.9,
+              "place_odds": 1.9
+            },
+            {
+              "ord": 2,
+              "chul_no": 2,
+              "hr_name": "다나은스타",
+              "win_odds": 3.2,
+              "place_odds": 1.5
+            },
+            {
+              "ord": 3,
+              "chul_no": 5,
+              "hr_name": "두레이쇼",
+              "win_odds": 7.0,
+              "place_odds": 2.8
+            }
+          ],
+          "core_score": 68.67,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 4.9,
+            "plc_odds": 1.9,
+            "exa_odds": 15.7,
+            "qnl_odds": 8.4,
+            "tla_odds": 17.9,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261226&realRcNo=8"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 8.4,
+            "win_pair": [
+              9,
+              2
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 4,
+          "meet": "제주",
+          "rc_no": 2,
+          "st_time": "13:10",
+          "rc_dist": 900,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 6,
+          "pick_name": "미르황후",
+          "pick_prob_pct": 36.21,
+          "pick_odds": 2.4,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 6,
+              "name": "미르황후"
+            },
+            {
+              "ord": 2,
+              "chul_no": 10,
+              "name": "전승자"
+            },
+            {
+              "ord": 3,
+              "chul_no": 8,
+              "name": "황해질주"
+            }
+          ],
+          "ord": 5,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            6,
+            10,
+            8
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 10,
+          "winner_name": "전승자",
+          "winner_odds": 3.8,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 10,
+              "hr_name": "전승자",
+              "win_odds": 3.8,
+              "place_odds": 1.5
+            },
+            {
+              "ord": 2,
+              "chul_no": 4,
+              "hr_name": "태흥제일",
+              "win_odds": 9.7,
+              "place_odds": 2.3
+            },
+            {
+              "ord": 3,
+              "chul_no": 8,
+              "hr_name": "황해질주",
+              "win_odds": 8.8,
+              "place_odds": 2.2
+            }
+          ],
+          "core_score": 67.68,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 3.8,
+            "plc_odds": 1.5,
+            "exa_odds": 29.7,
+            "qnl_odds": 18.4,
+            "tla_odds": 34.2,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261226&realRcNo=2"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 18.4,
+            "win_pair": [
+              10,
+              4
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        }
+      ],
+      "takeaway": "전체 17경주 대비 핵심 4경주 (복승 3구멍 기준): 복승 3구멍 적중률 0% vs 17.65% (-17.65%p) · 환수율 0% vs 59.02% (-59.02%p) · 손익 -120,000원 vs -209,000원",
+      "delta": {
+        "hit_rate_pp": -17.65,
+        "roi_pp": -59.02,
+        "badge_pp": {
+          "dan": 1.47,
+          "ssang": 0.0,
+          "bok": -17.65,
+          "sam": -5.88
+        }
+      },
+      "badge_counts": {
+        "races": 4,
+        "races_with_top3": 4,
+        "dan": {
+          "hits": 1,
+          "decided": 4
+        },
+        "ssang": {
+          "hits": 0,
+          "decided": 4
+        },
+        "bok": {
+          "hits": 0,
+          "decided": 4
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 4
+        }
+      },
+      "all_badge_counts": {
+        "races": 17,
+        "races_with_top3": 17,
+        "dan": {
+          "hits": 4,
+          "decided": 17
+        },
+        "ssang": {
+          "hits": 0,
+          "decided": 17
+        },
+        "bok": {
+          "hits": 3,
+          "decided": 17
+        },
+        "sam": {
+          "hits": 1,
+          "decided": 17
+        }
+      },
+      "live_updated_at": "2026-12-26 18:10 KST",
+      "races_completed": 17,
+      "core4_completed": 4,
+      "note_tail": "2026-12-26 경주는 경주 종료 직후 실시간 수집(sync_live_results.py)으로 확정 결과를 반영했습니다(전체 17경주 · 핵심 4경주 4/4 완료). 공식 확정 배당과 경주성적정보 OpenAPI의 1~3착·winOdds·plcOdds를 교차 확인한 값만 채웠습니다.",
+      "q3": {
+        "basis": "복승 3구멍(3두 박스)",
+        "holes": 3,
+        "hole_unit": 10000,
+        "stake_per_race": 30000,
+        "core4": {
+          "races": 4,
+          "hits": 0,
+          "hit_rate_pct": 0.0,
+          "stake": 120000,
+          "return": 0,
+          "roi_pct": 0.0,
+          "net_profit": -120000,
+          "basis": "복승 3구멍(3두 박스)",
+          "top3_cover_hits": 3,
+          "top3_cover_pct": 75.0
+        },
+        "all": {
+          "races": 17,
+          "hits": 3,
+          "hit_rate_pct": 17.65,
+          "stake": 510000,
+          "return": 301000,
+          "roi_pct": 59.02,
+          "net_profit": -209000,
+          "basis": "복승 3구멍(3두 박스)"
+        },
+        "all_source": "공식 확정 배당(confirmed_odds) + redma_picks CSV",
+        "rows": [
+          {
+            "meet": "서울",
+            "rc_no": 10,
+            "hit": false,
+            "qnl": 4.8,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              2,
+              11
+            ]
+          },
+          {
+            "meet": "제주",
+            "rc_no": 4,
+            "hit": false,
+            "qnl": 12.5,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              7,
+              4
+            ]
+          },
+          {
+            "meet": "서울",
+            "rc_no": 8,
+            "hit": false,
+            "qnl": 8.4,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              9,
+              2
+            ]
+          },
+          {
+            "meet": "제주",
+            "rc_no": 2,
+            "hit": false,
+            "qnl": 18.4,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              10,
+              4
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "date": "20261225",
+      "date_iso": "2026-12-25",
+      "weekday": "금",
+      "status": "done",
+      "review_at": "2026-12-25 18:31",
+      "races_total": 17,
+      "meets_summary": "부경 10경주 · 제주 7경주",
+      "kpi": {
+        "races": 4,
+        "hits": 2,
+        "hit_rate_pct": 50.0,
+        "stake": 120000,
+        "return": 136000,
+        "roi_pct": 113.33,
+        "net_profit": 16000,
+        "basis": "복승 3구멍(3두 박스)",
+        "top3_cover_hits": 4,
+        "top3_cover_pct": 100.0
+      },
+      "all": {
+        "races": 17,
+        "hits": 4,
+        "hit_rate_pct": 23.53,
+        "stake": 510000,
+        "return": 385000,
+        "roi_pct": 75.49,
+        "net_profit": -125000,
+        "basis": "복승 3구멍(3두 박스)"
+      },
+      "core4": [
+        {
+          "rank": 1,
+          "meet": "부경",
+          "rc_no": 7,
+          "st_time": "16:15",
+          "rc_dist": 1800,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 2,
+          "pick_name": "인디타이거",
+          "pick_prob_pct": 54.56,
+          "pick_odds": 1.8,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 2,
+              "name": "인디타이거"
+            },
+            {
+              "ord": 2,
+              "chul_no": 4,
+              "name": "탄탄대로"
+            },
+            {
+              "ord": 3,
+              "chul_no": 7,
+              "name": "챔프소니"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            2,
+            4,
+            7
+          ],
+          "top3_cover": 1,
+          "profit": 33000,
+          "stake": 30000,
+          "return": 63000,
+          "winner_no": 2,
+          "winner_name": "인디타이거",
+          "winner_odds": 1.8,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 2,
+              "hr_name": "인디타이거",
+              "win_odds": 1.8,
+              "place_odds": 1.4
+            },
+            {
+              "ord": 2,
+              "chul_no": 7,
+              "hr_name": "챔프소니",
+              "win_odds": 7.2,
+              "place_odds": 2.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 11,
+              "hr_name": "맥스더캣",
+              "win_odds": 13.1,
+              "place_odds": 2.8
+            }
+          ],
+          "core_score": 93.36,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": false,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.8,
+            "plc_odds": 1.4,
+            "exa_odds": 9.2,
+            "qnl_odds": 6.3,
+            "tla_odds": 21.0,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261225&realRcNo=7"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 6.3,
+            "win_pair": [
+              2,
+              7
+            ],
+            "stake": 30000,
+            "return": 63000,
+            "profit": 33000
+          }
+        },
+        {
+          "rank": 2,
+          "meet": "제주",
+          "rc_no": 4,
+          "st_time": "14:10",
+          "rc_dist": 1110,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 1,
+          "pick_name": "연삼로",
+          "pick_prob_pct": 48.86,
+          "pick_odds": 1.3,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 1,
+              "name": "연삼로"
+            },
+            {
+              "ord": 2,
+              "chul_no": 3,
+              "name": "영웅킹"
+            },
+            {
+              "ord": 3,
+              "chul_no": 5,
+              "name": "소록번개"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            1,
+            3,
+            5
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 1,
+          "winner_name": "연삼로",
+          "winner_odds": 1.3,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 1,
+              "hr_name": "연삼로",
+              "win_odds": 1.3,
+              "place_odds": 1.2
+            },
+            {
+              "ord": 2,
+              "chul_no": 4,
+              "hr_name": "새로운태양",
+              "win_odds": 46.3,
+              "place_odds": 6.3
+            },
+            {
+              "ord": 3,
+              "chul_no": 7,
+              "hr_name": "고출력",
+              "win_odds": 10.0,
+              "place_odds": 1.6
+            }
+          ],
+          "core_score": 87.62,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.3,
+            "plc_odds": 1.2,
+            "exa_odds": 25.0,
+            "qnl_odds": 20.7,
+            "tla_odds": 27.9,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261225&realRcNo=4"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 20.7,
+            "win_pair": [
+              1,
+              4
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 3,
+          "meet": "부경",
+          "rc_no": 9,
+          "st_time": "17:30",
+          "rc_dist": 1400,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 7,
+          "pick_name": "러시와일드",
+          "pick_prob_pct": 45.96,
+          "pick_odds": 3.2,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 7,
+              "name": "러시와일드"
+            },
+            {
+              "ord": 2,
+              "chul_no": 9,
+              "name": "월드댄서캣"
+            },
+            {
+              "ord": 3,
+              "chul_no": 8,
+              "name": "선라이즈"
+            }
+          ],
+          "ord": 4,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            7,
+            9,
+            8
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 9,
+          "winner_name": "월드댄서캣",
+          "winner_odds": 3.7,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 9,
+              "hr_name": "월드댄서캣",
+              "win_odds": 3.7,
+              "place_odds": 1.3
+            },
+            {
+              "ord": 2,
+              "chul_no": 5,
+              "hr_name": "컬럼비아챔프",
+              "win_odds": 12.3,
+              "place_odds": 3.2
+            },
+            {
+              "ord": 3,
+              "chul_no": 10,
+              "hr_name": "브라운루키",
+              "win_odds": 25.3,
+              "place_odds": 4.4
+            }
+          ],
+          "core_score": 79.62,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 3.7,
+            "plc_odds": 1.3,
+            "exa_odds": 27.3,
+            "qnl_odds": 18.5,
+            "tla_odds": 67.8,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261225&realRcNo=9"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 18.5,
+            "win_pair": [
+              9,
+              5
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 4,
+          "meet": "제주",
+          "rc_no": 5,
+          "st_time": "15:00",
+          "rc_dist": 1200,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 5,
+          "pick_name": "전농혁신",
+          "pick_prob_pct": 39.04,
+          "pick_odds": 2.6,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 5,
+              "name": "전농혁신"
+            },
+            {
+              "ord": 2,
+              "chul_no": 10,
+              "name": "해피초원"
+            },
+            {
+              "ord": 3,
+              "chul_no": 2,
+              "name": "백두전사"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            5,
+            10,
+            2
+          ],
+          "top3_cover": 1,
+          "profit": 43000,
+          "stake": 30000,
+          "return": 73000,
+          "winner_no": 5,
+          "winner_name": "전농혁신",
+          "winner_odds": 2.6,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 5,
+              "hr_name": "전농혁신",
+              "win_odds": 2.6,
+              "place_odds": 1.4
+            },
+            {
+              "ord": 2,
+              "chul_no": 10,
+              "hr_name": "해피초원",
+              "win_odds": 4.5,
+              "place_odds": 2.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 3,
+              "hr_name": "드림명성",
+              "win_odds": 29.4,
+              "place_odds": 6.0
+            }
+          ],
+          "core_score": 70.12,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": true,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 2.6,
+            "plc_odds": 1.4,
+            "exa_odds": 12.4,
+            "qnl_odds": 7.3,
+            "tla_odds": 57.3,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261225&realRcNo=5"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 7.3,
+            "win_pair": [
+              5,
+              10
+            ],
+            "stake": 30000,
+            "return": 73000,
+            "profit": 43000
+          }
+        }
+      ],
+      "takeaway": "전체 17경주 대비 핵심 4경주 (복승 3구멍 기준): 복승 3구멍 적중률 50% vs 23.53% (+26.47%p) · 환수율 113.33% vs 75.49% (+37.84%p) · 손익 +16,000원 vs -125,000원",
+      "delta": {
+        "hit_rate_pp": 26.47,
+        "roi_pp": 37.84,
+        "badge_pp": {
+          "dan": 39.71,
+          "ssang": 19.12,
+          "bok": 26.47,
+          "sam": -5.88
+        }
+      },
+      "badge_counts": {
+        "races": 4,
+        "races_with_top3": 4,
+        "dan": {
+          "hits": 3,
+          "decided": 4
+        },
+        "ssang": {
+          "hits": 1,
+          "decided": 4
+        },
+        "bok": {
+          "hits": 2,
+          "decided": 4
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 4
+        }
+      },
+      "all_badge_counts": {
+        "races": 17,
+        "races_with_top3": 17,
+        "dan": {
+          "hits": 6,
+          "decided": 17
+        },
+        "ssang": {
+          "hits": 1,
+          "decided": 17
+        },
+        "bok": {
+          "hits": 4,
+          "decided": 17
+        },
+        "sam": {
+          "hits": 1,
+          "decided": 17
+        }
+      },
+      "live_updated_at": "2026-12-25 18:12 KST",
+      "races_completed": 17,
+      "core4_completed": 4,
+      "note_tail": "2026-12-25 경주는 경주 종료 직후 실시간 수집(sync_live_results.py)으로 확정 결과를 반영했습니다(전체 17경주 · 핵심 4경주 4/4 완료). 공식 확정 배당과 경주성적정보 OpenAPI의 1~3착·winOdds·plcOdds를 교차 확인한 값만 채웠습니다.",
+      "q3": {
+        "basis": "복승 3구멍(3두 박스)",
+        "holes": 3,
+        "hole_unit": 10000,
+        "stake_per_race": 30000,
+        "core4": {
+          "races": 4,
+          "hits": 2,
+          "hit_rate_pct": 50.0,
+          "stake": 120000,
+          "return": 136000,
+          "roi_pct": 113.33,
+          "net_profit": 16000,
+          "basis": "복승 3구멍(3두 박스)",
+          "top3_cover_hits": 4,
+          "top3_cover_pct": 100.0
+        },
+        "all": {
+          "races": 17,
+          "hits": 4,
+          "hit_rate_pct": 23.53,
+          "stake": 510000,
+          "return": 385000,
+          "roi_pct": 75.49,
+          "net_profit": -125000,
+          "basis": "복승 3구멍(3두 박스)"
+        },
+        "all_source": "공식 확정 배당(confirmed_odds) + redma_picks CSV",
+        "rows": [
+          {
+            "meet": "부경",
+            "rc_no": 7,
+            "hit": true,
+            "qnl": 6.3,
+            "ret": 63000,
+            "stake": 30000,
+            "profit": 33000,
+            "win_pair": [
+              2,
+              7
+            ]
+          },
+          {
+            "meet": "제주",
+            "rc_no": 4,
+            "hit": false,
+            "qnl": 20.7,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              1,
+              4
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 9,
+            "hit": false,
+            "qnl": 18.5,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              9,
+              5
+            ]
+          },
+          {
+            "meet": "제주",
+            "rc_no": 5,
+            "hit": true,
+            "qnl": 7.3,
+            "ret": 73000,
+            "stake": 30000,
+            "profit": 43000,
+            "win_pair": [
+              5,
+              10
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "date": "20261220",
+      "date_iso": "2026-12-20",
+      "weekday": "일",
+      "status": "done",
+      "review_at": "2026-12-20 18:31",
+      "races_total": 17,
+      "meets_summary": "서울 10경주 · 부경 7경주",
+      "kpi": {
+        "races": 4,
+        "hits": 2,
+        "hit_rate_pct": 50.0,
+        "stake": 120000,
+        "return": 119000,
+        "roi_pct": 99.17,
+        "net_profit": -1000,
+        "basis": "복승 3구멍(3두 박스)",
+        "top3_cover_hits": 4,
+        "top3_cover_pct": 100.0
+      },
+      "all": {
+        "races": 17,
+        "hits": 6,
+        "hit_rate_pct": 35.29,
+        "stake": 510000,
+        "return": 475000,
+        "roi_pct": 93.14,
+        "net_profit": -35000,
+        "basis": "복승 3구멍(3두 박스)"
+      },
+      "delta": {
+        "hit_rate_pp": 14.71,
+        "roi_pp": 6.03,
+        "badge_pp": {
+          "dan": 45.59,
+          "ssang": 0.0,
+          "bok": 14.71,
+          "sam": 13.24
+        }
+      },
+      "badge_counts": {
+        "races": 4,
+        "races_with_top3": 4,
+        "dan": {
+          "hits": 3,
+          "decided": 4
+        },
+        "ssang": {
+          "hits": 0,
+          "decided": 4
+        },
+        "bok": {
+          "hits": 2,
+          "decided": 4
+        },
+        "sam": {
+          "hits": 1,
+          "decided": 4
+        }
+      },
+      "all_badge_counts": {
+        "races": 17,
+        "races_with_top3": 17,
+        "dan": {
+          "hits": 5,
+          "decided": 17
+        },
+        "ssang": {
+          "hits": 0,
+          "decided": 17
+        },
+        "bok": {
+          "hits": 6,
+          "decided": 17
+        },
+        "sam": {
+          "hits": 2,
+          "decided": 17
+        }
+      },
+      "core4": [
+        {
+          "rank": 1,
+          "meet": "서울",
+          "rc_no": 9,
+          "rc_dist": 1200,
+          "n_entries": 8,
+          "n_with_history": 8,
+          "coverage_pct": 100.0,
+          "pick_no": 9,
+          "pick_name": "호프케이",
+          "pick_prob_pct": 66.78,
+          "pick_odds": 1.1,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 9,
+              "name": "호프케이"
+            },
+            {
+              "ord": 2,
+              "chul_no": 2,
+              "name": "럭키프랭크"
+            },
+            {
+              "ord": 3,
+              "chul_no": 6,
+              "name": "거센빅맨"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            9,
+            2,
+            6
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 9,
+          "winner_name": "호프케이",
+          "winner_odds": 1.1,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 9,
+              "hr_name": "호프케이",
+              "win_odds": 1.1,
+              "place_odds": 1.0
+            },
+            {
+              "ord": 2,
+              "chul_no": 7,
+              "hr_name": "추풍령",
+              "win_odds": 16.3,
+              "place_odds": 1.9
+            },
+            {
+              "ord": 3,
+              "chul_no": 6,
+              "hr_name": "거센빅맨",
+              "win_odds": 13.3,
+              "place_odds": 1.3
+            }
+          ],
+          "core_score": 100.0,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.1,
+            "plc_odds": 1.0,
+            "exa_odds": 5.9,
+            "qnl_odds": 5.4,
+            "tla_odds": 5.1,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261220&realRcNo=9"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 5.4,
+            "win_pair": [
+              9,
+              7
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 2,
+          "meet": "부경",
+          "rc_no": 2,
+          "rc_dist": 1400,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 6,
+          "pick_name": "마음먹은대로",
+          "pick_prob_pct": 50.88,
+          "pick_odds": 1.6,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 6,
+              "name": "마음먹은대로"
+            },
+            {
+              "ord": 2,
+              "chul_no": 7,
+              "name": "서귀포리스트"
+            },
+            {
+              "ord": 3,
+              "chul_no": 3,
+              "name": "판타스틱원"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            6,
+            7,
+            3
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 6,
+          "winner_name": "마음먹은대로",
+          "winner_odds": 1.6,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 6,
+              "hr_name": "마음먹은대로",
+              "win_odds": 1.6,
+              "place_odds": 1.2
+            },
+            {
+              "ord": 2,
+              "chul_no": 4,
+              "hr_name": "원더풀머드",
+              "win_odds": 7.0,
+              "place_odds": 1.7
+            },
+            {
+              "ord": 3,
+              "chul_no": 10,
+              "hr_name": "챔프의영광",
+              "win_odds": 38.3,
+              "place_odds": 6.1
+            }
+          ],
+          "core_score": 88.01,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.6,
+            "plc_odds": 1.2,
+            "exa_odds": 4.8,
+            "qnl_odds": 3.4,
+            "tla_odds": 26.0,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261220&realRcNo=2"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 3.4,
+            "win_pair": [
+              6,
+              4
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 3,
+          "meet": "부경",
+          "rc_no": 4,
+          "rc_dist": 1200,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 11,
+          "pick_name": "대성스카이",
+          "pick_prob_pct": 42.75,
+          "pick_odds": 2.6,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 11,
+              "name": "대성스카이"
+            },
+            {
+              "ord": 2,
+              "chul_no": 10,
+              "name": "닥터헌터"
+            },
+            {
+              "ord": 3,
+              "chul_no": 1,
+              "name": "필승위너"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            11,
+            10,
+            1
+          ],
+          "top3_cover": 1,
+          "profit": 16000,
+          "stake": 30000,
+          "return": 46000,
+          "winner_no": 11,
+          "winner_name": "대성스카이",
+          "winner_odds": 2.6,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 11,
+              "hr_name": "대성스카이",
+              "win_odds": 2.6,
+              "place_odds": 1.3
+            },
+            {
+              "ord": 2,
+              "chul_no": 1,
+              "hr_name": "필승위너",
+              "win_odds": 3.7,
+              "place_odds": 1.7
+            },
+            {
+              "ord": 3,
+              "chul_no": 10,
+              "hr_name": "닥터헌터",
+              "win_odds": 10.2,
+              "place_odds": 3.6
+            }
+          ],
+          "core_score": 80.3,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": false,
+            "bok": true,
+            "sam": true
+          },
+          "odds": {
+            "win_odds": 2.6,
+            "plc_odds": 1.3,
+            "exa_odds": 8.4,
+            "qnl_odds": 4.6,
+            "tla_odds": 13.5,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261220&realRcNo=4"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 4.6,
+            "win_pair": [
+              11,
+              1
+            ],
+            "stake": 30000,
+            "return": 46000,
+            "profit": 16000
+          }
+        },
+        {
+          "rank": 4,
+          "meet": "서울",
+          "rc_no": 8,
+          "rc_dist": 1600,
+          "n_entries": 9,
+          "n_with_history": 9,
+          "coverage_pct": 100.0,
+          "pick_no": 10,
+          "pick_name": "이스트위너",
+          "pick_prob_pct": 44.31,
+          "pick_odds": 3.6,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 10,
+              "name": "이스트위너"
+            },
+            {
+              "ord": 2,
+              "chul_no": 5,
+              "name": "드림리메인"
+            },
+            {
+              "ord": 3,
+              "chul_no": 3,
+              "name": "골든디바"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            10,
+            5,
+            3
+          ],
+          "top3_cover": 1,
+          "profit": 43000,
+          "stake": 30000,
+          "return": 73000,
+          "winner_no": 5,
+          "winner_name": "드림리메인",
+          "winner_odds": 3.7,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 5,
+              "hr_name": "드림리메인",
+              "win_odds": 3.7,
+              "place_odds": 1.7
+            },
+            {
+              "ord": 2,
+              "chul_no": 10,
+              "hr_name": "이스트위너",
+              "win_odds": 3.6,
+              "place_odds": 1.6
+            },
+            {
+              "ord": 3,
+              "chul_no": 8,
+              "hr_name": "남산무적",
+              "win_odds": 16.8,
+              "place_odds": 2.6
+            }
+          ],
+          "core_score": 80.1,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 3.7,
+            "plc_odds": 1.7,
+            "exa_odds": 15.1,
+            "qnl_odds": 7.3,
+            "tla_odds": 28.2,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261220&realRcNo=8"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 7.3,
+            "win_pair": [
+              5,
+              10
+            ],
+            "stake": 30000,
+            "return": 73000,
+            "profit": 43000
+          }
+        }
+      ],
+      "takeaway": "전체 17경주 대비 핵심 4경주 (복승 3구멍 기준): 복승 3구멍 적중률 50% vs 35.29% (+14.71%p) · 환수율 99.17% vs 93.14% (+6.03%p) · 손익 -1,000원 vs -35,000원",
+      "q3": {
+        "basis": "복승 3구멍(3두 박스)",
+        "holes": 3,
+        "hole_unit": 10000,
+        "stake_per_race": 30000,
+        "core4": {
+          "races": 4,
+          "hits": 2,
+          "hit_rate_pct": 50.0,
+          "stake": 120000,
+          "return": 119000,
+          "roi_pct": 99.17,
+          "net_profit": -1000,
+          "basis": "복승 3구멍(3두 박스)",
+          "top3_cover_hits": 4,
+          "top3_cover_pct": 100.0
+        },
+        "all": {
+          "races": 17,
+          "hits": 6,
+          "hit_rate_pct": 35.29,
+          "stake": 510000,
+          "return": 475000,
+          "roi_pct": 93.14,
+          "net_profit": -35000,
+          "basis": "복승 3구멍(3두 박스)"
+        },
+        "all_source": "공식 경주성적 상세(race.kra.co.kr) 복승 확정 배당 + 백테스트 ai_top3",
+        "rows": [
+          {
+            "meet": "서울",
+            "rc_no": 9,
+            "hit": false,
+            "qnl": 5.4,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              9,
+              7
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 2,
+            "hit": false,
+            "qnl": 3.4,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              6,
+              4
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 4,
+            "hit": true,
+            "qnl": 4.6,
+            "ret": 46000,
+            "stake": 30000,
+            "profit": 16000,
+            "win_pair": [
+              11,
+              1
+            ]
+          },
+          {
+            "meet": "서울",
+            "rc_no": 8,
+            "hit": true,
+            "qnl": 7.3,
+            "ret": 73000,
+            "stake": 30000,
+            "profit": 43000,
+            "win_pair": [
+              5,
+              10
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "date": "20261219",
+      "date_iso": "2026-12-19",
+      "weekday": "토",
+      "status": "done",
+      "review_at": "2026-12-19 18:31",
+      "races_total": 17,
+      "meets_summary": "서울 11경주 · 제주 6경주",
+      "kpi": {
+        "races": 4,
+        "hits": 1,
+        "hit_rate_pct": 25.0,
+        "stake": 120000,
+        "return": 38000,
+        "roi_pct": 31.67,
+        "net_profit": -82000,
+        "basis": "복승 3구멍(3두 박스)",
+        "top3_cover_hits": 2,
+        "top3_cover_pct": 50.0
+      },
+      "all": {
+        "races": 17,
+        "hits": 2,
+        "hit_rate_pct": 11.76,
+        "stake": 510000,
+        "return": 109000,
+        "roi_pct": 21.37,
+        "net_profit": -401000,
+        "basis": "복승 3구멍(3두 박스)"
+      },
+      "delta": {
+        "hit_rate_pp": 13.24,
+        "roi_pp": 10.3,
+        "badge_pp": {
+          "dan": -29.41,
+          "ssang": -5.88,
+          "bok": 13.24,
+          "sam": 0.0
+        }
+      },
+      "badge_counts": {
+        "races": 4,
+        "races_with_top3": 4,
+        "dan": {
+          "hits": 0,
+          "decided": 4
+        },
+        "ssang": {
+          "hits": 0,
+          "decided": 4
+        },
+        "bok": {
+          "hits": 1,
+          "decided": 4
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 4
+        }
+      },
+      "all_badge_counts": {
+        "races": 17,
+        "races_with_top3": 17,
+        "dan": {
+          "hits": 5,
+          "decided": 17
+        },
+        "ssang": {
+          "hits": 1,
+          "decided": 17
+        },
+        "bok": {
+          "hits": 2,
+          "decided": 17
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 17
+        }
+      },
+      "core4": [
+        {
+          "rank": 1,
+          "meet": "제주",
+          "rc_no": 6,
+          "rc_dist": 1200,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 9,
+          "pick_name": "미르왕자",
+          "pick_prob_pct": 53.8,
+          "pick_odds": 1.5,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 9,
+              "name": "미르왕자"
+            },
+            {
+              "ord": 2,
+              "chul_no": 10,
+              "name": "원중원"
+            },
+            {
+              "ord": 3,
+              "chul_no": 2,
+              "name": "화중지왕"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            9,
+            10,
+            2
+          ],
+          "top3_cover": 0,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 1,
+          "winner_name": "일단고",
+          "winner_odds": 19.0,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 1,
+              "hr_name": "일단고",
+              "win_odds": 19.0,
+              "place_odds": 4.7
+            },
+            {
+              "ord": 2,
+              "chul_no": 9,
+              "hr_name": "미르왕자",
+              "win_odds": 1.5,
+              "place_odds": 1.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 8,
+              "hr_name": "절대적",
+              "win_odds": 13.5,
+              "place_odds": 2.4
+            }
+          ],
+          "core_score": 91.58,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 19.0,
+            "plc_odds": 4.7,
+            "exa_odds": 66.8,
+            "qnl_odds": 17.9,
+            "tla_odds": 43.7,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261219&realRcNo=6"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 17.9,
+            "win_pair": [
+              1,
+              9
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 2,
+          "meet": "서울",
+          "rc_no": 8,
+          "rc_dist": 1600,
+          "n_entries": 8,
+          "n_with_history": 8,
+          "coverage_pct": 100.0,
+          "pick_no": 5,
+          "pick_name": "팬텀프린스",
+          "pick_prob_pct": 51.17,
+          "pick_odds": 1.7,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 5,
+              "name": "팬텀프린스"
+            },
+            {
+              "ord": 2,
+              "chul_no": 3,
+              "name": "벌교의스타"
+            },
+            {
+              "ord": 3,
+              "chul_no": 7,
+              "name": "드림아너"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            5,
+            3,
+            7
+          ],
+          "top3_cover": 1,
+          "profit": 8000,
+          "stake": 30000,
+          "return": 38000,
+          "winner_no": 7,
+          "winner_name": "드림아너",
+          "winner_odds": 5.2,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 7,
+              "hr_name": "드림아너",
+              "win_odds": 5.2,
+              "place_odds": 1.6
+            },
+            {
+              "ord": 2,
+              "chul_no": 5,
+              "hr_name": "팬텀프린스",
+              "win_odds": 1.7,
+              "place_odds": 1.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 2,
+              "hr_name": "킹다이아",
+              "win_odds": 19.6,
+              "place_odds": 3.0
+            }
+          ],
+          "core_score": 83.44,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 5.2,
+            "plc_odds": 1.6,
+            "exa_odds": 11.6,
+            "qnl_odds": 3.8,
+            "tla_odds": 13.2,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261219&realRcNo=8"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 3.8,
+            "win_pair": [
+              7,
+              5
+            ],
+            "stake": 30000,
+            "return": 38000,
+            "profit": 8000
+          }
+        },
+        {
+          "rank": 3,
+          "meet": "제주",
+          "rc_no": 3,
+          "rc_dist": 1000,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 9,
+          "pick_name": "맞대결",
+          "pick_prob_pct": 31.29,
+          "pick_odds": 2.4,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 9,
+              "name": "맞대결"
+            },
+            {
+              "ord": 2,
+              "chul_no": 3,
+              "name": "똘이장군"
+            },
+            {
+              "ord": 3,
+              "chul_no": 7,
+              "name": "천상태양"
+            }
+          ],
+          "ord": 4,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            9,
+            3,
+            7
+          ],
+          "top3_cover": 0,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 10,
+          "winner_name": "자유여신",
+          "winner_odds": 14.5,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 10,
+              "hr_name": "자유여신",
+              "win_odds": 14.5,
+              "place_odds": 3.3
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "hr_name": "광해천하",
+              "win_odds": 8.2,
+              "place_odds": 2.3
+            },
+            {
+              "ord": 3,
+              "chul_no": 1,
+              "hr_name": "천산",
+              "win_odds": 3.9,
+              "place_odds": 1.7
+            }
+          ],
+          "core_score": 68.29,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 14.5,
+            "plc_odds": 3.3,
+            "exa_odds": 128.1,
+            "qnl_odds": 50.1,
+            "tla_odds": 63.2,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261219&realRcNo=3"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 50.1,
+            "win_pair": [
+              10,
+              8
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 4,
+          "meet": "서울",
+          "rc_no": 4,
+          "rc_dist": 1400,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 11,
+          "pick_name": "골드엑스",
+          "pick_prob_pct": 33.26,
+          "pick_odds": 1.5,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 11,
+              "name": "골드엑스"
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "name": "스테핑스톤"
+            },
+            {
+              "ord": 3,
+              "chul_no": 2,
+              "name": "스마트라이즈"
+            }
+          ],
+          "ord": 8,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            11,
+            8,
+            2
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 8,
+          "winner_name": "스테핑스톤",
+          "winner_odds": 8.2,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 8,
+              "hr_name": "스테핑스톤",
+              "win_odds": 8.2,
+              "place_odds": 2.2
+            },
+            {
+              "ord": 2,
+              "chul_no": 3,
+              "hr_name": "원더풀다르샨",
+              "win_odds": 54.5,
+              "place_odds": 7.0
+            },
+            {
+              "ord": 3,
+              "chul_no": 7,
+              "hr_name": "벌교엠퍼러",
+              "win_odds": 8.8,
+              "place_odds": 1.8
+            }
+          ],
+          "core_score": 68.18,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 8.2,
+            "plc_odds": 2.2,
+            "exa_odds": 461.6,
+            "qnl_odds": 239.3,
+            "tla_odds": 395.6,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261219&realRcNo=4"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 239.3,
+            "win_pair": [
+              8,
+              3
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        }
+      ],
+      "takeaway": "전체 17경주 대비 핵심 4경주 (복승 3구멍 기준): 복승 3구멍 적중률 25% vs 11.76% (+13.24%p) · 환수율 31.67% vs 21.37% (+10.3%p) · 손익 -82,000원 vs -401,000원",
+      "q3": {
+        "basis": "복승 3구멍(3두 박스)",
+        "holes": 3,
+        "hole_unit": 10000,
+        "stake_per_race": 30000,
+        "core4": {
+          "races": 4,
+          "hits": 1,
+          "hit_rate_pct": 25.0,
+          "stake": 120000,
+          "return": 38000,
+          "roi_pct": 31.67,
+          "net_profit": -82000,
+          "basis": "복승 3구멍(3두 박스)",
+          "top3_cover_hits": 2,
+          "top3_cover_pct": 50.0
+        },
+        "all": {
+          "races": 17,
+          "hits": 2,
+          "hit_rate_pct": 11.76,
+          "stake": 510000,
+          "return": 109000,
+          "roi_pct": 21.37,
+          "net_profit": -401000,
+          "basis": "복승 3구멍(3두 박스)"
+        },
+        "all_source": "공식 경주성적 상세(race.kra.co.kr) 복승 확정 배당 + 백테스트 ai_top3",
+        "rows": [
+          {
+            "meet": "제주",
+            "rc_no": 6,
+            "hit": false,
+            "qnl": 17.9,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              1,
+              9
+            ]
+          },
+          {
+            "meet": "서울",
+            "rc_no": 8,
+            "hit": true,
+            "qnl": 3.8,
+            "ret": 38000,
+            "stake": 30000,
+            "profit": 8000,
+            "win_pair": [
+              7,
+              5
+            ]
+          },
+          {
+            "meet": "제주",
+            "rc_no": 3,
+            "hit": false,
+            "qnl": 50.1,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              10,
+              8
+            ]
+          },
+          {
+            "meet": "서울",
+            "rc_no": 4,
+            "hit": false,
+            "qnl": 239.3,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              8,
+              3
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "date": "20261218",
+      "date_iso": "2026-12-18",
+      "weekday": "금",
+      "status": "done",
+      "review_at": "2026-12-18 18:31",
+      "races_total": 17,
+      "meets_summary": "부경 10경주 · 제주 7경주",
+      "kpi": {
+        "races": 4,
+        "hits": 2,
+        "hit_rate_pct": 50.0,
+        "stake": 120000,
+        "return": 61000,
+        "roi_pct": 50.83,
+        "net_profit": -59000,
+        "basis": "복승 3구멍(3두 박스)",
+        "top3_cover_hits": 4,
+        "top3_cover_pct": 100.0
+      },
+      "all": {
+        "races": 17,
+        "hits": 6,
+        "hit_rate_pct": 35.29,
+        "stake": 510000,
+        "return": 513000,
+        "roi_pct": 100.59,
+        "net_profit": 3000,
+        "basis": "복승 3구멍(3두 박스)"
+      },
+      "delta": {
+        "hit_rate_pp": 14.71,
+        "roi_pp": -49.76,
+        "badge_pp": {
+          "dan": 19.12,
+          "ssang": 19.12,
+          "bok": 20.59,
+          "sam": 0.0
+        }
+      },
+      "badge_counts": {
+        "races": 4,
+        "races_with_top3": 4,
+        "dan": {
+          "hits": 1,
+          "decided": 4
+        },
+        "ssang": {
+          "hits": 1,
+          "decided": 4
+        },
+        "bok": {
+          "hits": 2,
+          "decided": 4
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 4
+        }
+      },
+      "all_badge_counts": {
+        "races": 17,
+        "races_with_top3": 16,
+        "dan": {
+          "hits": 1,
+          "decided": 17
+        },
+        "ssang": {
+          "hits": 1,
+          "decided": 17
+        },
+        "bok": {
+          "hits": 5,
+          "decided": 17
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 16
+        }
+      },
+      "core4": [
+        {
+          "rank": 1,
+          "meet": "부경",
+          "rc_no": 4,
+          "rc_dist": 1400,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 3,
+          "pick_name": "골든밸류",
+          "pick_prob_pct": 44.43,
+          "pick_odds": 3.3,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 3,
+              "name": "골든밸류"
+            },
+            {
+              "ord": 2,
+              "chul_no": 6,
+              "name": "인빈서블"
+            },
+            {
+              "ord": 3,
+              "chul_no": 1,
+              "name": "탱큐포더타임"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            3,
+            6,
+            1
+          ],
+          "top3_cover": 1,
+          "profit": -4000,
+          "stake": 30000,
+          "return": 26000,
+          "winner_no": 6,
+          "winner_name": "인빈서블",
+          "winner_odds": 1.8,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 6,
+              "hr_name": "인빈서블",
+              "win_odds": 1.8,
+              "place_odds": 1.2
+            },
+            {
+              "ord": 2,
+              "chul_no": 3,
+              "hr_name": "골든밸류",
+              "win_odds": 3.3,
+              "place_odds": 1.3
+            },
+            {
+              "ord": 3,
+              "chul_no": 9,
+              "hr_name": "소우패스트",
+              "win_odds": 7.2,
+              "place_odds": 1.6
+            }
+          ],
+          "core_score": 76.74,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.8,
+            "plc_odds": 1.2,
+            "exa_odds": 3.5,
+            "qnl_odds": 2.6,
+            "tla_odds": 4.2,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261218&realRcNo=4"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 2.6,
+            "win_pair": [
+              6,
+              3
+            ],
+            "stake": 30000,
+            "return": 26000,
+            "profit": -4000
+          }
+        },
+        {
+          "rank": 2,
+          "meet": "부경",
+          "rc_no": 7,
+          "rc_dist": 1200,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 8,
+          "pick_name": "레이스나인",
+          "pick_prob_pct": 38.45,
+          "pick_odds": 2.8,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 8,
+              "name": "레이스나인"
+            },
+            {
+              "ord": 2,
+              "chul_no": 1,
+              "name": "로드투클레오"
+            },
+            {
+              "ord": 3,
+              "chul_no": 11,
+              "name": "라이트닝포스"
+            }
+          ],
+          "ord": 6,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            8,
+            1,
+            11
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 11,
+          "winner_name": "라이트닝포스",
+          "winner_odds": 6.2,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 11,
+              "hr_name": "라이트닝포스",
+              "win_odds": 6.2,
+              "place_odds": 2.0
+            },
+            {
+              "ord": 2,
+              "chul_no": 2,
+              "hr_name": "레전드히트",
+              "win_odds": 5.8,
+              "place_odds": 2.3
+            },
+            {
+              "ord": 3,
+              "chul_no": 1,
+              "hr_name": "로드투클레오",
+              "win_odds": 4.8,
+              "place_odds": 1.7
+            }
+          ],
+          "core_score": 73.31,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 6.2,
+            "plc_odds": 2.0,
+            "exa_odds": 35.9,
+            "qnl_odds": 19.2,
+            "tla_odds": 22.9,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261218&realRcNo=7"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 19.2,
+            "win_pair": [
+              11,
+              2
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 3,
+          "meet": "부경",
+          "rc_no": 10,
+          "rc_dist": 1200,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 7,
+          "pick_name": "엉클파크",
+          "pick_prob_pct": 37.34,
+          "pick_odds": 2.3,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 7,
+              "name": "엉클파크"
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "name": "슈퍼에어로"
+            },
+            {
+              "ord": 3,
+              "chul_no": 6,
+              "name": "무적이"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            7,
+            8,
+            6
+          ],
+          "top3_cover": 1,
+          "profit": 5000,
+          "stake": 30000,
+          "return": 35000,
+          "winner_no": 7,
+          "winner_name": "엉클파크",
+          "winner_odds": 2.3,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 7,
+              "hr_name": "엉클파크",
+              "win_odds": 2.3,
+              "place_odds": 1.2
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "hr_name": "슈퍼에어로",
+              "win_odds": 3.4,
+              "place_odds": 1.6
+            },
+            {
+              "ord": 3,
+              "chul_no": 5,
+              "hr_name": "앙코르",
+              "win_odds": 13.6,
+              "place_odds": 3.4
+            }
+          ],
+          "core_score": 70.89,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": true,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 2.3,
+            "plc_odds": 1.2,
+            "exa_odds": 6.3,
+            "qnl_odds": 3.5,
+            "tla_odds": 14.5,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261218&realRcNo=10"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 3.5,
+            "win_pair": [
+              7,
+              8
+            ],
+            "stake": 30000,
+            "return": 35000,
+            "profit": 5000
+          }
+        },
+        {
+          "rank": 4,
+          "meet": "부경",
+          "rc_no": 6,
+          "rc_dist": 1400,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 5,
+          "pick_name": "백화산",
+          "pick_prob_pct": 35.46,
+          "pick_odds": 8.0,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 5,
+              "name": "백화산"
+            },
+            {
+              "ord": 2,
+              "chul_no": 1,
+              "name": "오아시스희망"
+            },
+            {
+              "ord": 3,
+              "chul_no": 3,
+              "name": "브라보영"
+            }
+          ],
+          "ord": 9,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            5,
+            1,
+            3
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 3,
+          "winner_name": "브라보영",
+          "winner_odds": 1.6,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 3,
+              "hr_name": "브라보영",
+              "win_odds": 1.6,
+              "place_odds": 1.1
+            },
+            {
+              "ord": 2,
+              "chul_no": 11,
+              "hr_name": "신천돌로리스",
+              "win_odds": 9.5,
+              "place_odds": 2.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 8,
+              "hr_name": "홀리데이퀸",
+              "win_odds": 29.2,
+              "place_odds": 2.7
+            }
+          ],
+          "core_score": 65.46,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.6,
+            "plc_odds": 1.1,
+            "exa_odds": 7.4,
+            "qnl_odds": 5.9,
+            "tla_odds": 18.7,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261218&realRcNo=6"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 5.9,
+            "win_pair": [
+              3,
+              11
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        }
+      ],
+      "takeaway": "전체 17경주 대비 핵심 4경주 (복승 3구멍 기준): 복승 3구멍 적중률 50% vs 35.29% (+14.71%p) · 환수율 50.83% vs 100.59% (-49.76%p) · 손익 -59,000원 vs +3,000원",
+      "q3": {
+        "basis": "복승 3구멍(3두 박스)",
+        "holes": 3,
+        "hole_unit": 10000,
+        "stake_per_race": 30000,
+        "core4": {
+          "races": 4,
+          "hits": 2,
+          "hit_rate_pct": 50.0,
+          "stake": 120000,
+          "return": 61000,
+          "roi_pct": 50.83,
+          "net_profit": -59000,
+          "basis": "복승 3구멍(3두 박스)",
+          "top3_cover_hits": 4,
+          "top3_cover_pct": 100.0
+        },
+        "all": {
+          "races": 17,
+          "hits": 6,
+          "hit_rate_pct": 35.29,
+          "stake": 510000,
+          "return": 513000,
+          "roi_pct": 100.59,
+          "net_profit": 3000,
+          "basis": "복승 3구멍(3두 박스)"
+        },
+        "all_source": "공식 경주성적 상세(race.kra.co.kr) 복승 확정 배당 + 백테스트 ai_top3",
+        "rows": [
+          {
+            "meet": "부경",
+            "rc_no": 4,
+            "hit": true,
+            "qnl": 2.6,
+            "ret": 26000,
+            "stake": 30000,
+            "profit": -4000,
+            "win_pair": [
+              6,
+              3
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 7,
+            "hit": false,
+            "qnl": 19.2,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              11,
+              2
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 10,
+            "hit": true,
+            "qnl": 3.5,
+            "ret": 35000,
+            "stake": 30000,
+            "profit": 5000,
+            "win_pair": [
+              7,
+              8
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 6,
+            "hit": false,
+            "qnl": 5.9,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              3,
+              11
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "date": "20261213",
+      "date_iso": "2026-12-13",
+      "weekday": "일",
+      "status": "done",
+      "review_at": "2026-12-13 18:31",
+      "races_total": 17,
+      "meets_summary": "서울 10경주 · 부경 7경주",
+      "kpi": {
+        "races": 4,
+        "hits": 2,
+        "hit_rate_pct": 50.0,
+        "stake": 120000,
+        "return": 214000,
+        "roi_pct": 178.33,
+        "net_profit": 94000,
+        "basis": "복승 3구멍(3두 박스)",
+        "top3_cover_hits": 2,
+        "top3_cover_pct": 50.0
+      },
+      "all": {
+        "races": 17,
+        "hits": 7,
+        "hit_rate_pct": 41.18,
+        "stake": 510000,
+        "return": 547000,
+        "roi_pct": 107.25,
+        "net_profit": 37000,
+        "basis": "복승 3구멍(3두 박스)"
+      },
+      "delta": {
+        "hit_rate_pp": 8.82,
+        "roi_pp": 71.08,
+        "badge_pp": {
+          "dan": 1.47,
+          "ssang": 13.24,
+          "bok": 8.82,
+          "sam": 0.0
+        }
+      },
+      "badge_counts": {
+        "races": 4,
+        "races_with_top3": 4,
+        "dan": {
+          "hits": 1,
+          "decided": 4
+        },
+        "ssang": {
+          "hits": 1,
+          "decided": 4
+        },
+        "bok": {
+          "hits": 2,
+          "decided": 4
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 4
+        }
+      },
+      "all_badge_counts": {
+        "races": 17,
+        "races_with_top3": 17,
+        "dan": {
+          "hits": 4,
+          "decided": 17
+        },
+        "ssang": {
+          "hits": 2,
+          "decided": 17
+        },
+        "bok": {
+          "hits": 7,
+          "decided": 17
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 17
+        }
+      },
+      "core4": [
+        {
+          "rank": 1,
+          "meet": "부경",
+          "rc_no": 4,
+          "rc_dist": 1300,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 6,
+          "pick_name": "퀸클리버",
+          "pick_prob_pct": 52.14,
+          "pick_odds": 2.5,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 6,
+              "name": "퀸클리버"
+            },
+            {
+              "ord": 2,
+              "chul_no": 1,
+              "name": "아유레디"
+            },
+            {
+              "ord": 3,
+              "chul_no": 10,
+              "name": "노던퀸"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            6,
+            1,
+            10
+          ],
+          "top3_cover": 1,
+          "profit": 59000,
+          "stake": 30000,
+          "return": 89000,
+          "winner_no": 6,
+          "winner_name": "퀸클리버",
+          "winner_odds": 2.5,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 6,
+              "hr_name": "퀸클리버",
+              "win_odds": 2.5,
+              "place_odds": 1.4
+            },
+            {
+              "ord": 2,
+              "chul_no": 1,
+              "hr_name": "아유레디",
+              "win_odds": 6.6,
+              "place_odds": 2.0
+            },
+            {
+              "ord": 3,
+              "chul_no": 3,
+              "hr_name": "미스팰컨",
+              "win_odds": 4.2,
+              "place_odds": 1.4
+            }
+          ],
+          "core_score": 86.92,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": true,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 2.5,
+            "plc_odds": 1.4,
+            "exa_odds": 13.8,
+            "qnl_odds": 8.9,
+            "tla_odds": 9.5,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261213&realRcNo=4"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 8.9,
+            "win_pair": [
+              6,
+              1
+            ],
+            "stake": 30000,
+            "return": 89000,
+            "profit": 59000
+          }
+        },
+        {
+          "rank": 2,
+          "meet": "서울",
+          "rc_no": 6,
+          "rc_dist": 1300,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 5,
+          "pick_name": "러버맨",
+          "pick_prob_pct": 39.63,
+          "pick_odds": 2.4,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 5,
+              "name": "러버맨"
+            },
+            {
+              "ord": 2,
+              "chul_no": 2,
+              "name": "빈체로큐"
+            },
+            {
+              "ord": 3,
+              "chul_no": 1,
+              "name": "마이티러브"
+            }
+          ],
+          "ord": 5,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            5,
+            2,
+            1
+          ],
+          "top3_cover": 0,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 11,
+          "winner_name": "동키플레이",
+          "winner_odds": 25.6,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 11,
+              "hr_name": "동키플레이",
+              "win_odds": 25.6,
+              "place_odds": 4.8
+            },
+            {
+              "ord": 2,
+              "chul_no": 2,
+              "hr_name": "빈체로큐",
+              "win_odds": 5.5,
+              "place_odds": 1.8
+            },
+            {
+              "ord": 3,
+              "chul_no": 1,
+              "hr_name": "마이티러브",
+              "win_odds": 5.0,
+              "place_odds": 1.7
+            }
+          ],
+          "core_score": 76.4,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 25.6,
+            "plc_odds": 4.8,
+            "exa_odds": 246.6,
+            "qnl_odds": 75.9,
+            "tla_odds": 86.7,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261213&realRcNo=6"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 75.9,
+            "win_pair": [
+              11,
+              2
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 3,
+          "meet": "부경",
+          "rc_no": 2,
+          "rc_dist": 1300,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 6,
+          "pick_name": "글로벌톱티어",
+          "pick_prob_pct": 45.34,
+          "pick_odds": 1.5,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 6,
+              "name": "글로벌톱티어"
+            },
+            {
+              "ord": 2,
+              "chul_no": 2,
+              "name": "용비오추"
+            },
+            {
+              "ord": 3,
+              "chul_no": 4,
+              "name": "비케이빅에어"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            6,
+            2,
+            4
+          ],
+          "top3_cover": 0,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 9,
+          "winner_name": "와일드신기",
+          "winner_odds": 6.4,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 9,
+              "hr_name": "와일드신기",
+              "win_odds": 6.4,
+              "place_odds": 1.7
+            },
+            {
+              "ord": 2,
+              "chul_no": 6,
+              "hr_name": "글로벌톱티어",
+              "win_odds": 1.5,
+              "place_odds": 1.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 2,
+              "hr_name": "용비오추",
+              "win_odds": 5.3,
+              "place_odds": 1.4
+            }
+          ],
+          "core_score": 73.78,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 6.4,
+            "plc_odds": 1.7,
+            "exa_odds": 10.1,
+            "qnl_odds": 4.2,
+            "tla_odds": 5.9,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261213&realRcNo=2"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 4.2,
+            "win_pair": [
+              9,
+              6
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 4,
+          "meet": "부경",
+          "rc_no": 7,
+          "rc_dist": 1400,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 5,
+          "pick_name": "닉스고원",
+          "pick_prob_pct": 34.52,
+          "pick_odds": 3.2,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 5,
+              "name": "닉스고원"
+            },
+            {
+              "ord": 2,
+              "chul_no": 7,
+              "name": "판타스틱블루"
+            },
+            {
+              "ord": 3,
+              "chul_no": 9,
+              "name": "그레이트톱"
+            }
+          ],
+          "ord": 7,
+          "hit": 0,
+          "place_hit": 0,
+          "top3": [
+            5,
+            7,
+            9
+          ],
+          "top3_cover": 1,
+          "profit": 95000,
+          "stake": 30000,
+          "return": 125000,
+          "winner_no": 7,
+          "winner_name": "판타스틱블루",
+          "winner_odds": 7.6,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 7,
+              "hr_name": "판타스틱블루",
+              "win_odds": 7.6,
+              "place_odds": 2.2
+            },
+            {
+              "ord": 2,
+              "chul_no": 9,
+              "hr_name": "그레이트톱",
+              "win_odds": 2.6,
+              "place_odds": 1.4
+            },
+            {
+              "ord": 3,
+              "chul_no": 2,
+              "hr_name": "밴지",
+              "win_odds": 19.2,
+              "place_odds": 4.3
+            }
+          ],
+          "core_score": 72.15,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 7.6,
+            "plc_odds": 2.2,
+            "exa_odds": 30.9,
+            "qnl_odds": 12.5,
+            "tla_odds": 59.0,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=3&realRcDate=20261213&realRcNo=7"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 12.5,
+            "win_pair": [
+              7,
+              9
+            ],
+            "stake": 30000,
+            "return": 125000,
+            "profit": 95000
+          }
+        }
+      ],
+      "takeaway": "전체 17경주 대비 핵심 4경주 (복승 3구멍 기준): 복승 3구멍 적중률 50% vs 41.18% (+8.82%p) · 환수율 178.33% vs 107.25% (+71.08%p) · 손익 +94,000원 vs +37,000원",
+      "q3": {
+        "basis": "복승 3구멍(3두 박스)",
+        "holes": 3,
+        "hole_unit": 10000,
+        "stake_per_race": 30000,
+        "core4": {
+          "races": 4,
+          "hits": 2,
+          "hit_rate_pct": 50.0,
+          "stake": 120000,
+          "return": 214000,
+          "roi_pct": 178.33,
+          "net_profit": 94000,
+          "basis": "복승 3구멍(3두 박스)",
+          "top3_cover_hits": 2,
+          "top3_cover_pct": 50.0
+        },
+        "all": {
+          "races": 17,
+          "hits": 7,
+          "hit_rate_pct": 41.18,
+          "stake": 510000,
+          "return": 547000,
+          "roi_pct": 107.25,
+          "net_profit": 37000,
+          "basis": "복승 3구멍(3두 박스)"
+        },
+        "all_source": "공식 경주성적 상세(race.kra.co.kr) 복승 확정 배당 + 백테스트 ai_top3",
+        "rows": [
+          {
+            "meet": "부경",
+            "rc_no": 4,
+            "hit": true,
+            "qnl": 8.9,
+            "ret": 89000,
+            "stake": 30000,
+            "profit": 59000,
+            "win_pair": [
+              6,
+              1
+            ]
+          },
+          {
+            "meet": "서울",
+            "rc_no": 6,
+            "hit": false,
+            "qnl": 75.9,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              11,
+              2
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 2,
+            "hit": false,
+            "qnl": 4.2,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              9,
+              6
+            ]
+          },
+          {
+            "meet": "부경",
+            "rc_no": 7,
+            "hit": true,
+            "qnl": 12.5,
+            "ret": 125000,
+            "stake": 30000,
+            "profit": 95000,
+            "win_pair": [
+              7,
+              9
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "date": "20261212",
+      "date_iso": "2026-12-12",
+      "weekday": "토",
+      "status": "done",
+      "review_at": "2026-12-12 18:31",
+      "races_total": 17,
+      "meets_summary": "서울 11경주 · 제주 6경주",
+      "kpi": {
+        "races": 4,
+        "hits": 3,
+        "hit_rate_pct": 75.0,
+        "stake": 120000,
+        "return": 159000,
+        "roi_pct": 132.5,
+        "net_profit": 39000,
+        "basis": "복승 3구멍(3두 박스)",
+        "top3_cover_hits": 4,
+        "top3_cover_pct": 100.0
+      },
+      "all": {
+        "races": 17,
+        "hits": 8,
+        "hit_rate_pct": 47.06,
+        "stake": 510000,
+        "return": 450000,
+        "roi_pct": 88.24,
+        "net_profit": -60000,
+        "basis": "복승 3구멍(3두 박스)"
+      },
+      "delta": {
+        "hit_rate_pp": 27.94,
+        "roi_pp": 44.26,
+        "badge_pp": {
+          "dan": 8.82,
+          "ssang": 7.35,
+          "bok": 27.94,
+          "sam": -11.76
+        }
+      },
+      "badge_counts": {
+        "races": 4,
+        "races_with_top3": 4,
+        "dan": {
+          "hits": 2,
+          "decided": 4
+        },
+        "ssang": {
+          "hits": 1,
+          "decided": 4
+        },
+        "bok": {
+          "hits": 3,
+          "decided": 4
+        },
+        "sam": {
+          "hits": 0,
+          "decided": 4
+        }
+      },
+      "all_badge_counts": {
+        "races": 17,
+        "races_with_top3": 17,
+        "dan": {
+          "hits": 7,
+          "decided": 17
+        },
+        "ssang": {
+          "hits": 3,
+          "decided": 17
+        },
+        "bok": {
+          "hits": 8,
+          "decided": 17
+        },
+        "sam": {
+          "hits": 2,
+          "decided": 17
+        }
+      },
+      "core4": [
+        {
+          "rank": 1,
+          "meet": "제주",
+          "rc_no": 5,
+          "rc_dist": 1200,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 4,
+          "pick_name": "슈퍼스타",
+          "pick_prob_pct": 51.39,
+          "pick_odds": 3.3,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 4,
+              "name": "슈퍼스타"
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "name": "전농최고"
+            },
+            {
+              "ord": 3,
+              "chul_no": 2,
+              "name": "블랙비어드"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            4,
+            8,
+            2
+          ],
+          "top3_cover": 1,
+          "profit": -30000,
+          "stake": 30000,
+          "return": 0,
+          "winner_no": 4,
+          "winner_name": "슈퍼스타",
+          "winner_odds": 3.3,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 4,
+              "hr_name": "슈퍼스타",
+              "win_odds": 3.3,
+              "place_odds": 1.4
+            },
+            {
+              "ord": 2,
+              "chul_no": 9,
+              "hr_name": "흑룡시대",
+              "win_odds": 32.3,
+              "place_odds": 6.3
+            },
+            {
+              "ord": 3,
+              "chul_no": 8,
+              "hr_name": "전농최고",
+              "win_odds": 2.9,
+              "place_odds": 1.5
+            }
+          ],
+          "core_score": 89.62,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": false,
+            "bok": false,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 3.3,
+            "plc_odds": 1.4,
+            "exa_odds": 62.7,
+            "qnl_odds": 49.2,
+            "tla_odds": 54.8,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261212&realRcNo=5"
+          },
+          "status": "done",
+          "q3": {
+            "hit": false,
+            "qnl_odds": 49.2,
+            "win_pair": [
+              4,
+              9
+            ],
+            "stake": 30000,
+            "return": 0,
+            "profit": -30000
+          }
+        },
+        {
+          "rank": 2,
+          "meet": "제주",
+          "rc_no": 1,
+          "rc_dist": 900,
+          "n_entries": 9,
+          "n_with_history": 8,
+          "coverage_pct": 88.9,
+          "pick_no": 1,
+          "pick_name": "태양신천",
+          "pick_prob_pct": 48.62,
+          "pick_odds": 1.5,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 1,
+              "name": "태양신천"
+            },
+            {
+              "ord": 2,
+              "chul_no": 9,
+              "name": "히트왕자"
+            },
+            {
+              "ord": 3,
+              "chul_no": 3,
+              "name": "우공이산"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            1,
+            9,
+            3
+          ],
+          "top3_cover": 1,
+          "profit": -2000,
+          "stake": 30000,
+          "return": 28000,
+          "winner_no": 9,
+          "winner_name": "히트왕자",
+          "winner_odds": 5.9,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 9,
+              "hr_name": "히트왕자",
+              "win_odds": 5.9,
+              "place_odds": 1.4
+            },
+            {
+              "ord": 2,
+              "chul_no": 1,
+              "hr_name": "태양신천",
+              "win_odds": 1.5,
+              "place_odds": 1.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 6,
+              "hr_name": "탐라미소",
+              "win_odds": 11.9,
+              "place_odds": 2.4
+            }
+          ],
+          "core_score": 80.75,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 5.9,
+            "plc_odds": 1.4,
+            "exa_odds": 7.1,
+            "qnl_odds": 2.8,
+            "tla_odds": 8.9,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261212&realRcNo=1"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 2.8,
+            "win_pair": [
+              9,
+              1
+            ],
+            "stake": 30000,
+            "return": 28000,
+            "profit": -2000
+          }
+        },
+        {
+          "rank": 3,
+          "meet": "제주",
+          "rc_no": 2,
+          "rc_dist": 1000,
+          "n_entries": 10,
+          "n_with_history": 10,
+          "coverage_pct": 100.0,
+          "pick_no": 8,
+          "pick_name": "명품대로",
+          "pick_prob_pct": 45.59,
+          "pick_odds": 1.8,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 8,
+              "name": "명품대로"
+            },
+            {
+              "ord": 2,
+              "chul_no": 1,
+              "name": "도너리"
+            },
+            {
+              "ord": 3,
+              "chul_no": 7,
+              "name": "마패도끼"
+            }
+          ],
+          "ord": 2,
+          "hit": 0,
+          "place_hit": 1,
+          "top3": [
+            8,
+            1,
+            7
+          ],
+          "top3_cover": 1,
+          "profit": 18000,
+          "stake": 30000,
+          "return": 48000,
+          "winner_no": 7,
+          "winner_name": "마패도끼",
+          "winner_odds": 4.9,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 7,
+              "hr_name": "마패도끼",
+              "win_odds": 4.9,
+              "place_odds": 1.8
+            },
+            {
+              "ord": 2,
+              "chul_no": 8,
+              "hr_name": "명품대로",
+              "win_odds": 1.8,
+              "place_odds": 1.2
+            },
+            {
+              "ord": 3,
+              "chul_no": 5,
+              "hr_name": "서부검객",
+              "win_odds": 7.1,
+              "place_odds": 2.0
+            }
+          ],
+          "core_score": 77.47,
+          "top3_complete": true,
+          "badges": {
+            "dan": false,
+            "ssang": false,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 4.9,
+            "plc_odds": 1.8,
+            "exa_odds": 11.4,
+            "qnl_odds": 4.8,
+            "tla_odds": 8.7,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=2&realRcDate=20261212&realRcNo=2"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 4.8,
+            "win_pair": [
+              7,
+              8
+            ],
+            "stake": 30000,
+            "return": 48000,
+            "profit": 18000
+          }
+        },
+        {
+          "rank": 4,
+          "meet": "서울",
+          "rc_no": 6,
+          "rc_dist": 1200,
+          "n_entries": 11,
+          "n_with_history": 11,
+          "coverage_pct": 100.0,
+          "pick_no": 3,
+          "pick_name": "스톰윈드",
+          "pick_prob_pct": 40.89,
+          "pick_odds": 1.6,
+          "pick_top3": [
+            {
+              "ord": 1,
+              "chul_no": 3,
+              "name": "스톰윈드"
+            },
+            {
+              "ord": 2,
+              "chul_no": 7,
+              "name": "피어나리"
+            },
+            {
+              "ord": 3,
+              "chul_no": 5,
+              "name": "파워풀미스터"
+            }
+          ],
+          "ord": 1,
+          "hit": 1,
+          "place_hit": 1,
+          "top3": [
+            3,
+            7,
+            5
+          ],
+          "top3_cover": 1,
+          "profit": 53000,
+          "stake": 30000,
+          "return": 83000,
+          "winner_no": 3,
+          "winner_name": "스톰윈드",
+          "winner_odds": 1.6,
+          "result_top3": [
+            {
+              "ord": 1,
+              "chul_no": 3,
+              "hr_name": "스톰윈드",
+              "win_odds": 1.6,
+              "place_odds": 1.2
+            },
+            {
+              "ord": 2,
+              "chul_no": 7,
+              "hr_name": "피어나리",
+              "win_odds": 9.5,
+              "place_odds": 2.1
+            },
+            {
+              "ord": 3,
+              "chul_no": 9,
+              "hr_name": "강한감마",
+              "win_odds": 8.1,
+              "place_odds": 1.7
+            }
+          ],
+          "core_score": 75.61,
+          "top3_complete": true,
+          "badges": {
+            "dan": true,
+            "ssang": true,
+            "bok": true,
+            "sam": false
+          },
+          "odds": {
+            "win_odds": 1.6,
+            "plc_odds": 1.2,
+            "exa_odds": 10.9,
+            "qnl_odds": 8.3,
+            "tla_odds": 11.6,
+            "odds_source": "한국마사회 공식 경주성적 상세(race.kra.co.kr) '배당률' 표 확정 배당률",
+            "odds_source_url": "https://race.kra.co.kr/raceScore/ScoretableDetailList.do?Act=04&Sub=1&meet=1&realRcDate=20261212&realRcNo=6"
+          },
+          "status": "done",
+          "q3": {
+            "hit": true,
+            "qnl_odds": 8.3,
+            "win_pair": [
+              3,
+              7
+            ],
+            "stake": 30000,
+            "return": 83000,
+            "profit": 53000
+          }
+        }
+      ],
+      "takeaway": "전체 17경주 대비 핵심 4경주 (복승 3구멍 기준): 복승 3구멍 적중률 75% vs 47.06% (+27.94%p) · 환수율 132.5% vs 88.24% (+44.26%p) · 손익 +39,000원 vs -60,000원",
+      "q3": {
+        "basis": "복승 3구멍(3두 박스)",
+        "holes": 3,
+        "hole_unit": 10000,
+        "stake_per_race": 30000,
+        "core4": {
+          "races": 4,
+          "hits": 3,
+          "hit_rate_pct": 75.0,
+          "stake": 120000,
+          "return": 159000,
+          "roi_pct": 132.5,
+          "net_profit": 39000,
+          "basis": "복승 3구멍(3두 박스)",
+          "top3_cover_hits": 4,
+          "top3_cover_pct": 100.0
+        },
+        "all": {
+          "races": 17,
+          "hits": 8,
+          "hit_rate_pct": 47.06,
+          "stake": 510000,
+          "return": 450000,
+          "roi_pct": 88.24,
+          "net_profit": -60000,
+          "basis": "복승 3구멍(3두 박스)"
+        },
+        "all_source": "공식 경주성적 상세(race.kra.co.kr) 복승 확정 배당 + 백테스트 ai_top3",
+        "rows": [
+          {
+            "meet": "제주",
+            "rc_no": 5,
+            "hit": false,
+            "qnl": 49.2,
+            "ret": 0,
+            "stake": 30000,
+            "profit": -30000,
+            "win_pair": [
+              4,
+              9
+            ]
+          },
+          {
+            "meet": "제주",
+            "rc_no": 1,
+            "hit": true,
+            "qnl": 2.8,
+            "ret": 28000,
+            "stake": 30000,
+            "profit": -2000,
+            "win_pair": [
+              9,
+              1
+            ]
+          },
+          {
+            "meet": "제주",
+            "rc_no": 2,
+            "hit": true,
+            "qnl": 4.8,
+            "ret": 48000,
+            "stake": 30000,
+            "profit": 18000,
+            "win_pair": [
+              7,
+              8
+            ]
+          },
+          {
+            "meet": "서울",
+            "rc_no": 6,
+            "hit": true,
+            "qnl": 8.3,
+            "ret": 83000,
+            "stake": 30000,
+            "profit": 53000,
+            "win_pair": [
+              3,
+              7
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "q3_rule": {
+    "basis": "복승 3구멍(3두 박스)",
+    "holes": 3,
+    "hole_unit": 10000,
+    "stake_per_race": 30000,
+    "desc": "우리 3두 픽 (A·B·C) → 복승 3구멍 (A-B)·(A-C)·(B-C) × 10,000원 = 경주당 30,000원. 실제 1·2착(순서 무관) 두 마번이 3구멍 안에 모두 있으면 복승 확정 배당 × 10,000원 환수, 미적중 0원. 단승·쌍승·삼복승은 기본 손익에서 제외(픽 적중 배지는 참고 지표)."
+  }
+}

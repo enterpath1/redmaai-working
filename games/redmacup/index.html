@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>🏆 레드마컵 경마 · 레드겜</title>
+<link rel="icon" type="image/png" href="../../assets/favicon-256.png">
+<script>
+/* 첫 화면 깜빡임 방지: 저장값(redmaai.com과 공유) → 조회값 → 기본(사이트와 동일한 라이트) */
+(function(){
+  var t = null;
+  try { var q = new URLSearchParams(location.search).get('theme'); if (q === 'dark' || q === 'light') t = q; } catch(e){}
+  if (!t) { try { t = localStorage.getItem('redmaai-theme') === 'dark' ? 'dark' : 'light'; } catch(e){ t = 'light'; } }
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app" data-phase="betting">
+
+  <!-- ============ 상단 바 ============ -->
+  <header class="topbar">
+    <a class="back-btn" id="backBtn" href="../../index.html#redgame" aria-label="레드겜 목록으로 돌아가기">← <span class="b-long">레드겜 </span>목록</a>
+    <div class="brand">
+      <img class="brand-mark rg-emblem" src="assets/01-blind-race.webp" alt="" width="512" height="512">
+      <span class="brand-logo"><span class="cup">레드마컵</span><span class="race">경마</span></span>
+      <span class="brand-tag">게임 01 · 경마 리그</span>
+    </div>
+    <div class="tb-right">
+      <button type="button" class="tool-btn" id="soundBtn" aria-pressed="true" aria-label="효과음 켜기·끄기"><span id="soundIco">🔊</span><span id="soundTxt" class="t-label">소리 ON</span></button>
+      <button type="button" class="tool-btn" id="themeBtn" aria-pressed="false" aria-label="다크·라이트 모드 전환"><span id="themeIco">🌙</span><span id="themeTxt" class="t-label">다크</span></button>
+      <button type="button" class="close-btn" id="closeBtn" aria-label="레드마컵 경마 닫기 · 레드겜으로 돌아가기" title="닫기 · 레드겜으로 돌아가기"><span class="c-x" aria-hidden="true">✕</span><span class="c-label" aria-hidden="true">닫기</span></button>
+    </div>
+  </header>
+
+  <!-- ============ 규칙 안내 띠 ============ -->
+  <div class="info-strip" role="note" aria-label="대회 안내">
+    <span class="is-item"><b>참가비 무료</b></span>
+    <span class="is-sep" aria-hidden="true">·</span>
+    <span class="is-item">가상 레드 <em>(현금 환전 불가 · 대회 종료 시 소멸)</em></span>
+    <span class="is-sep" aria-hidden="true">·</span>
+    <span class="is-item">금·토·일 경마 종료 후 <b>5분 × 10경주</b></span>
+    <span class="is-sep" aria-hidden="true">·</span>
+    <span class="is-item">전원 <b>1,000,000 레드</b> 시작</span>
+  </div>
+
+  <main class="layout">
+    <!-- ================= 좌측: 예측 · 참가 ================= -->
+    <section class="col-left" aria-label="예측 참가">
+
+      <!-- 경주 머리: 경주 번호 · 카운트다운 · 잔고 -->
+      <div class="race-head card">
+        <div class="rh-block rh-race">
+          <span class="rh-cap">레드마컵 경마</span>
+          <div class="rh-race-line"><b id="raceNoVal">제1경주</b><span>/ 10경주</span></div>
+        </div>
+        <div class="rh-block rh-count">
+          <span class="rh-cap" id="countLabel">출발까지</span>
+          <b id="countdownVal">05:00</b>
+        </div>
+        <div class="rh-block rh-bal">
+          <span class="rh-cap">보유 레드</span>
+          <b id="balanceVal">1,000,000</b>
+        </div>
+        <button type="button" class="start-now-btn" id="startNowBtn" aria-label="즉시 출발 — 미리보기용 테스트 버튼">
+          <span>즉시 출발</span><em>미리보기</em>
+        </button>
+      </div>
+
+      <!-- 실시간 3D 트랙 -->
+      <div class="stage-card card" id="stageCard">
+        <div class="stage-top">
+          <div class="live-rank" id="liveRank" aria-live="off"></div>
+          <span class="stage-pill" id="stagePill">출발 대기</span>
+        </div>
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="trackCanvas" aria-label="레드마컵 경마 3D 트랙"></canvas>
+          <div class="stage-flash" id="stageFlash" hidden>🏁 골인!</div>
+          <div class="stage-wait" id="stageWait">
+            <div class="sw-label" id="stageWaitLabel">출발까지</div>
+            <div class="sw-time" id="stageWaitTime">05:00</div>
+            <div class="sw-sub" id="stageWaitSub">제1경주 · 출전 10두 · 예측 등록 후 출발</div>
+          </div>
+          <div class="stage-result" id="stageResult" hidden role="status" aria-live="polite"></div>
+
+          <!-- 결승선 SLOW 0.25x 사진 판정 리플레이 -->
+          <div class="replay-ui" id="replayUi" hidden aria-label="슬로우 결승 판정 리플레이">
+            <div class="rp-badge"><i class="rp-dot" aria-hidden="true"></i>SLOW 0.25x · 결승 판정</div>
+            <button type="button" class="rp-skip" id="replaySkipBtn">건너뛰기 →</button>
+            <div class="rp-podium" id="replayPodium" aria-live="polite"></div>
+            <div class="rp-flash" id="replayFlash" aria-hidden="true"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 모바일 전용 탭 (PC에서는 숨김) -->
+      <div class="mobile-tabs" id="mobileTabs" role="tablist" aria-label="화면 전환">
+        <button type="button" class="mt-btn active" data-mtab="bet" role="tab" aria-selected="true">예측 참가</button>
+        <button type="button" class="mt-btn" data-mtab="analysis" role="tab" aria-selected="false">7종 분석</button>
+        <button type="button" class="mt-btn" data-mtab="rank" role="tab" aria-selected="false">리더보드</button>
+      </div>
+
+      <!-- 예측 · 참가 카드 -->
+      <div class="bet-card card m-panel" data-mpanel="bet">
+        <div class="bet-head">
+          <div class="bet-types" id="betTypes" role="tablist" aria-label="승식 선택">
+            <button type="button" class="bt-btn active" data-bet-type="win" role="tab" aria-selected="true">단승<small>1착 1두</small></button>
+            <button type="button" class="bt-btn" data-bet-type="quinella" role="tab" aria-selected="false">복승<small>1·2착 순서 무관</small></button>
+            <button type="button" class="bt-btn" data-bet-type="exacta" role="tab" aria-selected="false">쌍승<small>1·2착 순서 일치</small></button>
+          </div>
+          <div class="pick-slot" id="pickSlot">마번을 고르세요</div>
+        </div>
+
+        <div class="horse-grid" id="horseGrid" role="group" aria-label="출전 10두 선택"></div>
+
+        <div class="bet-foot">
+          <div class="amt-row">
+            <span class="amt-cap">금액</span>
+            <div class="amt-quick" id="amtQuick">
+              <button type="button" data-amt="100000">10만</button>
+              <button type="button" data-amt="300000">30만</button>
+              <button type="button" data-amt="500000">50만</button>
+              <button type="button" data-amt="all">전액</button>
+            </div>
+            <label class="amt-input-wrap"><input id="amountInput" type="number" inputmode="numeric" min="10000" step="10000" value="300000" aria-label="예측 금액(레드)"><span>레드</span></label>
+          </div>
+          <div class="bet-action-row">
+            <div class="bet-preview" id="betPreview">마번을 고르면 예상 배당과 적중 시 환수가 표시됩니다.</div>
+            <button type="button" class="reg-btn" id="registerBtn">예측 등록</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 우측: 레드마 7종 분석 요약 ================= -->
+    <aside class="col-right">
+      <section class="analysis-card card m-panel" data-mpanel="analysis" aria-label="레드마 7종 분석 요약">
+        <div class="an-head">
+          <div>
+            <h2>레드마 7종 분석 요약</h2>
+            <p>AI · 전개 · 퀀트 · 예상지 · 게이트 · 궁합 · 폼</p>
+          </div>
+          <span class="an-race" id="anRace">제1경주 · 10두</span>
+        </div>
+        <div class="an-list" id="analysisList"></div>
+        <div class="award-strip" aria-label="시상 규정">
+          <div class="aw-title">🏆 대회 시상</div>
+          <div class="aw-rows">
+            <span><b>1등</b> 다음 경마일 4경주 무료픽</span>
+            <span><b>2등</b> 2경주 무료픽</span>
+            <span><b>3등</b> 1경주 무료픽</span>
+          </div>
+          <p class="aw-note">운영진이 문자로 시상을 안내드립니다</p>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- ================= 누적 리더보드 ================= -->
+  <section class="board-card card m-panel" data-mpanel="rank" aria-label="누적 리더보드">
+    <div class="bd-head">
+      <div class="bd-title-wrap">
+        <h2>🏆 누적 리더보드</h2>
+        <span class="bd-preview-chip">참가자 봇 · 미리보기</span>
+      </div>
+      <p class="bd-sub">10경주 종료 시 보유 레드 순위로 시상 · 봇은 미리보기용 샘플 참가자입니다</p>
+    </div>
+    <ol class="board-list" id="boardList"></ol>
+  </section>
+
+  <footer class="foot-note">
+    <span>참가비 무료</span> · <span>가상 레드 (현금 환전 불가 · 대회 종료 시 소멸)</span> · <span>리더보드 참가자 봇은 미리보기용 샘플입니다</span>
+  </footer>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="data.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="track3d.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

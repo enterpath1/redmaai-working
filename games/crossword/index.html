@@ -1,0 +1,3491 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>경마 가로세로 낱말퍼즐 · 레드겜</title>
+<link rel="icon" type="image/png" href="../../assets/favicon-256.png">
+<script>
+/* 첫 화면 깜빡임 방지: 부모(redmaai.com) 테마 → 저장값 → 기기 설정 순으로 먼저 맞춘다 */
+(function(){
+  var t = null;
+  try { var q = new URLSearchParams(location.search).get('theme'); if (q === 'dark' || q === 'light') t = q; } catch(e){}
+  if (!t) { try { var s = localStorage.getItem('redmaai-theme'); if (s === 'dark' || s === 'light') t = s; } catch(e){} }
+  if (!t) { try { t = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch(e){ t = 'light'; } }
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
+<style>
+  @font-face{font-family:'Pretendard Variable';font-style:normal;font-weight:45 920;font-display:swap;src:url('../../assets/fonts/PretendardVariable.woff2') format('woff2');}
+
+  /* ============ 새 신문(종이) 라이트 · 눈 부신 빛 없는 차분한 다크 ============ */
+  :root, html[data-theme="light"] {
+    --font: 'Pretendard Variable','Pretendard','Noto Sans KR','Apple SD Gothic Neo',-apple-system,BlinkMacSystemFont,sans-serif;
+    --bg: #F3EEE3;
+    --paper: #FFFCF4;
+    --surface-2: #EAE3D3;
+    --ink: #1B1815;
+    --ink-muted: #5E574C;
+    --border: #C3B9A2;
+    --block-bg: #2B2722;
+    --cell-bg: #FFFEFB;
+    --cell-active: #FBF0CE;
+    --cell-cursor: #FDE68A;
+    --cell-cursor-text: #1C1917;
+    --cell-cursor-ring: #B45309;
+    --cell-done: #DCEFE0;
+    --cell-done-text: #1C5B33;
+    --accent: #9A5B12;
+    --accent-bg: #FBEFD3;
+    --blue: #1F4E9A;
+    --blue-bg: #E1EAF8;
+    --green: #1F6B3B;
+    --green-bg: #DCEFE0;
+    --wrong-bg: #FBE3D6;
+    --wrong-text: #A3340F;
+    --wrong-ring: #DC2626;
+    --kbd-bg: #E7E0D0;
+    --key-bg: #FFFDF8;
+    --key-fn: #D8CFBB;
+    --key-shadow: 0 2px 0 #B0A68D;
+    --key-press-bg: #B45309;
+    --diff1-bg: #1C1917; --diff1-fg: #FFFDF8; --diff1-pt: #FCD34D;
+    --diff2-bg: #B45309; --diff2-fg: #FFFFFF; --diff2-pt: #FFFFFF;
+    --diff3-bg: #B91C1C; --diff3-fg: #FFFFFF; --diff3-pt: #FFFFFF;
+    --diff4-bg: #4C1D95; --diff4-fg: #FFFFFF; --diff4-pt: #FDE68A;
+    --frame-shadow: 3px 3px 0 rgba(27,24,21,.14);
+    --backdrop: rgba(30,24,14,.55);
+    --pt-bg: #FBEFD3;
+    --pt-border: #D9A441;
+    --pt-ink: #7A4307;
+    --bg-img: url('../../assets/games/crossword-bg-light.webp');
+    --bg-scrim: linear-gradient(180deg, rgba(243,238,227,.72) 0%, rgba(243,238,227,.70) 54%, rgba(243,238,227,.80) 100%);
+  }
+  html[data-theme="dark"] {
+    --bg: #0C0F16;
+    --paper: #141924;
+    --surface-2: #1C2331;
+    --ink: #EEF1F6;
+    --ink-muted: #A6B1C2;
+    --border: #303A4C;
+    --block-bg: #05070B;
+    --cell-bg: #1A2130;
+    --cell-active: #3A3218;
+    --cell-cursor: #59471A;
+    --cell-cursor-text: #FFF7E0;
+    --cell-cursor-ring: #E0A84E;
+    --cell-done: #16362A;
+    --cell-done-text: #9BD8B4;
+    --accent: #E0A84E;
+    --accent-bg: rgba(224,168,78,.16);
+    --blue: #8FB6E8;
+    --blue-bg: rgba(143,182,232,.16);
+    --green: #7CC79C;
+    --green-bg: #16362A;
+    --wrong-bg: #3A1E1A;
+    --wrong-text: #FFB59E;
+    --wrong-ring: #F87171;
+    --kbd-bg: #0F141E;
+    --key-bg: #1E2634;
+    --key-fn: #2B3546;
+    --key-shadow: 0 2px 0 #05070B;
+    --key-press-bg: #B45309;
+    --diff1-bg: #E8E0D2; --diff1-fg: #1B1815; --diff1-pt: #8A4B0A;
+    --diff2-bg: #B45309; --diff2-fg: #FFFFFF; --diff2-pt: #FFFFFF;
+    --diff3-bg: #B91C1C; --diff3-fg: #FFFFFF; --diff3-pt: #FFFFFF;
+    --diff4-bg: #6D28D9; --diff4-fg: #FFFFFF; --diff4-pt: #FDE68A;
+    --frame-shadow: 3px 3px 0 rgba(0,0,0,.5);
+    --backdrop: rgba(3,5,9,.7);
+    --pt-bg: rgba(224,168,78,.14);
+    --pt-border: rgba(224,168,78,.55);
+    --pt-ink: #F3C677;
+    --bg-img: url('../../assets/games/crossword-bg-dark.webp');
+    --bg-scrim: linear-gradient(180deg, rgba(12,15,22,.68) 0%, rgba(12,15,22,.70) 54%, rgba(12,15,22,.80) 100%);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
+  html { background: var(--bg); }
+  html, body {
+    margin: 0; padding: 0;
+    color: var(--ink);
+    font-family: var(--font);
+    height: 100dvh;
+    overflow: hidden;
+  }
+  /* 🖼️ 경마장 배경 이미지(라이트 수채화 · 다크 황혼) + 가독성 스크림 */
+  body {
+    background-color: var(--bg);
+    background-image: var(--bg-scrim), var(--bg-img);
+    background-repeat: no-repeat, no-repeat;
+    background-position: center center, center 58%;
+    background-size: cover, cover;
+  }
+
+  .app {
+    max-width: 560px;
+    height: 100dvh;
+    margin: 0 auto;
+    padding: 5px 10px calc(6px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    position: relative;
+  }
+
+  #fxCanvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 60; }
+
+  /* ============ 상단 바 ============ */
+  .topbar { display: flex; flex-direction: column; gap: 4px; border-bottom: 1.5px solid var(--border); padding-bottom: 5px; flex-shrink: 0; }
+  .tb-main { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .back-btn {
+    height: 34px; padding: 0 11px; border-radius: 9px;
+    border: 1.5px solid var(--border); background: var(--paper); color: var(--ink);
+    font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  /* 📱 모바일 전체 창(≤900px) — 한눈에 보이고 누르기 쉬운 ← 레드겜 목록 (44px · 2026-12-27) */
+  @media (max-width: 900px) {
+    .back-btn { height: 44px; min-height: 44px; padding: 0 14px; border-radius: 11px; font-size: 14.5px; font-weight: 900; }
+  }
+  .back-btn:focus-visible, .icon-btn:focus-visible, .nav-btn:focus-visible, .diff-btn:focus-visible, .cat-tab:focus-visible, .k-btn:focus-visible, .mini-btn:focus-visible, .res-btn:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+  .brand { display: flex; align-items: center; gap: 5px; min-width: 0; flex: 1 1 auto; justify-content: center; }
+  .brand-emblem { width: 32px; height: 32px; flex: 0 0 auto; object-fit: contain; display: block; filter: drop-shadow(0 2px 4px rgba(15, 23, 42, .20)); }
+  .brand-logo { font-family: 'Pretendard Variable','Pretendard',sans-serif; font-size: 20px; font-weight: 900; letter-spacing: -0.6px; line-height: 1.1; white-space: nowrap; }
+  .brand-logo .accent-word { color: var(--accent); }
+  .brand-logo .main-word { color: var(--ink); }
+  .icon-btn {
+    width: 34px; height: 34px; border-radius: 9px; flex: 0 0 auto;
+    border: 1.5px solid var(--border); background: var(--paper);
+    font-size: 16px; line-height: 1; cursor: pointer; padding: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .snd-btn { width: auto; padding: 0 9px; gap: 4px; font-family: inherit; font-size: 12px; font-weight: 800; letter-spacing: -0.2px; color: var(--ink); }
+  .snd-btn .snd-label { line-height: 1; white-space: nowrap; }
+  .snd-btn.off { background: var(--surface-2); border-style: dashed; color: var(--ink-muted); }
+  @media (max-width: 400px) {
+    .snd-btn .snd-label { display: none; }
+    .snd-btn { width: 34px; padding: 0; }
+  }
+
+  /* 난이도 선택 (초급 · 중급 · 고급 · 프로 4단계) + 포인트 보상 */
+  .diff-seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .diff-btn {
+    height: 40px; padding: 0 3px; border-radius: 9px; min-width: 0;
+    border: 1.5px solid var(--border); background: var(--paper); color: var(--ink);
+    font-family: inherit; font-weight: 800; font-size: 14px; line-height: 1; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap;
+  }
+  .diff-btn .diff-pt { font-size: 13.5px; font-weight: 900; color: var(--accent); letter-spacing: -0.2px; }
+  .diff-btn.active[data-diff="1"] { background: var(--diff1-bg); color: var(--diff1-fg); border-color: var(--diff1-bg); }
+  .diff-btn.active[data-diff="1"] .diff-pt { color: var(--diff1-pt); }
+  .diff-btn.active[data-diff="2"] { background: var(--diff2-bg); color: var(--diff2-fg); border-color: var(--diff2-bg); }
+  .diff-btn.active[data-diff="2"] .diff-pt { color: var(--diff2-pt); }
+  .diff-btn.active[data-diff="3"] { background: var(--diff3-bg); color: var(--diff3-fg); border-color: var(--diff3-bg); }
+  .diff-btn.active[data-diff="3"] .diff-pt { color: var(--diff3-pt); }
+  .diff-btn.active[data-diff="4"] { background: var(--diff4-bg); color: var(--diff4-fg); border-color: var(--diff4-bg); }
+  .diff-btn.active[data-diff="4"] .diff-pt { color: var(--diff4-pt); }
+  @media (max-width: 420px) {
+    .diff-seg { gap: 4px; }
+    .diff-btn { font-size: 13px; gap: 3px; padding: 0 2px; }
+    .diff-btn .diff-pt { font-size: 12.5px; }
+  }
+
+  .tb-ctrl { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 30px; }
+  .nav-btn {
+    height: 30px; padding: 0 10px; border: 1.5px solid var(--border); background: var(--paper); color: var(--ink);
+    border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .nav-btn.sq { padding: 0; width: 32px; }
+  .stage-nav { display: inline-flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+  .stage-badge { font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 800; min-width: 42px; text-align: center; white-space: nowrap; }
+  .tb-right { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  .score-btn { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+
+  /* 범주 탭 (순수 경마 3범주) */
+  .cat-tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; flex-shrink: 0; }
+  .cat-tab {
+    height: 38px; border-radius: 9px; border: 1.5px solid var(--border); background: var(--paper); color: var(--ink-muted);
+    font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  }
+  .cat-tab.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+  /* ============ 낱말판 (초급·중급 7×7 · 고급 8×8 · 프로 9×9) ============ */
+  .grid-wrap { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .crossword-frame {
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    padding: 4px;
+    box-shadow: var(--frame-shadow);
+    width: 300px; height: 300px;
+    --cell: 42px;
+  }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(7, 1fr); background: var(--ink); gap: 1.5px; border: 1.5px solid var(--ink); width: 100%; height: 100%; }
+  .cell { position: relative; display: grid; place-items: center; font-family: var(--font); font-size: calc(var(--cell) * 0.56); font-weight: 800; line-height: 1; }
+  .cell.block { background: var(--block-bg); }
+  .cell.white { background: var(--cell-bg); color: var(--ink); cursor: pointer; }
+  .cell.white.in-word { background: var(--cell-active); }
+  .cell.white.done { background: var(--cell-done); color: var(--cell-done-text); pointer-events: none; cursor: default; }
+  .cell.white.cursor { background: var(--cell-cursor); color: var(--cell-cursor-text); box-shadow: inset 0 0 0 3px var(--cell-cursor-ring); z-index: 2; }
+  .cell.white.cursor.typing-flash { animation: cellPulse 0.28s ease-out; }
+  @keyframes cellPulse {
+    0% { background: #C2740A; color: #FFFFFF; transform: scale(1.06); }
+    100% { transform: scale(1); }
+  }
+  .cell.white.done.cursor { background: var(--cell-done); box-shadow: inset 0 0 0 3px var(--green); }
+  .cell.white.wrong { background: var(--wrong-bg); color: var(--wrong-text); }
+  .cell.white.cursor.wrong { background: var(--wrong-bg); color: var(--wrong-text); box-shadow: inset 0 0 0 3px var(--wrong-ring); }
+  .cell.white.shake { animation: cellShake 0.42s ease-in-out; }
+  @keyframes cellShake { 0%, 100% { transform: translateX(0); } 18% { transform: translateX(-4px); } 36% { transform: translateX(4px); } 54% { transform: translateX(-3px); } 72% { transform: translateX(2px); } 86% { transform: translateX(-1px); } }
+  .cell-num { position: absolute; top: calc(var(--cell) * 0.035); left: calc(var(--cell) * 0.06); font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: calc(var(--cell) * 0.24); font-weight: 800; line-height: 1; color: var(--ink-muted); }
+
+  /* ============ 지금 푸는 열쇠 ============ */
+  .active-clue-box { background: var(--paper); border: 1.5px solid var(--border); border-radius: 10px; padding: 6px 10px; display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+  .clue-meta { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .clue-left { display: flex; align-items: center; gap: 6px; }
+  .dir-tag { font-size: 12.5px; font-weight: 800; padding: 2px 7px; border-radius: 5px; background: var(--accent-bg); color: var(--accent); white-space: nowrap; }
+  .dir-tag.vert { background: var(--blue-bg); color: var(--blue); }
+  .clue-progress { font-size: 13px; font-weight: 800; color: var(--ink-muted); white-space: nowrap; }
+  .timer-pill { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13px; font-weight: 800; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); color: var(--ink); border: 1px solid var(--border); display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+  .timer-pill.urgent { background: #FEE2E2; color: #B91C1C; border-color: #DC2626; animation: timerPulse 0.65s ease-in-out infinite; }
+  @keyframes timerPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.06); } }
+  .timer-bar-track { width: 100%; height: 3px; background: var(--surface-2); border-radius: 2px; overflow: hidden; margin-top: 1px; }
+  .timer-bar-fill { height: 100%; width: 100%; background: var(--accent); transition: width 0.5s linear, background-color 0.3s; }
+  .timer-bar-fill.urgent { background: #DC2626; }
+  .clue-step-btns { display: flex; align-items: center; gap: 4px; }
+  .mini-btn { height: 26px; padding: 0 8px; border-radius: 6px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--ink); font-family: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .clue-body { font-size: 18px; font-weight: 800; line-height: 1.32; word-break: keep-all; min-height: 25px; display: flex; align-items: center; }
+  /* 순서 잠금 안내 토스트 — 평소에는 숨김(높이 0) · 잠김·오답 등 순간 안내만 키보드 위에 띄워 낱말판을 가리지 않음 */
+  .seq-anchor { position: relative; height: 0; flex: 0 0 auto; }
+  .seq-status {
+    position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%) translateY(4px);
+    max-width: calc(100% - 16px); z-index: 40; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    padding: 6px 13px; border-radius: 999px;
+    background: var(--paper); border: 1.5px solid var(--border); box-shadow: 0 6px 16px rgba(0,0,0,.22);
+    font-size: 12.5px; font-weight: 800; line-height: 1.2; letter-spacing: -0.2px; color: var(--ink);
+    text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    opacity: 0; visibility: hidden;
+    transition: opacity .16s ease, transform .16s ease, visibility 0s linear .16s;
+  }
+  .seq-status.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); transition: opacity .16s ease, transform .16s ease, visibility 0s; }
+  .seq-status.warn { color: var(--wrong-text); border-color: var(--wrong-ring); }
+  .seq-status.ok { color: var(--green); border-color: var(--green); }
+
+  /* ============ 천지인 키보드 (큰 터치 영역) ============ */
+  .keyboard { background: var(--kbd-bg); border: 1px solid var(--border); border-radius: 12px; padding: 6px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; flex-shrink: 0; }
+  .k-btn {
+    height: clamp(38px, 5.1dvh, 44px);
+    border-radius: 9px; border: none; background: var(--key-bg); color: var(--ink); box-shadow: var(--key-shadow);
+    font-family: var(--font); font-size: 20px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+  }
+  .k-btn:active, .k-btn.pressed { transform: translateY(1.5px); box-shadow: none; background: var(--key-press-bg); color: #FFFFFF; }
+  .k-btn.fn { background: var(--key-fn); font-size: 13.5px; font-weight: 800; }
+  .k-btn.hint-key { background: var(--accent-bg); color: var(--accent); font-size: 14px; }
+
+  .pc-hint { display: none; }
+  @media (hover: hover) and (pointer: fine) {
+    .pc-hint { display: block; flex-shrink: 0; text-align: center; font-size: 12px; font-weight: 700; line-height: 1.25; letter-spacing: -0.2px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+
+  /* 전체 열쇠 (열쇠 목록) 모달 */
+  .modal-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: none; align-items: flex-end; justify-content: center; z-index: 50; }
+  .modal-backdrop.open { display: flex; }
+  .modal-sheet { width: 100%; max-width: 560px; max-height: 78dvh; background: var(--paper); border-top-left-radius: 18px; border-top-right-radius: 18px; border: 1.5px solid var(--ink); padding: 14px 14px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; font-size: 17px; font-weight: 900; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+  .sec-title { font-size: 13.5px; font-weight: 900; color: var(--ink-muted); margin: 4px 0 2px; }
+  .clue-item { display: flex; align-items: flex-start; gap: 8px; padding: 7px 8px; border-radius: 7px; font-family: inherit; font-size: 16px; line-height: 1.42; cursor: pointer; text-align: left; border: none; background: transparent; color: var(--ink); width: 100%; }
+  .clue-item.selected { background: var(--accent-bg); font-weight: 800; }
+  .clue-item.solved { color: var(--green); text-decoration: line-through; opacity: 0.78; }
+  .clue-num { font-family: 'JetBrains Mono', ui-monospace, monospace; font-weight: 800; min-width: 20px; color: var(--accent); }
+
+  /* 결과 팝업 (종이 배경 없이 차분한 축하 배지 카드) */
+  .result-backdrop { position: fixed; inset: 0; background: var(--backdrop); display: none; align-items: center; justify-content: center; padding: 18px; z-index: 70; }
+  .result-backdrop.open { display: flex; }
+  .result-card { width: 100%; max-width: 356px; background: var(--paper); border: 2px solid var(--ink); border-radius: 18px; padding: 18px 18px 16px; box-shadow: 5px 5px 0 rgba(0,0,0,.22); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 9px; animation: popIn 0.22s ease-out; }
+  @keyframes popIn { 0% { opacity: 0; transform: scale(0.93); } 100% { opacity: 1; transform: scale(1); } }
+  .result-badge { font-size: 13.5px; font-weight: 800; padding: 4px 13px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); }
+  .result-score { font-family: 'JetBrains Mono', uk-monospace, Pretendard, monospace; font-size: 40px; font-weight: 900; color: var(--ink); line-height: 1; }
+  .result-score span { font-size: 18px; font-weight: 700; margin-left: 2px; }
+  .result-points { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: var(--pt-bg); border: 1.5px solid var(--pt-border); border-radius: 12px; padding: 9px 12px; }
+  .rp-label { font-size: 14px; font-weight: 800; color: var(--pt-ink); text-align: left; line-height: 1.25; }
+  .rp-value { font-family: 'JetBrains Mono', ui-monospace, Pretendard, monospace; font-size: 24px; font-weight: 900; color: var(--pt-ink); white-space: nowrap; line-height: 1; }
+  .rp-value.zero { opacity: .65; }
+  .result-point-note { font-size: 12.5px; font-weight: 700; color: var(--ink-muted); line-height: 1.35; word-break: keep-all; }
+  .result-breakdown { width: 100%; background: var(--surface-2); border-radius: 10px; padding: 8px 12px; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+  .rb-row { display: flex; justify-content: space-between; font-weight: 700; }
+  .rb-row.deduct { color: #C2410C; }
+  .result-msg { font-size: 15px; font-weight: 700; line-height: 1.42; word-break: keep-all; color: var(--ink); }
+  .result-actions { width: 100%; display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; margin-top: 2px; }
+  .res-btn { height: 44px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--surface-2); color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+  .res-btn.primary { border: none; background: var(--green); color: #fff; }
+  .res-btn.res-quit { grid-column: 1 / -1; height: 40px; font-size: 13.5px; font-weight: 800; background: var(--paper); color: var(--ink); border: 1.5px solid var(--border); }
+  .res-btn.res-quit:hover { background: var(--surface-2); }
+
+  /* ============ 📖 게임 방법 · 💎 포인트 안내 접기/펴기 (기본 접힘 · 2026-12-27) ============ */
+  .cw-guides { position: relative; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+  .cw-guide { background: var(--paper); border: 1.5px solid var(--border); border-radius: 10px; padding: 0 9px; min-width: 0; }
+  .cw-guide.open { border-color: var(--ink); }
+  .cw-guide .exp-h { margin: 0; min-width: 0; }
+  .cw-guide .exp-head {
+    width: 100%; height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+    padding: 0; margin: 0; border: 0; background: transparent; color: var(--ink);
+    font-family: inherit; font-size: 13px; font-weight: 900; letter-spacing: -0.01em; line-height: 1.2;
+    text-align: left; cursor: pointer; border-radius: 8px;
+  }
+  .cw-guide .exp-title { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
+  .cw-guide .exp-toggle {
+    flex: 0 0 auto; display: inline-flex; align-items: center; gap: 3px;
+    padding: 2px 7px; border-radius: 999px; border: 1.5px solid var(--border-strong);
+    background: var(--surface-2); color: var(--ink); font-size: 11.5px; font-weight: 900; line-height: 1.15; white-space: nowrap;
+  }
+  .cw-guide .exp-head:hover .exp-toggle, .cw-guide.open .exp-toggle { border-color: var(--ink); }
+  .cw-guide .exp-head:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+  /* 펼치면 아래로 내려오는 패널 — 두 카드 모두 .cw-guides 전체 너비로 내려오고 낱말판·키보드 위에 겹쳐서 100dvh 화면을 밀지 않음 */
+  .cw-guide .exp-body {
+    position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30;
+    pointer-events: none; opacity: 0; visibility: hidden; transform: translateY(-6px);
+    transition: opacity .2s ease, transform .22s ease, visibility 0s linear .22s;
+  }
+  .cw-guide.open .exp-body { pointer-events: auto; opacity: 1; visibility: visible; transform: none; transition: opacity .2s ease, transform .22s ease, visibility 0s; }
+  .cw-guide .exp-body-in {
+    overflow: hidden; min-height: 0; max-height: min(62dvh, 480px); overflow-y: auto; overscroll-behavior: contain;
+    background: var(--paper); border: 1.5px solid var(--ink); border-radius: 12px;
+    box-shadow: 0 14px 30px rgba(0,0,0,.28), 5px 5px 0 rgba(0,0,0,.12);
+    scrollbar-width: thin;
+  }
+  .cw-guide .exp-content { padding: 10px 12px 10px; display: flex; flex-direction: column; gap: 8px; }
+  .cw-guide .cg-list { margin: 0; padding: 0 0 0 17px; display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; font-weight: 700; line-height: 1.4; color: var(--ink); word-break: keep-all; }
+  .cw-guide .cg-list b { font-weight: 900; }
+  .cw-guide .cg-pts { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .cw-guide .cg-pts span { text-align: center; padding: 5px 4px; border-radius: 8px; border: 1.5px solid var(--pt-border); background: var(--pt-bg); color: var(--pt-ink); font-size: 12.5px; font-weight: 800; white-space: nowrap; }
+  .cw-guide .cg-pts b { font-weight: 900; }
+  .cw-guide .cg-note { margin: 0; font-size: 11.5px; font-weight: 700; color: var(--ink-muted); line-height: 1.42; word-break: keep-all; }
+  .cw-guide .cg-note b { color: var(--ink); font-weight: 900; }
+  .cw-guide .cg-pc { margin: 0; padding-top: 6px; border-top: 1px dashed var(--border); font-size: 11px; font-weight: 700; color: var(--ink-muted); line-height: 1.38; word-break: keep-all; }
+  @media (max-height: 780px) {
+    .cw-guide .exp-head { height: 24px; font-size: 12.5px; }
+    .cw-guide .exp-toggle { padding: 2px 7px; font-size: 11px; }
+  }
+  @media (max-width: 380px) {
+    .cw-guide { padding: 0 7px; }
+    .cw-guide .exp-head { gap: 3px; font-size: 12.5px; }
+    .cw-guide .exp-toggle { font-size: 11px; padding: 2px 6px; }
+  }
+  @media (max-width: 340px) {
+    .cw-guides { gap: 4px; }
+    .cw-guide { padding: 0 5px; }
+    .cw-guide .exp-head { gap: 2px; font-size: 12px; letter-spacing: -0.03em; }
+    .cw-guide .exp-title { gap: 3px; }
+    .cw-guide .exp-toggle { font-size: 10.5px; padding: 2px 4px; gap: 2px; }
+  }
+
+  /* 아주 작은 화면 보정 */
+  @media (max-width: 350px) {
+    .brand-logo { font-size: 18px; }
+    .brand-emblem { width: 28px; height: 28px; }
+    .diff-seg { gap: 3px; }
+    .diff-btn { font-size: 12.5px; gap: 2px; padding: 0 1px; }
+    .diff-btn .diff-pt { font-size: 12px; }
+    .cat-tab { font-size: 12.5px; }
+  }
+
+  /* 세로가 짧은 화면(임베드 iframe·작은 노트북)은 조금 더 조밀하게 → 낱말판을 넓게 */
+  @media (max-height: 780px) {
+    .app { gap: 3px; padding-top: 3px; }
+    .topbar { gap: 3px; padding-bottom: 3px; }
+    .diff-btn { height: 36px; }
+    .cat-tab { height: 32px; }
+    .nav-btn { height: 28px; }
+    .nav-btn.sq { width: 30px; }
+    .active-clue-box { padding: 5px 9px; }
+    .clue-body { font-size: 17px; min-height: 22px; }
+    .seq-status { font-size: 11.5px; padding: 5px 10px; }
+    .keyboard { padding: 4px; gap: 4px; }
+    .k-btn { height: 36px; font-size: 18px; }
+    .k-btn.fn { font-size: 12.5px; }
+    .k-btn.hint-key { font-size: 13px; }
+    .pc-hint { display: none !important; }
+  }
+</style>
+</head>
+<body>
+<canvas id="fxCanvas"></canvas>
+
+<div class="app">
+  <header class="topbar">
+    <div class="tb-main">
+      <button type="button" class="back-btn" id="backBtn" aria-label="레드겜 목록으로 돌아가기">← 레드겜 목록</button>
+      <div class="brand"><img class="brand-emblem rg-emblem" src="../../assets/redgame-logos/02-crossword.webp" alt="" width="512" height="512"><div class="brand-logo"><span class="accent-word">경마</span> <span class="main-word">낱말퍼즐</span></div></div>
+      <button type="button" class="icon-btn snd-btn" id="soundBtn" aria-pressed="true" aria-label="효과음 끄기" title="효과음 켜기·끄기"><span id="soundIco">🔊</span><span class="snd-label" id="soundTxt">소리 ON</span></button>
+      <button type="button" class="icon-btn" id="themeBtn" aria-label="다크·라이트 모드 전환" title="다크·라이트 모드 전환">🌙</button>
+    </div>
+
+    <div class="diff-seg" id="diffGroup" role="group" aria-label="난이도 선택 · 초급·중급·고급·프로 4단계 · 난이도별 포인트">
+      <button class="diff-btn active" data-diff="1" type="button" aria-pressed="true" title="초급 · 7×7 · 클리어 시 +40P"><span>초급</span><span class="diff-pt">+40P</span></button>
+      <button class="diff-btn" data-diff="2" type="button" aria-pressed="false" title="중급 · 7×7 · 클리어 시 +60P"><span>중급</span><span class="diff-pt">+60P</span></button>
+      <button class="diff-btn" data-diff="3" type="button" aria-pressed="false" title="고급 · 8×8 · 클리어 시 +80P"><span>고급</span><span class="diff-pt">+80P</span></button>
+      <button class="diff-btn" data-diff="4" type="button" aria-pressed="false" title="프로 · 9×9 · 클리어 시 +120P"><span>프로</span><span class="diff-pt">+120P</span></button>
+    </div>
+
+    <div class="tb-ctrl">
+      <button class="nav-btn" id="openCluesBtn" type="button">📋 열쇠</button>
+      <div class="tb-right">
+        <button class="nav-btn score-btn" id="scoreBtn" type="button" title="현재 점수 보기">🏆 점수</button>
+        <div class="stage-nav">
+          <button class="nav-btn sq" id="prevStageBtn" type="button" aria-label="이전 호">◀</button>
+          <span class="stage-badge" id="stageLabel">제1호</span>
+          <button class="nav-btn sq" id="nextStageBtn" type="button" aria-label="다음 호">▶</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="cat-tabs" id="catTabs" aria-label="경마 용어 범주">
+    <button class="cat-tab active" data-cat="bet" type="button">🎫 배팅·승식</button>
+    <button class="cat-tab" data-cat="horse" type="button">🐎 주로·마필</button>
+    <button class="cat-tab" data-cat="race" type="button">🏁 경주·용어</button>
+  </nav>
+
+  <div class="grid-wrap">
+    <div class="crossword-frame">
+      <div class="grid" id="gridEl"></div>
+    </div>
+  </div>
+
+  <div class="active-clue-box">
+    <div class="clue-meta">
+      <div class="clue-left">
+        <span class="dir-tag" id="activeTag">가로 1</span>
+        <span class="clue-progress" id="progressEl">0/10</span>
+        <span class="timer-pill" id="timerPill">⏱ 03:00</span>
+      </div>
+      <div class="clue-step-btns">
+        <button class="mini-btn" id="prevClueBtn" type="button">◀ 이전</button>
+        <button class="mini-btn" id="nextClueBtn" type="button">다음 ▶</button>
+      </div>
+    </div>
+    <div class="clue-bar-wrap">
+      <div class="timer-bar-track"><div class="timer-bar-fill" id="timerBarFill"></div></div>
+    </div>
+    <div class="clue-body" id="activeClueText">열쇠를 눌러 시작하세요.</div>
+  </div>
+
+  <div class="cw-guides" id="cwGuides">
+    <div class="exp-card cw-guide" id="cwGuide">
+      <h3 class="exp-h"><button type="button" class="exp-head" aria-expanded="false" aria-controls="expCwHow"><span class="exp-title">📖 게임 방법</span><span class="exp-toggle">▸ 펴기</span></button></h3>
+      <div class="exp-body" id="expCwHow" aria-hidden="true" inert><div class="exp-body-in"><div class="exp-content">
+        <ol class="cg-list">
+          <li>낱말판의 <b>흰 칸</b>을 누르거나 위 <b>범주 탭</b>(배팅·승식 / 주로·마필 / 경주·용어)에서 열쇠를 골라요.</li>
+          <li>난이도는 위 버튼에서 <b>초급·중급·고급·프로</b> 4단계 — 초급·중급 <b>7×7</b> · 고급 <b>8×8</b> · 프로 <b>9×9</b>, 높을수록 낱말이 많고 제한 시간이 짧아요.</li>
+          <li><b>한 글자씩 순서대로!</b> 맞는 글자만 잠기고 다음 칸으로 넘어가요.</li>
+          <li>틀린 글자는 <b>오답 시 이동 잠금</b> — 같은 칸에서 다시 골라요.</li>
+          <li>막히면 <b>💡 힌트</b>(PC는 <b>Shift</b>·<b>?</b> 키) — 힌트 1회당 완성 점수에서 <b>15점</b> 차감!</li>
+          <li><b>📋 열쇠</b> 버튼을 누르면 전체 가로·세로 열쇠를 한눈에 볼 수 있어요.</li>
+          <li>제한 시간 안에 모두 풀면 <b>완성!</b> 시간이 끝나면 그때까지 맞힌 단어로 채점해요.</li>
+        </ol>
+        <p class="cg-pc">💻 PC: 칸 클릭 후 한글/영문 키보드 입력 · ←→↑↓ 이동 · Backspace 지우기 · Shift 또는 ? 힌트</p>
+      </div></div></div>
+    </div>
+    <div class="exp-card cw-guide" id="cwPtsGuide">
+      <h3 class="exp-h"><button type="button" class="exp-head" aria-expanded="false" aria-controls="expCwPts"><span class="exp-title">💎 포인트 안내</span><span class="exp-toggle">▸ 펴기</span></button></h3>
+      <div class="exp-body" id="expCwPts" aria-hidden="true" inert><div class="exp-body-in"><div class="exp-content">
+        <div class="cg-pts"><span><b>초급</b> +40P</span><span><b>중급</b> +60P</span><span><b>고급</b> +80P</span><span><b>프로</b> +120P</span></div>
+        <p class="cg-note">⏱ <b>20초 이상</b> 정상 클리어 시 지급 · 하루 최대 <b>300P</b> · 제한 시간 안에 끝내야 지급<br>힌트로 차감된 점수는 반영 · 포인트 자동 적립은 추후 연동 예정</p>
+      </div></div></div>
+    </div>
+  </div>
+
+  <div class="seq-anchor"><div class="seq-status" id="seqStatus" role="status" aria-live="polite"></div></div>
+
+  <div class="keyboard" id="keyboardEl"></div>
+  <div class="pc-hint" id="pcHint" aria-hidden="true">PC: 칸 클릭 후 한글/영문 키보드 입력 · ←→↑↓ 이동 · Backspace 지우기 · Shift·? 힌트</div>
+</div>
+
+<div class="modal-backdrop" id="clueModal">
+  <div class="modal-sheet">
+    <div class="modal-head">
+      <span>전체 가로·세로 열쇠</span>
+      <button class="nav-btn" id="closeCluesBtn" type="button">닫기</button>
+    </div>
+    <div class="sec-title">▶ 가로 열쇠</div>
+    <div id="acrossList"></div>
+    <div class="sec-title">▼ 세로 열쇠</div>
+    <div id="downList"></div>
+  </div>
+</div>
+
+<div class="result-backdrop" id="resultModal">
+  <div class="result-card">
+    <div class="result-badge" id="resultBadge">퍼즐 완성!</div>
+    <div class="result-score" id="resultScore">100<span>점</span></div>
+    <div class="result-points">
+      <span class="rp-label" id="resPointLabel">초급 정상 클리어 보상</span>
+      <span class="rp-value" id="resPointValue">+40P</span>
+    </div>
+    <div class="result-point-note" id="resPointNote">자동 적립은 추후 연동 예정 · 하루 최대 300P</div>
+    <div class="result-breakdown">
+      <div class="rb-row"><span>기본 획득 점수</span><span id="resBaseScore">100점</span></div>
+      <div class="rb-row deduct"><span>힌트 사용 차감 (<span id="resHintCount">0</span>회 × 15점)</span><span id="resHintDeduct">-0점</span></div>
+    </div>
+    <div class="result-msg" id="resultMsg">완벽합니다!</div>
+    <div class="result-actions">
+      <button class="res-btn" id="resRetryBtn" type="button">🔄 다시 풀기</button>
+      <button class="res-btn primary" id="resNextBtn" type="button">다음 호 풀기 ➔</button>
+      <button class="res-btn res-quit" id="resQuitBtn" type="button" aria-label="그만하기 — 레드겜 목록으로 나가기">그만하기</button>
+    </div>
+  </div>
+</div>
+
+<input id="pcImeInput" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" tabindex="-1" style="position:fixed; left:0; bottom:0; width:1px; height:1px; padding:0; margin:0; border:0; background:transparent; opacity:0.01; caret-color:transparent; color:transparent; z-index:5; pointer-events:auto; font-size:16px; -webkit-user-select:text; user-select:text;">
+
+<script>
+(() => {
+  // ---- 레드겜 포인트 보상 (초급 +40P · 중급 +60P · 고급 +80P · 프로 +120P — 합계 300P = 하루 최대) ----
+  const TIERS = {
+    1: { name: "초급", grid: 7, minWords: 6, maxWords: 9, secPerCell: 8.0, minSec: 60, points: 40 },
+    2: { name: "중급", grid: 7, minWords: 8, maxWords: 10, secPerCell: 6.0, minSec: 50, points: 60 },
+    3: { name: "고급", grid: 8, minWords: 10, maxWords: 12, secPerCell: 4.6, minSec: 40, points: 80 },
+    4: { name: "프로", grid: 9, minWords: 12, maxWords: 15, secPerCell: 3.8, minSec: 30, points: 120 }
+  };
+  const DIFF_POINTS = { 1: 40, 2: 60, 3: 80, 4: 120 };
+  const tierOf = (d) => TIERS[d] || TIERS[1];
+  const POINT_MIN_SEC = 20;
+  const POINT_DAILY_MAX = 300;
+  // ---- 초급 고정 호 (7×7 경마 낱말퍼즐 프리셋) ----
+  const CATEGORIES = {
+    bet: [
+      {
+        title: "경마 제1호",
+        words: [
+          { id: 1, dir: "across", r: 0, c: 5, word: "연승", clue: "고른 말이 3착 안에 들면 맞는 승식 (7두 이하면 2착 안)" },
+          { id: 1, dir: "down", r: 0, c: 5, word: "연승식", clue: "3착 안(7두 이하면 2착 안)에 들면 맞는 승식의 정식 이름" },
+          { id: 2, dir: "across", r: 1, c: 3, word: "삼쌍승", clue: "1·2·3착 말을 순서대로 맞히는 가장 어려운 승식" },
+          { id: 2, dir: "down", r: 1, c: 3, word: "삼쌍승식", clue: "1·2·3착을 순서까지 맞히는 승식의 정식 이름" },
+          { id: 3, dir: "down", r: 2, c: 1, word: "삼복승", clue: "1·2·3착 말 세 마리를 순서 없이 맞히는 승식" },
+          { id: 4, dir: "across", r: 3, c: 1, word: "복연승식", clue: "둘 다 3착 안에 들면 맞는 승식의 정식 이름" },
+          { id: 5, dir: "across", r: 4, c: 0, word: "복승", clue: "1착과 2착 말 두 마리를 순서 없이 맞히는 승식" },
+          { id: 5, dir: "down", r: 4, c: 0, word: "복연승", clue: "고른 두 마리가 모두 3착 안에 들면 맞는 승식" },
+          { id: 6, dir: "across", r: 6, c: 0, word: "승식", clue: "무엇을 맞힐지 정한 마권의 종류" },
+        ]
+      },
+      {
+        title: "경마 제2호",
+        words: [
+          { id: 1, dir: "down", r: 0, c: 6, word: "승률", clue: "경주에서 1착을 한 비율" },
+          { id: 2, dir: "across", r: 1, c: 4, word: "적중률", clue: "산 마권 가운데 맞힌 비율" },
+          { id: 2, dir: "down", r: 1, c: 4, word: "적중", clue: "고른 마권이 경주 결과와 맞은 것" },
+          { id: 3, dir: "across", r: 2, c: 2, word: "미적중", clue: "고른 마권이 경주 결과와 맞지 않은 것" },
+          { id: 3, dir: "down", r: 2, c: 2, word: "미발매", clue: "조건이 맞지 않아 그 승식을 팔지 않는 것" },
+          { id: 4, dir: "across", r: 4, c: 1, word: "발매마감", clue: "발주 직전에 닫히는 마권 판매의 끝" },
+          { id: 4, dir: "down", r: 4, c: 1, word: "발매기", clue: "마권을 뽑아 주는 기계" },
+          { id: 5, dir: "down", r: 4, c: 3, word: "마권", clue: "승식과 말을 골라 사는 경마의 표" },
+          { id: 6, dir: "across", r: 6, c: 0, word: "인기마", clue: "확정 단승 배당이 가장 낮은, 가장 많은 사람이 고른 말" },
+        ]
+      }
+    ],
+    horse: [
+      {
+        title: "경마 제1호",
+        words: [
+          { id: 1, dir: "across", r: 0, c: 4, word: "경주마", clue: "경주를 뛰는 말" },
+          { id: 1, dir: "down", r: 0, c: 4, word: "경주로", clue: "말들이 달리는 경주 코스" },
+          { id: 2, dir: "down", r: 0, c: 6, word: "마체중", clue: "경주 당일 잰 말의 몸무게" },
+          { id: 3, dir: "across", r: 2, c: 1, word: "모래주로", clue: "한국 경마가 대부분 열리는, 모래로 된 주로" },
+          { id: 3, dir: "down", r: 2, c: 1, word: "모마", clue: "말의 어머니" },
+          { id: 4, dir: "down", r: 2, c: 3, word: "주행심사", clue: "출발과 주행이 안정적인지 확인하는 심사" },
+          { id: 5, dir: "across", r: 3, c: 0, word: "부마", clue: "말의 아버지" },
+          { id: 5, dir: "down", r: 3, c: 0, word: "부담중량", clue: "말이 짊어지고 뛰는 무게" },
+          { id: 6, dir: "across", r: 5, c: 2, word: "마사", clue: "말들을 기르고 돌보는 우리" },
+          { id: 6, dir: "down", r: 5, c: 2, word: "마번", clue: "출전표에서 말에 붙는 번호" },
+        ]
+      }
+    ],
+    race: [
+      {
+        title: "경마 제1호",
+        words: [
+          { id: 1, dir: "across", r: 0, c: 5, word: "추입", clue: "뒤에 있다가 마지막 직선에서 따라잡는 경주법" },
+          { id: 2, dir: "down", r: 0, c: 6, word: "입상마", clue: "3착 안에 든 말" },
+          { id: 3, dir: "across", r: 2, c: 5, word: "경마", clue: "말을 달리게 해 1착을 가리는 경기" },
+          { id: 3, dir: "down", r: 2, c: 5, word: "경주", clue: "말들이 결승선을 향해 달리는 한 판" },
+          { id: 4, dir: "across", r: 3, c: 4, word: "마주", clue: "경주마의 주인" },
+          { id: 4, dir: "down", r: 3, c: 4, word: "마령중량", clue: "말의 나이로 무게를 정하는 방식" },
+          { id: 5, dir: "across", r: 4, c: 0, word: "출전마", clue: "경주에 나서는 말" },
+          { id: 5, dir: "down", r: 4, c: 0, word: "출발선", clue: "발주기 앞, 경주가 시작되는 선" },
+          { id: 6, dir: "down", r: 4, c: 2, word: "마주복", clue: "기수가 입는 옷, 마주마다 색과 무늬가 정해져 있음" },
+          { id: 7, dir: "across", r: 5, c: 2, word: "주행중지", clue: "경주 도중 말이 멈춘 것" },
+        ]
+      }
+    ]
+  };
+
+  // ---- 100%% 순수 경마 용어 풀 (자동 출제용) ----
+  const WORD_POOLS = {
+    bet: [
+      { word: "단승", clue: "고른 말 한 마리가 1착을 하면 맞는 가장 기본 승식" },
+      { word: "연승", clue: "고른 말이 3착 안에 들면 맞는 승식 (7두 이하면 2착 안)" },
+      { word: "복승", clue: "1착과 2착 말 두 마리를 순서 없이 맞히는 승식" },
+      { word: "쌍승", clue: "1착과 2착 말 두 마리를 순서까지 맞혀야 하는 승식" },
+      { word: "복연승", clue: "고른 두 마리가 모두 3착 안에 들면 맞는 승식" },
+      { word: "삼복승", clue: "1·2·3착 말 세 마리를 순서 없이 맞히는 승식" },
+      { word: "삼쌍승", clue: "1·2·3착 말을 순서대로 맞히는 가장 어려운 승식" },
+      { word: "단승식", clue: "1착 말 한 마리를 맞히는 승식의 정식 이름" },
+      { word: "연승식", clue: "3착 안(7두 이하면 2착 안)에 들면 맞는 승식의 정식 이름" },
+      { word: "복승식", clue: "1·2착 두 마리를 순서 없이 맞히는 승식의 정식 이름" },
+      { word: "쌍승식", clue: "1·2착 두 마리를 순서대로 맞히는 승식의 정식 이름" },
+      { word: "복연승식", clue: "둘 다 3착 안에 들면 맞는 승식의 정식 이름" },
+      { word: "삼복승식", clue: "1·2·3착 세 마리를 순서 없이 맞히는 승식의 정식 이름" },
+      { word: "삼쌍승식", clue: "1·2·3착을 순서까지 맞히는 승식의 정식 이름" },
+      { word: "마권", clue: "승식과 말을 골라 사는 경마의 표" },
+      { word: "승식", clue: "무엇을 맞힐지 정한 마권의 종류" },
+      { word: "적중", clue: "고른 마권이 경주 결과와 맞은 것" },
+      { word: "미적중", clue: "고른 마권이 경주 결과와 맞지 않은 것" },
+      { word: "배당률", clue: "마권을 산 사람들의 선택 비율로 정해지는 배수" },
+      { word: "인기마", clue: "확정 단승 배당이 가장 낮은, 가장 많은 사람이 고른 말" },
+      { word: "복병마", clue: "인기는 낮지만 입상을 노려 볼 만한 말" },
+      { word: "미발매", clue: "조건이 맞지 않아 그 승식을 팔지 않는 것" },
+      { word: "발매마감", clue: "발주 직전에 닫히는 마권 판매의 끝" },
+      { word: "마크카드", clue: "마권을 살 때 승식과 마번을 칠해서 내는 카드" },
+      { word: "출주두수", clue: "그 경주에 나서는 말의 수" },
+      { word: "환급률", clue: "마권 판매액 가운데 손님에게 돌려준 비율" },
+      { word: "발매액", clue: "그 경주의 마권이 팔린 총금액" },
+      { word: "발매기", clue: "마권을 뽑아 주는 기계" },
+      { word: "축마", clue: "여러 승식에서 중심에 두고 믿고 거는 말" },
+      { word: "박스", clue: "고른 말들을 모든 조합으로 짝지어 사는 방법" },
+      { word: "장외", clue: "경마장 밖 발매소에서 마권을 사는 것" },
+      { word: "장내", clue: "경마장 안에서 마권을 사는 것" },
+      { word: "승률", clue: "경주에서 1착을 한 비율" },
+      { word: "복승률", clue: "2착 안에 든 비율" },
+      { word: "연승률", clue: "3착 안에 든 비율" },
+      { word: "적중률", clue: "산 마권 가운데 맞힌 비율" },
+      { word: "더비온", clue: "한국마사회 공식 온라인 마권 발매 서비스" }
+    ],
+    horse: [
+      { word: "주로", clue: "말이 달리는 길" },
+      { word: "경주로", clue: "말들이 달리는 경주 코스" },
+      { word: "직선주로", clue: "마지막 코너를 돈 뒤 결승선까지 이어지는 곧은 길" },
+      { word: "모래주로", clue: "한국 경마가 대부분 열리는, 모래로 된 주로" },
+      { word: "함수율", clue: "주로 모래가 머금은 물의 비율" },
+      { word: "주로상태", clue: "함수율에 따라 건조·양호·다습·포화·불량으로 나눈 상태" },
+      { word: "게이트", clue: "출발할 때 말이 들어가는 칸" },
+      { word: "경주마", clue: "경주를 뛰는 말" },
+      { word: "마필", clue: "경주마를 이르는 공식 용어" },
+      { word: "마번", clue: "출전표에서 말에 붙는 번호" },
+      { word: "마명", clue: "경주마의 이름" },
+      { word: "마령", clue: "말의 나이" },
+      { word: "신마", clue: "경주에 처음 나오는 말" },
+      { word: "능력검사", clue: "신마가 경주에 나서기 전 기록 안에 드는지 보는 시험 주행" },
+      { word: "주행심사", clue: "출발과 주행이 안정적인지 확인하는 심사" },
+      { word: "출전취소", clue: "경주 전에 말이 빠지는 것" },
+      { word: "출전제외", clue: "출발 무렵 문제로 경주에서 빠지는 것" },
+      { word: "조교", clue: "경주를 앞두고 하는 말의 훈련" },
+      { word: "혈통", clue: "부모 대대로 이어지는 말의 계통" },
+      { word: "부마", clue: "말의 아버지" },
+      { word: "모마", clue: "말의 어머니" },
+      { word: "씨수말", clue: "새끼를 낳게 하는 수컷 말" },
+      { word: "씨암말", clue: "새끼를 낳는 암컷 말" },
+      { word: "거세마", clue: "거세한 수말" },
+      { word: "수말", clue: "수컷 말" },
+      { word: "암말", clue: "암컷 말" },
+      { word: "마체중", clue: "경주 당일 잰 말의 몸무게" },
+      { word: "부담중량", clue: "말이 짊어지고 뛰는 무게" },
+      { word: "레이팅", clue: "한국마사회가 매기는 말의 공식 능력 점수" },
+      { word: "장구", clue: "경주 때 말에게 다는 도구" },
+      { word: "눈가면", clue: "눈 주변을 가려 시야를 좁히는 장구" },
+      { word: "혀끈", clue: "혀를 묶어 고정하는 장구" },
+      { word: "양털코", clue: "코 위에 대는 양털 띠" },
+      { word: "편자", clue: "말굽에 다는 쇠" },
+      { word: "재갈", clue: "말 입에 무는 장구" },
+      { word: "안장", clue: "말 등에 얹어 기수가 앉는 장구" },
+      { word: "고삐", clue: "말의 머리에 매어 다스리는 줄" },
+      { word: "등자", clue: "기수가 발을 딛는 장구" },
+      { word: "마사", clue: "말들을 기르고 돌보는 우리" },
+      { word: "마방", clue: "말들이 머무는 우리" },
+      { word: "혈통서", clue: "말의 부모 계통을 적은 문서" },
+      { word: "통산전적", clue: "지금까지 나선 경주 수와 성적" },
+      { word: "경주거리", clue: "출발점에서 결승선까지의 거리" },
+      { word: "국산마", clue: "국내에서 난 말" },
+      { word: "외산마", clue: "외국에서 들여온 말" },
+      { word: "미승리마", clue: "아직 한 번도 이기지 못한 말" }
+    ],
+    race: [
+      { word: "경마", clue: "말을 달리게 해 1착을 가리는 경기" },
+      { word: "경주", clue: "말들이 결승선을 향해 달리는 한 판" },
+      { word: "경마장", clue: "경주가 열리는 곳" },
+      { word: "개최일", clue: "경주가 열리는 날" },
+      { word: "발주", clue: "경주가 출발하는 것" },
+      { word: "발주기", clue: "말들이 한꺼번에 출발하도록 문이 열리는 기계" },
+      { word: "출주", clue: "말이 경주에 나가는 일" },
+      { word: "출전마", clue: "경주에 나서는 말" },
+      { word: "결승선", clue: "1착을 가리는 도착선" },
+      { word: "출발선", clue: "발주기 앞, 경주가 시작되는 선" },
+      { word: "출전표", clue: "나서는 말과 기수, 부담중량, 최근 성적을 한 장에 정리한 표" },
+      { word: "출주표", clue: "출전표를 달리 이르는 말" },
+      { word: "경주번호", clue: "그날 그 경마장에서 몇 번째로 열리는 경주인지 나타내는 번호" },
+      { word: "대상경주", clue: "이름과 큰 상금이 걸린 경주" },
+      { word: "핸디캡", clue: "능력이 좋은 말에 무게를 더 얹어 실력을 비슷하게 맞추는 방식" },
+      { word: "별정", clue: "미리 정한 기준(성별·실적 등)으로 무게를 정하는 방식" },
+      { word: "마령중량", clue: "말의 나이로 무게를 정하는 방식" },
+      { word: "기수", clue: "말에 타서 경주를 하는 사람" },
+      { word: "견습기수", clue: "경력이 짧아 무게를 줄여 주는 혜택을 받는 기수" },
+      { word: "조교사", clue: "말을 맡아 훈련시키고 어느 경주에 나설지 정하는 사람" },
+      { word: "마주", clue: "경주마의 주인" },
+      { word: "마주복", clue: "기수가 입는 옷, 마주마다 색과 무늬가 정해져 있음" },
+      { word: "각질", clue: "선행·선입·추입처럼 경주를 풀어 가는 버릇" },
+      { word: "선행", clue: "처음부터 앞에서 이끌고 가는 경주법" },
+      { word: "선입", clue: "선두 바로 뒤에서 기회를 보는 경주법" },
+      { word: "추입", clue: "뒤에 있다가 마지막 직선에서 따라잡는 경주법" },
+      { word: "도주", clue: "앞에서 멀찌감치 달아나는 경주법" },
+      { word: "중위", clue: "선행과 추입 사이의 자리에서 뛰는 경주법" },
+      { word: "전개", clue: "경주가 흘러가는 모양과 빠르기" },
+      { word: "착순", clue: "결승선에 들어온 순위" },
+      { word: "착차", clue: "바로 앞 말과의 거리 차이" },
+      { word: "마신", clue: "말 한 마리의 몸길이(약 2.4m)로 재는 착차 단위" },
+      { word: "목차", clue: "목 하나 차이만큼의 짧은 착차" },
+      { word: "코차", clue: "코 하나 차이만큼의 가장 짧은 착차" },
+      { word: "동착", clue: "두 마리 이상이 같은 순위로 들어온 것" },
+      { word: "사진판독", clue: "결승선을 찍은 사진으로 착순을 가리는 것" },
+      { word: "경주기록", clue: "출발부터 결승선까지 걸린 시간" },
+      { word: "구간기록", clue: "경주 중 특정 구간을 달린 시간" },
+      { word: "펄롱", clue: "한국 경마 기록에서 1F를 200m로 보는 거리 단위" },
+      { word: "최종코너", clue: "마지막으로 도는 네 번째 코너" },
+      { word: "통과순위", clue: "코너를 지날 때마다의 순위" },
+      { word: "주행중지", clue: "경주 도중 말이 멈춘 것" },
+      { word: "입상마", clue: "3착 안에 든 말" },
+      { word: "경주중단", clue: "경주 도중 사고로 경주를 멈추는 것" },
+      { word: "낙마", clue: "기수가 경주 중 말에서 떨어지는 것" },
+      { word: "심의", clue: "진로 방해 같은 반칙이 있었는지 심판이 살피는 절차" },
+      { word: "강착", clue: "반칙이 인정돼 순위를 내리는 것" },
+      { word: "실격", clue: "반칙이 인정돼 순위를 없애는 것" },
+      { word: "경주취소", clue: "날씨나 주로 사정으로 경주 자체가 열리지 않는 것" },
+      { word: "마사회", clue: "경마를 운영하는 기관" },
+      { word: "그랑프리", clue: "한 해 경마의 마지막을 장식하는 최고 등급 경주" }
+    ]
+  };
+
+  // --- Cheonjiin (천지인) Hangul Automaton ---
+  const CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ".split("");
+  const JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ".split("");
+  const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+
+  const CON_GROUPS = {
+    "gk": ["ㄱ", "ㅋ", "ㄲ"],
+    "nr": ["ㄴ", "ㄹ"],
+    "dt": ["ㄷ", "ㅌ", "ㄸ"],
+    "bp": ["ㅂ", "ㅍ", "ㅃ"],
+    "sh": ["ㅅ", "ㅎ", "ㅆ"],
+    "jc": ["ㅈ", "ㅊ", "ㅉ"],
+    "om": ["ㅇ", "ㅁ"]
+  };
+  const CON_JONG_GROUPS = {
+    "gk": ["ㄱ", "ㅋ", "ㄲ"],
+    "nr": ["ㄴ", "ㄹ"],
+    "dt": ["ㄷ", "ㅌ"],
+    "bp": ["ㅂ", "ㅍ"],
+    "sh": ["ㅅ", "ㅎ", "ㅆ"],
+    "jc": ["ㅈ", "ㅊ"],
+    "om": ["ㅇ", "ㅁ"]
+  };
+
+  const VOWEL_NEXT = {
+    "":   { "ㅣ": "ㅣ", "ㆍ": "ㆍ", "ㅡ": "ㅡ" },
+    "ㆍ": { "ㅣ": "ㅓ", "ㆍ": "ᆢ", "ㅡ": "ㅗ" },
+    "ᆢ": { "ㅣ": "ㅕ", "ㆍ": "ㆍ", "ㅡ": "ㅛ" },
+    "ㅣ": { "ㆍ": "ㅏ" },
+    "ㅏ": { "ㆍ": "ㅑ", "ㅣ": "ㅐ" },
+    "ㅑ": { "ㅣ": "ㅒ" },
+    "ㅓ": { "ㅣ": "ㅔ" },
+    "ㅕ": { "ㅣ": "ㅖ" },
+    "ㅗ": { "ㅣ": "ㅚ" },
+    "ㅚ": { "ㆍ": "ㅘ" },
+    "ㅘ": { "ㅣ": "ㅙ" },
+    "ㅡ": { "ㆍ": "ㅜ", "ㅣ": "ㅢ" },
+    "ㅜ": { "ㆍ": "ㅠ", "ㅣ": "ㅟ" },
+    "ㅠ": { "ㅣ": "ㅝ" },
+    "ㅝ": { "ㅣ": "ㅞ" }
+  };
+
+  const COMBINE_JONG = {
+    "ㄱㅅ":"ㄳ", "ㄴㅈ":"ㄵ", "ㄴㅎ":"ㄶ",
+    "ㄹㄱ":"ㄺ", "ㄹㅁ":"ㄻ", "ㄹㅂ":"ㄼ", "ㄹㅅ":"ㄽ", "ㄹㅌ":"ㄾ", "ㄹㅍ":"ㄿ", "ㄹㅎ":"ㅀ",
+    "ㅂㅅ":"ㅄ"
+  };
+  const SPLIT_JONG = {
+    "ㄳ":["ㄱ","ㅅ"], "ㄵ":["ㄴ","ㅈ"], "ㄶ":["ㄴ","ㅎ"],
+    "ㄺ":["ㄹ","ㄱ"], "ㄻ":["ㄹ","ㅁ"], "ㄼ":["ㄹ","ㅂ"], "ㄽ":["ㄹ","ㅅ"], "ㄾ":["ㄹ","ㅌ"], "ㄿ":["ㄹ","ㅍ"], "ㅀ":["ㄹ","ㅎ"],
+    "ㅄ":["ㅂ","ㅅ"]
+  };
+
+  function composeChar(cho, jung, jong = "") {
+    if (cho && JUNG.includes(jung)) {
+      const ci = CHO.indexOf(cho);
+      const ji = JUNG.indexOf(jung);
+      const ki = JONG.indexOf(jong);
+      if (ci >= 0 && ji >= 0 && ki >= 0) {
+        return String.fromCharCode(0xAC00 + (ci * 21 + ji) * 28 + ki);
+      }
+    }
+    if (cho && (jung === "ㆍ" || jung === "ᆢ")) return cho + jung;
+    return cho || jung || "";
+  }
+
+  // Composition state for current active cell
+  let comp = { active: false, cho: "", jung: "", jong: "", lastConKey: "" };
+  // PC 2-beolsik composition state (한 글자 단위)
+  let pcComp = { cho: "", jung: "", jong: "" };
+  function pcResetComp() { pcComp = { cho: "", jung: "", jong: "" }; }
+
+  let SIZE = 7;
+  const gridEl = document.getElementById("gridEl");
+  const stageLabel = document.getElementById("stageLabel");
+  const activeTag = document.getElementById("activeTag");
+  const progressEl = document.getElementById("progressEl");
+  const activeClueText = document.getElementById("activeClueText");
+  const keyboardEl = document.getElementById("keyboardEl");
+  const acrossList = document.getElementById("acrossList");
+  const downList = document.getElementById("downList");
+  const clueModal = document.getElementById("clueModal");
+  const catTabs = document.getElementById("catTabs");
+  const resultModal = document.getElementById("resultModal");
+  const resultBadge = document.getElementById("resultBadge");
+  const resultScore = document.getElementById("resultScore");
+  const resBaseScore = document.getElementById("resBaseScore");
+  const resHintCount = document.getElementById("resHintCount");
+  const resHintDeduct = document.getElementById("resHintDeduct");
+  const resultMsg = document.getElementById("resultMsg");
+  const timerPill = document.getElementById("timerPill");
+  const timerBarFill = document.getElementById("timerBarFill");
+  const fxCanvas = document.getElementById("fxCanvas");
+  const fxCtx = fxCanvas.getContext("2d");
+
+  /* ===== 레드겜 연결: 칸 크기 자동 맞춤 · 라이트/다크 테마 · 허브(3×2)로 돌아가기 ===== */
+  const frameEl = document.querySelector(".crossword-frame");
+  const gridWrapEl = document.querySelector(".grid-wrap");
+  function fitGrid() {
+    if (!frameEl || !gridWrapEl) return;
+    const cw = gridWrapEl.clientWidth, ch = gridWrapEl.clientHeight;
+    if (cw <= 0 || ch <= 0) return;
+    const size = Math.max(150, Math.floor(Math.min(cw, ch, 540, Math.round(window.innerHeight * 0.62))));
+    frameEl.style.width = size + "px";
+    frameEl.style.height = size + "px";
+    frameEl.style.setProperty("--cell", (size / SIZE) + "px");
+  }
+  window.addEventListener("resize", () => setTimeout(fitGrid, 30));
+
+  const IS_EMBED = (function () { try { return window.parent !== window; } catch (e) { return false; } })();
+  function postRgScore(score, points) {
+    try {
+      if (!IS_EMBED) return;
+      window.parent.postMessage({ source: "redgame-crossword", type: "rg-score", game: "crossword",
+        score: Math.max(0, Math.floor(Number(score) || 0)),
+        points: Math.max(0, Math.floor(Number(points) || 0)) }, "*");
+    } catch (e) {}
+  }
+  function currentGameTheme() { return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"; }
+  function applyGameTheme(t) {
+    const dark = t === "dark";
+    document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+    const b = document.getElementById("themeBtn");
+    if (b) {
+      b.textContent = dark ? "☀️" : "🌙";
+      const lb = dark ? "라이트 모드로 전환" : "다크 모드로 전환";
+      b.setAttribute("aria-label", lb); b.setAttribute("title", lb);
+    }
+  }
+  applyGameTheme(currentGameTheme());
+  const themeBtnEl = document.getElementById("themeBtn");
+  if (themeBtnEl) themeBtnEl.addEventListener("click", () => {
+    if (IS_EMBED) {
+      try { window.parent.postMessage({ source: "redgame-crossword", type: "rg-toggle-theme" }, "*"); } catch (e) {}
+    } else {
+      const next = currentGameTheme() === "dark" ? "light" : "dark";
+      try { localStorage.setItem("redmaai-theme", next); } catch (e) {}
+      applyGameTheme(next);
+    }
+  });
+  function exitToRedgame() {
+    if (IS_EMBED) { try { window.parent.postMessage({ source: "redgame-crossword", type: "rg-back" }, "*"); } catch (e) {} }
+    else location.href = "../../index.html#redgame";
+  }
+  const backBtnEl = document.getElementById("backBtn");
+  if (backBtnEl) backBtnEl.addEventListener("click", exitToRedgame);
+  window.addEventListener("message", (ev) => {
+    const d = ev.data;
+    if (!d || typeof d !== "object") return;
+    if (d.type === "rg-theme" && (d.theme === "dark" || d.theme === "light")) applyGameTheme(d.theme);
+  });
+
+
+  let currentCat = localStorage.getItem("rg_cat") || "bet";
+  let currentDiff = Number(localStorage.getItem("rg_diff") || "1");
+  if (![1, 2, 3, 4].includes(currentDiff)) currentDiff = 1;
+  SIZE = tierOf(currentDiff).grid;
+  // 저장 키 버전: 중급·고급·프로는 4단계 개편(_t2·_t3·_t4) 기준으로 새 판을 만든다
+  const diffSuffix = () => (currentDiff === 1 ? "" : `_t${currentDiff}`);
+  if (!CATEGORIES[currentCat]) currentCat = "bet";
+  let stageIdx = Number(localStorage.getItem(`rg_stage_${currentCat}`) || "0");
+  let boardData = [];
+  let activeWord = null;
+  let cursor = { r: 0, c: 0 };
+  let prevSolvedSet = new Set();
+  let hintCount = 0;
+  let flashCellKey = "";
+  let flashTimer = null;
+  // ===== 순서대로 풀기(오답 시 이동 잠금) 상태 =====
+  const SEQ_MSG_DEFAULT = "";
+  const SEQ_MSG_WRONG = "다시 입력하거나 💡 힌트를 눌러 보세요";
+  const SEQ_MSG_BLOCK = "현재 칸을 먼저 맞히거나 💡 힌트를 사용하세요.";
+  const SEQ_MSG_OK = "정답! 다음 칸으로 ▶";
+  let wrongCellKey = "";
+  let wrongTimer = null;
+  let seqStatusTimer = null;
+  const seqStatusEl = document.getElementById("seqStatus");
+  let totalTimeSec = 180;
+  let remainingSec = 180;
+  let timerInterval = null;
+  let isTimeOver = false;
+  let roundToken = 0, postedRoundToken = -1;
+
+  function triggerCellFlash(r, c) {
+    flashCellKey = `${r},${c}`;
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => { flashCellKey = ""; }, 280);
+  }
+
+  // Fireworks
+  let particles = [];
+  let fxRaf = null;
+  function resizeFx() {
+    fxCanvas.width = window.innerWidth;
+    fxCanvas.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeFx);
+  resizeFx();
+
+  function launchFirework(x, y, count = 28) {
+    const colors = ["#F59E0B", "#10B981", "#3B82F6", "#EC4899", "#8B5CF6", "#EF4444"];
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+      const speed = 2.2 + Math.random() * 4.5;
+      particles.push({
+        x, y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 1.2,
+        life: 1,
+        decay: 0.02 + Math.random() * 0.015,
+        size: 3 + Math.random() * 3,
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+    }
+    if (!fxRaf) tickFx();
+  }
+
+  function tickFx() {
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    particles = particles.filter(p => p.life > 0);
+    for (const p of particles) {
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.14;
+      p.life -= p.decay;
+      fxCtx.globalAlpha = Math.max(0, p.life);
+      fxCtx.fillStyle = p.color;
+      fxCtx.beginPath();
+      fxCtx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      fxCtx.fill();
+    }
+    fxCtx.globalAlpha = 1;
+    if (particles.length > 0) {
+      fxRaf = requestAnimationFrame(tickFx);
+    } else {
+      fxRaf = null;
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    }
+  }
+
+  /* ============================================================
+     사운드 (Web Audio API — 외부 MP3 없음, 카운트다운 째깍 텐션 덕킹)
+     - sfxGain  : 보통 효과음 버스 · 남은 시간 30초 이하부터 1.0 → 0.35로 서서히 줄어듦(덕킹)
+     - tickGain : 째깍째깍 시계 버스 · 30초 초과 0 → 1초에 0.95까지 점점 커짐
+     - master → DynamicsCompressor → 소프트 리미터(WaveShaper) → destination (피크 < 1.0)
+  ============================================================ */
+  const SND_STORE_KEY = "redma_crossword_sound";
+  const TENSION_START_SEC = 30;
+  const SFX_CALM = 1.0, SFX_DUCK = 0.35;
+  const TICK_MIN = 0.12, TICK_MAX = 0.95;
+  const MASTER_VOL = 0.88;
+
+  // 남은 시간 → 목표 게인 곡선 (35s: sfx 1.0 · tick 0 / 30s: 1.0 · 0.12 / 1s: 0.35 · 0.95)
+  function computeTensionGains(remaining) {
+    if (!(remaining <= TENSION_START_SEC)) return { sfx: SFX_CALM, tick: 0, progress: 0 };
+    const p = Math.min(1, Math.max(0, (TENSION_START_SEC - remaining) / (TENSION_START_SEC - 1)));
+    return {
+      sfx: +(SFX_CALM - (SFX_CALM - SFX_DUCK) * p).toFixed(4),
+      tick: +(TICK_MIN + (TICK_MAX - TICK_MIN) * p).toFixed(4),
+      progress: +p.toFixed(4)
+    };
+  }
+
+  function createSoundEngine(opts = {}) {
+    let ctx = null, master = null, sfxBus = null, tickBus = null, noiseBuf = null, failed = false;
+    let soundOn = true;
+    if (!opts.forceOn) {
+      try { soundOn = localStorage.getItem(SND_STORE_KEY) !== "off"; } catch (e) {}
+    }
+    let tension = computeTensionGains(999);
+    let tickFlip = 0;
+
+    // 주어진 AudioContext에 그래프 연결 (실시간 · 오프라인 분석 공용)
+    function wire(c) {
+      ctx = c;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14; comp.knee.value = 20; comp.ratio.value = 3.5; comp.attack.value = 0.004; comp.release.value = 0.2;
+      master = ctx.createGain();
+      master.gain.value = soundOn ? MASTER_VOL : 0;
+      const limiter = ctx.createWaveShaper();
+      const ln = 2049, lcurve = new Float32Array(ln);
+      for (let i = 0; i < ln; i++) {
+        const x = (i / (ln - 1)) * 2 - 1;
+        const ax = Math.abs(x);
+        let y;
+        if (ax <= 0.7) y = x;
+        else { const t = Math.min(1, (ax - 0.7) / 0.3); y = (x < 0 ? -1 : 1) * (0.7 + 0.23 * (1 - Math.pow(1 - t, 2))); }
+        lcurve[i] = y;
+      }
+      limiter.curve = lcurve;
+      try { limiter.oversample = "2x"; } catch (e) {}
+      master.connect(comp); comp.connect(limiter); limiter.connect(ctx.destination);
+      sfxBus = ctx.createGain(); sfxBus.gain.value = tension.sfx; sfxBus.connect(master);
+      tickBus = ctx.createGain(); tickBus.gain.value = tension.tick; tickBus.connect(master);
+      shown = { sfx: tension.sfx, tick: tension.tick };
+      const len = Math.floor(ctx.sampleRate * 2);
+      noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const d = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    }
+
+    function init() {
+      if (ctx) return true;
+      if (failed) return false;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { failed = true; return false; }
+        wire(new AC());
+        return true;
+      } catch (e) { failed = true; ctx = null; return false; }
+    }
+    function isOffline() { return !!(ctx && typeof ctx.startRendering === "function"); }
+    function isOfflineCtx(c) { return !!(c && typeof c.startRendering === "function"); }
+    function resume() { if (ctx && ctx.state === "suspended" && !isOffline()) { try { ctx.resume().catch(() => {}); } catch (e) {} } }
+    function gesture() { if (init() && !isOffline()) resume(); }
+    function ready() {
+      if (!soundOn) return false;
+      if (!init()) return false;
+      resume();
+      return true;
+    }
+
+    // 버스 게인(sfxBus·tickBus)은 AudioParam 자동화 대신 JS 트윈으로 직접 .value에 써서
+    // 어떤 브라우저·임베드 환경에서도 게인 이동이 확실히 반영되게 한다.
+    let shown = { sfx: tension.sfx, tick: tension.tick };
+    let tweenId = null, tweenTimer = null;
+    function writeBuses(s, k) {
+      shown = { sfx: s, tick: k };
+      if (!sfxBus || !tickBus) return;
+      try { sfxBus.gain.value = s; } catch (e) {}
+      try { tickBus.gain.value = k; } catch (e) {}
+    }
+    function stopTween() {
+      if (tweenId) { try { cancelAnimationFrame(tweenId); } catch (e) {} tweenId = null; }
+      if (tweenTimer) { clearTimeout(tweenTimer); tweenTimer = null; }
+    }
+    function tweenBuses(toSfx, toTick, durMs) {
+      stopTween();
+      const fromSfx = shown.sfx, fromTick = shown.tick;
+      const snap = () => { stopTween(); writeBuses(toSfx, toTick); };
+      if (!ctx || isOfflineCtx(ctx) || !(durMs > 0) || (Math.abs(fromSfx - toSfx) < 1e-4 && Math.abs(fromTick - toTick) < 1e-4)) { snap(); return; }
+      const t0 = (typeof performance !== "undefined" ? performance.now() : Date.now());
+      const step = (nowMs) => {
+        const k = Math.min(1, Math.max(0, (nowMs - t0) / durMs));
+        const e = k * k * (3 - 2 * k);
+        writeBuses(fromSfx + (toSfx - fromSfx) * e, fromTick + (toTick - fromTick) * e);
+        if (k < 1) tweenId = requestAnimationFrame(step);
+        else tweenId = null;
+      };
+      tweenId = requestAnimationFrame(step);
+      // 백그라운드 탭 등 rAF가 멈춰도 목표 값에는 반드시 도달
+      tweenTimer = setTimeout(snap, durMs + 140);
+    }
+
+    // remaining에 따른 목표 게인을 부드럽게 반영 (durMs: 이동 시간, immediate: 즉시 고정)
+    function applyTension(remaining, durMs = 220, immediate = false) {
+      const g = computeTensionGains(remaining);
+      tension = g;
+      tweenBuses(g.sfx, g.tick, immediate ? 0 : durMs);
+      return g;
+    }
+    function resetTension() { return applyTension(999); }
+
+    function setOn(v) {
+      soundOn = !!v;
+      if (!opts.forceOn) { try { localStorage.setItem(SND_STORE_KEY, soundOn ? "on" : "off"); } catch (e) {} }
+      if (master && ctx) {
+        try { master.gain.value = soundOn ? MASTER_VOL : 0; } catch (e) {}
+      }
+      return soundOn;
+    }
+
+    function tone(t, o) {
+      if (!ctx) return;
+      const target = o.bus === "tick" ? tickBus : sfxBus;
+      if (!target) return;
+      const osc = ctx.createOscillator();
+      osc.type = o.type || "sine";
+      osc.frequency.setValueAtTime(o.f, t);
+      if (o.f2) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.f2), t + o.dur);
+      if (o.det) osc.detune.value = o.det;
+      let node = osc;
+      if (o.lp) {
+        const flt = ctx.createBiquadFilter();
+        flt.type = "lowpass";
+        flt.frequency.setValueAtTime(o.lp, t);
+        if (o.lp2) flt.frequency.exponentialRampToValueAtTime(o.lp2, t + o.dur);
+        flt.Q.value = o.q == null ? 0.8 : o.q;
+        osc.connect(flt); node = flt;
+      }
+      const g = ctx.createGain();
+      const vol = Math.max(0.0002, o.vol);
+      const atk = Math.max(0.001, o.atk == null ? 0.006 : o.atk);
+      const rel = Math.max(0.008, o.rel == null ? Math.min(0.08, o.dur * 0.35) : o.rel);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol, t + atk);
+      const holdEnd = Math.max(t + atk + 0.004, t + o.dur - rel);
+      g.gain.setValueAtTime(vol, holdEnd);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+      node.connect(g); g.connect(target);
+      osc.start(t); osc.stop(t + o.dur + 0.05);
+    }
+
+    function noiz(t, o) {
+      if (!ctx) return;
+      const target = o.bus === "tick" ? tickBus : sfxBus;
+      if (!target) return;
+      const src = ctx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+      const flt = ctx.createBiquadFilter(); flt.type = o.type || "bandpass";
+      flt.frequency.setValueAtTime(o.f || 1200, t);
+      if (o.f2) flt.frequency.exponentialRampToValueAtTime(o.f2, t + o.dur);
+      flt.Q.value = o.q == null ? 1 : o.q;
+      const g = ctx.createGain();
+      const atk = o.atk == null ? 0.003 : o.atk;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, o.vol), t + atk);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + o.dur);
+      src.connect(flt); flt.connect(g); g.connect(target);
+      src.start(t, Math.random() * 1.2); src.stop(t + o.dur + 0.06);
+    }
+
+    /* ---------- 평소 효과음 (sfxGain 버스) ---------- */
+    // 키 입력: 부드러운 촉감 '톡'
+    function keyTap() {
+      if (!ready()) return;
+      const t = ctx.currentTime + 0.004;
+      noiz(t, { type: "bandpass", f: 1900, q: 0.9, dur: 0.022, vol: 0.05, atk: 0.002 });
+      tone(t, { f: 430, f2: 250, type: "sine", dur: 0.035, vol: 0.055, atk: 0.002, rel: 0.02 });
+    }
+    // 정답 글자: 따뜻하고 맑은 '딩동' (D6 → A6 상승)
+    function correct() {
+      if (!ready()) return;
+      const t = ctx.currentTime + 0.004;
+      tone(t, { f: 1174.66, type: "triangle", dur: 0.13, vol: 0.13, atk: 0.004, rel: 0.05, lp: 4200, q: 0.6 });
+      tone(t, { f: 1174.66, type: "sine", dur: 0.13, vol: 0.06, atk: 0.004, rel: 0.05 });
+      tone(t + 0.085, { f: 1760, type: "triangle", dur: 0.26, vol: 0.14, atk: 0.004, rel: 0.12, lp: 5200, q: 0.6 });
+      tone(t + 0.085, { f: 1760, type: "sine", dur: 0.26, vol: 0.07, atk: 0.004, rel: 0.12 });
+      tone(t + 0.085, { f: 3520, type: "sine", dur: 0.16, vol: 0.024, atk: 0.003, rel: 0.1 });
+    }
+    // 오답 글자: 짧고 낮은 '띡' (거슬리지 않게 먹먹한 범프)
+    function wrong() {
+      if (!ready()) return;
+      const t = ctx.currentTime + 0.004;
+      tone(t, { f: 205, f2: 128, type: "sine", dur: 0.11, vol: 0.13, atk: 0.003, rel: 0.05, lp: 520, q: 0.7 });
+      tone(t, { f: 410, f2: 256, type: "triangle", dur: 0.05, vol: 0.045, atk: 0.002, rel: 0.025 });
+      noiz(t, { type: "lowpass", f: 420, q: 0.6, dur: 0.035, vol: 0.05, atk: 0.002 });
+    }
+    // 힌트 공개: 반짝이는 '뾰롱' 벨
+    function hint() {
+      if (!ready()) return;
+      const t = ctx.currentTime + 0.004;
+      const notes = [1318.51, 1760, 2217.46, 2637.02];
+      notes.forEach((f, i) => {
+        const tt = t + i * 0.055;
+        tone(tt, { f, type: "sine", dur: 0.34, vol: 0.105 - i * 0.012, atk: 0.003, rel: 0.24 });
+        tone(tt, { f: f * 2.01, type: "sine", dur: 0.2, vol: 0.028, atk: 0.002, rel: 0.14 });
+        tone(tt, { f: f * 3.0, type: "sine", dur: 0.12, vol: 0.013, atk: 0.002, rel: 0.09 });
+      });
+      noiz(t + 0.05, { type: "highpass", f: 6500, q: 0.5, dur: 0.35, vol: 0.022, atk: 0.05 });
+    }
+    // 단어 완성: 불꽃과 함께 터지는 '팡!' 화음 팝
+    function wordComplete() {
+      if (!ready()) return;
+      const t = ctx.currentTime + 0.004;
+      noiz(t, { type: "bandpass", f: 900, f2: 4200, q: 0.8, dur: 0.16, vol: 0.11, atk: 0.004 });
+      noiz(t, { type: "lowpass", f: 300, q: 0.7, dur: 0.09, vol: 0.07, atk: 0.002 });
+      [523.25, 659.25, 783.99, 1046.5].forEach((f) => {
+        tone(t + 0.01, { f, type: "triangle", dur: 0.34, vol: 0.1, atk: 0.004, rel: 0.2, lp: 3600, q: 0.5 });
+        tone(t + 0.01, { f: f * 2, type: "sine", dur: 0.24, vol: 0.033, atk: 0.003, rel: 0.14 });
+      });
+      tone(t + 0.09, { f: 2093, type: "sine", dur: 0.22, vol: 0.05, atk: 0.003, rel: 0.14 });
+    }
+    // 판 전체 완성: 밝고 신나는 승리 팡파레
+    function victory() {
+      if (!ready()) return;
+      const t = ctx.currentTime + 0.2;
+      const seq = [[523.25, 0, 0.12], [659.25, 0.11, 0.12], [783.99, 0.22, 0.12], [1046.5, 0.33, 0.17]];
+      seq.forEach(([f, dt, d]) => {
+        tone(t + dt, { f, type: "triangle", dur: d + 0.06, vol: 0.15, atk: 0.008, rel: 0.05, lp: 4200, q: 0.5 });
+        tone(t + dt, { f, type: "sawtooth", dur: d, vol: 0.03, atk: 0.01, rel: 0.04, lp: 2200, q: 0.5 });
+        tone(t + dt, { f: f * 2, type: "sine", dur: d, vol: 0.04, atk: 0.006, rel: 0.05 });
+      });
+      const tf = t + 0.52;
+      [1046.5, 1318.51, 1567.98, 2093].forEach((f) => {
+        tone(tf, { f, type: "triangle", dur: 0.72, vol: 0.11, atk: 0.008, rel: 0.4, lp: 4600, q: 0.5 });
+        tone(tf, { f: f / 2, type: "sawtooth", dur: 0.6, vol: 0.028, atk: 0.012, rel: 0.3, lp: 1800, q: 0.5 });
+      });
+      tone(tf, { f: 523.25, type: "sine", dur: 0.72, vol: 0.07, atk: 0.01, rel: 0.4 });
+      [2093, 2637.02, 3135.96, 4186].forEach((f, i) => {
+        tone(tf + 0.05 + i * 0.07, { f, type: "sine", dur: 0.28, vol: 0.045, atk: 0.003, rel: 0.2 });
+      });
+      noiz(tf, { type: "highpass", f: 6000, q: 0.5, dur: 0.55, vol: 0.03, atk: 0.03 });
+    }
+    // 시간 종료: 차분하지만 단호한 마무리 징 + 호른
+    function timeOver() {
+      if (!ready()) return;
+      const t = ctx.currentTime + 0.01;
+      [[98, 0.16, 2.2], [146.83, 0.12, 1.9], [196, 0.07, 1.6], [261.63, 0.04, 1.3], [392, 0.02, 1.0]].forEach(([f, v, d]) => {
+        tone(t, { f, f2: f * 0.985, type: "sine", dur: d, vol: v, atk: 0.012, rel: d * 0.75 });
+        tone(t, { f: f * 2.005, type: "sine", dur: d * 0.7, vol: v * 0.32, atk: 0.008, rel: d * 0.5 });
+      });
+      noiz(t, { type: "lowpass", f: 900, q: 0.5, dur: 0.4, vol: 0.05, atk: 0.01 });
+      tone(t + 0.05, { f: 174.61, type: "triangle", dur: 0.55, vol: 0.11, lp: 900, q: 0.6, atk: 0.05, rel: 0.25 });
+      tone(t + 0.5, { f: 146.83, type: "triangle", dur: 0.9, vol: 0.11, lp: 800, q: 0.6, atk: 0.06, rel: 0.4 });
+      tone(t + 0.5, { f: 73.42, type: "sine", dur: 0.9, vol: 0.08, atk: 0.06, rel: 0.4 });
+    }
+
+    /* ---------- 째깍째깍 시계 (tickGain 버스) ---------- */
+    function tickImpulse(t, kind) {
+      if (kind === "tock") {
+        tone(t, { f: 1245, f2: 1120, type: "triangle", dur: 0.055, vol: 0.72, atk: 0.001, rel: 0.035, bus: "tick" });
+        tone(t, { f: 622, type: "sine", dur: 0.07, vol: 0.34, atk: 0.001, rel: 0.05, bus: "tick" });
+        noiz(t, { type: "bandpass", f: 1500, q: 2.2, dur: 0.014, vol: 0.3, atk: 0.001, bus: "tick" });
+      } else {
+        const base = kind === "sharp" ? 2050 : 1680;
+        tone(t, { f: base, f2: base * 0.92, type: "triangle", dur: 0.05, vol: 0.72, atk: 0.001, rel: 0.03, bus: "tick" });
+        tone(t, { f: base / 2, type: "sine", dur: 0.06, vol: 0.3, atk: 0.001, rel: 0.045, bus: "tick" });
+        noiz(t, { type: "bandpass", f: 2300, q: 2.6, dur: 0.012, vol: 0.34, atk: 0.001, bus: "tick" });
+        if (kind === "sharp") tone(t, { f: base * 1.5, type: "sine", dur: 0.04, vol: 0.18, atk: 0.001, rel: 0.03, bus: "tick" });
+      }
+    }
+    function playTick(remaining) {
+      if (!soundOn) return;
+      if (!init()) return;
+      resume();
+      const t = ctx.currentTime + 0.006;
+      if (remaining <= 10) {
+        // 마지막 10초: 더 날카롭고 빠른 두 번 째깍 + 가슴 두근거리는 저음 박동
+        tickImpulse(t, "sharp");
+        tickImpulse(t + 0.115, "sharp");
+        tone(t, { f: 70, f2: 48, type: "sine", dur: 0.16, vol: 0.5, atk: 0.004, rel: 0.1, bus: "tick" });
+        tone(t + 0.115, { f: 62, f2: 44, type: "sine", dur: 0.13, vol: 0.34, atk: 0.004, rel: 0.08, bus: "tick" });
+      } else {
+        tickFlip = (tickFlip + 1) % 2;
+        tickImpulse(t, tickFlip ? "tick" : "tock");
+      }
+    }
+    // 타이머 1초마다 호출: 30초 이하부터 게인 이동 + 째깍 재생
+    function onSecond(remaining) {
+      if (remaining > TENSION_START_SEC || remaining <= 0) { applyTension(999); return; }
+      applyTension(remaining);
+      playTick(remaining);
+    }
+    // 시간 종료: 텐션 원복 후 마무리 징
+    function onTimeOver() {
+      applyTension(999, 80);
+      timeOver();
+    }
+    // 판 완성/중단: 텐션 원복 (째깍 정지)
+    function calm(durMs = 100) { applyTension(999, durMs); }
+
+    function blip() {
+      if (!ready()) return;
+      const t = ctx.currentTime + 0.004;
+      tone(t, { f: 880, type: "triangle", dur: 0.08, vol: 0.08, atk: 0.003, rel: 0.04 });
+      tone(t + 0.06, { f: 1318.5, type: "triangle", dur: 0.12, vol: 0.08, atk: 0.003, rel: 0.07 });
+    }
+    function toggle() {
+      const on = setOn(!soundOn);
+      if (on) { if (init()) { resume(); blip(); } }
+      return on;
+    }
+
+    // 오프라인 렌더: 남은 시간별로 효과음(딩동)·째깍 RMS를 재어 덕킹/스웰 곡선을 수치로 확인
+    async function analyzeOffline() {
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC) return null;
+      const sr = 44100, dur = 0.8;
+      const renderOne = async (rem, kind) => {
+        const off = new OAC(1, Math.ceil(sr * dur), sr);
+        const eng = createSoundEngine({ forceOn: true });
+        eng.wire(off);
+        eng.setTensionImmediate(rem);
+        if (kind === "sfx") eng.correct();
+        else eng.playTick(rem);
+        const buf = await off.startRendering();
+        const d = buf.getChannelData(0);
+        let sum = 0, peak = 0;
+        for (let i = 0; i < d.length; i++) { sum += d[i] * d[i]; if (Math.abs(d[i]) > peak) peak = Math.abs(d[i]); }
+        return { rms: +Math.sqrt(sum / d.length).toFixed(4), peak: +peak.toFixed(4) };
+      };
+      const rows = [];
+      for (const rem of [35, 30, 15, 5, 1]) {
+        const g = computeTensionGains(rem);
+        const a = await renderOne(rem, "sfx");
+        const b = await renderOne(rem, "tick");
+        rows.push({ remaining: rem, sfxGain: g.sfx, tickGain: g.tick, sfxRms: a.rms, tickRms: b.rms, sfxPeak: a.peak, tickPeak: b.peak });
+      }
+      return rows;
+    }
+
+    function setTensionImmediate(rem) {
+      const g = computeTensionGains(rem);
+      tension = g;
+      stopTween();
+      writeBuses(g.sfx, g.tick);
+      return g;
+    }
+    function getGains() {
+      return {
+        sfx: sfxBus ? +sfxBus.gain.value.toFixed(4) : tension.sfx,
+        tick: tickBus ? +tickBus.gain.value.toFixed(4) : tension.tick,
+        target: tension,
+        ctxState: ctx ? ctx.state : "none",
+        soundOn: soundOn
+      };
+    }
+
+    return {
+      wire, init, resume, gesture, ready, tone, noiz,
+      keyTap, correct, wrong, hint, wordComplete, victory, timeOver,
+      tickImpulse, playTick, onSecond, onTimeOver, calm, resetTension,
+      applyTension, setTensionImmediate, computeTensionGains: computeTensionGains,
+      toggle, setOn, isOn: () => soundOn, blip, getGains, analyzeOffline
+    };
+  }
+  const Sound = createSoundEngine();
+  // 브라우저 자동재생 정책: 첫 사용자 제스처에서 AudioContext 생성·재개
+  ["pointerdown", "touchstart", "keydown"].forEach((evt) => {
+    window.addEventListener(evt, () => Sound.gesture(), { capture: true, passive: true });
+  });
+
+  /* ===== 🔊 소리 ON/OFF 토글 (레드마 사다리 스타일 · localStorage 저장) ===== */
+  const soundBtnEl = document.getElementById("soundBtn");
+  function updateSoundUI() {
+    if (!soundBtnEl) return;
+    const on = Sound.isOn();
+    soundBtnEl.setAttribute("aria-pressed", on ? "true" : "false");
+    soundBtnEl.classList.toggle("off", !on);
+    const ico = document.getElementById("soundIco");
+    const txt = document.getElementById("soundTxt");
+    if (ico) ico.textContent = on ? "🔊" : "🔇";
+    if (txt) txt.textContent = on ? "소리 ON" : "소리 OFF";
+    const lb = on ? "효과음 끄기 (소리 ON)" : "효과음 켜기 (소리 OFF)";
+    soundBtnEl.setAttribute("aria-label", lb);
+    soundBtnEl.setAttribute("title", lb);
+  }
+  if (soundBtnEl) soundBtnEl.addEventListener("click", () => {
+    Sound.toggle();
+    updateSoundUI();
+  });
+  updateSoundUI();
+
+  function resetComp() {
+    comp = { active: false, cho: "", jung: "", jong: "", lastConKey: "" };
+    pcResetComp();
+  }
+
+  function seededRandom(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function hashStr(str) {
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  const stageCache = {};
+
+  /* ===== 한번 나온 낱말 기록 (rg_cw_used_words_v1 · 범주별 + 전체 공유) =====
+     - 판을 완성하거나 다음 호로 넘어갈 때 그 판의 낱말을 '사용됨'으로 저장
+     - 새 판은 사용되지 않은 낱말만 우선 출제 → 남은 낱말이 판을 채우기에 모자라면
+       그 범주의 사용 이력만 비우고 새 바퀴(사이클)를 시작한다 (직전 판 낱말은 계속 제외) */
+  const CW_USED_KEY = "rg_cw_used_words_v1";
+  const CW_PRESET_FLAG_KEY = (cat) => `rg_cw_preset_done_${cat}`;
+  const CW_LAST_WORDS_KEY = (cat) => `rg_cw_last_${cat}`;
+  const CW_CATS = ["bet", "horse", "race"];
+
+  function loadUsedStore() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CW_USED_KEY) || "{}");
+      if (raw && typeof raw === "object" && !Array.isArray(raw)) return raw;
+    } catch (e) {}
+    return {};
+  }
+
+  function saveUsedStore(store) {
+    try { localStorage.setItem(CW_USED_KEY, JSON.stringify(store)); } catch (e) {}
+  }
+
+  function getUsedWords(cat) {
+    const store = loadUsedStore();
+    if (Array.isArray(store[cat])) return new Set(store[cat].filter(w => typeof w === "string"));
+    // 이전 버전(rg_seen_<범주>)에서 한 번만 이관
+    let migrated = [];
+    try {
+      const oldRaw = localStorage.getItem(`rg_seen_${cat}`);
+      if (oldRaw) {
+        const arr = JSON.parse(oldRaw);
+        if (Array.isArray(arr)) migrated = arr.filter(w => typeof w === "string");
+      }
+    } catch (e) {}
+    const set = new Set(migrated);
+    store[cat] = [...set];
+    saveUsedStore(store);
+    return set;
+  }
+
+  function saveUsedWords(cat, set) {
+    const store = loadUsedStore();
+    store[cat] = [...set];
+    store.updatedAt = Date.now();
+    saveUsedStore(store);
+  }
+
+  // 전체(범주 합산) 사용 낱말 수 — 현황 파악·검증용
+  function getUsedWordsAll() {
+    const store = loadUsedStore();
+    const all = [];
+    CW_CATS.forEach(c => {
+      if (Array.isArray(store[c])) store[c].forEach(w => { if (typeof w === "string") all.push(`${c}:${w}`); });
+    });
+    return all;
+  }
+
+  function getLastWordsSet(cat) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CW_LAST_WORDS_KEY(cat)) || "[]");
+      if (Array.isArray(raw)) return new Set(raw.filter(w => typeof w === "string"));
+    } catch (e) {}
+    return new Set();
+  }
+
+  // 그 판의 낱말 전부를 '사용됨'으로 기록 (판 완성 · 다음 호 이동 시 호출)
+  function markStageWordsUsed(cat, stage) {
+    if (!stage || !Array.isArray(stage.words) || !stage.words.length) return false;
+    const texts = stage.words.map(w => w && w.word).filter(Boolean);
+    if (!texts.length) return false;
+    const set = getUsedWords(cat);
+    texts.forEach(w => set.add(w));
+    saveUsedWords(cat, set);
+    try { localStorage.setItem(CW_LAST_WORDS_KEY(cat), JSON.stringify(texts)); } catch (e) {}
+    try { localStorage.setItem(CW_PRESET_FLAG_KEY(cat), "1"); } catch (e) {}
+    return true;
+  }
+
+  // 다른 난이도·범주·이전 호로 옮겨 갈 때: 지금까지 나온 판의 낱말도 다시 나오지 않게 기록.
+  // 단, 새 사용자의 아직 안 푼 초급 1호 프리셋은 완성/다음 호 전까지 기록하지 않는다.
+  function markCurrentBoardOnLeave() {
+    const stage = getStage(currentCat, stageIdx);
+    const preset = CATEGORIES[currentCat] || [];
+    const isPinnedPreset = currentDiff === 1 && stageIdx === 0 && preset.length > 0 && stage === preset[0];
+    if (isPinnedPreset && isPresetAvailable(currentCat)) return;
+    markStageWordsUsed(currentCat, stage);
+  }
+
+  // 무작위 씨앗: crypto 우선, 없으면 Math.random (호·새로고침마다 다른 배치)
+  function randomSeed32() {
+    try {
+      if (window.crypto && typeof window.crypto.getRandomValues === "function") {
+        const u = new Uint32Array(1);
+        window.crypto.getRandomValues(u);
+        return u[0] >>> 0;
+      }
+    } catch (e) {}
+    return Math.floor(Math.random() * 0x100000000) >>> 0;
+  }
+
+  // 그 범주의 초급 1호 프리셋을 아직 한 번도 안 풀었는가 (난이도와 무관하게 판정)
+  function isPresetUnplayed(cat) {
+    const preset = CATEGORIES[cat];
+    if (!preset || !preset.length) return false;
+    try { if (localStorage.getItem(CW_PRESET_FLAG_KEY(cat)) === "1") return false; } catch (e) {}
+    try { if (Number(localStorage.getItem(`rg_stage_${cat}`) || "0") > 0) return false; } catch (e) {}
+    return getUsedWords(cat).size === 0;
+  }
+
+  // 새 사용자의 아직 안 푼 첫 판(초급 1호)에만 프리셋을 보여 준다
+  function isPresetAvailable(cat) {
+    return currentDiff === 1 && isPresetUnplayed(cat);
+  }
+
+  // 바로 반복되지 않게 함께 제외할 판: 같은 호의 다른 난이도 판 + 전·후 호 판 + 아직 안 푼 초급 1호 프리셋
+  function getRelatedWords(cat, idx) {
+    const out = new Set();
+    const readGen = (d, i) => {
+      const tag = `${cat}${d === 1 ? "" : `_t${d}`}_${i}`;
+      let raw = stageCache[tag];
+      if (!raw) {
+        try {
+          const ls = localStorage.getItem(`rg_gen_${tag}`);
+          if (ls) raw = JSON.parse(ls);
+        } catch (e) {}
+      }
+      if (raw && Array.isArray(raw.words)) raw.words.forEach(w => { if (w && w.word) out.add(w.word); });
+    };
+    [1, 2, 3, 4].forEach(d => { if (d !== currentDiff) readGen(d, idx); });
+    if (idx > 0) readGen(currentDiff, idx - 1);
+    readGen(currentDiff, idx + 1);
+    try {
+      if (currentDiff !== 1 && idx === 0 && isPresetUnplayed(cat)) {
+        (CATEGORIES[cat][0].words || []).forEach(w => { if (w && w.word) out.add(w.word); });
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function getStage(cat, idx) {
+    const preset = CATEGORIES[cat] || [];
+    const dTag = diffSuffix();
+    const cacheKey = `${cat}${dTag}_${idx}`;
+    if (stageCache[cacheKey]) return stageCache[cacheKey];
+
+    // 초급 1호: 새 사용자의 아직 안 푼 첫 판에서만 프리셋. 이 화면 세션 동안에는 같은 판으로 고정한다
+    if (idx === 0 && isPresetAvailable(cat)) {
+      stageCache[cacheKey] = preset[0];
+      return preset[0];
+    }
+
+    // 이미 생성해 저장된 판이 있으면 그대로 반환 (진행 중인 판 이어하기)
+    try {
+      const savedStage = localStorage.getItem(`rg_gen_${cat}${dTag}_${idx}`);
+      if (savedStage) {
+        const parsed = JSON.parse(savedStage);
+        if (parsed && Array.isArray(parsed.words) && parsed.words.length > 0) {
+          stageCache[cacheKey] = parsed;
+          return parsed;
+        }
+      }
+    } catch (e) {}
+
+    // 프리셋을 지나온 뒤 같은 0호를 새로 만들 때: 프리셋 시절 저장된 판·힌트 칸이 섞이지 않게 정리
+    if (idx === 0 && currentDiff === 1) {
+      try {
+        localStorage.removeItem(`rg_board_${cat}_0`);
+        localStorage.removeItem(`rg_hints_${cat}_0`);
+      } catch (e) {}
+    }
+
+    const pool = WORD_POOLS[cat] || WORD_POOLS.bet;
+    const tier = tierOf(currentDiff);
+    const N = tier.grid;
+    const minWords = tier.minWords;
+    const maxWords = tier.maxWords;
+
+    const usedSet = getUsedWords(cat);
+    const lastSet = getLastWordsSet(cat);
+    const relatedSet = getRelatedWords(cat, idx);
+
+    // 1순위: 사용되지 않은 낱말만 (직전 판·같은 호 다른 난이도 판 낱말도 제외)
+    let excluded = new Set([...usedSet, ...lastSet, ...relatedSet]);
+    let candPool = pool.filter(w => !excluded.has(w.word));
+    let cycleReset = false;
+
+    // 남은 새 낱말이 판을 채우기에 모자라면 → 이 범주의 사용 이력을 비우고 새 바퀴 시작
+    if (candPool.length < minWords) {
+      cycleReset = true;
+      saveUsedWords(cat, new Set());
+      excluded = new Set([...lastSet, ...relatedSet]);
+      candPool = pool.filter(w => !excluded.has(w.word));
+      // 그래도 부족하면 같은 호·전후 호 제외를 풀고 (직전 판은 계속 제외)
+      if (candPool.length < minWords) {
+        excluded = new Set([...lastSet]);
+        candPool = pool.filter(w => !excluded.has(w.word));
+      }
+      // 최악의 경우 직전 판 제외까지 풀어 전체 풀에서 (빈 판이 나오지 않게)
+      if (candPool.length < minWords) {
+        excluded = new Set();
+        candPool = pool.slice();
+      }
+    }
+
+    const genSeed = randomSeed32();
+    let bestWords = null;
+
+    const runAttempts = (wordPool, seedTag, allowIsland) => {
+      let best = null;
+      const targetStop = Math.min(maxWords, minWords + 1);
+      for (let attempt = 0; attempt < 120; attempt++) {
+        const rng = seededRandom(hashStr(`${cat}:${currentDiff}:${idx}:${seedTag}:${attempt}:${genSeed}`));
+        const shuffle = (arr) => {
+          const a = arr.slice();
+          for (let i = a.length - 1; i > 0; i--) {
+            const j = Math.floor(rng() * (i + 1));
+            const t = a[i]; a[i] = a[j]; a[j] = t;
+          }
+          return a;
+        };
+        const shuffleWeighted = (arr) => {
+          const minLong = 3;
+          const longs = shuffle(arr.filter(w => [...w.word].length >= minLong));
+          const shorts = shuffle(arr.filter(w => [...w.word].length < minLong));
+          if (currentDiff >= 3) longs.sort((a, b) => [...b.word].length - [...a.word].length);
+          const out = [];
+          let li = 0, si = 0;
+          while (li < longs.length || si < shorts.length) {
+            if (li < longs.length) out.push(longs[li++]);
+            if (li < longs.length) out.push(longs[li++]);
+            if (si < shorts.length) out.push(shorts[si++]);
+          }
+          return out;
+        };
+
+        const shuffled = shuffleWeighted(wordPool);
+        if (!shuffled.length) continue;
+
+        const grid = Array.from({ length: N }, () => Array(N).fill(""));
+        const gdir = Array.from({ length: N }, () => Array(N).fill(""));
+        const placed = [];
+
+        const first = shuffled[0];
+        const fLen = [...first.word].length;
+        const fDir = rng() < 0.5 ? "across" : "down";
+        const fr = fDir === "across" ? Math.floor(rng() * Math.max(1, N - 2)) + 1 : Math.floor(rng() * Math.max(1, N - fLen));
+        const fc = fDir === "across" ? Math.floor(rng() * Math.max(1, N - fLen)) : Math.floor(rng() * Math.max(1, N - 2)) + 1;
+        const fChars = [...first.word];
+        fChars.forEach((ch, i) => {
+          const gr0 = fDir === "across" ? fr : fr + i;
+          const gc0 = fDir === "across" ? fc + i : fc;
+          if (gr0 < N && gc0 < N) { grid[gr0][gc0] = ch; gdir[gr0][gc0] = fDir; }
+        });
+        placed.push({ dir: fDir, r: fr, c: fc, word: first.word, clue: first.clue });
+
+        const usedWords = new Set([first.word]);
+
+        for (let pass = 0; pass < 3 && placed.length < maxWords; pass++) {
+          for (const item of shuffled) {
+            if (placed.length >= maxWords) break;
+            if (usedWords.has(item.word)) continue;
+
+            const chars = [...item.word];
+            const len = chars.length;
+            let foundSpot = null;
+
+            const cands = [];
+            const islandCands = [];
+            for (let r = 0; r < N; r++) {
+              for (let c = 0; c < N; c++) {
+                for (const dir of ["across", "down"]) {
+                  const er = dir === "across" ? r : r + len - 1;
+                  const ec = dir === "across" ? c + len - 1 : c;
+                  if (er >= N || ec >= N) continue;
+
+                  const br = dir === "across" ? r : r - 1;
+                  const bc = dir === "across" ? c - 1 : c;
+                  if (br >= 0 && bc >= 0 && grid[br][bc]) continue;
+                  const ar = dir === "across" ? r : er + 1;
+                  const ac = dir === "across" ? ec + 1 : c;
+                  if (ar < N && ac < N && grid[ar][ac]) continue;
+
+                  let hits = 0;
+                  let ok = true;
+                  for (let i = 0; i < len; i++) {
+                    const rr = dir === "across" ? r : r + i;
+                    const cc = dir === "across" ? c + i : c;
+                    const cur = grid[rr][cc];
+                    if (cur) {
+                      if (cur !== chars[i] || gdir[rr][cc] === dir) { ok = false; break; }
+                      hits++;
+                    } else {
+                      if (dir === "across") {
+                        if ((rr > 0 && grid[rr - 1][cc]) || (rr < N - 1 && grid[rr + 1][cc])) { ok = false; break; }
+                      } else {
+                        if ((cc > 0 && grid[rr][cc - 1]) || (cc < N - 1 && grid[rr][cc + 1])) { ok = false; break; }
+                      }
+                    }
+                  }
+                  if (ok && hits < len) {
+                    if (hits >= 1) cands.push({ r, c, dir });
+                    else if (allowIsland) islandCands.push({ r, c, dir });
+                  }
+                }
+              }
+            }
+            // 교차 자리가 없으면(허용한 경우) 다른 낱말과 떨어진 자리도 새 낱말 칸으로 쓴다
+            const spots = cands.length > 0 ? cands : islandCands;
+            if (spots.length > 0) {
+              foundSpot = spots[Math.floor(rng() * spots.length)];
+              chars.forEach((ch, i) => {
+                const gr1 = foundSpot.dir === "across" ? foundSpot.r : foundSpot.r + i;
+                const gc1 = foundSpot.dir === "across" ? foundSpot.c + i : foundSpot.c;
+                grid[gr1][gc1] = ch; gdir[gr1][gc1] = foundSpot.dir;
+              });
+              placed.push({ dir: foundSpot.dir, r: foundSpot.r, c: foundSpot.c, word: item.word, clue: item.clue });
+              usedWords.add(item.word);
+            }
+          }
+        }
+
+        if (!best || placed.length > best.length) best = placed;
+        if (placed.length >= targetStop) break;
+      }
+      return best;
+    };
+
+    // 새 낱말만으로 교차 배치 → 모자라면 떨어진 자리까지 허용해 다시
+    bestWords = runAttempts(candPool, "cross", false);
+    if (!bestWords || bestWords.length < minWords) {
+      const islandBest = runAttempts(candPool, "island", true);
+      if (islandBest && (!bestWords || islandBest.length > bestWords.length)) bestWords = islandBest;
+    }
+    // 그래도 모자란 아주 드문 경우에만 전체 풀에서 한 번 더 (빈 판 방지)
+    if (!bestWords || bestWords.length < minWords) {
+      const retry = runAttempts(pool.slice(), "full", true);
+      if (retry && (!bestWords || retry.length > bestWords.length)) bestWords = retry;
+    }
+
+    // 시작 좌표 기준 번호 매기기
+    const numMap = new Map();
+    let nextId = 1;
+    bestWords.sort((a, b) => (a.r - b.r) || (a.c - b.c) || (a.dir === "across" ? -1 : 1));
+    bestWords.forEach(w => {
+      const k = `${w.r},${w.c}`;
+      if (!numMap.has(k)) numMap.set(k, nextId++);
+      w.id = numMap.get(k);
+    });
+
+    const generated = { title: `제${idx + 1}호`, words: bestWords };
+    if (cycleReset) generated.cycleReset = true;
+    stageCache[cacheKey] = generated;
+    try { localStorage.setItem(`rg_gen_${cat}${dTag}_${idx}`, JSON.stringify(generated)); } catch (e) {}
+    return generated;
+  }
+
+  function getStages() {
+    return null;
+  }
+
+  function saveStageProgress() {
+    const map = {};
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        if (boardData[r][c] && boardData[r][c].user) {
+          map[`${r},${c}`] = boardData[r][c].user;
+        }
+      }
+    }
+    localStorage.setItem(`rg_board_${currentCat}${diffSuffix()}_${stageIdx}`, JSON.stringify(map));
+  }
+
+  function getWordCells(w) {
+    const out = [];
+    for (let i = 0; i < [...w.word].length; i++) {
+      const r = w.dir === "across" ? w.r : w.r + i;
+      const c = w.dir === "across" ? w.c + i : w.c;
+      out.push({ r, c });
+    }
+    return out;
+  }
+
+  function isWordSolved(w) {
+    return getWordCells(w).every(({ r, c }) => boardData[r][c].user === boardData[r][c].answer);
+  }
+
+  function isCellLocked(r, c) {
+    const cell = boardData[r] && boardData[r][c];
+    if (!cell) return false;
+    if (cell.words.some(w => isWordSolved(w))) return true;
+    // 정답으로 확정된 칸은 초록 잠금(조합 중 미리보기는 제외)
+    return !cell.preview && !!cell.user && cell.user === cell.answer;
+  }
+
+  // ===== 순서대로 풀기: 오답 칸에 갇히게 하는 공용 도우미 =====
+  function setSeqStatus(text, kind, holdMs) {
+    if (!seqStatusEl) return;
+    clearTimeout(seqStatusTimer);
+    if (!text) {
+      seqStatusEl.textContent = "";
+      seqStatusEl.className = "seq-status";
+      return;
+    }
+    seqStatusEl.textContent = text;
+    seqStatusEl.className = "seq-status show" + (kind ? " " + kind : "");
+    if (holdMs > 0) {
+      seqStatusTimer = setTimeout(() => {
+        if (!seqStatusEl) return;
+        seqStatusEl.textContent = "";
+        seqStatusEl.className = "seq-status";
+      }, holdMs);
+    }
+  }
+
+  function flashWrongCell(r, c, msg) {
+    wrongCellKey = `${r},${c}`;
+    clearTimeout(wrongTimer);
+    wrongTimer = setTimeout(() => {
+      wrongCellKey = "";
+      render();
+    }, 460);
+    setSeqStatus(msg || SEQ_MSG_WRONG, "warn", 2400);
+  }
+
+  // 다음 칸·다음 ▶·화살표·Tab·Enter 등으로 건너뛰려 할 때: 이동 없이 현재 칸에 머물며 안내
+  function nudgeBlocked(r, c) {
+    const rr = (r === undefined) ? cursor.r : r;
+    const cc = (c === undefined) ? cursor.c : c;
+    flashWrongCell(rr, cc, SEQ_MSG_BLOCK);
+    render();
+  }
+
+  // 다시 입력을 시작하면 직전 흔들림·경고 안내를 거둠
+  function clearTransientWrong() {
+    if (wrongCellKey) wrongCellKey = "";
+    if (seqStatusEl && seqStatusEl.classList.contains("warn")) setSeqStatus(SEQ_MSG_DEFAULT, "", 0);
+  }
+
+  function splitSyllable(ch) {
+    if (typeof ch !== "string" || [...ch].length !== 1) return null;
+    const code = ch.charCodeAt(0);
+    if (code < 0xAC00 || code > 0xD7A3) return null;
+    const idx = code - 0xAC00;
+    return { cho: CHO[Math.floor(idx / 588)], jung: JUNG[Math.floor((idx % 588) / 28)], jong: JONG[idx % 28] };
+  }
+
+  // 지금 글자가 정답으로 이어질 수 있는 조합 중 상태인가? (받침 추가·겹받침·종성 순환만 남은 경우)
+  function syllableReachableToAnswer(cur, answer) {
+    const s = splitSyllable(cur);
+    const a = splitSyllable(answer);
+    if (!s || !a) return false;
+    if (s.cho !== a.cho || s.jung !== a.jung) return false;
+    if (s.jong === a.jong) return true;
+    if (!s.jong) return !!a.jong;
+    if (!a.jong) return false;
+    for (const k in COMBINE_JONG) {
+      if (k[0] === s.jong && COMBINE_JONG[k] === a.jong) return true;
+    }
+    for (const g in CON_JONG_GROUPS) {
+      const arr = CON_JONG_GROUPS[g];
+      if (arr.includes(s.jong) && arr.includes(a.jong)) return true;
+    }
+    return false;
+  }
+
+  // 이 칸에 '정답으로 이어질 수 없는 완성 음절'이 확정돼 있는가? (조합 중 낱자·미리보기는 제외)
+  function currentCellHasWrongSyllableAt(r, c) {
+    const cell = boardData[r] && boardData[r][c];
+    if (!cell || cell.preview || !cell.user) return false;
+    if (cell.user === cell.answer) return false;
+    if (!splitSyllable(cell.user)) return false; // 초성/중성만 있는 조합 중 상태
+    return !syllableReachableToAnswer(cell.user, cell.answer);
+  }
+
+  const MSGS_HIGH = [
+    "와, 힌트도 거의 안 쓰고 완벽 클리어! 두뇌 회전 속도 실화인가요?",
+    "진정한 낱말 마스터 등장! 이 정도 실력이면 신문 퍼즐도 식은 죽 먹기겠어요.",
+    "퍼펙트에 가까운 명품 플레이! 오늘 컨디션 최상인데요?",
+    "깔끔 그 자체! 머리 쓰는 게임에선 레드겜이 원탑입니다."
+  ];
+  const MSGS_MID = [
+    "힌트 몇 번은 애교죠! 끝까지 포기 안 하고 다 맞춘 게 진짜 실력이에요.",
+    "좋아요! 다음 호에서는 힌트 없이 100점 한 번 노려볼까요?",
+    "고비도 있었지만 결국 해냈네요! 슬슬 감이 올라오고 있어요.",
+    "잘하셨어요! 이 기세면 다음 퍼즐은 훨씬 수월하게 풀릴 거예요."
+  ];
+  const MSGS_LOW = [
+    "이 정도면 퍼즐을 푼 게 아니라 힌트 버튼이 다 푼 거 아닌가요? ㅋㅋ",
+    "힌트 버튼이 과로사 직전이래요! 다음 판엔 자력으로 가봅시다!",
+    "어허, 힌트 맛집 단골이시네요? 다음 호에선 두뇌 풀가동 부탁해요!",
+    "완주하긴 했는데… 힌트한테 밥 한 끼 사주셔야겠어요 ㅋㅋ"
+  ];
+
+  const MSGS_TIMEOUT = [
+    "땡! 시간이 종료됐어요! 아쉽지만 다음 호에서 설욕해 봅시다!",
+    "타임오버! 시계 바늘이 먼저 결승선을 통과했네요 ㅋㅋ",
+    "시간 초과! 조금만 더 빨랐어도 다 맞췄을 텐데 아까워요!",
+    "째깍째깍~ 제한 시간이 끝났습니다! 다시 한 번 도전해 볼까요?"
+  ];
+
+  function formatSec(sec) {
+    const s = Math.max(0, sec);
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+  }
+
+  function updateTimerUI() {
+    timerPill.textContent = `⏱ ${formatSec(remainingSec)}`;
+    const pct = totalTimeSec > 0 ? Math.max(0, (remainingSec / totalTimeSec) * 100) : 0;
+    timerBarFill.style.width = `${pct}%`;
+    const urgent = remainingSec <= 30 && remainingSec > 0 && !isTimeOver;
+    timerPill.classList.toggle("urgent", urgent || isTimeOver);
+    timerBarFill.classList.toggle("urgent", urgent || isTimeOver);
+  }
+
+  function stopTimer() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function startTimer() {
+    stopTimer();
+    const stage = getStage(currentCat, stageIdx);
+    if (stage.words.every(isWordSolved)) {
+      remainingSec = 0;
+      updateTimerUI();
+      return;
+    }
+    updateTimerUI();
+    timerInterval = setInterval(() => {
+      if (isTimeOver) { stopTimer(); return; }
+      remainingSec = Math.max(0, remainingSec - 1);
+      updateTimerUI();
+      if (remainingSec <= 0) {
+        isTimeOver = true;
+        stopTimer();
+        resetComp();
+        Sound.onTimeOver();
+        showResultPopup(true);
+      } else {
+        // 30초 이하부터: 효과음 덕킹 + 째깍째깍 점점 커짐
+        Sound.onSecond(remainingSec);
+      }
+    }, 1000);
+  }
+
+  let resultPeekMode = false;
+
+  function showResultPopup(byTimeout = false, opts = {}) {
+    const peek = !!(opts && opts.peek);
+    resultPeekMode = peek;
+    if (!peek) { stopTimer(); Sound.calm(); }
+    const stage = getStage(currentCat, stageIdx);
+    const solvedWords = stage.words.filter(isWordSolved).length;
+    const allSolved = solvedWords === stage.words.length;
+    const baseScore = Math.round((solvedWords / stage.words.length) * 100);
+    const deduct = hintCount * 15;
+    const finalScore = Math.max(0, baseScore - deduct);
+    const rewardP = DIFF_POINTS[currentDiff] || 0;
+    const tierName = tierOf(currentDiff).name;
+    let pool = MSGS_HIGH;
+    let badge = "🏆 명품 클리어!";
+    if (byTimeout) {
+      pool = MSGS_TIMEOUT;
+      badge = "⏰ 시간 종료!";
+    } else if (peek) {
+      badge = "📊 현재 점수";
+    } else if (finalScore < 60) {
+      pool = MSGS_LOW;
+      badge = "😅 힌트 과다 사용!";
+    } else if (finalScore < 90) {
+      pool = MSGS_MID;
+      badge = "👏 수고하셨어요!";
+    }
+    const msg = peek
+      ? (allSolved ? "퍼즐 완성! 결과를 확인하고 다음 호로 넘어가 보세요." : `지금까지 ${solvedWords}/${stage.words.length} 낱말 · 모두 완성하면 ${tierName} 보상 +${rewardP}P!`)
+      : pool[Math.floor(Math.random() * pool.length)];
+    resultBadge.textContent = badge;
+    resultScore.innerHTML = `${finalScore}<span>점</span>`;
+    resBaseScore.textContent = `${baseScore}점 (${solvedWords}/${stage.words.length})`;
+    resHintCount.textContent = String(hintCount);
+    resHintDeduct.textContent = `-${deduct}점`;
+    resultMsg.textContent = msg;
+    // 레드겜 포인트 보상 안내 (초급 +40P · 중급 +60P · 고급 +80P · 프로 +120P · 20초 이상 정상 클리어)
+    const elapsedSec = Math.max(0, totalTimeSec - remainingSec);
+    if (!peek && postedRoundToken !== roundToken) {
+      postedRoundToken = roundToken;
+      postRgScore(finalScore, (!byTimeout && allSolved && elapsedSec >= POINT_MIN_SEC) ? rewardP : 0);
+    }
+    let pLabel = `${tierName} 정상 클리어 보상`;
+    let pValue = `+${rewardP}P`;
+    let pNote = "자동 적립은 추후 연동 예정 · 하루 최대 300P";
+    if (peek && !allSolved) {
+      pLabel = `${tierName} 완성 보상`;
+      pNote = "모두 완성하면 지급 · 20초 이상 정상 클리어 시";
+    } else if (byTimeout) {
+      pLabel = "시간 종료";
+      pValue = "+0P";
+      pNote = "제한 시간 안에 끝내야 포인트가 지급됩니다";
+    } else if (elapsedSec < POINT_MIN_SEC) {
+      pLabel = `${tierName} 클리어`;
+      pValue = "+0P";
+      pNote = `${POINT_MIN_SEC}초 이상 걸려야 포인트가 지급됩니다`;
+    }
+    const rpLabelEl = document.getElementById("resPointLabel");
+    const rpValueEl = document.getElementById("resPointValue");
+    const rpNoteEl = document.getElementById("resPointNote");
+    if (rpLabelEl) rpLabelEl.textContent = pLabel;
+    if (rpValueEl) { rpValueEl.textContent = pValue; rpValueEl.classList.toggle("zero", pValue === "+0P"); }
+    if (rpNoteEl) rpNoteEl.textContent = pNote;
+    const resRetryBtnEl = document.getElementById("resRetryBtn");
+    if (resRetryBtnEl) resRetryBtnEl.style.display = (peek && !allSolved) ? "none" : "";
+    const resNextBtnEl = document.getElementById("resNextBtn");
+    if (resNextBtnEl) {
+      resNextBtnEl.textContent = (peek && !allSolved) ? "계속 풀기" : "다음 호 풀기 ➔";
+      resNextBtnEl.style.gridColumn = (peek && !allSolved) ? "1 / -1" : "";
+    }
+    resultModal.classList.add("open");
+  }
+
+  function wordKey(w) { return `${w.dir}_${w.id}`; }
+
+  function checkNewlySolved() {
+    const stage = getStage(currentCat, stageIdx);
+    const newly = [];
+    stage.words.forEach(w => {
+      const k = wordKey(w);
+      if (isWordSolved(w) && !prevSolvedSet.has(k)) {
+        prevSolvedSet.add(k);
+        newly.push(w);
+      }
+    });
+    const allSolved = stage.words.every(isWordSolved);
+    // 판을 완성하면 이 판의 낱말 전부를 '사용됨'으로 기록 (다음 판부터 새 낱말 우선 출제)
+    if (allSolved) markStageWordsUsed(currentCat, stage);
+    if (newly.length > 0) {
+      resetComp();
+      if (!allSolved) setSeqStatus("단어 완성! 🎉 다음 열쇠로", "ok", 1600);
+      // 단어 완성 '팡!' 화음(불꽃과 동시) · 판 전체 완성은 텐션 원복 후 승리 팡파레
+      if (allSolved) Sound.calm(50);
+      Sound.wordComplete();
+      if (allSolved) Sound.victory();
+      const rect = gridEl.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      launchFirework(cx, cy, 32);
+      if (allSolved) {
+        setTimeout(() => launchFirework(cx - 70, cy - 50, 26), 180);
+        setTimeout(() => launchFirework(cx + 70, cy - 40, 26), 340);
+        setTimeout(showResultPopup, 420);
+      } else if (activeWord && isWordSolved(activeWord)) {
+        const curIdx = stage.words.indexOf(activeWord);
+        let nextUnsolved = null;
+        for (let i = 1; i <= stage.words.length; i++) {
+          const cand = stage.words[(curIdx + i) % stage.words.length];
+          if (!isWordSolved(cand)) {
+            nextUnsolved = cand;
+            break;
+          }
+        }
+        if (nextUnsolved) {
+          activeWord = nextUnsolved;
+          const editable = getWordCells(nextUnsolved).find(p => !isCellLocked(p.r, p.c)) || { r: nextUnsolved.r, c: nextUnsolved.c };
+          cursor = editable;
+        }
+      }
+    }
+  }
+
+  function moveToNextEditableCell() {
+    if (!activeWord) return false;
+    const cells = getWordCells(activeWord);
+    const curIdx = cells.findIndex(p => p.r === cursor.r && p.c === cursor.c);
+    const next = cells.find((p, i) => i > curIdx && !isCellLocked(p.r, p.c));
+    if (next) {
+      cursor = { r: next.r, c: next.c };
+      return true;
+    }
+    return false;
+  }
+
+  // 한 글자를 칸에 기록한 뒤 공통 마무리:
+  // 정답이면 초록 잠금 + 다음 칸으로 / 오답이 확정되면 같은 칸에 머물며 흔들림 + 안내
+  function finalizeCellWrite(prevWord, tr, tc) {
+    const cell = boardData[tr] && boardData[tr][tc];
+    const correct = !!(cell && !cell.preview && cell.user && cell.user === cell.answer);
+    saveStageProgress();
+    if (correct) triggerCellFlash(tr, tc);
+    // 사운드: 정답 '딩동' / 오답 '띡' / 조합 중 키 입력 '톡'
+    if (correct) Sound.correct();
+    else if (currentCellHasWrongSyllableAt(tr, tc)) Sound.wrong();
+    else Sound.keyTap();
+    checkNewlySolved();
+    if (correct) {
+      if (activeWord === prevWord && boardData[tr][tc] && boardData[tr][tc].user === boardData[tr][tc].answer) {
+        resetComp();
+        moveToNextEditableCell();
+        setSeqStatus(SEQ_MSG_OK, "ok", 1200);
+      }
+    } else if (currentCellHasWrongSyllableAt(tr, tc)) {
+      flashWrongCell(tr, tc, SEQ_MSG_WRONG);
+    }
+  }
+
+  function applyCompToCell() {
+    const cell = boardData[cursor.r][cursor.c];
+    if (!cell || isCellLocked(cursor.r, cursor.c)) return;
+    cell.preview = false;
+    cell.user = composeChar(comp.cho, comp.jung, comp.jong);
+  }
+
+  function pressCheonjiinConsonant(groupKey) {
+    if (!activeWord || isTimeOver) return;
+    clearTransientWrong();
+    pcResetComp();
+    if (isCellLocked(cursor.r, cursor.c)) {
+      const next = getWordCells(activeWord).find(p => !isCellLocked(p.r, p.c));
+      if (!next) return;
+      cursor = { r: next.r, c: next.c };
+      resetComp();
+    }
+    // 오답으로 확정된 칸이면 같은 칸에서 새 글자로 다시 시작(다른 칸으로 넘어가지 않음)
+    if (currentCellHasWrongSyllableAt(cursor.r, cursor.c)) resetComp();
+
+    const cycle = CON_GROUPS[groupKey];
+    const jongCycle = CON_JONG_GROUPS[groupKey];
+
+    // 1) 아직 조합 중이 아니면 새 초성 시작
+    if (!comp.active) {
+      comp = { active: true, cho: cycle[0], jung: "", jong: "", lastConKey: groupKey };
+      applyCompToCell();
+    }
+    // 2) 초성만 있는 상태
+    else if (comp.cho && !comp.jung) {
+      if (comp.lastConKey === groupKey) {
+        const nextIdx = (cycle.indexOf(comp.cho) + 1) % cycle.length;
+        comp.cho = cycle[nextIdx];
+        applyCompToCell();
+      } else {
+        // 다른 자음 키 -> 다음 칸이 아니라 같은 칸에서 초성 교체
+        comp = { active: true, cho: cycle[0], jung: "", jong: "", lastConKey: groupKey };
+        applyCompToCell();
+      }
+    }
+    // 3) 초성 + 중성(완전 모음) 상태 -> 받침 추가 (같은 칸)
+    else if (comp.cho && JUNG.includes(comp.jung) && !comp.jong) {
+      comp.jong = jongCycle[0];
+      comp.lastConKey = groupKey;
+      applyCompToCell();
+    }
+    // 4) 초성 + 중성 + 종성 상태
+    else if (comp.cho && JUNG.includes(comp.jung) && comp.jong) {
+      if (comp.lastConKey === groupKey && jongCycle.includes(comp.jong)) {
+        const nextIdx = (jongCycle.indexOf(comp.jong) + 1) % jongCycle.length;
+        comp.jong = jongCycle[nextIdx];
+        applyCompToCell();
+      } else if (COMBINE_JONG[comp.jong + jongCycle[0]]) {
+        comp.jong = COMBINE_JONG[comp.jong + jongCycle[0]];
+        comp.lastConKey = "";
+        applyCompToCell();
+      } else {
+        // 더 붙일 수 없는 자음 -> 다음 칸이 아니라 같은 칸에서 새 글자 시작
+        comp = { active: true, cho: cycle[0], jung: "", jong: "", lastConKey: groupKey };
+        applyCompToCell();
+      }
+    } else {
+      comp = { active: true, cho: cycle[0], jung: "", jong: "", lastConKey: groupKey };
+      applyCompToCell();
+    }
+
+    const prevWord = activeWord;
+    const typedR = cursor.r, typedC = cursor.c;
+    finalizeCellWrite(prevWord, typedR, typedC);
+    render();
+  }
+
+  function pressCheonjiinVowel(vKey) {
+    if (!activeWord || isTimeOver) return;
+    clearTransientWrong();
+    pcResetComp();
+    if (isCellLocked(cursor.r, cursor.c)) {
+      const next = getWordCells(activeWord).find(p => !isCellLocked(p.r, p.c));
+      if (!next) return;
+      cursor = { r: next.r, c: next.c };
+      resetComp();
+    }
+    // 오답으로 확정된 칸이면 같은 칸에서 새 글자로 다시 시작
+    if (currentCellHasWrongSyllableAt(cursor.r, cursor.c)) resetComp();
+
+    // 종성이 있는 상태에서 모음을 누르면 도깨비불 현상: 종성을 새 음절 초성으로
+    // → 다음 칸이 아니라 같은 칸에서 새 음절로 이어 감(이동 잠금)
+    if (comp.active && comp.cho && JUNG.includes(comp.jung) && comp.jong) {
+      const split = SPLIT_JONG[comp.jong];
+      const movedCho = split ? split[1] : comp.jong;
+      const nextV = VOWEL_NEXT[""][vKey] || vKey;
+      comp = { active: true, cho: movedCho, jung: nextV, jong: "", lastConKey: "" };
+      applyCompToCell();
+      const prevWord = activeWord;
+      const typedR = cursor.r, typedC = cursor.c;
+      finalizeCellWrite(prevWord, typedR, typedC);
+      render();
+      return;
+    }
+
+    if (!comp.active) {
+      const nextV = VOWEL_NEXT[""][vKey] || vKey;
+      comp = { active: true, cho: "", jung: nextV, jong: "", lastConKey: "" };
+      applyCompToCell();
+    } else {
+      const trans = VOWEL_NEXT[comp.jung || ""];
+      if (trans && trans[vKey]) {
+        comp.jung = trans[vKey];
+        comp.lastConKey = "";
+        applyCompToCell();
+      }
+    }
+
+    const prevWord = activeWord;
+    const typedR = cursor.r, typedC = cursor.c;
+    finalizeCellWrite(prevWord, typedR, typedC);
+    render();
+  }
+
+  function pressBackspace() {
+    if (!activeWord || isTimeOver) return;
+    Sound.keyTap();
+    wrongCellKey = "";
+    pcResetComp();
+    if (isCellLocked(cursor.r, cursor.c)) {
+      const cells = getWordCells(activeWord);
+      const curIdx = cells.findIndex(p => p.r === cursor.r && p.c === cursor.c);
+      for (let i = curIdx - 1; i >= 0; i--) {
+        if (!isCellLocked(cells[i].r, cells[i].c)) {
+          cursor = { r: cells[i].r, c: cells[i].c };
+          resetComp();
+          render();
+          return;
+        }
+      }
+      return;
+    }
+
+    const cell = boardData[cursor.r][cursor.c];
+    if (comp.active) {
+      if (comp.jong) {
+        const split = SPLIT_JONG[comp.jong];
+        comp.jong = split ? split[0] : "";
+        comp.lastConKey = "";
+        applyCompToCell();
+      } else if (comp.jung) {
+        comp.jung = "";
+        applyCompToCell();
+      } else {
+        cell.user = "";
+        resetComp();
+      }
+    } else if (cell.user) {
+      cell.user = "";
+    } else {
+      const cells = getWordCells(activeWord);
+      const curIdx = cells.findIndex(p => p.r === cursor.r && p.c === cursor.c);
+      for (let i = curIdx - 1; i >= 0; i--) {
+        const prev = cells[i];
+        if (!isCellLocked(prev.r, prev.c)) {
+          cursor = { r: prev.r, c: prev.c };
+          boardData[prev.r][prev.c].user = "";
+          resetComp();
+          break;
+        }
+      }
+    }
+    saveStageProgress();
+    triggerCellFlash(cursor.r, cursor.c);
+    render();
+  }
+
+  function pressNextCell() {
+    if (!activeWord || isTimeOver) return;
+    resetComp();
+    // 순서 잠금: 현재 칸이 아직 정답이 아니면 다음 칸으로 넘어가지 못함
+    if (!isCellLocked(cursor.r, cursor.c)) {
+      nudgeBlocked(cursor.r, cursor.c);
+      return;
+    }
+    if (!moveToNextEditableCell() && activeWord) {
+      const first = getWordCells(activeWord).find(p => !isCellLocked(p.r, p.c));
+      if (first) cursor = { r: first.r, c: first.c };
+    }
+    render();
+  }
+
+  function giveHint() {
+    if (!activeWord || isTimeOver) return;
+    resetComp();
+    const cells = getWordCells(activeWord);
+    const target = cells.find(p => !isCellLocked(p.r, p.c) && boardData[p.r][p.c].user !== boardData[p.r][p.c].answer);
+    if (!target) return;
+    Sound.hint();
+    const targetKey = `${target.r},${target.c}`;
+    boardData[target.r][target.c].user = boardData[target.r][target.c].answer;
+    boardData[target.r][target.c].preview = false;
+    cursor = { r: target.r, c: target.c };
+    hintCount++;
+    localStorage.setItem(`rg_hints_${currentCat}${diffSuffix()}_${stageIdx}`, String(hintCount));
+    saveStageProgress();
+    triggerCellFlash(cursor.r, cursor.c);
+    if (wrongCellKey === targetKey) wrongCellKey = "";
+    const prevWord = activeWord;
+    checkNewlySolved();
+    // 힌트로 칸을 채웠으면 같은 단어의 다음 칸(또는 다음 열쇠의 첫 칸)으로 이동
+    if (activeWord === prevWord) {
+      const next = getWordCells(activeWord).find(p => !isCellLocked(p.r, p.c));
+      if (next) cursor = { r: next.r, c: next.c };
+      setSeqStatus("힌트로 칸을 채웠어요 · 다음 칸으로 ▶", "ok", 1400);
+    }
+    render();
+  }
+
+  function loadStage(idx) {
+    stageIdx = Math.max(0, idx);
+    localStorage.setItem(`rg_stage_${currentCat}`, String(stageIdx));
+    SIZE = tierOf(currentDiff).grid;
+    // 초급 1호 프리셋 고정 해제: 0호를 떠났거나 이미 다 푼 뒤 다시 부르면 새 판을 출제한다
+    const pinKey = `${currentCat}_0`;
+    if (stageCache[pinKey] && !(stageIdx === 0 && currentDiff === 1 && isPresetAvailable(currentCat))) delete stageCache[pinKey];
+    const stage = getStage(currentCat, stageIdx);
+    boardData = Array.from({ length: SIZE }, () => Array(SIZE).fill(null));
+
+    let saved = {};
+    try {
+      saved = JSON.parse(localStorage.getItem(`rg_board_${currentCat}${diffSuffix()}_${stageIdx}`) || "{}");
+    } catch {}
+
+    stage.words.forEach((w) => {
+      const chars = [...w.word];
+      chars.forEach((ch, i) => {
+        const rr = w.dir === "across" ? w.r : w.r + i;
+        const cc = w.dir === "across" ? w.c + i : w.c;
+        if (!boardData[rr][cc]) {
+          boardData[rr][cc] = { answer: ch, user: saved[`${rr},${cc}`] || "", num: 0, words: [] };
+        }
+        if (i === 0 && boardData[rr][cc].num === 0) {
+          boardData[rr][cc].num = w.id;
+        }
+        boardData[rr][cc].words.push(w);
+      });
+    });
+
+    prevSolvedSet = new Set(stage.words.filter(isWordSolved).map(wordKey));
+    hintCount = Number(localStorage.getItem(`rg_hints_${currentCat}${diffSuffix()}_${stageIdx}`) || "0");
+    resultModal.classList.remove("open");
+    resultPeekMode = false;
+    activeWord = stage.words.find(w => !isWordSolved(w)) || stage.words[0];
+    const firstEditable = getWordCells(activeWord).find(p => !isCellLocked(p.r, p.c)) || { r: activeWord.r, c: activeWord.c };
+    cursor = firstEditable;
+    wrongCellKey = "";
+    resetComp();
+    setSeqStatus(SEQ_MSG_DEFAULT, "", 0);
+    let whiteCount = 0;
+    for (let r = 0; r < SIZE; r++) for (let c = 0; c < SIZE; c++) if (boardData[r][c]) whiteCount++;
+    const tierNow = tierOf(currentDiff);
+    const secPerCell = tierNow.secPerCell;
+    const minSec = tierNow.minSec;
+    totalTimeSec = Math.max(minSec, Math.round(whiteCount * secPerCell));
+    remainingSec = totalTimeSec;
+    isTimeOver = false;
+    roundToken++;
+    Sound.resetTension();
+    startTimer();
+    render();
+  }
+
+  function selectWord(w, targetR, targetC) {
+    activeWord = w;
+    clearTransientWrong();
+    resetComp();
+    const cells = getWordCells(w);
+    const fIdx = cells.findIndex(p => !isCellLocked(p.r, p.c));
+    if (targetR !== undefined && targetC !== undefined) {
+      const tIdx = cells.findIndex(p => p.r === targetR && p.c === targetC);
+      if (tIdx >= 0 && (fIdx < 0 || tIdx <= fIdx)) {
+        cursor = { r: targetR, c: targetC };
+      } else if (fIdx >= 0) {
+        // 아직 안 맞힌 앞 칸을 건너뛰고 뒤 칸으로 갈 수는 없음 → 이 단어의 첫 미해결 칸으로
+        cursor = { r: cells[fIdx].r, c: cells[fIdx].c };
+      } else {
+        cursor = { r: targetR, c: targetC };
+      }
+    } else {
+      const editable = fIdx >= 0 ? { r: cells[fIdx].r, c: cells[fIdx].c } : { r: w.r, c: w.c };
+      cursor = editable;
+    }
+    render();
+  }
+
+  function stepClue(delta) {
+    const words = getStage(currentCat, stageIdx).words;
+    const idx = words.indexOf(activeWord);
+    const next = words[(idx + delta + words.length) % words.length];
+    selectWord(next);
+  }
+
+  function handleCellClick(r, c) {
+    const cell = boardData[r][c];
+    if (!cell || isCellLocked(r, c)) return;
+    resetComp();
+    if (cursor.r === r && cursor.c === c && cell.words.length > 1) {
+      const other = cell.words.find(w => w !== activeWord);
+      if (other) {
+        selectWord(other, r, c);
+        return;
+      }
+    }
+    if (activeWord && cell.words.includes(activeWord)) {
+      // 순서 잠금: 현재 단어에서 아직 안 맞힌 앞 칸을 건너뛰어 뒤 칸을 누르면 이동하지 않음
+      const cells = getWordCells(activeWord);
+      const fIdx = cells.findIndex(p => !isCellLocked(p.r, p.c));
+      const tIdx = cells.findIndex(p => p.r === r && p.c === c);
+      if (fIdx >= 0 && tIdx > fIdx) {
+        nudgeBlocked(cursor.r, cursor.c);
+        return;
+      }
+      cursor = { r, c };
+      render();
+    } else {
+      selectWord(cell.words[0], r, c);
+    }
+  }
+
+  // ===== PC Keyboard Support (2-beolsik QWERTY + IME + arrows) =====
+  const PC_QWERTY_CON = {
+    q: "ㅂ", w: "ㅈ", e: "ㄷ", r: "ㄱ", t: "ㅅ",
+    a: "ㅁ", s: "ㄴ", d: "ㅇ", f: "ㄹ", g: "ㅎ",
+    z: "ㅋ", x: "ㅌ", c: "ㅊ", v: "ㅍ",
+    Q: "ㅃ", W: "ㅉ", E: "ㄸ", R: "ㄲ", T: "ㅆ"
+  };
+  const PC_QWERTY_VOW = {
+    y: "ㅛ", u: "ㅕ", i: "ㅑ", o: "ㅐ", p: "ㅔ",
+    h: "ㅗ", j: "ㅓ", k: "ㅏ", l: "ㅣ",
+    b: "ㅠ", n: "ㅜ", m: "ㅡ",
+    O: "ㅒ", P: "ㅖ"
+  };
+  const PC_DOUBLE_CON = { "ㄱㄱ": "ㄲ", "ㄷㄷ": "ㄸ", "ㅂㅂ": "ㅃ", "ㅅㅅ": "ㅆ", "ㅈㅈ": "ㅉ" };
+  const PC_COMBINE_VOW = { "ㅗㅏ": "ㅘ", "ㅗㅐ": "ㅙ", "ㅗㅣ": "ㅚ", "ㅜㅓ": "ㅝ", "ㅜㅔ": "ㅞ", "ㅜㅣ": "ㅟ", "ㅡㅣ": "ㅢ" };
+  const PC_HANGUL_RE = /[\uAC00-\uD7A3\u3131-\u318E]/;
+  const pcImeInput = document.getElementById("pcImeInput");
+  let pcImeComposing = false;
+  let pcImeLastActivity = 0;
+  let pcImeWatchdog = null;
+  let pcImePrevCell = null;
+  let pcImeConsumed = 0; // 현재 IME 조합 문자열 중 이미 칸에 확정된 앞부분 글자 수
+  let pcLastCommit = { text: "", at: 0 };
+  let shiftSoloPending = false;
+  const PC_IME_STALE_MS = 1500;
+  const PC_CON_SET = new Set(Object.values(PC_QWERTY_CON));
+  const PC_VOW_SET = new Set(Object.values(PC_QWERTY_VOW));
+
+  function pcClearImeWatchdog() {
+    if (pcImeWatchdog) { clearTimeout(pcImeWatchdog); pcImeWatchdog = null; }
+  }
+
+  // compositionend가 누락돼 굳은 조합 상태를 안전하게 푼다
+  function pcReleaseImeState(clearValue, restorePreview, keepConsumed = false) {
+    pcImeComposing = false;
+    pcClearImeWatchdog();
+    if (!keepConsumed) pcImeConsumed = 0;
+    if (clearValue && pcImeInput) {
+      try { pcImeInput.value = ""; } catch (e) {}
+    }
+    const prev = pcImePrevCell;
+    pcImePrevCell = null;
+    if (restorePreview && prev && boardData[prev.r] && boardData[prev.r][prev.c]) {
+      const prevCell = boardData[prev.r][prev.c];
+      prevCell.preview = false;
+      prevCell.user = prev.user;
+      render();
+    }
+  }
+
+  function pcTouchImeActivity() {
+    pcImeLastActivity = Date.now();
+    pcClearImeWatchdog();
+    pcImeWatchdog = setTimeout(() => {
+      pcImeWatchdog = null;
+      if (pcImeComposing && Date.now() - pcImeLastActivity >= PC_IME_STALE_MS) {
+        // 조합 이벤트가 끊긴 채 굳음 → 플래그만 해제(실제 IME 조합 중일 수 있어 input 값은 건드리지 않음)
+        pcReleaseImeState(false, false, true);
+      }
+    }, PC_IME_STALE_MS + 50);
+  }
+
+  // 제어 키를 눌렀을 때 조합 중인 글자를 먼저 확정하고 진행
+  function pcFlushImeComposition() {
+    let text = "";
+    if (pcImeInput) {
+      text = pcImeInput.value || "";
+      try { pcImeInput.value = ""; } catch (e) {}
+    }
+    const consumed = pcImeConsumed;
+    const prev = pcImePrevCell;
+    pcReleaseImeState(false, false);
+    if (text) pcCommitOnce(text, consumed);
+    else if (prev && boardData[prev.r] && boardData[prev.r][prev.c]) {
+      boardData[prev.r][prev.c].user = prev.user;
+      boardData[prev.r][prev.c].preview = false;
+      render();
+    }
+  }
+
+  function pcClearCheonjiinState() {
+    comp = { active: false, cho: "", jung: "", jong: "", lastConKey: "" };
+  }
+
+  function pcCurrentChar() {
+    return composeChar(pcComp.cho, pcComp.jung, pcComp.jong);
+  }
+
+  function pcIsFinePointer() {
+    try { return window.matchMedia("(hover: hover) and (pointer: fine)").matches; }
+    catch (e) { return false; }
+  }
+
+  function pcAnyModalOpen() {
+    if (clueModal.classList.contains("open")) return true;
+    if (resultModal.classList.contains("open")) return true;
+    if (document.querySelector(".tb-modal-backdrop.open")) return true;
+    return false;
+  }
+
+  function pcIsOtherTextInput(el) {
+    if (!el) return false;
+    if (el === pcImeInput) return false;
+    const tag = (el.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
+    if (el.isContentEditable) return true;
+    return false;
+  }
+
+  /* ===== ? 키(PC Shift+/ · 한글 IME · 모바일 자판 ?) = 💡 힌트 단축키 ===== */
+  let questionHintAt = 0;
+  let questionHintSwallowUntil = 0;
+  function pcQuestionHint() {
+    const now = Date.now();
+    if (now - questionHintAt < 150) return false; // keydown·beforeinput·compositionend 중복 방지
+    if (pcAnyModalOpen()) return false;
+    if (!activeWord || isTimeOver) return false;
+    questionHintAt = now;
+    questionHintSwallowUntil = now + 450;
+    if (pcImeComposing || (pcImeInput && pcImeInput.value)) pcFlushImeComposition();
+    giveHint();
+    return true;
+  }
+  // '?'가 섞여 들어온 입력(모바일 자판·붙여넣기 등)은 칸에 넣지 않고 힌트로 바꾼다
+  function pcHandleQuestionText(text) {
+    const s = String(text || "");
+    if (!s.includes("?")) return false;
+    pcQuestionHint();
+    const rest = s.replace(/\?/g, "");
+    if (rest) pcCommitOnce(rest);
+    return true;
+  }
+
+  function pcPositionImeInput() {
+    if (!pcImeInput) return;
+    try {
+      const cur = gridEl ? gridEl.querySelector(".cell.cursor") : null;
+      if (cur && cur.getBoundingClientRect) {
+        const rect = cur.getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) {
+          const x = Math.max(0, Math.min(window.innerWidth - 2, Math.round(rect.left + rect.width / 2)));
+          const y = Math.max(0, Math.min(window.innerHeight - 2, Math.round(rect.top + rect.height / 2)));
+          pcImeInput.style.left = x + "px";
+          pcImeInput.style.top = y + "px";
+          pcImeInput.style.bottom = "auto";
+          return;
+        }
+      }
+    } catch (e) {}
+    pcImeInput.style.left = "0px";
+    pcImeInput.style.top = "auto";
+    pcImeInput.style.bottom = "0px";
+  }
+
+  function pcFocusImeInput() {
+    if (!pcImeInput || pcAnyModalOpen()) return;
+    pcPositionImeInput();
+    if (document.activeElement === pcImeInput) return;
+    try { pcImeInput.focus({ preventScroll: true }); }
+    catch (e) { try { pcImeInput.focus(); } catch (e2) {} }
+  }
+
+  function pcEnsureEditableCell() {
+    if (!activeWord) return false;
+    if (isCellLocked(cursor.r, cursor.c)) {
+      const next = getWordCells(activeWord).find(p => !isCellLocked(p.r, p.c));
+      if (!next) return false;
+      cursor = { r: next.r, c: next.c };
+      resetComp();
+    }
+    return true;
+  }
+
+  function pcAfterWrite(prevWord, tr, tc) {
+    finalizeCellWrite(prevWord, tr, tc);
+    render();
+  }
+
+  function pcHandleConsonant(c) {
+    if (!activeWord || isTimeOver) return;
+    if (!pcEnsureEditableCell()) return;
+    pcClearCheonjiinState();
+    clearTransientWrong();
+    // 오답으로 확정된 칸이면 같은 칸에서 새 글자로 다시 시작
+    if (currentCellHasWrongSyllableAt(cursor.r, cursor.c)) pcResetComp();
+
+    const prevWord = activeWord;
+
+    if (!pcComp.cho && !pcComp.jung && !pcComp.jong) {
+      pcComp.cho = c;
+    } else if (pcComp.cho && !pcComp.jung) {
+      const dbl = PC_DOUBLE_CON[pcComp.cho + c];
+      if (dbl) pcComp.cho = dbl;
+      else pcComp = { cho: c, jung: "", jong: "" }; // 다음 칸이 아니라 같은 칸에서 새 초성
+    } else if (pcComp.cho && pcComp.jung && !pcComp.jong) {
+      if (JONG.includes(c)) pcComp.jong = c;
+      else pcComp = { cho: c, jung: "", jong: "" };
+    } else if (pcComp.cho && pcComp.jung && pcComp.jong) {
+      const comb = COMBINE_JONG[pcComp.jong + c];
+      if (comb) pcComp.jong = comb;
+      else pcComp = { cho: c, jung: "", jong: "" };
+    } else {
+      pcComp = { cho: c, jung: "", jong: "" };
+    }
+
+    const tr = cursor.r, tc = cursor.c;
+    const cell = boardData[tr] && boardData[tr][tc];
+    if (!cell || isCellLocked(tr, tc)) return;
+    cell.preview = false;
+    cell.user = pcCurrentChar();
+    pcAfterWrite(prevWord, tr, tc);
+  }
+
+  function pcHandleVowel(v) {
+    if (!activeWord || isTimeOver) return;
+    if (!pcEnsureEditableCell()) return;
+    pcClearCheonjiinState();
+    clearTransientWrong();
+    // 오답으로 확정된 칸이면 같은 칸에서 새 글자로 다시 시작
+    if (currentCellHasWrongSyllableAt(cursor.r, cursor.c)) pcResetComp();
+
+    const prevWord = activeWord;
+
+    if (!pcComp.cho && !pcComp.jung && !pcComp.jong) {
+      pcComp.jung = v;
+    } else if (pcComp.cho && !pcComp.jung) {
+      pcComp.jung = v;
+    } else if (pcComp.cho && pcComp.jung && !pcComp.jong) {
+      const comb = PC_COMBINE_VOW[pcComp.jung + v];
+      if (comb) pcComp.jung = comb;
+      else pcComp = { cho: "", jung: v, jong: "" };
+    } else if (!pcComp.cho && pcComp.jung) {
+      const comb = PC_COMBINE_VOW[pcComp.jung + v];
+      if (comb) pcComp.jung = comb;
+      else pcComp = { cho: "", jung: v, jong: "" };
+    } else if (pcComp.cho && pcComp.jung && pcComp.jong) {
+      // 도깨비불: 받침을 떼어 새 음절로 → 다음 칸이 아니라 같은 칸에서 새 음절
+      const oldJong = pcComp.jong;
+      const split = SPLIT_JONG[oldJong];
+      const movedCho = split ? split[1] : oldJong;
+      pcComp = { cho: movedCho, jung: v, jong: "" };
+    }
+
+    const tr = cursor.r, tc = cursor.c;
+    const cell = boardData[tr] && boardData[tr][tc];
+    if (!cell || isCellLocked(tr, tc)) return;
+    cell.preview = false;
+    cell.user = pcCurrentChar();
+    pcAfterWrite(prevWord, tr, tc);
+  }
+
+  // IME 조합 문자열 처리: 마지막 글자 앞까지는 이미 확정된 음절이므로 차례로 칸에 확정하고,
+  // 조합 중인 마지막 글자는 현재 칸에 미리 보여 준다. 그 글자까지로 단어 정답이 완성되면
+  // compositionend(Enter·다음 칸 이동)를 기다리지 않고 즉시 확정해 '펑' 정답 연출을 터뜨린다.
+  function pcShowComposing(text) {
+    const chars = [...String(text || "")];
+    if (!chars.length) return;
+    if (!activeWord || isTimeOver) return;
+    if (pcImeConsumed >= chars.length) return; // 이미 다 소비한 조합 문자열
+    if (pcImeConsumed > chars.length) pcImeConsumed = chars.length;
+    const lastIdx = chars.length - 1;
+    for (let i = pcImeConsumed; i < lastIdx; i++) {
+      if (!pcCommitImeChar(chars[i])) return;
+      pcImeConsumed = i + 1;
+    }
+    if (pcImeConsumed >= chars.length) return;
+    if (pcImePreviewChar(chars[lastIdx])) pcImeConsumed = chars.length;
+  }
+
+  // 조합 중인 마지막 음절을 현재 칸에 미리 보여 준다.
+  // 그 글자까지 넣어 단어가 정답이 되면 미리보기가 아니라 정답 확정으로 처리하고 true를 돌려준다.
+  function pcImePreviewChar(ch) {
+    if (!ch) return false;
+    if (!activeWord || isTimeOver) return false;
+    if (!pcEnsureEditableCell()) return false;
+    pcClearCheonjiinState();
+    pcResetComp();
+    const r = cursor.r, c = cursor.c;
+    const cell = boardData[r] && boardData[r][c];
+    if (!cell || isCellLocked(r, c)) return false;
+    if (!pcImePrevCell || pcImePrevCell.r !== r || pcImePrevCell.c !== c) {
+      pcImePrevCell = { r, c, user: cell.user || "" };
+    }
+    const prevWord = activeWord;
+    cell.preview = true; // 아직 조합 중 미리보기 → 오답 판정·잠금 보류
+    cell.user = ch;
+    triggerCellFlash(r, c);
+    checkNewlySolved();
+    if (isWordSolved(prevWord)) {
+      // 정답 단어 완성 → 이 글자도 확정으로 소비(펑 연출은 checkNewlySolved 안에서 이미 발생)
+      cell.preview = false;
+      pcImePrevCell = null;
+      saveStageProgress();
+      if (activeWord === prevWord && boardData[r][c] && boardData[r][c].user === boardData[r][c].answer) {
+        resetComp();
+        moveToNextEditableCell();
+      }
+      render();
+      return true;
+    }
+    render();
+    return false;
+  }
+
+  // 확정된 한 글자를 현재 칸에 기록하고 정답 판정까지 진행(천지인·2벌식 입력과 동일한 경로)
+  // 정답이면 true(다음 글자 계속), 오답이 확정이면 false(그 자리에서 멈춤)
+  function pcCommitImeChar(ch) {
+    if (!ch) return true;
+    if (!activeWord || isTimeOver) return false;
+    if (!pcEnsureEditableCell()) return false;
+    pcClearCheonjiinState();
+    pcResetComp();
+    const tr = cursor.r, tc = cursor.c;
+    const cell = boardData[tr] && boardData[tr][tc];
+    if (!cell || isCellLocked(tr, tc)) return false;
+    if (pcImePrevCell && pcImePrevCell.r === tr && pcImePrevCell.c === tc) pcImePrevCell = null;
+    const prevWord = activeWord;
+    const correct = ch === cell.answer;
+    cell.preview = false;
+    cell.user = ch;
+    finalizeCellWrite(prevWord, tr, tc);
+    render();
+    return correct;
+  }
+
+  function pcCommitText(text, startIndex = 0) {
+    if (!text) return;
+    text = String(text);
+    if (!PC_HANGUL_RE.test(text)) return;
+    if (!activeWord || isTimeOver) return;
+    const chars = [...text];
+    const start = Math.max(0, Math.min(Number(startIndex) || 0, chars.length));
+    for (let i = start; i < chars.length; i++) {
+      if (!pcCommitImeChar(chars[i])) break;
+    }
+    render();
+  }
+
+  function pcCommitOnce(text, startIndex = 0) {
+    const now = Date.now();
+    if (text && text === pcLastCommit.text && now - pcLastCommit.at < 120) return;
+    pcLastCommit = { text: text || "", at: now };
+    pcCommitText(text, startIndex);
+  }
+
+  function pcToggleDirection() {
+    if (!activeWord || isTimeOver) return;
+    const cell = boardData[cursor.r] && boardData[cursor.r][cursor.c];
+    if (!cell) return;
+    const other = cell.words.find(w => w !== activeWord);
+    if (other) selectWord(other, cursor.r, cursor.c);
+  }
+
+  function pcMoveCursor(dr, dc) {
+    if (!activeWord || isTimeOver) return;
+    if (!boardData || !boardData[cursor.r] || !boardData[cursor.r][cursor.c]) return;
+    let r = cursor.r + dr, c = cursor.c + dc;
+    let moved = false;
+    while (r >= 0 && r < SIZE && c >= 0 && c < SIZE && boardData[r][c]) {
+      if (!isCellLocked(r, c)) { moved = true; break; }
+      r += dr; c += dc;
+    }
+    if (!moved) return;
+    resetComp();
+    if (cursor.r === r && cursor.c === c) { render(); return; }
+    const cell = boardData[r][c];
+    const prefDir = dr !== 0 ? "down" : "across";
+    let w = null;
+    if (activeWord && cell.words.includes(activeWord) && activeWord.dir === prefDir) {
+      w = activeWord;
+    } else {
+      w = cell.words.find(x => x.dir === prefDir) || cell.words.find(x => x === activeWord) || cell.words[0];
+    }
+    // 순서 잠금: 현재 단어의 안 맞힌 칸을 건너뛰어 앞 칸으로 이동할 수 없음
+    const activeCells = getWordCells(activeWord);
+    const activeFrontier = activeCells.findIndex(p => !isCellLocked(p.r, p.c));
+    const targetInActive = activeCells.findIndex(p => p.r === r && p.c === c);
+    const sameAxis = (dr !== 0 && activeWord.dir === "down") || (dc !== 0 && activeWord.dir === "across");
+    if (sameAxis && targetInActive >= 0 && activeFrontier >= 0 && targetInActive > activeFrontier) {
+      nudgeBlocked(cursor.r, cursor.c);
+      return;
+    }
+    activeWord = w;
+    // 단어가 바뀐 경우: 그 단어의 첫 미해결 칸(앞 칸)으로만 커서를 둠
+    const wCells = getWordCells(w);
+    const wFrontier = wCells.findIndex(p => !isCellLocked(p.r, p.c));
+    const wTarget = wCells.findIndex(p => p.r === r && p.c === c);
+    if (wTarget >= 0 && wFrontier >= 0 && wTarget > wFrontier) {
+      cursor = { r: wCells[wFrontier].r, c: wCells[wFrontier].c };
+    } else {
+      cursor = { r, c };
+    }
+    render();
+  }
+
+  // Shift+Tab: 같은 단어 안에서 뒤로만 이동(앞 칸으로 건너뛰기 없음)
+  function pcMovePrevCell() {
+    if (!activeWord || isTimeOver) return;
+    const cells = getWordCells(activeWord);
+    const curIdx = cells.findIndex(p => p.r === cursor.r && p.c === cursor.c);
+    for (let i = curIdx - 1; i >= 0; i--) {
+      if (!isCellLocked(cells[i].r, cells[i].c)) {
+        cursor = { r: cells[i].r, c: cells[i].c };
+        resetComp();
+        render();
+        return;
+      }
+    }
+  }
+
+  // IME / 직접 입력(insertText 등) 처리
+  if (pcImeInput) {
+    pcImeInput.addEventListener("compositionstart", () => {
+      pcImeComposing = true;
+      pcImeConsumed = 0;
+      clearTransientWrong();
+      pcTouchImeActivity();
+      pcPositionImeInput();
+    });
+    pcImeInput.addEventListener("compositionupdate", (e) => {
+      pcImeComposing = true;
+      pcTouchImeActivity();
+      if (pcAnyModalOpen()) return;
+      pcShowComposing(e.data || "");
+    });
+    pcImeInput.addEventListener("compositionend", (e) => {
+      const prev = pcImePrevCell;
+      let text = (e.data !== undefined && e.data !== null ? e.data : "") || (pcImeInput.value || "");
+      pcImeInput.value = "";
+      const consumed = pcImeConsumed;
+      pcReleaseImeState(false, false);
+      // ? 는 칸에 넣지 않고 힌트 실행 (PC keydown에서 이미 처리했으면 시간 가드로 중복 무시)
+      const hadQ = text.includes("?");
+      if (hadQ) {
+        pcQuestionHint();
+        text = text.replace(/\?/g, "");
+      } else if (Date.now() < questionHintSwallowUntil) {
+        // ? 힌트가 방금 조합을 flush했으면 그 잔여 compositionend는 다시 넣지 않는다
+        if (prev && boardData[prev.r] && boardData[prev.r][prev.c] && boardData[prev.r][prev.c].preview) {
+          boardData[prev.r][prev.c].preview = false;
+          boardData[prev.r][prev.c].user = prev.user;
+          render();
+        }
+        return;
+      }
+      if (pcAnyModalOpen()) return;
+      if (!text) {
+        // ? 는 힌트로 처리했으므로 힌트로 채운 칸을 미리보기 복원으로 덮지 않는다
+        if (hadQ) {
+          if (prev && boardData[prev.r] && boardData[prev.r][prev.c] && boardData[prev.r][prev.c].preview) {
+            boardData[prev.r][prev.c].preview = false;
+            boardData[prev.r][prev.c].user = prev.user;
+            render();
+          }
+          return;
+        }
+        // 조합이 취소/비워짐 → 미리보기로 덮었던 칸 복원
+        if (prev && boardData[prev.r] && boardData[prev.r][prev.c]) {
+          boardData[prev.r][prev.c].user = prev.user;
+          boardData[prev.r][prev.c].preview = false;
+          render();
+        }
+        return;
+      }
+      pcCommitOnce(text, consumed);
+      // 확정 처리되지 않고 미리보기로만 남은 칸이 있으면 원래 글자로 되돌림
+      if (prev && boardData[prev.r] && boardData[prev.r][prev.c] && boardData[prev.r][prev.c].preview) {
+        boardData[prev.r][prev.c].preview = false;
+        boardData[prev.r][prev.c].user = prev.user;
+        render();
+      }
+    });
+    pcImeInput.addEventListener("beforeinput", (e) => {
+      if (e.isComposing || pcImeComposing) return; // 조합 중 '?'는 compositionend에서 처리
+      const data = typeof e.data === "string" ? e.data : "";
+      if (!data.includes("?")) return;
+      e.preventDefault();
+      pcImeInput.value = "";
+      pcHandleQuestionText(data);
+    });
+    pcImeInput.addEventListener("input", (e) => {
+      if (e.isComposing || pcImeComposing) return;
+      const val = pcImeInput.value;
+      if (!val) return;
+      pcImeInput.value = "";
+      if (pcAnyModalOpen()) return;
+      if (pcHandleQuestionText(val)) return;
+      pcCommitOnce(val);
+    });
+    pcImeInput.addEventListener("blur", () => {
+      pcReleaseImeState(true, true);
+    });
+  }
+
+  window.addEventListener("blur", () => {
+    pcReleaseImeState(true, true);
+    shiftSoloPending = false;
+  });
+  document.addEventListener("visibilitychange", () => {
+    shiftSoloPending = false;
+  });
+
+  function pcQwertyLetter(e) {
+    const code = e.code || "";
+    if (/^Key[A-Z]$/.test(code)) {
+      const c = code.slice(3);
+      return e.shiftKey ? c : c.toLowerCase();
+    }
+    const key = typeof e.key === "string" ? e.key : "";
+    if (key.length === 1 && /[a-zA-Z]/.test(key)) {
+      return e.shiftKey ? key.toUpperCase() : key.toLowerCase();
+    }
+    return "";
+  }
+
+  function pcNormalizeNavKey(e) {
+    const key = e.key;
+    const code = e.code || "";
+    const keyCode = e.keyCode || e.which || 0;
+    if (key === "ArrowUp" || key === "ArrowDown" || key === "ArrowLeft" || key === "ArrowRight"
+      || key === "Backspace" || key === "Delete" || key === "Enter" || key === "Escape" || key === " ") {
+      return key;
+    }
+    // Windows 한글 IME 조합 중에는 key가 "Process"로 오고 e.code에 실제 키가 남는다
+    if (code === "ArrowLeft" || code === "ArrowRight" || code === "ArrowUp" || code === "ArrowDown"
+      || code === "Backspace" || code === "Delete" || code === "Escape" || code === "Space") {
+      return code === "Space" ? " " : code;
+    }
+    if (code === "Enter" || code === "NumpadEnter") return "Enter";
+    if (keyCode === 37) return "ArrowLeft";
+    if (keyCode === 38) return "ArrowUp";
+    if (keyCode === 39) return "ArrowRight";
+    if (keyCode === 40) return "ArrowDown";
+    if (keyCode === 8) return "Backspace";
+    if (keyCode === 46) return "Delete";
+    if (keyCode === 13) return "Enter";
+    if (keyCode === 27) return "Escape";
+    if (keyCode === 32) return " ";
+    return key === "Spacebar" ? " " : key;
+  }
+
+  // window 레벨 캡처: 포커스가 body에 있든 숨김 input에 있든 항상 동작
+  window.addEventListener("keydown", (e) => {
+    if (pcIsOtherTextInput(e.target)) return;
+
+    // Shift 단독 탭 = 힌트 단축키. 누른 채 다른 키(쌍자음 ㄲ·ㅆ, 이중모음 ㅒ·ㅖ 등)가
+    // 하나라도 눌리면 단독 탭이 아니므로 취소한다.
+    if (e.key === "Shift") {
+      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) shiftSoloPending = true;
+      else shiftSoloPending = false;
+      return;
+    }
+    shiftSoloPending = false;
+
+    const key = e.key;
+    const code = e.code || "";
+    const keyCode = e.keyCode || e.which || 0;
+    const imeEvent = !!e.isComposing || keyCode === 229;
+    const navKey = pcNormalizeNavKey(e);
+
+    // compositionend 누락으로 플래그가 굳어 있었는데 일반 키 입력이 오면 즉시 안전 해제
+    if (pcImeComposing && !imeEvent) {
+      pcReleaseImeState(true, true);
+    }
+
+    // Escape는 모달/조합 상태와 무관하게 항상 동작
+    if (navKey === "Escape") {
+      if (pcImeComposing) pcReleaseImeState(true, true);
+      if (clueModal.classList.contains("open")) clueModal.classList.remove("open");
+      return;
+    }
+
+    if (pcAnyModalOpen()) return;
+
+    const altOrCtrl = e.ctrlKey || e.metaKey || e.altKey;
+    const composingNow = imeEvent && (pcImeComposing || !!(pcImeInput && pcImeInput.value));
+
+    // ? 키 = 💡 힌트 (Shift+/ · e.key '?' · 한글 IME 조합 중 code Slash+shiftKey)
+    if (!altOrCtrl && !e.repeat && (key === "?" || (code === "Slash" && e.shiftKey))) {
+      e.preventDefault();
+      pcQuestionHint();
+      return;
+    }
+    if (!altOrCtrl && e.repeat && (key === "?" || (code === "Slash" && e.shiftKey))) {
+      e.preventDefault();
+      return;
+    }
+
+    // Tab = 다음 칸(현재 칸이 정답이 아니면 잠금으로 막힘) / Shift+Tab = 뒤로만 이동
+    // 버튼 등에 포커스가 있을 때는 기본 포커스 이동을 막지 않음
+    if (navKey === "Tab") {
+      if (!e.shiftKey) {
+        const ae = document.activeElement;
+        if (ae && ae !== pcImeInput && ae !== document.body && ae !== document.documentElement) return;
+        e.preventDefault();
+        if (composingNow) pcFlushImeComposition();
+        pcFocusImeInput();
+        pressNextCell();
+        return;
+      }
+      e.preventDefault();
+      if (composingNow) pcFlushImeComposition();
+      pcFocusImeInput();
+      pcMovePrevCell();
+      return;
+    }
+
+    // 내비게이션/제어 키는 조합 중 여부와 무관하게 처리
+    if (navKey === "ArrowUp" || navKey === "ArrowDown" || navKey === "ArrowLeft" || navKey === "ArrowRight") {
+      e.preventDefault();
+      if (composingNow) pcFlushImeComposition();
+      pcFocusImeInput();
+      const dr = navKey === "ArrowDown" ? 1 : navKey === "ArrowUp" ? -1 : 0;
+      const dc = navKey === "ArrowRight" ? 1 : navKey === "ArrowLeft" ? -1 : 0;
+      pcMoveCursor(dr, dc);
+      return;
+    }
+    if (navKey === "Backspace" || navKey === "Delete") {
+      // 실제 한글 조합 중 Backspace는 조합 자모 1글자 지우기가 우선(브라우저 IME에 맡김)
+      if (navKey === "Backspace" && composingNow) {
+        pcTouchImeActivity();
+        return;
+      }
+      e.preventDefault();
+      if (composingNow) pcFlushImeComposition();
+      pcFocusImeInput();
+      pressBackspace();
+      resetComp();
+      return;
+    }
+    if (navKey === "Enter") {
+      e.preventDefault();
+      if (composingNow) pcFlushImeComposition();
+      pcFocusImeInput();
+      pressNextCell();
+      return;
+    }
+    if (navKey === " " || code === "Space" || keyCode === 32) {
+      e.preventDefault();
+      if (composingNow) pcFlushImeComposition();
+      pcFocusImeInput();
+      pcToggleDirection();
+      return;
+    }
+
+    if (altOrCtrl) return;
+    // OS IME가 실제 조합 중 보내는 글자 입력(keyCode 229 / isComposing)은 composition 이벤트에 맡김
+    if (imeEvent) return;
+
+    // 2벌식 폴백: e.code(물리 QWERTY 키) 우선 → e.key 영문자
+    const letter = pcQwertyLetter(e);
+    if (letter) {
+      const con = PC_QWERTY_CON[letter] || PC_QWERTY_CON[letter.toLowerCase()];
+      const vow = PC_QWERTY_VOW[letter] || PC_QWERTY_VOW[letter.toLowerCase()];
+      if (con) {
+        e.preventDefault();
+        pcFocusImeInput();
+        pcHandleConsonant(con);
+        return;
+      }
+      if (vow) {
+        e.preventDefault();
+        pcFocusImeInput();
+        pcHandleVowel(vow);
+        return;
+      }
+    }
+
+    // OS/하드웨어 키보드가 한글 낱자·완성 글자를 직접 보내는 경우
+    if (typeof key === "string" && key.length > 0 && PC_HANGUL_RE.test(key)) {
+      const ch = [...key][0];
+      if (PC_CON_SET.has(ch)) {
+        e.preventDefault();
+        pcFocusImeInput();
+        pcHandleConsonant(ch);
+        return;
+      }
+      if (PC_VOW_SET.has(ch)) {
+        e.preventDefault();
+        pcFocusImeInput();
+        pcHandleVowel(ch);
+        return;
+      }
+      if ([...key].length === 1) {
+        e.preventDefault();
+        pcFocusImeInput();
+        pcCommitOnce(key);
+      }
+    }
+  }, true);
+
+  // Shift 단독 탭(keydown→keyup에 다른 키 없음)일 때만 힌트 실행(기존 💡 힌트 버튼과 동일한 giveHint)
+  window.addEventListener("keyup", (e) => {
+    if (e.key !== "Shift") return;
+    if (!shiftSoloPending) return;
+    shiftSoloPending = false;
+    if (pcIsOtherTextInput(e.target)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (pcAnyModalOpen()) return; // 열쇠 모달 등이 열려 있을 때는 실수 차감 방지
+    if (pcImeComposing || (pcImeInput && pcImeInput.value)) pcFlushImeComposition();
+    giveHint();
+  }, true);
+
+  // PC(마우스/트랙패드)에서 클릭할 때마다 숨김 input으로 포커스를 확실히 되돌림
+  // (터치 디바이스·모달 열림 상태에서는 금지)
+  function pcScheduleFocusFromPointer(e) {
+    if (e && e.pointerType === "touch") return;
+    // 터치 디바이스에서는 금지: fine 포인터 또는 실제 마우스 포인터일 때만 허용
+    if (!pcIsFinePointer() && !(e && e.pointerType === "mouse")) return;
+    if (e && pcIsOtherTextInput(e.target)) return;
+    setTimeout(() => {
+      if (pcAnyModalOpen()) return;
+      pcFocusImeInput();
+    }, 0);
+  }
+  document.addEventListener("pointerdown", pcScheduleFocusFromPointer, true);
+  document.addEventListener("click", pcScheduleFocusFromPointer, true);
+
+  if (pcIsFinePointer()) {
+    setTimeout(() => { if (!pcAnyModalOpen()) pcFocusImeInput(); }, 0);
+  }
+
+  function buildCheonjiinKeyboard() {
+    const layout = [
+      { label: "ㅣ",   type: "v", val: "ㅣ" },
+      { label: "ㆍ",   type: "v", val: "ㆍ" },
+      { label: "ㅡ",   type: "v", val: "ㅡ" },
+      { label: "⌫",    type: "bs", cls: "fn" },
+
+      { label: "ㄱㅋ", type: "c", val: "gk" },
+      { label: "ㄴㄹ", type: "c", val: "nr" },
+      { label: "ㄷㅌ", type: "c", val: "dt" },
+      { label: "⇄ 방향", type: "dir", cls: "fn" },
+
+      { label: "ㅂㅍ", type: "c", val: "bp" },
+      { label: "ㅅㅎ", type: "c", val: "sh" },
+      { label: "ㅈㅊ", type: "c", val: "jc" },
+      { label: "다음 칸", type: "next", cls: "fn" },
+
+      { label: "새글자", type: "commit", cls: "fn" },
+      { label: "ㅇㅁ", type: "c", val: "om" },
+      { label: "💡 힌트", type: "hint", cls: "fn hint-key" },
+      { label: "칸비움", type: "clear", cls: "fn" }
+    ];
+
+    keyboardEl.innerHTML = "";
+    layout.forEach(item => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "k-btn" + (item.cls ? " " + item.cls : "");
+      btn.textContent = item.label;
+      btn.addEventListener("click", () => {
+        btn.classList.add("pressed");
+        setTimeout(() => btn.classList.remove("pressed"), 180);
+        if (item.type === "v") pressCheonjiinVowel(item.val);
+        else if (item.type === "c") pressCheonjiinConsonant(item.val);
+        else if (item.type === "bs") pressBackspace();
+        else if (item.type === "next") pressNextCell();
+        else if (item.type === "commit") resetComp();
+        else if (item.type === "hint") giveHint();
+        else if (item.type === "clear") {
+          if (!isCellLocked(cursor.r, cursor.c) && boardData[cursor.r][cursor.c]) {
+            boardData[cursor.r][cursor.c].user = "";
+            wrongCellKey = "";
+            resetComp();
+            Sound.keyTap();
+            saveStageProgress();
+            render();
+          }
+        } else if (item.type === "dir") {
+          const cell = boardData[cursor.r][cursor.c];
+          if (!cell) return;
+          const other = cell.words.find(w => w !== activeWord);
+          if (other) selectWord(other, cursor.r, cursor.c);
+        }
+      });
+      keyboardEl.appendChild(btn);
+    });
+  }
+
+  function render() {
+    const stage = getStage(currentCat, stageIdx);
+    stageLabel.textContent = `제${stageIdx + 1}호`;
+    gridEl.style.gridTemplateColumns = `repeat(${SIZE}, 1fr)`;
+    gridEl.style.gridTemplateRows = `repeat(${SIZE}, 1fr)`;
+
+    catTabs.querySelectorAll(".cat-tab").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.cat === currentCat);
+    });
+
+    const activeSet = new Set(activeWord ? getWordCells(activeWord).map(p => `${p.r},${p.c}`) : []);
+    const solvedCellSet = new Set();
+    let solvedCount = 0;
+    stage.words.forEach(w => {
+      if (isWordSolved(w)) {
+        solvedCount++;
+        getWordCells(w).forEach(p => solvedCellSet.add(`${p.r},${p.c}`));
+      }
+    });
+
+    progressEl.textContent = `${solvedCount}/${stage.words.length}`;
+
+    gridEl.innerHTML = "";
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const div = document.createElement("div");
+        const data = boardData[r][c];
+        if (!data) {
+          div.className = "cell block";
+        } else {
+          div.className = "cell white";
+          if (activeSet.has(`${r},${c}`)) div.classList.add("in-word");
+          const cellLocked = isCellLocked(r, c);
+          if (cellLocked || solvedCellSet.has(`${r},${c}`)) div.classList.add("done");
+          if (!cellLocked && wrongCellKey === `${r},${c}`) div.classList.add("wrong", "shake");
+          if (cursor.r === r && cursor.c === c) {
+            div.classList.add("cursor");
+            if (flashCellKey === `${r},${c}`) div.classList.add("typing-flash");
+          }
+          if (data.num) {
+            const numSpan = document.createElement("span");
+            numSpan.className = "cell-num";
+            numSpan.textContent = data.num;
+            div.appendChild(numSpan);
+          }
+          div.appendChild(document.createTextNode(data.user || ""));
+          div.addEventListener("click", () => handleCellClick(r, c));
+        }
+        gridEl.appendChild(div);
+      }
+    }
+
+    if (activeWord) {
+      activeTag.textContent = `${activeWord.dir === "across" ? "가로" : "세로"} ${activeWord.id}`;
+      activeTag.classList.toggle("vert", activeWord.dir === "down");
+      activeClueText.textContent = activeWord.clue;
+    }
+
+    acrossList.innerHTML = "";
+    downList.innerHTML = "";
+    stage.words.forEach(w => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "clue-item";
+      if (w === activeWord) btn.classList.add("selected");
+      if (isWordSolved(w)) btn.classList.add("solved");
+      btn.innerHTML = `<span class="clue-num">${w.id}.</span><span>${w.clue}</span>`;
+      btn.addEventListener("click", () => {
+        selectWord(w);
+        clueModal.classList.remove("open");
+      });
+      if (w.dir === "across") acrossList.appendChild(btn);
+      else downList.appendChild(btn);
+    });
+
+    fitGrid();
+    pcPositionImeInput();
+  }
+
+  catTabs.addEventListener("click", (e) => {
+    const btn = e.target.closest(".cat-tab");
+    if (!btn) return;
+    if (btn.dataset.cat === currentCat) return;
+    markCurrentBoardOnLeave();
+    currentCat = btn.dataset.cat;
+    localStorage.setItem("rg_cat", currentCat);
+    stageIdx = Number(localStorage.getItem(`rg_stage_${currentCat}`) || "0");
+    loadStage(stageIdx);
+  });
+
+  document.getElementById("prevClueBtn").addEventListener("click", () => stepClue(-1));
+  document.getElementById("nextClueBtn").addEventListener("click", () => {
+    // 순서 잠금: 현재 칸이 아직 정답이 아니면 다음 열쇠로 건너뛰지 못하고 안내만
+    if (!isCellLocked(cursor.r, cursor.c)) {
+      resetComp();
+      nudgeBlocked(cursor.r, cursor.c);
+      return;
+    }
+    stepClue(1);
+  });
+  document.getElementById("prevStageBtn").addEventListener("click", () => {
+    markCurrentBoardOnLeave();
+    loadStage(stageIdx - 1);
+  });
+  document.getElementById("nextStageBtn").addEventListener("click", () => {
+    // 다음 호로 넘어가면 지금 판의 낱말은 다시 나오지 않게 '사용됨'으로 기록
+    markStageWordsUsed(currentCat, getStage(currentCat, stageIdx));
+    loadStage(stageIdx + 1);
+  });
+  document.getElementById("scoreBtn").addEventListener("click", () => {
+    if (resultModal.classList.contains("open")) return;
+    showResultPopup(false, { peek: true });
+  });
+  document.getElementById("openCluesBtn").addEventListener("click", () => clueModal.classList.add("open"));
+  document.getElementById("closeCluesBtn").addEventListener("click", () => clueModal.classList.remove("open"));
+  clueModal.addEventListener("click", (e) => {
+    if (e.target === clueModal) clueModal.classList.remove("open");
+  });
+
+  document.getElementById("resRetryBtn").addEventListener("click", () => {
+    resultPeekMode = false;
+    localStorage.removeItem(`rg_board_${currentCat}${diffSuffix()}_${stageIdx}`);
+    localStorage.removeItem(`rg_hints_${currentCat}${diffSuffix()}_${stageIdx}`);
+    loadStage(stageIdx);
+  });
+  document.getElementById("resNextBtn").addEventListener("click", () => {
+    if (resultPeekMode) {
+      const stageNow = getStage(currentCat, stageIdx);
+      if (!stageNow.words.every(isWordSolved)) { resultModal.classList.remove("open"); resultPeekMode = false; return; }
+    }
+    markStageWordsUsed(currentCat, getStage(currentCat, stageIdx));
+    loadStage(stageIdx + 1);
+  });
+  document.getElementById("resQuitBtn").addEventListener("click", () => {
+    markCurrentBoardOnLeave();
+    resultModal.classList.remove("open");
+    stopTimer();
+    Sound.calm(40);
+    if (IS_EMBED) {
+      /* 허브로 복귀 + 다음 입장 때 깨끗한 새 판이 준비되도록 게임 화면 초기화(맞힌 칸은 저장값 유지) */
+      try { window.parent.postMessage({ source: "redgame-crossword", type: "rg-back" }, "*"); } catch (e) {}
+      setTimeout(() => { try { location.replace(location.pathname + location.search); } catch (e) { try { location.reload(); } catch (e2) {} } }, 60);
+    } else {
+      exitToRedgame();
+    }
+  });
+  resultModal.addEventListener("click", (e) => {
+    if (e.target === resultModal) { resultModal.classList.remove("open"); resultPeekMode = false; }
+  });
+
+  function syncDiffButtons() {
+    document.querySelectorAll("#diffGroup .diff-btn").forEach(btn => {
+      const on = Number(btn.dataset.diff) === currentDiff;
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+  document.querySelectorAll("#diffGroup .diff-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const nextDiff = Number(btn.dataset.diff) || 1;
+      if (nextDiff === currentDiff) return;
+      markCurrentBoardOnLeave();
+      currentDiff = nextDiff;
+      localStorage.setItem("rg_diff", String(currentDiff));
+      syncDiffButtons();
+      loadStage(stageIdx);
+    });
+  });
+  syncDiffButtons();
+
+  /* ===== 사운드 검증용 훅 (실시간 게인 곡선 · 남은 시간 시뮬레이션) ===== */
+  window.RGCrosswordAudio = Sound;
+  window.__rgCrosswordTest = {
+    pause() { stopTimer(); return true; },
+    simulateRemaining(n) {
+      remainingSec = Math.max(0, Math.min(totalTimeSec, Math.round(Number(n) || 0)));
+      updateTimerUI();
+      Sound.onSecond(remainingSec);
+      return remainingSec;
+    },
+    getRemaining: () => remainingSec,
+    getTotal: () => totalTimeSec,
+    getState: () => ({ remainingSec, totalTimeSec, isTimeOver, stageIdx, currentCat, currentDiff, tier: tierOf(currentDiff).name, grid: SIZE, points: DIFF_POINTS[currentDiff] || 0 }),
+    getStageWords: () => getStage(currentCat, stageIdx).words.map(w => w.word),
+    getUsedList: () => [...getUsedWords(currentCat)],
+    getAllUsedList: () => getUsedWordsAll(),
+    getLastWords: () => [...getLastWordsSet(currentCat)],
+    isPresetFirst: () => stageIdx === 0 && isPresetAvailable(currentCat),
+    getRelated: () => [...getRelatedWords(currentCat, stageIdx)]
+  };
+
+  buildCheonjiinKeyboard();
+  loadStage(stageIdx);
+  setTimeout(fitGrid, 0);
+  if (window.ResizeObserver && gridWrapEl) { try { new ResizeObserver(() => fitGrid()).observe(gridWrapEl); } catch (e) {} }
+})();
+</script>
+<script>
+/* ===== 📖 게임 방법 · 💎 포인트 안내 접기/펴기 (기본 접힘 · 제목 행/버튼 어디를 눌러도 토글) ===== */
+(function () {
+  var wrap = document.getElementById('cwGuides');
+  var cards = wrap ? Array.prototype.slice.call(wrap.querySelectorAll('.exp-card')) : [];
+  function setExp(card, open) {
+    if (!card) return;
+    var head = card.querySelector('.exp-head');
+    var body = card.querySelector('.exp-body');
+    var tg = card.querySelector('.exp-toggle');
+    card.classList.toggle('open', open);
+    if (head) head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (tg) tg.textContent = open ? '▾ 접기' : '▸ 펴기';
+    if (body) {
+      body.setAttribute('aria-hidden', open ? 'false' : 'true');
+      if (open) body.removeAttribute('inert'); else body.setAttribute('inert', '');
+    }
+  }
+  /* 패널이 화면 아래로 넘치지 않게 현재 화면 높이에 맞춘다 (문서 스크롤 0) */
+  function fitGuide(card) {
+    if (!card || !card.classList.contains('open')) return;
+    var inner = card.querySelector('.exp-body-in');
+    if (!inner) return;
+    var top = wrap.getBoundingClientRect().bottom + 6;
+    inner.style.maxHeight = Math.max(140, Math.floor(window.innerHeight - top - 10)) + 'px';
+  }
+  cards.forEach(function (card) {
+    setExp(card, card.classList.contains('open'));
+    var head = card.querySelector('.exp-head');
+    if (head) head.addEventListener('click', function (e) {
+      e.preventDefault();
+      var willOpen = !card.classList.contains('open');
+      if (willOpen) cards.forEach(function (other) { if (other !== card) setExp(other, false); });
+      setExp(card, willOpen);
+      fitGuide(card);
+    });
+  });
+  window.addEventListener('resize', function () { cards.forEach(fitGuide); });
+  /* 펼침 패널 바깥을 누르거나 Esc를 누르면 접기 */
+  document.addEventListener('pointerdown', function (e) {
+    cards.forEach(function (card) {
+      if (card.classList.contains('open') && !wrap.contains(e.target)) setExp(card, false);
+    });
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') cards.forEach(function (card) { if (card.classList.contains('open')) setExp(card, false); });
+  });
+})();
+</script>
+</body>
+</html>

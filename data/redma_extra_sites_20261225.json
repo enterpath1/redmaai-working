@@ -1,0 +1,825 @@
+{
+ "schema": "redma_extra_sites_v2_quinella",
+ "date": "20261225",
+ "date_label": "2026년 12월 25일 (금)",
+ "collected_at_kst": "2026-12-25 18:43:15",
+ "collected_label": "18:43 KST",
+ "method": "복승 적중 = 1·2순위가 실제 1·2착(순서 무관) / 복승 환수율 = 복승 적중 경주의 공식 복승 배당(qnl) 합 ÷ 대조 경주 수 × 100 (미적중 0) / 보조: 단승 적중 = 1순위가 1착, 3착 안 = 1순위가 1~3착 이내, 단승 환수율 = 단승 적중 경주 공식 단승 배당 합 ÷ 대조 경주 수 × 100. 사이트 자체 표기 수치는 사용하지 않고 공식 확정 결과와 1:1 대조. 상위 2두가 공개된 소스만 복승 기준 집계(quinella_eligible).",
+ "official": {
+  "data_file": "/workspace/web/redmaai-web/data/redma_ranking_20261225.json",
+  "generated_at_kst": "2026-12-25 18:12:47",
+  "updated_label": "18:12 KST",
+  "races_total": 17,
+  "races_finished": 17,
+  "same_md_races": [
+   "부경 1R",
+   "제주 1R",
+   "부경 2R",
+   "제주 2R",
+   "부경 3R",
+   "제주 3R",
+   "부경 4R",
+   "제주 4R",
+   "부경 5R",
+   "제주 5R",
+   "부경 6R",
+   "제주 6R",
+   "부경 7R",
+   "제주 7R",
+   "부경 8R",
+   "부경 9R",
+   "부경 10R"
+  ],
+  "odds_source": "한국마사회 공식 경주성적 상세 (race.kra.co.kr)",
+  "odds_fetched_at_kst": "2026-12-25 18:12:47",
+  "qnl_races": 17
+ },
+ "sites": [
+  {
+   "key": "kyungjureading",
+   "label": "경주읽기",
+   "url": "https://kyungjureading.co.kr/weekly",
+   "desc": "경주마다 AI 1순위 한 마리 (17경주 전체 공개 · 전체 공개 2경주)",
+   "status": "wait",
+   "error": "date mismatch: page=2026-12-26 wanted=20261225",
+   "n": 0,
+   "races": []
+  },
+  {
+   "key": "oddscast",
+   "label": "오즈캐스트",
+   "url": "https://oddscast.bet/",
+   "desc": "오늘의 AI 마스터 픽 축마 + AI 컨센서스 2순위 (상위 2두 · 17경주 전체)",
+   "status": "ok",
+   "n": 17,
+   "quinella_eligible": true,
+   "combo_hits": 2,
+   "combo_n": 17,
+   "combo_pct": 11.8,
+   "combo_pct_over_combo_n": 11.8,
+   "combo_return_pct": 66.5,
+   "combo_return_sum": 11.3,
+   "combo_odds_missing": [],
+   "win_hits": 4,
+   "win_pct": 23.5,
+   "place_hits": 10,
+   "place_pct": 58.8,
+   "top3_cover_hits": null,
+   "top3_cover_pct": null,
+   "return_pct": 50.0,
+   "return_sum": 8.5,
+   "races": [
+    {
+     "key": "bk-1",
+     "meet": "부경",
+     "rc_no": 1,
+     "st_time": "10:45",
+     "picks": [
+      2,
+      7
+     ],
+     "pick_name": "우한륭",
+     "pick_prob": 39.0,
+     "identity_ok": true,
+     "win": true,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 1.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 2,
+      "hr_name": "우한륭"
+     }
+    },
+    {
+     "key": "bk-2",
+     "meet": "부경",
+     "rc_no": 2,
+     "st_time": "11:35",
+     "picks": [
+      2,
+      1
+     ],
+     "pick_name": "파워풀로드",
+     "pick_prob": 14.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 9,
+      "hr_name": "퀸라일라"
+     }
+    },
+    {
+     "key": "bk-3",
+     "meet": "부경",
+     "rc_no": 3,
+     "st_time": "12:55",
+     "picks": [
+      4,
+      9
+     ],
+     "pick_name": "다크위너",
+     "pick_prob": 19.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 1,
+      "hr_name": "닥터럼프"
+     }
+    },
+    {
+     "key": "bk-4",
+     "meet": "부경",
+     "rc_no": 4,
+     "st_time": "13:45",
+     "picks": [
+      6,
+      3
+     ],
+     "pick_name": "스카이원",
+     "pick_prob": 20.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 3,
+      "hr_name": "플렉스특급"
+     }
+    },
+    {
+     "key": "bk-5",
+     "meet": "부경",
+     "rc_no": 5,
+     "st_time": "14:35",
+     "picks": [
+      10,
+      5
+     ],
+     "pick_name": "위닝와일드",
+     "pick_prob": 58.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 5,
+      "hr_name": "월드크라운캣"
+     }
+    },
+    {
+     "key": "bk-6",
+     "meet": "부경",
+     "rc_no": 6,
+     "st_time": "15:25",
+     "picks": [
+      11,
+      8
+     ],
+     "pick_name": "블루트리",
+     "pick_prob": 29.0,
+     "identity_ok": true,
+     "win": true,
+     "combo": true,
+     "place": true,
+     "win_odds_hit": 3.1,
+     "combo_odds_hit": 4.0,
+     "official_winner": {
+      "chul_no": 11,
+      "hr_name": "블루트리"
+     }
+    },
+    {
+     "key": "bk-7",
+     "meet": "부경",
+     "rc_no": 7,
+     "st_time": "16:15",
+     "picks": [
+      2,
+      4
+     ],
+     "pick_name": "인디타이거",
+     "pick_prob": 45.0,
+     "identity_ok": true,
+     "win": true,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 1.8,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 2,
+      "hr_name": "인디타이거"
+     }
+    },
+    {
+     "key": "bk-8",
+     "meet": "부경",
+     "rc_no": 8,
+     "st_time": "17:05",
+     "picks": [
+      3,
+      7
+     ],
+     "pick_name": "오아시스타임",
+     "pick_prob": 38.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 8,
+      "hr_name": "용비천마"
+     }
+    },
+    {
+     "key": "bk-9",
+     "meet": "부경",
+     "rc_no": 9,
+     "st_time": "17:30",
+     "picks": [
+      7,
+      9
+     ],
+     "pick_name": "러시와일드",
+     "pick_prob": 45.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 9,
+      "hr_name": "월드댄서캣"
+     }
+    },
+    {
+     "key": "bk-10",
+     "meet": "부경",
+     "rc_no": 10,
+     "st_time": "17:55",
+     "picks": [
+      5,
+      11
+     ],
+     "pick_name": "토함산보스",
+     "pick_prob": 31.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 10,
+      "hr_name": "상하이선더"
+     }
+    },
+    {
+     "key": "jj-1",
+     "meet": "제주",
+     "rc_no": 1,
+     "st_time": "11:10",
+     "picks": [
+      6,
+      10
+     ],
+     "pick_name": "태양신천",
+     "pick_prob": 32.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 3,
+      "hr_name": "대정챔프"
+     }
+    },
+    {
+     "key": "jj-2",
+     "meet": "제주",
+     "rc_no": 2,
+     "st_time": "12:15",
+     "picks": [
+      1,
+      6
+     ],
+     "pick_name": "세븐",
+     "pick_prob": 40.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 2,
+      "hr_name": "출정식"
+     }
+    },
+    {
+     "key": "jj-3",
+     "meet": "제주",
+     "rc_no": 3,
+     "st_time": "13:20",
+     "picks": [
+      8,
+      4
+     ],
+     "pick_name": "청호질주",
+     "pick_prob": 54.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 7,
+      "hr_name": "아름나"
+     }
+    },
+    {
+     "key": "jj-4",
+     "meet": "제주",
+     "rc_no": 4,
+     "st_time": "14:10",
+     "picks": [
+      5,
+      1
+     ],
+     "pick_name": "소록번개",
+     "pick_prob": 24.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 1,
+      "hr_name": "연삼로"
+     }
+    },
+    {
+     "key": "jj-5",
+     "meet": "제주",
+     "rc_no": 5,
+     "st_time": "15:00",
+     "picks": [
+      5,
+      10
+     ],
+     "pick_name": "전농혁신",
+     "pick_prob": 34.0,
+     "identity_ok": true,
+     "win": true,
+     "combo": true,
+     "place": true,
+     "win_odds_hit": 2.6,
+     "combo_odds_hit": 7.3,
+     "official_winner": {
+      "chul_no": 5,
+      "hr_name": "전농혁신"
+     }
+    },
+    {
+     "key": "jj-6",
+     "meet": "제주",
+     "rc_no": 6,
+     "st_time": "15:50",
+     "picks": [
+      6,
+      4
+     ],
+     "pick_name": "장전공주",
+     "pick_prob": 27.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": false,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 3,
+      "hr_name": "일대명성"
+     }
+    },
+    {
+     "key": "jj-7",
+     "meet": "제주",
+     "rc_no": 7,
+     "st_time": "16:40",
+     "picks": [
+      7,
+      3
+     ],
+     "pick_name": "백호여걸",
+     "pick_prob": 31.0,
+     "identity_ok": true,
+     "win": false,
+     "combo": false,
+     "place": true,
+     "win_odds_hit": 0.0,
+     "combo_odds_hit": 0.0,
+     "official_winner": {
+      "chul_no": 9,
+      "hr_name": "일품걸"
+     }
+    }
+   ],
+   "pending_races": [],
+   "identity_mismatch": [],
+   "meets_covered": [
+    "부경",
+    "제주"
+   ],
+   "sample_note": "",
+   "collected_at_kst": "18:43 KST",
+   "source": "live",
+   "source_html_sha256": "2cd1966e8eca330053c9b522ad3008a4cfd4371e72b30316c89708ef27c21bf4",
+   "site_claim_ignored": {
+    "place3_rate_pct": 54.2,
+    "win_rate_pct": 24.9
+   },
+   "picks_raw": [
+    {
+     "race_id": "389766",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 1,
+     "st_time": "10:45",
+     "rc_dist": 1300,
+     "chul_no": 2,
+     "hr_name": "우한륭",
+     "win_prob": 39.0,
+     "reason": "기수 서승운 87점과 폼 75, 최근 2·4착의 기세가 출전마 중 단연 앞서는 중심축입니다.",
+     "second": {
+      "chul_no": 7,
+      "hr_name": "포그마스터"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 2,
+     "payload_pick_name": "우한륭",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389767",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 2,
+     "st_time": "11:35",
+     "rc_dist": 1200,
+     "chul_no": 2,
+     "hr_name": "파워풀로드",
+     "win_prob": 14.0,
+     "reason": "말 점수 21.5로 최고에 조교사 점수 64, 내측 게이트와 기수 65까지 갖춰 fs 2위지만 내 판단으로는 1순위다.",
+     "second": {
+      "chul_no": 1,
+      "hr_name": "이십년동행"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 2,
+     "payload_pick_name": "파워풀로드",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389768",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 3,
+     "st_time": "12:55",
+     "rc_dist": 1300,
+     "chul_no": 4,
+     "hr_name": "다크위너",
+     "win_prob": 19.0,
+     "reason": "최근 2착 입상과 폼 64로 말 자체 상태는 가장 좋아 대항마 1순위다.",
+     "second": {
+      "chul_no": 9,
+      "hr_name": "매직트리"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 4,
+     "payload_pick_name": "다크위너",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389769",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 4,
+     "st_time": "13:45",
+     "rc_dist": 1600,
+     "chul_no": 6,
+     "hr_name": "스카이원",
+     "win_prob": 20.0,
+     "reason": "폼 79.7과 조교 84.3이 출전마 최상급이고 체중 안정에 거리 태그도 깨끗해 지표 3위지만 1착으로 본다.",
+     "second": {
+      "chul_no": 3,
+      "hr_name": "플렉스특급"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 6,
+     "payload_pick_name": "스카이원",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389770",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 5,
+     "st_time": "14:35",
+     "rc_dist": 1200,
+     "chul_no": 10,
+     "hr_name": "위닝와일드",
+     "win_prob": 58.0,
+     "reason": "서승운 기수 87점과 폼 89의 상승세가 겹쳐 이 저강도 국5 경주에서 가장 확실한 축입니다.",
+     "second": {
+      "chul_no": 5,
+      "hr_name": "월드크라운캣"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 10,
+     "payload_pick_name": "위닝와일드",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389771",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 6,
+     "st_time": "15:25",
+     "rc_dist": 1300,
+     "chul_no": 11,
+     "hr_name": "블루트리",
+     "win_prob": 29.0,
+     "reason": "최근 2착 3회로 꾸준해 마지막까지 따라붙을 안정형입니다.",
+     "second": {
+      "chul_no": 8,
+      "hr_name": "회색질주"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 11,
+     "payload_pick_name": "블루트리",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389772",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 7,
+     "st_time": "16:15",
+     "rc_dist": 1800,
+     "chul_no": 2,
+     "hr_name": "인디타이거",
+     "win_prob": 45.0,
+     "reason": "최근 4연승의 폼 100과 거리적합 75를 갖춘 상승마로, 138일 휴식 뒤라도 2번 내측 게이트에서 선행·선입으로 판을 풀 수 있다고 본다.",
+     "second": {
+      "chul_no": 4,
+      "hr_name": "탄탄대로"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 2,
+     "payload_pick_name": "인디타이거",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389773",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 8,
+     "st_time": "17:05",
+     "rc_dist": 1800,
+     "chul_no": 3,
+     "hr_name": "오아시스타임",
+     "win_prob": 38.0,
+     "reason": "기수 87점의 승부 감각이 큰 자산이나 말 자체는 등급 상승이 부담이다.",
+     "second": {
+      "chul_no": 7,
+      "hr_name": "보령의별"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 3,
+     "payload_pick_name": "오아시스타임",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389774",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 9,
+     "st_time": "17:30",
+     "rc_dist": 1400,
+     "chul_no": 7,
+     "hr_name": "러시와일드",
+     "win_prob": 45.0,
+     "reason": "기수 최고점 서승운과 레이팅 83, 폼 85로 이번 출전마 중 가장 앞서는 핵심 우승후보.",
+     "second": {
+      "chul_no": 9,
+      "hr_name": "월드댄서캣"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 7,
+     "payload_pick_name": "러시와일드",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389775",
+     "meet_raw": "부산경남",
+     "meet": "부경",
+     "rc_no": 10,
+     "st_time": "17:55",
+     "rc_dist": 1200,
+     "chul_no": 5,
+     "hr_name": "토함산보스",
+     "win_prob": 31.0,
+     "reason": "거리적합◎에 레이팅 80으로 실력 대비 저평가된 최대 대항마입니다.",
+     "second": {
+      "chul_no": 11,
+      "hr_name": "정문스킵"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 5,
+     "payload_pick_name": "토함산보스",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389759",
+     "meet_raw": "제주",
+     "meet": "제주",
+     "rc_no": 1,
+     "st_time": "11:10",
+     "rc_dist": 900,
+     "chul_no": 6,
+     "hr_name": "태양신천",
+     "win_prob": 32.0,
+     "reason": "폼 75와 최근 2착·4착으로 입증된 기세가 이 신인 위주 판에서 단연 돋보입니다.",
+     "second": {
+      "chul_no": 10,
+      "hr_name": "빅사운드"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 6,
+     "payload_pick_name": "태양신천",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389760",
+     "meet_raw": "제주",
+     "meet": "제주",
+     "rc_no": 2,
+     "st_time": "12:15",
+     "rc_dist": 1000,
+     "chul_no": 1,
+     "hr_name": "세븐",
+     "win_prob": 40.0,
+     "reason": "휴식 75로 최적 컨디션이고 레이팅·폼이 모두 중상위라 4번 게이트에서 안정적인 선입 경주가 가능합니다.",
+     "second": {
+      "chul_no": 6,
+      "hr_name": "한라공주"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 1,
+     "payload_pick_name": "세븐",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389761",
+     "meet_raw": "제주",
+     "meet": "제주",
+     "rc_no": 3,
+     "st_time": "13:20",
+     "rc_dist": 1000,
+     "chul_no": 8,
+     "hr_name": "청호질주",
+     "win_prob": 54.0,
+     "reason": "레이팅 56.9와 폼 89, 기수 88이 모두 최상위라 능력 격차가 가장 큰 축마다.",
+     "second": {
+      "chul_no": 4,
+      "hr_name": "무량공처"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 8,
+     "payload_pick_name": "청호질주",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389762",
+     "meet_raw": "제주",
+     "meet": "제주",
+     "rc_no": 4,
+     "st_time": "14:10",
+     "rc_dist": 1110,
+     "chul_no": 5,
+     "hr_name": "소록번개",
+     "win_prob": 24.0,
+     "reason": "박성광 기수 88점의 승부 감각과 조교사 83, 최근 폼 상승이 겹쳐 제주 소규모 주로에서 가장 믿을 만한 축입니다.",
+     "second": {
+      "chul_no": 1,
+      "hr_name": "연삼로"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 5,
+     "payload_pick_name": "소록번개",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389763",
+     "meet_raw": "제주",
+     "meet": "제주",
+     "rc_no": 5,
+     "st_time": "15:00",
+     "rc_dist": 1200,
+     "chul_no": 5,
+     "hr_name": "전농혁신",
+     "win_prob": 34.0,
+     "reason": "기수 88점의 힘으로 상위권은 유지하겠지만 말 자체의 거리 적성 부족으로 2착으로 본다.",
+     "second": {
+      "chul_no": 10,
+      "hr_name": "해피초원"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 5,
+     "payload_pick_name": "전농혁신",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389764",
+     "meet_raw": "제주",
+     "meet": "제주",
+     "rc_no": 6,
+     "st_time": "15:50",
+     "rc_dist": 1200,
+     "chul_no": 6,
+     "hr_name": "장전공주",
+     "win_prob": 27.0,
+     "reason": "최근 1·2·1착의 상승 폼에 기수점수 88의 박성광이 타 현 라인업에서 한 수 위로 읽힌다.",
+     "second": {
+      "chul_no": 4,
+      "hr_name": "흑호화랑"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 6,
+     "payload_pick_name": "장전공주",
+     "predicted_before_race": true
+    },
+    {
+     "race_id": "389765",
+     "meet_raw": "제주",
+     "meet": "제주",
+     "rc_no": 7,
+     "st_time": "16:40",
+     "rc_dist": 1400,
+     "chul_no": 7,
+     "hr_name": "백호여걸",
+     "win_prob": 31.0,
+     "reason": "레이팅 94.6과 폼 100의 실력마로 외측 게이트와 컨디션만 넘으면 역전도 가능합니다.",
+     "second": {
+      "chul_no": 3,
+      "hr_name": "천하짱"
+     },
+     "list_vs_payload_same": true,
+     "payload_pick_chul_no": 7,
+     "payload_pick_name": "백호여걸",
+     "predicted_before_race": true
+    }
+   ],
+   "list_vs_payload": {
+    "same": 17,
+    "diff": 0
+   }
+  }
+ ],
+ "fetch_evidence": {
+  "kyungjureading": {
+   "url": "https://kyungjureading.co.kr/weekly",
+   "source": "live",
+   "error": "date mismatch: page=2026-12-26 wanted=20261225",
+   "html_sha256": "abb8a905e81cb5dd3502e8b242971a1d6297c0d4b00876cea25daf3ebb33fe63",
+   "html_bytes": 130795
+  },
+  "oddscast": {
+   "url": "https://oddscast.bet/",
+   "source": "live",
+   "error": null,
+   "html_sha256": "2cd1966e8eca330053c9b522ad3008a4cfd4371e72b30316c89708ef27c21bf4",
+   "html_bytes": 258006
+  }
+ }
+}
