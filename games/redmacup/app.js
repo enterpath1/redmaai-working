@@ -1175,35 +1175,45 @@
     racing.sort(function (a, b) { return b.sim.pos - a.sim.pos; });
     var r, err;
     if (d === 'chase') {
-      var pace = F[dr.pace], hero = dr.hero >= 0 ? F[dr.hero] : null;
-      if (!hero || !pace || hero.sim.finished) return fac;
+      var pace = (dr.pace >= 0 && !F[dr.pace].sim.finished) ? F[dr.pace] : null;
+      var hero = (dr.hero >= 0 && !F[dr.hero].sim.finished) ? F[dr.hero] : null;
+      /* 저장된 추격 구도(pace·hero)가 선두권을 벗어났으면 현재 1·2위로 듀얼을 재장전 — 1·2·3착 접전 유지 */
+      if (!pace || !hero || pace === hero || (racing[0].idx !== pace.idx && racing[0].idx !== hero.idx)) {
+        pace = racing[0]; hero = racing[1];
+        dr.pace = pace.idx; dr.hero = hero.idx;
+        dr.g0 = Math.max(0.002, pace.sim.pos - hero.sim.pos);
+      }
+      if (!pace || !hero || pace === hero) return fac;
       if (!pace.sim.finished) fac[pace.idx] = 0.915;
       /* 간격 목표: 0.80에서 추격 시작 → 0.925에서 나란히 → 0.992에서 앞서 역전 */
       var desired = dr.g0 * (1 - smoothstep(0.80, 0.925, L)) - 0.0026 * smoothstep(0.935, 0.992, L);
       err = (pace.sim.pos - hero.sim.pos) - desired;
       fac[hero.idx] = 0.915 + clamp(err * 110, -0.45, 0.65);
-      /* 나머지 마필은 선두·영웅과의 간격이 좁으면 강하게 눌러 1·2착 구도를 지킨다 */
-      for (r = 0; r < racing.length; r++) {
-        var e = racing[r];
-        if (e.idx === pace.idx || e.idx === hero.idx) continue;
-        var gToDuel = Math.max(pace.sim.pos, hero.sim.pos) - e.sim.pos;
-        fac[e.idx] = clamp(0.42 + gToDuel * 60, 0.42, 0.92);
+      /* 3위 이하도 결승선에서 1·2위 뒤 목덜미 간격으로 따라붙어 1·2·3착이 한 화면에 함께 들어온다 */
+      var duelLead = Math.max(pace.sim.pos, hero.sim.pos);
+      var othersC = [];
+      for (r = 0; r < racing.length; r++) { var ecl = racing[r]; if (ecl.idx !== pace.idx && ecl.idx !== hero.idx) othersC.push(ecl); }
+      othersC.sort(function (a, b) { return b.sim.pos - a.sim.pos; });
+      for (r = 0; r < othersC.length; r++) {
+        var gTc = 0.0028 + 0.0016 * r;
+        var gToDuel = duelLead - othersC[r].sim.pos;
+        fac[othersC[r].idx] = 1 + clamp((gToDuel - gTc) * 70, -0.18, 0.42);
       }
     } else if (d === 'solo') {
       var lead = F[dr.pace];
       if (!lead || lead.sim.finished) return fac;
-      /* 1착 말이 직선에서 치고 나가 약 2마신 차 독주 — '추격 그룹 최상위'와의 간격을 제어 */
-      var othersMax = 0;
-      for (r = 0; r < racing.length; r++) {
-        var oe = racing[r];
-        if (oe.idx !== lead.idx && oe.sim.pos > othersMax) othersMax = oe.sim.pos;
-      }
-      var target = dr.g0 + (0.0082 - dr.g0) * smoothstep(0.80, 0.94, L);
-      err = (lead.sim.pos - othersMax) - target;
+      /* 1착 말이 앞서 나가되, 2·3착이 목덜미 접전 간격으로 따라붙는 구성 (1·2·3착이 함께 결승선 통과) */
+      var othersS = [];
+      for (r = 0; r < racing.length; r++) if (racing[r].idx !== lead.idx) othersS.push(racing[r]);
+      othersS.sort(function (a, b) { return b.sim.pos - a.sim.pos; });
+      if (!othersS.length) return fac;
+      var target = dr.g0 + (0.0018 - dr.g0) * smoothstep(0.80, 0.94, L);
+      err = (lead.sim.pos - othersS[0].sim.pos) - target;
       fac[lead.idx] = 1 - clamp(err * 90, -0.26, 0.22);
-      for (r = 0; r < racing.length; r++) {
-        var oe2 = racing[r];
-        if (oe2.idx !== lead.idx) fac[oe2.idx] = 1 + clamp(err * 90, -0.50, 0.45);
+      for (r = 0; r < othersS.length; r++) {
+        var gTs = target + r * 0.0016;
+        var errS = (lead.sim.pos - othersS[r].sim.pos) - gTs;
+        fac[othersS[r].idx] = 1 + clamp(errS * 90, -0.40, 0.45);
       }
     } else {
       /* 떼 골인: 2~5위를 좁은 간격으로 묶고 2·3위가 뒤섞이다 정리 */
@@ -1340,7 +1350,8 @@
           }
         }
       } else {
-        sim.runout = Math.min(0.036, sim.runout + dts * 0.024);
+        /* 골인 후 감속 — 결승선 고정 카메라에서 1·2·3착 플래시(220ms 간격)가 끝날 때까지 다 말이 화면 안에 머물도록 */
+        sim.runout = Math.min(0.036, sim.runout + dts * 0.0075 * Math.max(0, 1 - sim.runout / 0.012));
       }
       if (sim.pos > leaderS) leaderS = sim.pos;
     }
@@ -1361,7 +1372,10 @@
       updateRankChips(ord, 'live');
     }
 
-    if (allDone || t > RACE_DUR * 1.8) concludeRace();
+    /* 모든 말이 골인해도 2·3착으로 예약된 플래시가 남아 있으면 그것까지 터뜨린 뒤 결승 판정으로 넘어간다 */
+    if (allDone || t > RACE_DUR * 1.8) {
+      if (t > RACE_DUR * 1.8 || !finishFlashPending()) concludeRace();
+    }
   }
 
   function concludeRace() {
@@ -1410,6 +1424,7 @@
     state.leagueOver = state.raceNo >= TOTAL_RACES;
 
     /* 결과 오버레이 전에 — 결승선 SLOW 리플레이 + 프리즈 여운 (약 6.6초) */
+    resetFinishFlashQueue();
     buildReplay();
     state.phase = 'replay';
     state.replayT = 0;
@@ -2215,8 +2230,13 @@
     finishFlashNextAt = at + FLASH_GAP_MS;
     var delay = at - now;
     if (delay < 10) { firePhotoFlash(); SFX.shutter(power); return; }
-    finishFlashTimers.push(setTimeout(function () { firePhotoFlash(); SFX.shutter(power); }, delay));
+    var id = setTimeout(function () {
+      firePhotoFlash(); SFX.shutter(power);
+      var ix = finishFlashTimers.indexOf(id); if (ix >= 0) finishFlashTimers.splice(ix, 1);
+    }, delay);
+    finishFlashTimers.push(id);
   }
+  function finishFlashPending() { return finishFlashTimers.length > 0; }
 
   /* ============================================================
      결승선 SLOW 리플레이 + 프리즈 여운 (약 6.6초)
@@ -2228,16 +2248,17 @@
     var tFirst = times[podium[0]];
     if (!isFinite(tFirst)) tFirst = state.simT;
     var tThird = times[podium[2]];
+    if (!isFinite(tThird)) tThird = tFirst + 0.45;
     var frames = state.replayFrames || [];
     var lastT = frames.length ? frames[frames.length - 1].t : state.simT;
-    /* 1착 통과 직전 0.45~0.75초(시뮬) 구간을 약 4.0초 슬로우로 → 통과 순간 프리즈 */
-    var diff = isFinite(tThird) ? Math.max(0, tThird - tFirst) : 0.6;
-    var before = clamp(diff + 0.30, 0.45, 0.75);
+    /* 1착 통과 직전 ~ 3착 통과 직후까지: 1·2·3착이 모두 결승선을 통과하는 구간을 약 4.2초 슬로우로 → 3착 후 프리즈 */
+    var diff = Math.max(0, tThird - tFirst);
+    var before = clamp(diff + 0.42, 0.55, 0.95);
     var tStart = Math.max(0, tFirst - before);
-    var tEnd = Math.min(lastT, tFirst + 0.08);
-    if (tEnd - tStart < 0.3) tEnd = Math.min(lastT, tStart + 0.5);
+    var tEnd = Math.min(lastT, tThird + 0.10);
+    if (tEnd - tStart < 0.4) tEnd = Math.min(lastT, tStart + 0.6);
     var win = Math.max(0.3, tEnd - tStart);
-    var durReal = 4.0;
+    var durReal = 4.2;
     state.replay = {
       tStart: tStart, tEnd: tEnd, speed: win / durReal, durReal: durReal,
       times: times, podium: podium.slice(), order: r.order.slice()
@@ -2342,6 +2363,10 @@
     state.freezeT = 0;
     state.freezeStep = 1;
     state.freezeBurst = (state.freezeBurst || 0) + 1;
+    /* 안전장치: 혹시 아직 안 터진 착순이 있으면 이 프레임에서 확정한다(결승선 고정 카메라라 3두 모두 화면 안) */
+    for (var k = 0; k < 3; k++) {
+      if (state.replay.podium[k] != null && !state.rpFlash[k]) revealPlace(k, k === 0 ? 1 : (k === 1 ? 0.9 : 0.86));
+    }
   }
 
   function showOfficialBadge() {
@@ -2353,28 +2378,24 @@
   function stepFreeze(dt) {
     state.freezeT += dt;
     var ft = state.freezeT;
-    var now = performance.now();
-    /* 1착(ft=0) → 2착 → 3착 순서로 플래시·셔터 3연발 — 시뮬 시간(250ms)과 실시간(250ms) 둘 다 지켜 겹쳐도 또렷하게 */
-    if (state.freezeStep < 2 && ft >= REVEAL_GAP && now - (state.lastReplayFlashAt || 0) >= REVEAL_GAP_MS) {
-      state.freezeStep = 2; state.lastReplayFlashAt = now; revealPlace(1, 0.88);
-    }
-    if (state.freezeStep < 3 && ft >= REVEAL_GAP * 2 && now - (state.lastReplayFlashAt || 0) >= REVEAL_GAP_MS) {
-      state.freezeStep = 3; state.lastReplayFlashAt = now; revealPlace(2, 0.86);
-    }
-    if (state.freezeStep < 4 && state.freezeStep >= 3 && ft >= REVEAL_GAP * 2 + 0.50) { state.freezeStep = 4; showOfficialBadge(); }
+    /* 1·2·3착 플래시·셔터는 각 말이 실제로 결승선을 통과하는 순간(슬로우 구간)에 이미 3번 터졌다.
+       프리즈에서는 세 말이 모두 프레임 안에선 채로 잠시 여운 → ✓ 공식 결과 확정 → 결과 */
+    if (state.freezeStep < 2 && ft >= 0.45) { state.freezeStep = 2; showOfficialBadge(); }
     if (ft >= FREEZE_DUR) finishReplay();
   }
 
   function updateReplayPodiumDom(t) {
     var rp = state.replay; if (!rp) return;
-    /* 슬로우 구간에서는 1착 통과 정각까지만 진행 → 통과 순간 프리즈 */
-    var idx = rp.podium[0];
-    if (idx == null) return;
-    var ft = rp.times[idx];
-    if (t >= ft && !state.rpFlash[0]) {
-      revealPlace(0, 1);
-      enterFreeze();
-      state.lastReplayFlashAt = performance.now();
+    var now = performance.now();
+    /* 1착 → 2착 → 3착: 각 말이 결승선을 실제로 통과하는 순간에만 플래시·셔터 + 착순 칩 등장 (빈 화면 플래시 0) */
+    for (var k = 0; k < 3; k++) {
+      var idx = rp.podium[k];
+      if (idx == null || state.rpFlash[k]) continue;
+      var ft = rp.times[idx];
+      if (!isFinite(ft) || t < ft - 0.002) continue;
+      if (k > 0 && now - (state.lastReplayFlashAt || 0) < REVEAL_GAP_MS) continue;   /* 실시간 최소 간격 */
+      revealPlace(k, k === 0 ? 1 : (k === 1 ? 0.90 : 0.86));
+      state.lastReplayFlashAt = now;
     }
   }
 
@@ -2387,7 +2408,8 @@
     applyReplayFrame(state.replaySimT);
     updateReplayPodiumDom(state.replaySimT);
     if (state.replayFrozen) return;
-    if (state.replayT >= rp.durReal) finishReplay();
+    /* 1·2·3착 통과·플래시가 모두 끝나고 tEnd(3착 통과 직후)에 도달하면 그 프레임에서 프리즈 */
+    if (state.replayT >= rp.durReal && state.rpFlash[2]) enterFreeze();
   }
 
   function finishReplay() {
@@ -2505,6 +2527,60 @@
     SFX.click();
     setTrackTheme(state.trackTheme + 1);
   });
+
+  /* ⛶ 경주 화면 최대화 — requestFullscreen 지원 시 네이티브 전체화면, 미지원/거부(iOS Safari 등) 시 CSS fixed 폴백 */
+  var $fsBtn = $('#fsBtn'), $stageCard = $('#stageCard');
+  function isFsActive() {
+    return !!(document.fullscreenElement === $stageCard || document.webkitFullscreenElement === $stageCard || ($stageCard && $stageCard.classList.contains('is-fs')));
+  }
+  function syncFsBtn() {
+    var on = isFsActive();
+    if ($fsBtn) {
+      $fsBtn.innerHTML = on ? '<span class="fs-ico" aria-hidden="true">⤢</span> <span class="fs-txt">축소</span>' : '<span class="fs-ico" aria-hidden="true">⛶</span> <span class="fs-txt">최대화</span>';
+      $fsBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      $fsBtn.setAttribute('aria-label', on ? '경주 화면 축소' : '경주 화면 최대화');
+      $fsBtn.title = on ? '경주 화면 축소 (ESC)' : '경주 화면 최대화';
+    }
+    document.documentElement.classList.toggle('fs-lock', on);
+  }
+  function afterFsResize() {
+    if (requestAnimationFrame) requestAnimationFrame(function () { resizeCanvas(); });
+    setTimeout(resizeCanvas, 60);
+    setTimeout(resizeCanvas, 220);
+  }
+  function enterCssFs() { if ($stageCard) $stageCard.classList.add('is-fs'); afterFsResize(); syncFsBtn(); }
+  function exitFsAll() {
+    if ($stageCard) $stageCard.classList.remove('is-fs');
+    if (document.fullscreenElement && document.exitFullscreen) { try { document.exitFullscreen(); } catch (e) {} }
+    else if (document.webkitFullscreenElement && document.webkitExitFullscreen) { try { document.webkitExitFullscreen(); } catch (e) {} }
+    afterFsResize(); syncFsBtn();
+  }
+  function enterFs() {
+    var el = $stageCard;
+    if (!el) return;
+    var rf = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (rf && (document.fullscreenEnabled !== false)) {
+      try {
+        var pr = rf.call(el);
+        if (pr && pr.then) {
+          pr.then(function () { afterFsResize(); syncFsBtn(); }).catch(function () { enterCssFs(); });
+        } else { afterFsResize(); syncFsBtn(); }
+        return;
+      } catch (e) {}
+    }
+    enterCssFs();
+  }
+  function toggleFs() {
+    SFX.click();
+    if (isFsActive()) exitFsAll(); else enterFs();
+  }
+  if ($fsBtn) $fsBtn.addEventListener('click', toggleFs);
+  document.addEventListener('fullscreenchange', function () { afterFsResize(); syncFsBtn(); });
+  document.addEventListener('webkitfullscreenchange', function () { afterFsResize(); syncFsBtn(); });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.key === 'Escape' || ev.key === 'Esc') && isFsActive()) { ev.preventDefault(); exitFsAll(); }
+  });
+  syncFsBtn();
 
   /* 해설 자막 바 — 지금 나오는 호명(말번호+기수명)을 화면에 그대로 표시 */
   var _lastSub = '', _lastSubSpk = '';

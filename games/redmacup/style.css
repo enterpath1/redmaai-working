@@ -841,3 +841,36 @@ button.sd-track:focus-visible { outline: 2px solid #22D3EE; outline-offset: 1px;
   .stage-wait.is-gate .sw-time { font-size: 20px; }
   .pdk-clock { bottom: 62px; }   /* 모바일: 소개 카드 위로 올려 겹침 0 */
 }
+
+/* ============================================================
+   v4.3 · ⛶ 경주 화면 최대화(전체화면) — requestFullscreen + CSS fixed 폴백
+   ============================================================ */
+.sd-chip.sd-fs { border: 1px solid var(--border); background: var(--card); color: var(--ink-2); }
+.sd-chip.sd-fs:hover { color: var(--ink); }
+.sd-chip.sd-fs .fs-ico { font-size: 11px; line-height: 1; }
+.sd-chip.sd-fs[aria-pressed="true"] { background: rgba(34, 211, 238, .18); border-color: rgba(34, 211, 238, .7); color: #0E7490; }
+html[data-theme="dark"] .sd-chip.sd-fs[aria-pressed="true"] { color: #A5F3FC; }
+html.fs-lock, html.fs-lock body { overflow: hidden !important; }
+/* CSS 폴백 전체화면 (iOS Safari 등 requestFullscreen 미지원·거부 환경) */
+.stage-card.is-fs {
+  position: fixed !important; inset: 0 !important; z-index: 9999;
+  width: 100vw !important; height: 100vh !important; height: 100dvh !important;
+  max-width: none !important; margin: 0 !important; border-radius: 0 !important;
+  display: flex !important; flex-direction: column;
+  background: #0B1220; padding: 8px !important; box-shadow: 0 0 0 100vmax #0B1220;
+}
+.stage-card.is-fs .stage-top { flex: 0 0 auto; }
+.stage-card.is-fs .stage-director { flex: 0 0 auto; }
+.stage-card.is-fs .canvas-wrap { flex: 1 1 auto; aspect-ratio: auto !important; height: auto !important; min-height: 0; width: 100%; border-radius: 10px; }
+/* 네이티브 전체화면일 때도 같은 레이아웃 */
+.stage-card:fullscreen {
+  width: 100vw !important; height: 100vh !important; height: 100dvh !important;
+  display: flex; flex-direction: column; background: #0B1220; padding: 8px; border-radius: 0;
+}
+.stage-card:fullscreen .stage-top, .stage-card:fullscreen .stage-director { flex: 0 0 auto; }
+.stage-card:fullscreen .canvas-wrap { flex: 1 1 auto; aspect-ratio: auto !important; height: auto !important; min-height: 0; width: 100%; border-radius: 10px; }
+.stage-card:-webkit-full-screen {
+  width: 100vw !important; height: 100vh !important;
+  display: flex; flex-direction: column; background: #0B1220; padding: 8px; border-radius: 0;
+}
+.stage-card:-webkit-full-screen .canvas-wrap { flex: 1 1 auto; aspect-ratio: auto !important; height: auto !important; min-height: 0; width: 100%; }
