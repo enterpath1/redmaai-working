@@ -13,6 +13,7 @@
 | `track3d.js` | 3D 경기장(더트 트랙·입체 펜스·잔디·관중석·조명탑·결승 아치·전광판·나무·하늘/별) · 관절 경주마 7~12두 · 크라우치 기수 · 흙먼지 파티클 · 시네마틱 카메라 디렉터 · 판정 리플레이 카메라 |
 | `app.js` | 경주 편성 · 배당(몬테카를로) · 7종 분석 · 승식/금액/예측 등록 · 카운트다운 · 경주 시뮬레이션 · 정산 · 리더보드 · **슬로우 판정 리플레이** · (WebGL 미지원 시 기존 Canvas 2D 안전 폴백) |
 | `assets/` | Pretendard 폰트 · 01 엠블럼(기존 `assets/redgame-logos/01-blind-race.webp` 복사) |
+| `opening/` | **방송 오프닝 시퀀스 v2 자산** — `logo-glow-intro-v2.mp4`(3.0s · 로고 글로우 인트로) · `title-bg.jpg`(타이틀 카드 배경) · `ra-logo-neon.webp` · `opening-title.mp3`(타이틀 전환 효과음 2.5s) · `opening-switch.mp3`(예시장 전환 효과음) |
 
 ## 규칙 (1단계 그대로 100% 보존)
 - 매 경주 30두·30기수에서 7~12두를 매일 시드로 골고루 섞어 랜덤 편성(마번 1~M) · M명 기수를 1:1 매칭 출주 (자기 마번 풀 우선 부여)
@@ -48,6 +49,12 @@
 - 끝나면 기존 결과 오버레이 + **`🔁 결승 리플레이` 다시 보기** 버튼(잔고 이중 정산 없음)
 - (리플레이·결과·판정 UI는 `state.phase` = `betting | racing | replay | result`)
 
+## 방송 오프닝 시퀀스 v2 (`opening` 단계)
+- 경주가 시작돼 예시장에 들어가기 **직전** `state.phase = 'opening'` — 0.0~3.0s 로고 글로우 인트로 영상 → 3.0~5.5s 타이틀 카드(`제1회 레드마컵 경마대회` · `제 N경주`, 회차는 `data.js meta.round`) → 5.5s 예시장(`paddock`)으로 크로스페이드
+- 타이틀 카드는 1280×720 디자인 좌표를 `--ou = min(0.078125vw, 0.138889dvh)` 로 비율 스케일 — PC·모바일·`⛶ 최대화(is-fs / 전체화면)` 어디서도 비율 유지(겹침·넘침 0), 미세 줌인 + 대각선 광택 스윕
+- 우상단 **`건너뛰기 →`** → 즉시 예시장. 경주마다(`제1경주`~`제10경주`) 자동으로 반복되며 라운드 시계(`endsAt`)는 오프닝 시작 시점 기준
+- 소리: `소리 ON/OFF` 설정 연동(영상 muted + 효과음 재생 여부), 자동재생 차단 시 무음 폴백 → 첫 터치·클릭에 소리 켜기. `opening-title.mp3`·`opening-switch.mp3` 는 `<audio>` 요소로 재생되며 오프닝이 끝나면 정지·해제(결과 확정 후 무음 RMS 0.0 유지)
+
 ## 레드겜 허브 연결 (`/index.html`)
 - `GAMES['blind-race'].src` → `games/redmacup/index.html` (키는 기존 `blind-race` 유지 — 랭킹·스타일 호환)
 - 01 카드 제목·부제·설명·시상 문구, 메뉴 트리 라벨, 랭킹 탭 라벨을 `레드마컵 경마`로 변경
@@ -55,7 +62,7 @@
 - `data-theme="dark"` 이면 3D 씬도 야간 조명(별·달·조명탑 스포트라이트)으로 전환
 
 ## 검증 훅
-`window.__redmacup`: `state`, `startRace`, `concludeRace`, `nextRace`, `setupRace`, `setBetType`, `toggleHorse`, `setAmount`, `registerBet`, `oddsWin`, `oddsPair`, `oddsExacta`, `boardRows`, `replayAgain`, `finishReplay`, `replaySeek(simT)`, `setReplayPaused(bool)`, `pause()`, `resume()`, `stepFrame(dt)`, `renderer3d`(→ `debug()`, `info()`, `cameraName()`, `cameraPos()`)
+`window.__redmacup`: `state`, `startRace`, `concludeRace`, `nextRace`, `setupRace`, `skipOpening()`, `finishOpening(skipped)`, `openingState()`, `skipPaddock()`(opening이면 오프닝 생략 후 예시장), `setBetType`, `toggleHorse`, `setAmount`, `registerBet`, `oddsWin`, `oddsPair`, `oddsExacta`, `boardRows`, `replayAgain`, `finishReplay`, `replaySeek(simT)`, `setReplayPaused(bool)`, `pause()`, `resume()`, `stepFrame(dt)`, `renderer3d`(→ `debug()`, `info()`, `cameraName()`, `cameraPos()`)
 
 ---
 

@@ -20,6 +20,11 @@
   var COUNTDOWN_MS = ROUND_MS - 35000;   /* 라운드 시작(예시장 포함)+265초 → 남는 35초는 질주≈29s + 프리즈 리플레이≈6.6s */
   var PADDOCK_MS = 30000;         /* 예시장(파독) 30초 — 건너뛰기 가능 */
   var GATE_MS = 5000;             /* 게이트 진입/대기 5초 — 클로즈업 + 말울음·콧김 + 나팔 */
+  /* 방송 오프닝 시퀀스 v2 — 예시장 진입 직전: 로고 글로우 인트로(3.0s) → 타이틀 카드(2.5s) → 예시장 페이드 */
+  var OPENING_INTRO_MS = 3000;
+  var OPENING_TITLE_MS = 2500;
+  var OPENING_MS = OPENING_INTRO_MS + OPENING_TITLE_MS;   /* 5.5s */
+  var OPENING_ROUND = (META && META.round) || 1;          /* 제{round}회 레드마컵 경마대회 */
   var RACE_LAPS = 2;              /* 질주 코스 = 트랙 2바퀴(체감 속도 유지하며 방속 시간 확보) */
 
   var IS_EMBED = (function () { try { return window.parent !== window; } catch (e) { return false; } })();
@@ -83,7 +88,7 @@
   ============================================================ */
   var state = {
     raceNo: 1,
-    phase: 'betting',           /* paddock | betting | gate | racing | replay | result */
+    phase: 'betting',           /* opening | paddock | betting | gate | racing | replay | result */
     balance: START_RED,
     betType: 'win',
     selected: [],               /* field index 배열 */
@@ -106,6 +111,8 @@
     camMode: 'auto',            /* auto | full | corner | straight */
     preStart: false,
     commentary: true,
+    /* 방송 오프닝 (opening) */
+    openingStart: 0,
     /* 예시장(파독) */
     paddockStart: 0,
     paddockEnds: 0,
@@ -185,6 +192,9 @@
   var $replayFlash = $('#replayFlash');
   var $replaySkipBtn = $('#replaySkipBtn');
   var $pdkUi = $('#pdkUi'), $pdkSkipBtn = $('#pdkSkipBtn'), $pdkCard = $('#pdkCard'), $pdkTime = $('#pdkTime');
+  /* 방송 오프닝 v2 */
+  var $opening = $('#opening'), $opIntro = $('#opIntro'), $opVideo = $('#opVideo'), $opTitle = $('#opTitle');
+  var $opFlash = $('#opFlash'), $opSkipBtn = $('#opSkipBtn'), $opRound = $('#opRound'), $opRaceNo = $('#opRaceNo');
   var $rpOfficial = $('#rpOfficial'), $rpBadge = $('#rpBadge');
   var $camChips = $('#camChips'), $lightToggle = $('#lightToggle'), $commentaryBtn = $('#commentaryBtn');
   var $camTag = $('#camTag'), $camTagTxt = $('#camTagTxt'), $envBadge = $('#envBadge');
@@ -244,6 +254,7 @@
   });
   function exitToRedgame() {
     /* 닫기·목록 이동 — 남아 있는 현장음 루프·해설·효과음을 즉시 정지하고 무음으로 닫는다 */
+    stopOpening();
     if (AUDIO) { try { AUDIO.stopAll(); } catch (e) {} }
     if (IS_EMBED) {
       try { window.parent.postMessage({ source: 'redgame-blind-race', type: 'rg-back' }, '*'); } catch (e) {}
@@ -252,8 +263,9 @@
     }
   }
   /* 페이지 이탈·백그라운드 전환에서도 오디오를 cleanly 정지 */
-  window.addEventListener('pagehide', function () { if (AUDIO) { try { AUDIO.stopAll(); } catch (e) {} } });
+  window.addEventListener('pagehide', function () { stopOpening(); if (AUDIO) { try { AUDIO.stopAll(); } catch (e) {} } });
   document.addEventListener('visibilitychange', function () {
+    try { if (document.hidden) openingPause(); else openingResume(); } catch (e) {}
     if (!AUDIO) return;
     try { if (document.hidden) AUDIO.pauseAll(); else AUDIO.resumeAll(); } catch (e) {}
   });
@@ -267,6 +279,10 @@
     soundBtn.classList.toggle('off', !state.sound);
     soundBtn.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
     if (AUDIO) AUDIO.setEnabled(state.sound);
+    /* 오프닝(인트로 영상·전환 효과음)도 소리 설정과 연동 */
+    if (!$opVideo) { /* noop */ }
+    else { try { $opVideo.muted = !state.sound; } catch (e) {} }
+    if (!state.sound) opStopClips();
   }
   /* 브라우저 자동재생 제한: 첫 사용자 클릭·터치·키 입력에서 AudioContext.resume() */
   var audioUnlocked = false;
@@ -274,6 +290,8 @@
     if (audioUnlocked || !AUDIO) return;
     audioUnlocked = true;
     try { AUDIO.preload(); AUDIO.unlock(); } catch (e) {}
+    /* 자동재생 차단으로 무음 폴백된 오프닝은 첫 터치·클릭에서 소리를 켠다 */
+    try { openingTouchSound(); } catch (e) {}
   }
   ['pointerdown', 'keydown', 'touchstart'].forEach(function (evt) {
     document.addEventListener(evt, unlockAudio, { capture: true, passive: true });
@@ -322,13 +340,14 @@
 
   function setupRace(raceNo) {
     state.raceNo = raceNo;
-    state.phase = 'paddock';
+    state.phase = 'opening';        /* 예시장 진입 직전 — 방송 오프닝(로고 인트로 → 타이틀 카드) */
     state.preStart = false;
     state._pdkIntro = {};
     state.calls = {};
     state.finishOrder = [];
-    state.paddockStart = Date.now();
-    state.paddockEnds = state.paddockStart + PADDOCK_MS;
+    state.openingStart = Date.now();
+    state.paddockStart = 0;
+    state.paddockEnds = 0;
     state.paddockElapsed = 0;
     state.paddockIdx = -1;
     state.dramaArmed = false;
@@ -424,16 +443,17 @@
 
     buildAnalysis();
     placeBotBets(seed);
-    state.endsAt = state.paddockStart + COUNTDOWN_MS;
+    /* 라운드 시계는 오프닝 시작 시점 기준 — 오프닝 5.5s 뒤 예시장이 시작돼도 5분 라운드 유지 */
+    state.endsAt = state.openingStart + COUNTDOWN_MS;
     state.amount = Math.min(state.amount || 300000, state.balance) || 0;
 
     renderAll();
     if (AUDIO) {
       try { if (AUDIO.setRace) AUDIO.setRace(raceNo); } catch (e) {}
-      try { AUDIO.paddockStart(); } catch (e) {}
     }
     startCountdown();
     updateCam(1 / 60, true);
+    startOpening();
   }
 
   function buildAnalysis() {
@@ -708,7 +728,7 @@
       return;
     }
     if (state.phase !== 'betting') {
-      $betPreview.textContent = state.phase === 'paddock' ? '예시장이 진행 중입니다. 곧 게이트에 입장합니다.' : state.phase === 'gate' ? '게이트에 입장하고 있습니다. 곧 출발합니다!' : state.phase === 'racing' ? '경주가 진행 중입니다.' : state.phase === 'replay' ? '결승선 사진 판정 중입니다.' : '이번 경주가 끝났습니다. 결과를 확인하세요.';
+      $betPreview.textContent = state.phase === 'opening' ? '대회 개막 오프닝이 진행 중입니다. 곧 예시장이 시작됩니다.' : state.phase === 'paddock' ? '예시장이 진행 중입니다. 곧 게이트에 입장합니다.' : state.phase === 'gate' ? '게이트에 입장하고 있습니다. 곧 출발합니다!' : state.phase === 'racing' ? '경주가 진행 중입니다.' : state.phase === 'replay' ? '결승선 사진 판정 중입니다.' : '이번 경주가 끝났습니다. 결과를 확인하세요.';
       $betPreview.classList.remove('warn');
       if ($betOdds) $betOdds.hidden = !state.bet;
       return;
@@ -793,6 +813,7 @@
   }
 
   function bcastPhase() {
+    if (state.phase === 'opening') return '대회 개막';
     if (state.phase === 'paddock') return '예시장';
     if (state.phase === 'gate') return '게이트 입장';
     if (state.phase === 'betting') return '출발 대기';
@@ -828,7 +849,7 @@
     $startNowBtn.hidden = state.phase !== 'betting';
     $stageWait.hidden = !(state.phase === 'betting' || state.phase === 'gate');
     $stageWait.classList.toggle('is-gate', state.phase === 'gate');
-    if (state.phase === 'betting' || state.phase === 'paddock' || state.phase === 'gate') {
+    if (state.phase === 'opening' || state.phase === 'betting' || state.phase === 'paddock' || state.phase === 'gate') {
       $countLabel.textContent = '출발까지';
       $countdown.classList.remove('is-word');
       $stageWaitLabel.textContent = state.phase === 'gate' ? '게이트 입장' : '출발까지';
@@ -854,7 +875,7 @@
     $('#amtQuick').querySelectorAll('button').forEach(function (b) { b.disabled = state.phase !== 'betting' || !!state.bet; });
     $amountInput.disabled = state.phase !== 'betting' || !!state.bet;
     $registerBtn.disabled = state.phase !== 'betting' || !!state.bet;
-    $registerBtn.textContent = state.bet ? '예측 등록 완료' : state.phase === 'paddock' ? '예시장 진행 중' : state.phase === 'gate' ? '게이트 입장 중' : state.phase === 'racing' ? '경주 진행 중' : state.phase === 'replay' ? '결승 판정 중' : state.phase === 'result' ? '경주 종료' : '예측 등록';
+    $registerBtn.textContent = state.bet ? '예측 등록 완료' : state.phase === 'opening' ? '오프닝 진행 중' : state.phase === 'paddock' ? '예시장 진행 중' : state.phase === 'gate' ? '게이트 입장 중' : state.phase === 'racing' ? '경주 진행 중' : state.phase === 'replay' ? '결승 판정 중' : state.phase === 'result' ? '경주 종료' : '예측 등록';
     $$('.an-item', $analysisList).forEach(function (el) { el.classList.toggle('locked', state.phase !== 'betting' || !!state.bet); });
   }
 
@@ -970,6 +991,10 @@
   function stopCountdown() { if (countTimer) { clearInterval(countTimer); countTimer = null; } }
   function tickCountdown() {
     var nowN = Date.now();
+    if (state.phase === 'opening') {
+      renderCountdown(Math.max(0, state.endsAt - nowN));
+      return;
+    }
     if (state.phase === 'gate') {
       var leftG = Math.max(0, state.endsAt - nowN);
       renderCountdown(leftG);
@@ -1065,6 +1090,176 @@
     renderBetTypes();
     renderHorseGrid();
     renderBetPreview();
+  }
+
+  /* ============================================================
+     방송 오프닝 시퀀스 v2 — 예시장 진입 직전 (opening 단계)
+     0.0~3.0s 로고 글로우 인트로 영상 → 3.0~5.5s 타이틀 카드 → 5.5s 예시장 페이드
+     · 음성 0 · 3.0s 타이틀 전환 / 5.5s 예시장 전환 효과음 · 건너뛰기 → 즉시 예시장
+     · 소리 설정 연동 · 자동재생 차단 시 무음 폴백 → 첫 터치에서 소리 켜기
+  ============================================================ */
+  var OP_CLIP_SRC = { title: 'opening/opening-title.mp3', sw: 'opening/opening-switch.mp3' };
+  var opClips = {};
+  var op = { active: false, stage: 'idle', startedAt: 0, titleAt: 0, introT: null, endT: null, hideT: null, videoStarted: false, titleAudioOn: false, log: [] };
+  function opLog(ev) { try { op.log.push({ ev: ev, at: Date.now(), race: state.raceNo, phase: state.phase }); if (op.log.length > 40) op.log.shift(); } catch (e) {} }
+
+  function opClip(name) {
+    if (!OP_CLIP_SRC[name]) return null;
+    if (!opClips[name]) {
+      try { var a = new Audio(OP_CLIP_SRC[name]); a.preload = 'auto'; opClips[name] = a; } catch (e) { opClips[name] = null; }
+    }
+    return opClips[name];
+  }
+  function opPlayClip(name, offset) {
+    var a = opClip(name);
+    if (!a || !state.sound) return false;
+    try {
+      a.pause();
+      a.currentTime = Math.max(0, offset || 0);
+      a.volume = 1;
+      var pr = a.play();
+      if (pr && pr.catch) pr.catch(function () {});
+      return true;
+    } catch (e) { return false; }
+  }
+  function opStopClips() {
+    Object.keys(opClips).forEach(function (k) {
+      var a = opClips[k]; if (!a) return;
+      try { a.pause(); a.currentTime = 0; } catch (e) {}
+    });
+  }
+  function openingFlash() {
+    if (!$opFlash) return;
+    $opFlash.classList.remove('go'); void $opFlash.offsetWidth; $opFlash.classList.add('go');
+  }
+  function clearOpeningTimers() {
+    clearTimeout(op.introT); clearTimeout(op.endT); clearTimeout(op.hideT);
+    op.introT = op.endT = op.hideT = null;
+  }
+
+  /* 오프닝 시작 — setupRace() 마지막에 호출 */
+  function startOpening() {
+    if (!$opening || !$opVideo) { enterPaddock(); return; }
+    clearOpeningTimers();
+    op.active = true; op.stage = 'intro'; op.videoStarted = false; op.titleAudioOn = false;
+    op.startedAt = Date.now(); op.titleAt = 0;
+    opLog('start:' + state.raceNo);
+    $opening.hidden = false;
+    $opening.classList.remove('is-title', 'is-out', 'is-skip');
+    if ($opFlash) $opFlash.classList.remove('go');
+    if ($opRound) $opRound.textContent = String(OPENING_ROUND);
+    if ($opRaceNo) $opRaceNo.textContent = String(state.raceNo);
+    void $opening.offsetWidth;   /* CSS 애니메이션 재시작 */
+    opStopClips();
+    try {
+      $opVideo.pause();
+      $opVideo.currentTime = 0;
+      $opVideo.muted = !state.sound;
+    } catch (e) {}
+    var pr = null;
+    try { pr = $opVideo.play(); } catch (e) { pr = null; }
+    if (pr && pr.catch) pr.catch(function () {
+      if (!op.active || op.stage !== 'intro') return;
+      /* 자동재생 차단 → 무음 폴백 (이후 첫 터치에서 소리 켜기) */
+      try { $opVideo.muted = true; var p2 = $opVideo.play(); if (p2 && p2.catch) p2.catch(function () {}); } catch (e) {}
+    });
+    op.introT = setTimeout(function () { if (op.active && op.stage === 'intro') showOpeningTitle(); }, OPENING_INTRO_MS);
+    op.endT = setTimeout(function () { if (op.active) finishOpening(false); }, OPENING_MS);
+  }
+  function onOpeningVideoPlaying() {
+    if (!op.active || op.stage !== 'intro' || op.videoStarted) return;
+    op.videoStarted = true;
+    opLog('video-playing');
+    /* 영상이 실제로 재생 시작된 시점을 기준으로 타이틀·예시장 전환을 맞춘다 */
+    clearTimeout(op.introT); clearTimeout(op.endT);
+    op.startedAt = Date.now();
+    op.introT = setTimeout(function () { if (op.active && op.stage === 'intro') showOpeningTitle(); }, OPENING_INTRO_MS - 15);
+    op.endT = setTimeout(function () { if (op.active) finishOpening(false); }, OPENING_MS - 15);
+  }
+  function showOpeningTitle() {
+    if (!op.active || op.stage !== 'intro') return;
+    op.stage = 'title'; op.titleAt = Date.now();
+    opLog('title');
+    $opening.classList.add('is-title');
+    openingFlash();
+    op.titleAudioOn = opPlayClip('title', 0);
+  }
+
+  /* 오프닝 종료(또는 건너뛰기) → 예시장 진입 */
+  function finishOpening(skipped) {
+    if (!op.active) return;
+    op.active = false; op.stage = 'out';
+    opLog('finish:' + (skipped ? 'skip' : 'auto'));
+    clearOpeningTimers();
+    try { $opVideo.pause(); } catch (e) {}
+    opStopClips();
+    if (!skipped && state.sound) opPlayClip('sw', 0);
+    if (skipped) $opening.classList.add('is-skip');
+    else { $opening.classList.add('is-out'); openingFlash(); }
+    enterPaddock();
+    op.hideT = setTimeout(function () {
+      if ($opening) { $opening.hidden = true; $opening.classList.remove('is-title', 'is-out', 'is-skip'); }
+      if (op.stage === 'out') op.stage = 'idle';
+    }, skipped ? 170 : 420);
+  }
+  function skipOpening() {
+    if (state.phase !== 'opening' || !op.active) return;
+    SFX.click();
+    finishOpening(true);
+  }
+  /* 즉시 정지·정리 (닫기 · 페이지 이탈 · 백그라운드) */
+  function stopOpening() {
+    clearOpeningTimers();
+    var wasActive = op.active || op.stage !== 'idle';
+    op.active = false; op.stage = 'idle';
+    try { if ($opVideo) $opVideo.pause(); } catch (e) {}
+    opStopClips();
+    if ($opening) { $opening.hidden = true; $opening.classList.remove('is-title', 'is-out', 'is-skip'); }
+    return wasActive;
+  }
+  function openingPause() {
+    if (!op.active) return;
+    try { if ($opVideo && !$opVideo.paused) $opVideo.pause(); } catch (e) {}
+    Object.keys(opClips).forEach(function (k) { var a = opClips[k]; if (a) { try { a.pause(); } catch (e) {} } });
+  }
+  function openingResume() {
+    if (!op.active) return;
+    try {
+      if (op.stage === 'intro') {
+        $opVideo.muted = !state.sound;
+        var pr = $opVideo.play(); if (pr && pr.catch) pr.catch(function () {});
+      } else if (op.stage === 'title') {
+        opStopClips();
+        opPlayClip('title', Math.max(0, (Date.now() - op.titleAt) / 1000));
+      }
+    } catch (e) {}
+  }
+  /* 자동재생 차단(무음 폴백) 뒤 첫 사용자 제스처 → 오프닝 소리 켜기 */
+  function openingTouchSound() {
+    if (!op.active || !state.sound || !$opVideo) return;
+    if (op.stage === 'intro') {
+      try { $opVideo.muted = false; if ($opVideo.paused) { var pr = $opVideo.play(); if (pr && pr.catch) pr.catch(function () {}); } } catch (e) {}
+    } else if (op.stage === 'title' && !op.titleAudioOn) {
+      op.titleAudioOn = opPlayClip('title', Math.max(0, (Date.now() - op.titleAt) / 1000));
+    }
+  }
+
+  /* 오프닝 종료 → 예시장 시작 (paddock) */
+  function enterPaddock() {
+    if (state.phase !== 'opening') return;
+    state.phase = 'paddock';
+    state.paddockStart = Date.now();
+    state.paddockEnds = state.paddockStart + PADDOCK_MS;
+    state.paddockElapsed = 0;
+    state.paddockIdx = -1;
+    if (AUDIO) { try { AUDIO.paddockStart(); } catch (e) {} }
+    if ($pdkUi) $pdkUi.hidden = false;
+    renderHeadPhase();
+    updatePhaseControls();
+    renderBetTypes();
+    renderHorseGrid();
+    renderBetPreview();
+    updatePaddockUI(0);
   }
 
   /* ============================================================
@@ -2587,7 +2782,7 @@
   function updateCmtSub() {
     if (!$cmtSub || !$cmtSubTxt) return;
     var t = (AUDIO && AUDIO.nowText && state.commentary) ? AUDIO.nowText() : null;
-    var hide = !t || state.phase === 'paddock' || state.phase === 'betting';
+    var hide = !t || state.phase === 'paddock' || state.phase === 'betting' || state.phase === 'opening';
     if ($cmtSub.hidden !== hide) $cmtSub.hidden = hide;
     if (hide) return;
     if (t.text !== _lastSub) { _lastSub = t.text; $cmtSubTxt.textContent = t.text; }
@@ -2599,7 +2794,7 @@
   var CAM_SET_NAME = ['① TV 중계', '② 코너 밀착', '③ 헬기 부감', '④ 승부처 컷'];
   function updateCamTag() {
     if (!$camTag || !$camTagTxt) return;
-    var hide = (state.phase === 'paddock' || state.phase === 'replay' || state.phase === 'result');
+    var hide = (state.phase === 'opening' || state.phase === 'paddock' || state.phase === 'replay' || state.phase === 'result');
     if ($camTag.hidden !== hide) $camTag.hidden = hide;
     if (hide || !T3D || !T3D.cameraName) return;
     var nm = T3D.cameraName() || '';
@@ -2679,6 +2874,11 @@
   });
   if ($pdkSkipBtn) $pdkSkipBtn.addEventListener('click', function () { SFX.click(); enterBettingFromPaddock(); });
   if ($replaySkipBtn) $replaySkipBtn.addEventListener('click', function () { SFX.click(); finishReplay(); });
+  if ($opSkipBtn) $opSkipBtn.addEventListener('click', function () { skipOpening(); });
+  if ($opVideo) {
+    $opVideo.addEventListener('playing', onOpeningVideoPlaying);
+    $opVideo.addEventListener('ended', function () { if (op.active && op.stage === 'intro') showOpeningTitle(); });
+  }
 
   /* 모바일 탭 */
   var $mobileTabs = $('#mobileTabs');
@@ -2747,7 +2947,10 @@
     setLighting: setLighting,
     setTrackTheme: setTrackTheme,
     toggleCommentary: toggleCommentary,
-    skipPaddock: enterBettingFromPaddock,
+    skipOpening: skipOpening,
+    finishOpening: finishOpening,
+    openingState: function () { return { active: op.active, stage: op.stage, startedAt: op.startedAt, titleAt: op.titleAt, videoPaused: $opVideo ? $opVideo.paused : null, videoMuted: $opVideo ? $opVideo.muted : null, videoTime: $opVideo ? $opVideo.currentTime : null, clips: Object.keys(opClips).map(function (k) { var a = opClips[k]; return { k: k, paused: a ? a.paused : null, time: a ? a.currentTime : null }; }), log: op.log.slice() }; },
+    skipPaddock: function () { if (state.phase === 'opening') { finishOpening(true); return; } enterBettingFromPaddock(); },
     enterGate: enterGateEntry,
     stopCountdown: stopCountdown,
     startCountdown: startCountdown,

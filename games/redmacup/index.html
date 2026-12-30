@@ -115,6 +115,29 @@
             <div class="pdk-clock">게이트 입장까지 <b id="pdkTime">00:30</b></div>
           </div>
 
+          <!-- 방송 오프닝 시퀀스 v2 — 로고 글로우 인트로(3.0s) → 타이틀 카드(2.5s) → 예시장 페이드 -->
+          <div class="opening" id="opening" hidden>
+            <div class="op-intro" id="opIntro" aria-hidden="true">
+              <video id="opVideo" class="op-video" src="opening/logo-glow-intro-v2.mp4" muted playsinline preload="auto" disablepictureinpicture tabindex="-1"></video>
+            </div>
+            <div class="op-title" id="opTitle" aria-hidden="true">
+              <div class="op-bg"></div>
+              <div class="op-stage">
+                <img class="op-logo" src="opening/ra-logo-neon.webp" alt="" width="320" height="320" draggable="false">
+                <div class="op-ho"><i class="op-line l"></i><span class="op-ho-t">제<b id="opRound">1</b>회</span><i class="op-line r"></i></div>
+                <h2 class="op-name"><span>레드마컵 경마대회</span></h2>
+                <i class="op-stripe sl0"></i><i class="op-stripe sl1"></i><i class="op-stripe sl2"></i>
+                <div class="op-plate"><div class="op-plate-in"><span class="op-race">제 <b id="opRaceNo">1</b>경주</span></div></div>
+                <i class="op-stripe sr0"></i><i class="op-stripe sr1"></i><i class="op-stripe sr2"></i>
+                <div class="op-underline"></div>
+              </div>
+              <div class="op-sheen"></div>
+            </div>
+            <i class="op-corner c-tl"></i><i class="op-corner c-tr"></i><i class="op-corner c-bl"></i><i class="op-corner c-br"></i>
+            <div class="op-flash" id="opFlash"></div>
+            <button type="button" class="op-skip" id="opSkipBtn">건너뛰기 →</button>
+          </div>
+
           <!-- 결승선 SLOW 사진 판정 리플레이 + 프리즈 여운 -->
           <div class="replay-ui" id="replayUi" hidden aria-label="슬로우 결승 판정 리플레이">
             <div class="rp-badge" id="rpBadge"><i class="rp-dot" aria-hidden="true"></i>SLOW · 결승 판정</div>

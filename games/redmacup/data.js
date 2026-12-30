@@ -8,6 +8,7 @@
 window.REDMA_CUP_DATA = {
   meta: {
     title: '레드마컵 경마',
+    round: 1,                 /* 제{round}회 레드마컵 경마대회 — 오프닝 타이틀 카드 */
     totalRaces: 10,
     raceIntervalMinutes: 5,
     startRed: 1000000,
