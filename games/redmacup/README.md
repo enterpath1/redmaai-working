@@ -256,7 +256,7 @@
 - `LAUNCH` 순간 **정확히 동시에**: `탕!`(`gate.wav`, WebAudio 예약) · **게이트 문 열림 애니메이션**(0→109° / 0.40s) · **주행 시작**(`sim.pos=0`·`leaderS=0`) · **"경기 시작되었습니다!"**(`p_go`, WebAudio 버퍼 소스로 탕! 과 같은 ctx 시각에 시작)
 - 기존 `"출발!"` 멘트(`p_start`)는 흐름에서 제거(클립은 보존). 게이트 대기 동안 `"모두 게이트에 진입했습니다. 출발 준비!"`는 나팔 전에 끝나도록 배속 보정.
 - `track3d.js` 수정은 **게이트 열림 상태값 연동만**: `gate` 단계 `gateOpenSec=0`(닫힘 유지) · `racing` 진입부터 `gateOpenSec = gateAnimT`(0.40s에 걸쳐 열림). 렌더·카메라·각도·스프라이트 0줄.
-- 검증: 3경주 모두 `t_scene_start → t_fanfare_start = +3000ms`, `t_fanfare_end = +3190ms(실제 onended +7~40ms)`, `t_launch = +1000ms`, `gateOpen` 발사 전 0 유지 · 발사 후 0→1(≈0.4s), `progress=0` 유지 후 출발. `탕!`·`p_go` 시작 ctx 시각 동일(0~9ms). 발사 JS 드리프트 −11~+4ms(60fps 실기기 기준 1프레임 이내; 소프트웨어 렌더 헤드리스에서 간헐 +60~95ms).
+- 검증: 3경주 모두 `t_scene_start → t_fanfare_start = +3000ms`, `t_fanfare_end = +3190ms(실제 onended +7~40ms)`, `t_launch = +1000ms`, `gateOpen` 발사 전 0 유지 · 발사 후 0→1(≈0.4s), `progress=0` 유지 후 출발. `탕!`(ctx.launchAt 예약)과 `p_go` 버퍼 소스는 같은 ctx 시각에 시작(0~5ms), 발사 JS 드리프트는 헤드리스 소프트웨어 렌더에서 −9~+51ms(프레임 간격에 좌우 — 60fps 실기기에서는 ±1프레임 이내).
 
 ## ② 라이브 해설 디렉터 — **발화 시작 시점**의 실제 순위로 호명
 - 모든 주행 큐는 `AUDIO.narrSay(builder, …)`로 넘겨져 **실제 발화가 시작되는 순간(`startSeq`)** `raceOrder()`·최근 2.6초 스냅샷을 다시 읽어 번호·이름을 고른다(대기 중 순위가 바뀌어도 낡은 번호를 말하지 않음).

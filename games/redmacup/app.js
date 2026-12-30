@@ -1320,8 +1320,17 @@
     state.gateSeq = seq;
     state.startLog = seq;                 /* 검증 로그 */
     state.endsAt = launchMs;              /* 게이트 카운트다운 = 출발(탕!)까지 남은 시간 */
-    seq.launchTimer = setTimeout(function () { launchRaceNow(); }, Math.max(0, launchMs - Date.now()));
+    armLaunchPoll();
     startCountdown();                     /* 게이트 카운트다운 표시 */
+  }
+  /* 출발 순간 폴링 — 타이머를 아주 짧게 쪼개 performance.now() 기준 tLaunchPerf 직전(≈5ms)에 발사
+     (조금 일찍 발사돼도 탕!·해설 버퍼는 ctx.launchAt 에 예약돼 있어 샘플 정확하게 동시 시작) */
+  function armLaunchPoll() {
+    var seq = state.gateSeq;
+    if (!seq || seq.launched || state.phase !== 'gate') return;
+    var left = seq.tLaunchPerf - performance.now();
+    if (left <= 5) { launchRaceNow(); return; }
+    seq.launchTimer = setTimeout(armLaunchPoll, left > 90 ? Math.min(90, left - 50) : Math.max(2, left - 5));
   }
   function enterBettingFromPaddock() {
     if (state.phase !== 'paddock') return;
@@ -3422,7 +3431,7 @@
     state.lastFrame = now;
     state.raf = requestAnimationFrame(loop);
     /* v5 출발 시나리오 — 정확히 t = LAUNCH 순간(가장 가까운 프레임)에 탕!·게이트 열림·주행 시작·"경기 시작되었습니다!" 동시 발동 */
-    if (state.phase === 'gate' && state.gateSeq && state.gateSeq.armed && !state.gateSeq.launched && now + Math.min(45, state.frameMs * 0.5) >= state.gateSeq.tLaunchPerf) launchRaceNow();
+    if (state.phase === 'gate' && state.gateSeq && state.gateSeq.armed && !state.gateSeq.launched && now + Math.min(60, state.frameMs * 0.75) >= state.gateSeq.tLaunchPerf) launchRaceNow();
     if (state.phase === 'paddock') state.paddockElapsed = Math.max(0, (Date.now() - state.paddockStart) / 1000);
     if (state.phase === 'racing') stepSimulation(dt);
     else if (state.phase === 'replay') stepReplay(Math.min(0.6, elapsed));
