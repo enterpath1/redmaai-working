@@ -285,3 +285,13 @@
 - 3경주 모두 **치고 나가는/선두 콜 == 그 순간 liveLeader 100%**, **추격 콜 == liveBestClimber 100%**, **역전·추월 이벤트 타깃 == 발화 시점 liveLeader/climber + 말이름 일치 100%**, **막바지 긴박 콜 번호 == liveTop3/Top2/선두 100%**, **자막 == 실제 재생 클립 텍스트 100%**, `audio_cues` == `cmtLog` 순서·문구 100%, `result` 이후 RMS **0** · 활성 루프 0 · masterGain 0, 콘솔/pageerror 0.
 - 예시장: 라운드0 10두 힌트 전원 데이터 일치 · 자막 표시 · 게이트 시각 맞춤 종료 → 자동 게이트 진입 → 출발 시나리오 → 주행 확인.
 - 오디오 샘플: `downloads/redma-v5-start-scenario-{m,f}.mp3`, `downloads/redma-v5-final-stretch-{m,f}.mp3`.
+
+---
+
+# ⏰ 대회 시간 고정 운영 + 어드민 `레드겜 관리 ⚙ 설정` (`26.12.31`)
+- 어드민 **레드겜 관리** 각 게임 제목 칸의 **`⚙ 설정`** 버튼 → **레드마컵 경마**는 *대회 날짜 · 시작 시간(KST) · 경주 수 · 경주 간격 · 대회 시간 고정 운영 ON/OFF* 설정 모달, 다른 게임은 현재 노출 상태·관리 항목 안내 모달.
+- 저장: Supabase **`redma_site_settings` key `redmacup`** (`{ enabled, date, startTime, raceCount, intervalMin, updatedAt }` · DB 스키마 변경 0) · 미연결/실패 시 `localStorage 'redma_redmacup_schedule_v1'` 폴백 · 저장 즉시 열려 있는 모든 레드마컵 iframe 에 `postMessage({type:'rg-cup-schedule'})` + Supabase realtime(`supaSettingsChanged`) 재방송.
+- 단일 진실 소스: `app.js` 가 **부모 `SUPA.settings.redmacup` → Supabase 공개 REST(`key=eq.redmacup`) → `localStorage`** 순으로 읽는다 → **레드겜 탭**과 **레드마 라운지 좌측 `레드마컵 경마대회`** 가 같은 경주 번호·카운트다운·상태.
+- 시간표: 시작 시간 = 제1경주 라운드(예시장·예측 오픈) 시각 · 라운드 n = `[시작+(n-1)×간격, 시작+n×간격)` · 간격의 마지막 45초가 출발·경주·결승 판정 구간(`endsAt = 출발 목표 − 게이트 보정 2.19s`) · 결과 후 다음 라운드 시작 시각에 자동으로 다음 경주 진입(고정 운영 중에는 `즉시 출발`·`다음 경주` 버튼을 숨김/무시).
+- 중간 입장 안전 처리: 출발 15초 전~라운드 끝 구간에 들어온 화면은 영상·해설·오디오를 틀지 않고 **“경주 중입니다. 잠시만 기다려 주세요.”** + 다음 경주 시작까지 남은 시간 오버레이만 표시 → 라운드가 바뀌면 자동으로 정상 입장. 대회 시작 전 `곧 대회가 시작됩니다`, 종료 후 `오늘 대회가 종료되었습니다` 안내. 고정 운영 OFF/설정 없음이면 기존 v5 자유 흐름 그대로.
+- 검증 훅: `window.__redmacup.schedule()` · `overlayText()`.

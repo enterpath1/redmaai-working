@@ -35,6 +35,24 @@
   var IS_EMBED = (function () { try { return window.parent !== window; } catch (e) { return false; } })();
   var GO_BACK = '../../index.html#redgame';
 
+  /* ============================================================
+     ⏰ 레드마컵 대회 시간 고정 운영 (2026-12-31)
+     · 단일 진실 소스: 어드민 '레드겜 관리 → 레드마컵 경마 ⚙ 설정' 값
+       (부모 SUPA.settings.redmacup → Supabase 공개 REST → localStorage 순)
+     · 대회 시작 시각(시작 시간) = 제1경주 라운드(예시장·예측 오픈) 시각, KST
+     · 라운드 n = [시작 + (n-1)×간격, 시작 + n×간격) · 마지막 lead(기본 45초)가 출발·경주·판정 구간
+     · 출발 15초 전 ~ 라운드 끝에 중간 입장한 화면은 영상·해설 없이 '경주 중입니다' 안내만
+     · 설정 없음 / 대회 시간 고정 운영 OFF → 기존 v5 자유 흐름 그대로
+     ============================================================ */
+  var SCHED_LS_KEY = 'redma_redmacup_schedule_v1';
+  var SCHED_REST_URL = 'https://ggblsbarjqlquujqvfdw.supabase.co/rest/v1/redma_site_settings?key=eq.redmacup&select=key,value';
+  var SCHED_PUB_KEY = 'sb_publishable_YtpeEnAt-GVlT-mRHctUHw_PeoYJaAT';
+  var SCHED_LEAD_MS = 45000;
+  var SCHED_GATE_DRIFT_MS = 2190;   /* 기존 게이트 시나리오(나팔+정적)로 출발이 endsAt 보다 늦어지는 보정 */
+  var SCHED_CUTOFF_MS = 15000;      /* 출발 15초 전부터는 중간 입장 대기 */
+  var sched = { active: false, cfg: null, sig: 'off', ranRace: 0, timer: null, pollTimer: null, overlay: null, overlayVisible: false, overlayMode: '', lastInfo: null };
+  var schedOrigChrome = null;
+
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
@@ -268,6 +286,7 @@
     var d = ev.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'rg-theme' && (d.theme === 'dark' || d.theme === 'light')) applyTheme(d.theme);
+    if (d.type === 'rg-cup-schedule') { try { schedConsider(schedNorm(d.config)); } catch (e) {} }
   });
   function exitToRedgame() {
     /* 닫기·목록 이동 — 남아 있는 현장음 루프·해설·효과음을 즉시 정지하고 무음으로 닫는다 */
@@ -475,8 +494,10 @@
 
     buildAnalysis();
     placeBotBets(seed);
-    /* 라운드 시계는 오프닝 시작 시점 기준 — 오프닝 5.5s 뒤 예시장이 시작돼도 5분 라운드 유지 */
-    state.endsAt = state.openingStart + COUNTDOWN_MS;
+    /* 라운드 시계는 오프닝 시작 시점 기준 — 오프닝 5.5s 뒤 예시장이 시작돼도 5분 라운드 유지
+       (대회 시간 고정 운영 중이면 그 경주의 고정 출발 시각에 맞춘다 — 2026-12-31) */
+    if (sched.active && sched.cfg) state.endsAt = schedLaunchMs(sched.cfg, raceNo) - SCHED_GATE_DRIFT_MS;
+    else state.endsAt = state.openingStart + COUNTDOWN_MS;
     state.amount = Math.min(state.amount || 300000, state.balance) || 0;
 
     renderAll();
@@ -636,7 +657,7 @@
     $balance.textContent = fmt(state.balance);
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
-    $startNowBtn.hidden = state.phase !== 'betting';
+    $startNowBtn.hidden = state.phase !== 'betting' || sched.active;
     $stageWait.hidden = !(state.phase === 'betting' || state.phase === 'gate');
     $stageWait.classList.toggle('is-gate', state.phase === 'gate');
     $stageResult.hidden = true;
@@ -878,7 +899,7 @@
     updateStagePill();
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
-    $startNowBtn.hidden = state.phase !== 'betting';
+    $startNowBtn.hidden = state.phase !== 'betting' || sched.active;
     $stageWait.hidden = !(state.phase === 'betting' || state.phase === 'gate');
     $stageWait.classList.toggle('is-gate', state.phase === 'gate');
     if (state.phase === 'opening' || state.phase === 'betting' || state.phase === 'paddock' || state.phase === 'gate') {
@@ -2256,11 +2277,12 @@
     if (!r) return;
     var F = state.field;
     var html = '';
+    var schedAutoHtml = '<span class="sr-next" style="opacity:.78;cursor:default">⏱ 다음 경주는 정해진 시각에 자동 시작</span>';
     if (state.leagueOver) {
       var rows = boardRows();
       var top3 = rows.slice(0, 3);
       var awards = ['다음 경마일 4경주 무료픽', '다음 경마일 2경주 무료픽', '다음 경마일 1경주 무료픽'];
-      html += '<div class="sr-head"><span>🏆 제' + state.raceNo + '경주 · 레드마컵 대회 최종 결과</span><em>10경주 종료</em></div>';
+      html += '<div class="sr-head"><span>🏆 제' + state.raceNo + '경주 · 레드마컵 대회 최종 결과</span><em>' + TOTAL_RACES + '경주 종료</em></div>';
       html += '<div class="sr-league">';
       top3.forEach(function (row, i) {
         html += '<div class="sr-lrow place-' + (i + 1) + (row.me ? ' me' : '') + '"><span class="sr-medal">' + (i + 1) + '등</span><b>' + row.name + '</b>' +
@@ -2269,7 +2291,7 @@
       });
       html += '</div>';
       html += '<p class="sr-award-note">운영진이 문자로 시상을 안내드립니다</p>';
-      html += renderMyResultHTML() + '<div class="sr-actions"><button type="button" class="sr-replay" id="replayAgainBtn">🔁 결승 리플레이</button><button type="button" class="sr-next" id="nextRaceBtn">새 대회 시작 <em>미리보기</em> →</button></div>';
+      html += renderMyResultHTML() + '<div class="sr-actions"><button type="button" class="sr-replay" id="replayAgainBtn">🔁 결승 리플레이</button>' + (sched.active ? schedAutoHtml : '<button type="button" class="sr-next" id="nextRaceBtn">새 대회 시작 <em>미리보기</em> →</button>') + '</div>';
     } else {
       html += '<div class="sr-head"><span>🏁 제' + state.raceNo + '경주 공식 결과</span><em>확정 배당 · ' + (state.raceNo < TOTAL_RACES ? '다음 제' + (state.raceNo + 1) + '경주' : '마지막 경주') + '</em></div>';
       html += '<div class="sr-podium">';
@@ -2284,7 +2306,7 @@
       });
       html += '</div>';
       html += renderMyResultHTML();
-      html += '<div class="sr-actions"><button type="button" class="sr-replay" id="replayAgainBtn">🔁 결승 리플레이</button><button type="button" class="sr-next" id="nextRaceBtn">다음 경주 →</button></div>';
+      html += '<div class="sr-actions"><button type="button" class="sr-replay" id="replayAgainBtn">🔁 결승 리플레이</button>' + (sched.active ? schedAutoHtml : '<button type="button" class="sr-next" id="nextRaceBtn">다음 경주 →</button>') + '</div>';
     }
     $stageResult.innerHTML = html;
     $stageResult.hidden = false;
@@ -2307,6 +2329,7 @@
 
   function nextRace() {
     if (state.phase !== 'result') return;
+    if (sched.active) return;   /* 대회 시간 고정 운영 중에는 고정 시각이 되면 자동으로 다음 경주를 시작한다 */
     if (state.leagueOver) {
       /* 대회 리셋 */
       state.balance = START_RED;
@@ -3487,6 +3510,7 @@
   });
   $registerBtn.addEventListener('click', registerBet);
   $startNowBtn.addEventListener('click', function () {
+    if (sched.active) { toast('대회 시간 고정 운영 중에는 정해진 시각에 출발합니다.', true); return; }
     SFX.click();
     if (state.phase === 'betting' || state.phase === 'paddock') { startRace(); }
   });
@@ -3524,6 +3548,295 @@
   themeObs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
   /* ============================================================
+     ⏰ 대회 시간 고정 운영 엔진 (2026-12-31)
+     · 모든 화면이 같은 설정값 하나를 읽어 같은 경주 번호·같은 카운트다운으로 진행한다.
+  ============================================================ */
+  function schedPad2(n){ return (n < 10 ? '0' : '') + n; }
+  function schedFmtDate(date){ var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date || ''); return m ? (Number(m[2]) + '월 ' + Number(m[3]) + '일') : String(date || ''); }
+  function schedClock(ms){
+    ms = Math.max(0, ms); var s = Math.ceil(ms / 1000);
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), ss = s % 60;
+    return h > 0 ? (h + ':' + schedPad2(m) + ':' + schedPad2(ss)) : (schedPad2(m) + ':' + schedPad2(ss));
+  }
+  function schedNorm(raw){
+    if (!raw || typeof raw !== 'object') return null;
+    var date = String(raw.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    var m = /^(\d{1,2}):(\d{2})/.exec(String(raw.startTime || ''));
+    if (!m) return null;
+    var st = schedPad2(Math.min(23, Math.max(0, Number(m[1])))) + ':' + schedPad2(Math.min(59, Math.max(0, Number(m[2]))));
+    var startMs = Date.parse(date + 'T' + st + ':00+09:00');
+    if (!isFinite(startMs)) return null;
+    var rc = Math.round(Number(raw.raceCount)); if (!(rc >= 1)) rc = 1; if (rc > 30) rc = 30;
+    var iv = Math.round(Number(raw.intervalMin)); if (!(iv >= 2)) iv = 2; if (iv > 60) iv = 60;
+    var ivMs = iv * 60000;
+    var lead = Math.min(SCHED_LEAD_MS, Math.floor(ivMs * 0.4));
+    return { enabled: raw.enabled === true, date: date, startTime: st, raceCount: rc, intervalMin: iv, startMs: startMs, intervalMs: ivMs, leadMs: lead, updatedAt: String(raw.updatedAt || '') };
+  }
+  function schedSig(c){ return [c.enabled ? '1' : '0', c.date, c.startTime, c.raceCount, c.intervalMin].join('|'); }
+  function schedEventEndMs(c){ return c.startMs + c.raceCount * c.intervalMs; }
+  function schedRoundStartMs(c, raceNo){ return c.startMs + (raceNo - 1) * c.intervalMs; }
+  function schedLaunchMs(c, raceNo){ return schedRoundStartMs(c, raceNo) + c.intervalMs - c.leadMs; }
+  function schedInfo(now){
+    var c = sched.cfg; if (!c) return null;
+    if (now < c.startMs) return { kind: 'before', targetMs: c.startMs, msLeft: c.startMs - now };
+    var endMs = schedEventEndMs(c);
+    if (now >= endMs) return { kind: 'ended', targetMs: endMs, msLeft: 0 };
+    var k = Math.floor((now - c.startMs) / c.intervalMs);
+    if (k < 0) k = 0; if (k > c.raceCount - 1) k = c.raceCount - 1;
+    var raceNo = k + 1;
+    var roundStart = schedRoundStartMs(c, raceNo), roundEnd = roundStart + c.intervalMs;
+    var launch = roundEnd - c.leadMs;
+    var kind = (now < launch - SCHED_CUTOFF_MS) ? 'pre' : (now < launch ? 'final' : 'racing');
+    return { kind: kind, raceNo: raceNo, roundStart: roundStart, roundEnd: roundEnd, launch: launch, msLeft: roundEnd - now, toLaunch: launch - now };
+  }
+  function schedReadLocal(){ try { return schedNorm(JSON.parse(localStorage.getItem(SCHED_LS_KEY) || 'null')); } catch (e) { return null; } }
+  function schedReadParent(){
+    try {
+      var p = window.parent;
+      if (p && p !== window && p.SUPA && p.SUPA.settings && p.SUPA.settings.redmacup) return schedNorm(p.SUPA.settings.redmacup);
+    } catch (e) {}
+    return null;
+  }
+  function schedFetchDb(cb){
+    var done = false;
+    function fin(v){ if (done) return; done = true; cb(v); }
+    try {
+      if (typeof fetch !== 'function') { fin(null); return; }
+      fetch(SCHED_REST_URL, { headers: { apikey: SCHED_PUB_KEY, Authorization: 'Bearer ' + SCHED_PUB_KEY, Accept: 'application/json' }, cache: 'no-store' })
+        .then(function (r) { if (!r || !r.ok) throw new Error('http ' + (r ? r.status : 0)); return r.json(); })
+        .then(function (rows) {
+          var raw = null;
+          if (Array.isArray(rows)) {
+            for (var i = 0; i < rows.length; i++) { if (rows[i] && rows[i].key === 'redmacup') { raw = rows[i].value; break; } }
+            if (!raw && rows.length === 1 && rows[0] && !rows[0].key) raw = rows[0].value;
+          } else if (rows && typeof rows === 'object' && rows.value) raw = rows.value;
+          fin(schedNorm(raw));
+        })
+        .catch(function () { fin(null); });
+    } catch (e) { fin(null); }
+  }
+  function schedResolve(cb){
+    var par = schedReadParent(), local = schedReadLocal();
+    if (par || local) { cb(par || local); return; }
+    var done = false;
+    function fin(v){ if (done) return; done = true; cb(v || local); }
+    var to = setTimeout(function () { fin(null); }, 2000);
+    schedFetchDb(function (v) { clearTimeout(to); fin(v); });
+  }
+
+  /* ---------- 대기 안내 오버레이 (style.css 무수정 — 인라인 스타일 DOM) ---------- */
+  function schedOverlayEl(){
+    if (sched.overlay) return sched.overlay;
+    var el = document.createElement('div');
+    el.id = 'rcSchedOverlay';
+    el.setAttribute('role', 'alert');
+    el.setAttribute('aria-live', 'polite');
+    el.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9990;display:none;align-items:center;justify-content:center;padding:20px 14px;background:rgba(7,10,18,.90);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:var(--ink);font-family:var(--font,inherit);box-sizing:border-box;';
+    el.innerHTML = '<div style="width:min(94%,480px);text-align:center;border-radius:22px;padding:24px 20px 22px;background:var(--card,#141924);border:1px solid var(--accent-border,rgba(224,168,78,.6));box-shadow:0 24px 70px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);box-sizing:border-box;">' +
+      '<div id="rcSovKicker" style="font-size:11.5px;font-weight:900;letter-spacing:.14em;color:var(--accent,#E0A84E);"></div>' +
+      '<div id="rcSovIcon" aria-hidden="true" style="font-size:clamp(34px,9vw,46px);line-height:1;margin:8px 0 6px;">🏆</div>' +
+      '<div id="rcSovRace" style="font-size:clamp(13px,3.4vw,15px);font-weight:800;color:var(--ink-2,#A6B1C2);"></div>' +
+      '<div id="rcSovMsg" style="margin-top:6px;font-size:clamp(19px,5vw,24px);font-weight:900;letter-spacing:-.02em;line-height:1.3;word-break:keep-all;color:var(--ink,#EEF1F6);"></div>' +
+      '<div id="rcSovTimeWrap" style="margin-top:14px;">' +
+        '<div id="rcSovLabel" style="font-size:clamp(12px,3.2vw,13.5px);font-weight:800;color:var(--ink-2,#A6B1C2);"></div>' +
+        '<div id="rcSovTime" style="margin-top:2px;font-size:clamp(38px,12vw,52px);font-weight:900;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--accent-strong,#F3C677);"></div>' +
+      '</div>' +
+      '<div id="rcSovSub" style="margin-top:12px;font-size:clamp(12.5px,3.4vw,14px);font-weight:700;color:var(--ink-3,#8A96AB);line-height:1.55;word-break:keep-all;"></div>' +
+    '</div>';
+    document.body.appendChild(el);
+    sched.overlay = el;
+    return el;
+  }
+  function schedPositionOverlay(){
+    var el = sched.overlay; if (!el) return;
+    var top = 0, tb = document.querySelector('.topbar');
+    if (tb) { try { var r = tb.getBoundingClientRect(); if (r && r.bottom > 0) top = Math.ceil(r.bottom); } catch (e) {} }
+    el.style.top = top + 'px';
+  }
+  window.addEventListener('resize', function () { if (sched.overlayVisible) schedPositionOverlay(); });
+  function schedShowOverlay(o){
+    var el = schedOverlayEl(), c = sched.cfg;
+    if (!sched.overlayVisible) {
+      el.style.display = 'flex'; sched.overlayVisible = true;
+      /* 대기 안내 중에는 뒤의 3D 렌더 루프를 멈춰 둔다 (경주 시작 시 다시 켜짐) */
+      if (state.raf) { try { cancelAnimationFrame(state.raf); } catch (e) {} state.raf = null; }
+    }
+    sched.overlayMode = o.mode;
+    schedPositionOverlay();
+    var kicker = document.getElementById('rcSovKicker'), icon = document.getElementById('rcSovIcon');
+    var raceEl = document.getElementById('rcSovRace'), msg = document.getElementById('rcSovMsg');
+    var label = document.getElementById('rcSovLabel'), timeEl = document.getElementById('rcSovTime');
+    var timeWrap = document.getElementById('rcSovTimeWrap'), sub = document.getElementById('rcSovSub');
+    if (o.mode === 'before') {
+      kicker.textContent = 'REDMA CUP · 대회 시작 전';
+      icon.textContent = '🏆';
+      raceEl.textContent = '레드마컵 경마대회';
+      msg.textContent = '곧 대회가 시작됩니다';
+      label.textContent = '대회 시작까지';
+      timeEl.textContent = schedClock(o.msLeft);
+      timeWrap.style.display = '';
+      sub.textContent = schedFmtDate(c.date) + ' ' + c.startTime + ' 시작 · ' + c.raceCount + '경주 · ' + c.intervalMin + '분 간격';
+    } else if (o.mode === 'racing') {
+      var rn = o.raceNo || 1, isFinal = o.phaseNow === 'final';
+      kicker.textContent = 'REDMA CUP · 제' + rn + '경주';
+      icon.textContent = isFinal ? '🏁' : '🏇';
+      raceEl.textContent = '제' + rn + '경주 / ' + c.raceCount + '경주' + (isFinal ? ' · 출발 준비 중' : ' · 경주 진행 중');
+      msg.textContent = '경주 중입니다. 잠시만 기다려 주세요.';
+      label.textContent = (rn < c.raceCount) ? ('제' + (rn + 1) + '경주 시작까지') : '대회 종료까지';
+      timeEl.textContent = schedClock(o.msLeft);
+      timeWrap.style.display = '';
+      sub.textContent = isFinal ? '경주가 출발하면 다음 경주 시작 시각에 자동으로 입장합니다.' : '경주가 끝나고 다음 경주가 시작되면 자동으로 정상 입장합니다.';
+    } else {
+      kicker.textContent = 'REDMA CUP · 대회 종료';
+      icon.textContent = '🏁';
+      raceEl.textContent = '레드마컵 경마대회';
+      msg.textContent = '오늘 대회가 종료되었습니다';
+      label.textContent = ''; timeEl.textContent = '';
+      timeWrap.style.display = 'none';
+      sub.textContent = '다음 대회 일정이 등록되면 이 화면에서 자동으로 안내됩니다.';
+    }
+  }
+  function schedHideOverlay(){
+    if (!sched.overlayVisible) return;
+    if (sched.overlay) sched.overlay.style.display = 'none';
+    sched.overlayVisible = false; sched.overlayMode = '';
+  }
+
+  /* ---------- 화면 문구(경주 수·일정 띠) — 고정 운영 중에만 바꾸고 종료 시 원복 ---------- */
+  function schedApplyChrome(c){
+    var line = document.querySelector('.rh-race-line span');
+    var items = document.querySelectorAll('.info-strip .is-item');
+    var last = (items && items.length) ? items[items.length - 1] : null;
+    if (!schedOrigChrome) schedOrigChrome = { raceTxt: line ? line.textContent : null, infoHtml: last ? last.innerHTML : null };
+    if (line) line.textContent = '/ ' + c.raceCount + '경주';
+    if (last) last.innerHTML = '<b>' + schedFmtDate(c.date) + ' ' + c.startTime + '</b> 시작 · <b>' + c.raceCount + '경주</b> · <b>' + c.intervalMin + '분 간격</b>';
+  }
+  function schedRestoreChrome(){
+    if (!schedOrigChrome) return;
+    var line = document.querySelector('.rh-race-line span');
+    var items = document.querySelectorAll('.info-strip .is-item');
+    var last = (items && items.length) ? items[items.length - 1] : null;
+    if (line && schedOrigChrome.raceTxt != null) line.textContent = schedOrigChrome.raceTxt;
+    if (last && schedOrigChrome.infoHtml != null) last.innerHTML = schedOrigChrome.infoHtml;
+  }
+
+  function schedStopTimers(){
+    if (sched.timer) { clearInterval(sched.timer); sched.timer = null; }
+    if (sched.pollTimer) { clearInterval(sched.pollTimer); sched.pollTimer = null; }
+  }
+  /* 진행 중인 경주·오프닝·사운드를 즉시 멈추고 조용한 대기 상태로 되돌린다 */
+  function schedTearDown(){
+    stopCountdown();
+    try { stopOpening(); } catch (e) {}
+    try { if (state.gateSeq && state.gateSeq.launchTimer) clearTimeout(state.gateSeq.launchTimer); } catch (e) {}
+    if (state.gateSeq) { state.gateSeq.armed = false; state.gateSeq.launched = true; state.gateSeq.launchTimer = null; }
+    try { if (AUDIO && AUDIO.paddockStop) AUDIO.paddockStop(); } catch (e) {}
+    try { if (AUDIO && AUDIO.stopAll) AUDIO.stopAll(); } catch (e) {}
+    if ($pdkUi) $pdkUi.hidden = true;
+    if ($startNowBtn) $startNowBtn.hidden = true;
+    if ($stageResult) $stageResult.hidden = true;
+    if ($replayUi) $replayUi.hidden = true;
+    if ($stageFlash) $stageFlash.hidden = true;
+    state.phase = 'betting';
+    state.gateSeq = null;
+    state.replay = null;
+    state.leaderS = 0; state.simT = 0;
+    _lastSub = ''; if ($cmtSub) $cmtSub.hidden = true;
+  }
+  function schedStartRound(rn, info){
+    schedHideOverlay();
+    sched.ranRace = rn;
+    try { if (AUDIO && AUDIO.stopAll) AUDIO.stopAll(); } catch (e) {}
+    if (!state.raf) { state.lastFrame = performance.now(); state.raf = requestAnimationFrame(loop); }
+    setupRace(rn);          /* endsAt 은 setupRace 안에서 그 경주의 고정 출발 시각으로 맞춰진다 */
+    if (rn > 1) { try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) {} }
+  }
+  function schedEnter(cfg){
+    schedStopTimers();
+    schedTearDown();
+    sched.cfg = cfg;
+    sched.sig = schedSig(cfg);
+    sched.active = true;
+    sched.ranRace = 0;
+    TOTAL_RACES = cfg.raceCount;
+    schedApplyChrome(cfg);
+    sched.timer = setInterval(schedTick, 250);
+    sched.pollTimer = setInterval(schedPoll, 30000);
+    schedTick();
+  }
+  function schedExitToFree(){
+    schedStopTimers();
+    schedTearDown();
+    schedHideOverlay();
+    sched.active = false; sched.cfg = null; sched.sig = 'off'; sched.ranRace = 0;
+    TOTAL_RACES = (META && META.totalRaces) || 10;
+    schedRestoreChrome();
+    if (!state.raf) { state.lastFrame = performance.now(); state.raf = requestAnimationFrame(loop); }
+    setupRace(1);
+  }
+  function schedConsider(cfg){
+    var want = (cfg && cfg.enabled) ? cfg : null;
+    var sig = want ? schedSig(want) : 'off';
+    if (sig === sched.sig) return;
+    if (want) schedEnter(want);
+    else if (sched.active) schedExitToFree();
+  }
+  function schedPoll(){
+    var par = schedReadParent(), local = schedReadLocal();
+    var c = schedNorm(par || local);
+    if (c) schedConsider(c); else if (par === null && local === null && sched.active) schedConsider(null);
+    if (!par && typeof fetch === 'function') {
+      schedFetchDb(function (db) { if (db) schedConsider(db); });
+    }
+  }
+  function schedTick(){
+    if (!sched.active || !sched.cfg) return;
+    var now = Date.now();
+    var info = schedInfo(now);
+    if (!info) return;
+    sched.lastInfo = info;
+    if (info.kind === 'before') {
+      if (sched.ranRace) { schedTearDown(); sched.ranRace = 0; }
+      schedShowOverlay({ mode: 'before', msLeft: info.msLeft });
+      return;
+    }
+    if (info.kind === 'ended') {
+      if (sched.ranRace === sched.cfg.raceCount && (state.phase === 'result' || state.phase === 'replay')) {
+        schedHideOverlay();
+        return;   /* 마지막 경주를 끝까지 본 화면은 최종 결과를 그대로 보여 준다 */
+      }
+      if (sched.ranRace) { schedTearDown(); sched.ranRace = 0; }
+      schedShowOverlay({ mode: 'ended' });
+      return;
+    }
+    var rn = info.raceNo;
+    if (sched.ranRace === rn) { schedHideOverlay(); return; }   /* 이 경주를 이미 시작한 화면 — 기존 흐름 그대로 */
+    if (info.kind === 'pre') {
+      /* 직전 경주의 질주·결승 판정이 아직 안 끝났으면 최대 6초까지 기다렸다가 다음 경주로 */
+      if (sched.ranRace === rn - 1 && (state.phase === 'racing' || state.phase === 'replay') && (now - info.roundStart) < 6000) { schedHideOverlay(); return; }
+      schedStartRound(rn, info);
+      return;
+    }
+    /* 출발 15초 전 ~ 경주 종료 전 — 중간 입장자: 영상·해설을 틀지 않고 안내만 */
+    schedTearDown();
+    sched.ranRace = 0;
+    schedShowOverlay({ mode: 'racing', raceNo: rn, phaseNow: info.kind, msLeft: info.msLeft });
+  }
+  function schedFreeStart(){
+    sched.active = false; sched.sig = 'off';
+    state.lastFrame = performance.now();
+    if (!state.raf) state.raf = requestAnimationFrame(loop);
+    setupRace(1);
+  }
+  function bootSchedule(){
+    schedResolve(function (cfg) {
+      if (cfg && cfg.enabled) { schedEnter(cfg); }
+      else { schedFreeStart(); }
+    });
+  }
+
+  /* ============================================================
      시작
   ============================================================ */
   function init() {
@@ -3533,10 +3846,8 @@
     applyCommentaryUI();
     if (AUDIO) { try { AUDIO.setCommentary(state.commentary); AUDIO.preload(); } catch (e) {} }
     resizeCanvas();
-    setupRace(1);
     setMobileTab('bet');
-    state.lastFrame = performance.now();
-    state.raf = requestAnimationFrame(loop);
+    bootSchedule();
   }
 
   init();
@@ -3544,6 +3855,16 @@
   /* 검증용 노출 (읽기 전용) */
   window.__redmacup = {
     state: state,
+    /* ⏰ 대회 시간 고정 운영 상태 (검증용) */
+    schedule: function () {
+      var c = sched.cfg;
+      return {
+        active: sched.active, sig: sched.sig, ranRace: sched.ranRace, totalRaces: TOTAL_RACES,
+        cfg: c ? { enabled: c.enabled, date: c.date, startTime: c.startTime, raceCount: c.raceCount, intervalMin: c.intervalMin, startMs: c.startMs, intervalMs: c.intervalMs, leadMs: c.leadMs } : null,
+        info: schedInfo(Date.now()), overlay: sched.overlayVisible, overlayMode: sched.overlayMode
+      };
+    },
+    overlayText: function () { return (sched.overlay && sched.overlayVisible) ? sched.overlay.innerText.replace(/\s+/g, ' ').trim() : ''; },
     startRace: startRace,
     nextRace: nextRace,
     setBetType: setBetType,
