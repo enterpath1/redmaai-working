@@ -102,7 +102,7 @@
           <div class="stage-wait" id="stageWait">
             <div class="sw-label" id="stageWaitLabel">출발까지</div>
             <div class="sw-time" id="stageWaitTime">05:00</div>
-            <div class="sw-sub" id="stageWaitSub">제1경주 · 출전 10두 · 예측 등록 후 출발</div>
+            <div class="sw-sub" id="stageWaitSub">제1경주 · 예측 등록 후 출발</div>
           </div>
           <div class="stage-result" id="stageResult" hidden role="status" aria-live="polite"></div>
 
@@ -143,7 +143,7 @@
           <div class="pick-slot" id="pickSlot">마번을 고르세요</div>
         </div>
 
-        <div class="horse-grid" id="horseGrid" role="group" aria-label="출전 10두 선택"></div>
+        <div class="horse-grid" id="horseGrid" role="group" aria-label="출전마 선택"></div>
 
         <div class="bet-foot">
           <div class="amt-row">
@@ -155,6 +155,12 @@
               <button type="button" data-amt="all">전액</button>
             </div>
             <label class="amt-input-wrap"><input id="amountInput" type="number" inputmode="numeric" min="10000" step="10000" value="300000" aria-label="예측 금액(레드)"><span>레드</span></label>
+          </div>
+          <!-- 승식 배당 박스 — 복승·쌍승 2두 선택 시 배당과 예상 환급을 바로 표시 -->
+          <div class="bet-odds is-idle" id="betOdds" aria-live="polite" hidden>
+            <span class="bo-cap" id="betOddsCap">복승 배당</span>
+            <b class="bo-val" id="betOddsVal">–</b>
+            <span class="bo-pay" id="betOddsPay"></span>
           </div>
           <div class="bet-action-row">
             <div class="bet-preview" id="betPreview">마번을 고르면 예상 배당과 적중 시 환수가 표시됩니다.</div>
@@ -172,7 +178,7 @@
             <h2>레드마 7종 분석 요약</h2>
             <p>AI · 전개 · 퀀트 · 예상지 · 게이트 · 궁합 · 폼</p>
           </div>
-          <span class="an-race" id="anRace">제1경주 · 10두</span>
+          <span class="an-race" id="anRace">제1경주</span>
         </div>
         <div class="an-list" id="analysisList"></div>
         <div class="award-strip" aria-label="시상 규정">

@@ -22,7 +22,10 @@
   function lerp(a, b, k) { return a + (b - a) * k; }
   function smoothstep(a, b, x) { var t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
   function frac(x) { return x - Math.floor(x); }
-  function laneOff(no) { return -8.3 + (no - 1) * 1.84; }
+  /* 출전 두수(7~12)에 맞춰 12레인 폭(±8.3) 안에 고르게 배치 — 12두여도 레일 밖으로 넘치지 않는다 */
+  var fieldN = 10;
+  function laneStep(n) { return 16.6 / (Math.max(2, n || fieldN) - 1); }
+  function laneOff(no) { return -8.3 + (no - 1) * laneStep(fieldN); }
 
   /* ---------- 타원 트랙 경로 (app.js와 동일한 기하) ---------- */
   function pathPoint(s, off) {
@@ -554,6 +557,44 @@
     var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
     return { canvas: c, ctx: g, tex: t, hi: hi, no: no, bodyColor: bodyColor };
   }
+  /* 마번 원형 칩 옆에 붙는 캡슐 이름표 (번호 + 경주마 이름) — PC 주행·결승 리플레이 전용 */
+  function makeNamePlateTexture(no, name, bodyColor) {
+    var W = 400, H = 144;
+    var c = makeCanvas(W, H), g = c.getContext('2d');
+    var rec = { canvas: c, ctx: g, tex: null, no: no, name: name, bodyColor: bodyColor };
+    function pill(x, y, w, h, r) {
+      g.beginPath();
+      g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
+      g.lineTo(x + w, y + h - r); g.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      g.lineTo(x + r, y + h); g.quadraticCurveTo(x, y + h, x, y + h - r);
+      g.lineTo(x, y + r); g.quadraticCurveTo(x, y, x + r, y); g.closePath();
+    }
+    function draw() {
+      g.clearRect(0, 0, W, H);
+      pill(7, 12, W - 14, H - 24, (H - 24) / 2);
+      g.fillStyle = 'rgba(9,15,28,0.88)'; g.fill();
+      g.lineWidth = 7; g.strokeStyle = bodyColor || '#FFFFFF'; g.stroke();
+      g.beginPath(); g.arc(68, H / 2, 43, 0, Math.PI * 2);
+      g.fillStyle = bodyColor || '#1D4ED8'; g.fill();
+      g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.stroke();
+      g.fillStyle = '#FFFFFF';
+      g.font = '900 50px "Pretendard Variable", Pretendard, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(String(no), 68, H / 2 + 3);
+      g.textAlign = 'left';
+      g.font = '900 64px "Pretendard Variable", Pretendard, sans-serif';
+      g.lineWidth = 8; g.strokeStyle = 'rgba(9,15,28,0.92)'; g.lineJoin = 'round';
+      g.strokeText(name, 124, H / 2 + 4);
+      g.fillStyle = '#FFFFFF';
+      g.fillText(name, 124, H / 2 + 4);
+      if (rec.tex) rec.tex.needsUpdate = true;
+    }
+    draw();
+    var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+    rec.tex = t; rec.draw = draw;
+    return rec;
+  }
+
   function drawChip(rec) {
     var g = rec.ctx;
     g.clearRect(0, 0, 128, 128);
@@ -891,6 +932,17 @@
     redraws.push(function () { drawChip(chipLo); drawChip(chipHi); });
 
     /* ---- 결승 프리즈 — 1·2·3착 지면 링 + 말 위 배지 (프리즈 때 차례로 등장) ---- */
+    /* ---- 캡슐 이름표 (번호 + 경주마 이름) — PC 전용, 겹치면 자동 생략 ---- */
+    var plateRec = makeNamePlateTexture(e.no, e.horse.name, silk.body);
+    var plateMat = new THREE.SpriteMaterial({ map: plateRec.tex, transparent: true, depthWrite: false, fog: false });
+    var plate = new THREE.Sprite(plateMat);
+    plate.position.set(0, 2.76, 0);
+    plate.scale.set(1.55, 0.56, 1);
+    plate.visible = false;
+    root.add(plate);
+    redraws.push(function () { try { plateRec.draw(); } catch (err) {} });
+
+    /* ---- 결승 프리즈 — 1·2·3착 지면 링 + 말 위 배지 (프리즈 때 차례로 등장) ---- */
     var ringMat = new THREE.MeshBasicMaterial({ color: 0xFFD166, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, fog: false });
     var ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.085, 8, 44), ringMat);
     ring.rotation.x = -Math.PI / 2;
@@ -910,6 +962,7 @@
       jockey: jockey, cloth: cloth, clothMat: clothMat, clothTex: clothRec.tex,
       chip: chip, chipMat: chipMat, chipTexLo: chipLo.tex, chipTexHi: chipHi.tex, chipTexLoRec: chipLo, chipTexHiRec: chipHi,
       ring: ring, ringMat: ringMat, badge: badge, badgeMat: badgeMat, ringOn: -1,
+      plate: plate, plateMat: plateMat, plateRec: plateRec, plateOn: false,
       updateReins: updateReins,
       gait: Math.random() * 6.28, seed: Math.random() * 6.28, chipHiOn: false
     };
@@ -1598,11 +1651,17 @@
        - 하부 바퀴 12개 · 견인 프레임
     ============================================================ */
     var gates = new THREE.Group();
-    var gateDoors = [], gateLampMat = null, gateAnimT = 0, gateArmed = false;
-    (function () {
-      var Z0 = TRACK.R + laneOff(1) - 0.92;          /* 24.78 */
-      var STALL = 1.84, NST = 10;
-      var Z1 = Z0 + STALL * NST;                     /* 43.18 */
+    var gateDoors = [], gateLampMat = null, gateAnimT = 0, gateArmed = false, gateBuiltN = 0;
+    /* 출전 두수(7~12)에 맞춰 칸 수가 바뀐다 — 게이트가 레일 밖으로 나가지 않게 12레인 폭(±8.3) 안에 맞춤 */
+    function buildGates(NST) {
+      if (gateBuiltN === NST) return;
+      gateBuiltN = NST;
+      gateDoors.length = 0;
+      while (gates.children.length) gates.remove(gates.children[0]);
+      var STALL = laneStep(NST);                     /* 12두 1.509 · 10두 1.844 · 7두 2.767 */
+      var HS = STALL / 2;
+      var Z0 = TRACK.R - 8.3 - HS;                   /* 첫 칸 중심 = laneOff(1) */
+      var Z1 = Z0 + STALL * NST;
       var ZC = (Z0 + Z1) / 2;
       var XF = 1.50, XR = -1.56;                     /* 앞문 · 뒷문 평면 (말이 게이트 안에 완전히 들어감) */
       var H = 3.02;
@@ -1614,7 +1673,7 @@
       var padBlue = stdMat('#1D4ED8', 0.90, 0.0);
       var padGrey = stdMat('#5B6675', 0.94, 0.0);
       var doorMat = stdMat('#E2E8EF', 0.42, 0.30);
-      var KRA_NO_COL = ['#FFFFFF', '#FACC15', '#DC2626', '#111827', '#2563EB', '#16A34A', '#92400E', '#F472B6', '#7C3AED', '#38BDF8'];
+      var KRA_NO_COL = ['#FFFFFF', '#FACC15', '#DC2626', '#111827', '#2563EB', '#16A34A', '#92400E', '#F472B6', '#7C3AED', '#38BDF8', '#F97316', '#14B8A6'];
 
       /* 1) 스틸 트러스 프레임 */
       var frame = [], k, z;
@@ -1652,31 +1711,32 @@
       /* 3) 뒷문 (고정 패널 + 손잡이 바) */
       var rear = [], rearBars = [];
       for (k = 0; k < NST; k++) {
-        var zc0 = Z0 + 0.92 + k * STALL;
-        rear.push(P(boxGeo(0.07, 1.80, 1.70), XR - 0.02, 1.22, zc0));
-        rearBars.push(P(boxGeo(0.05, 0.08, 0.80), XR - 0.08, 1.22, zc0));
+        var zc0 = Z0 + HS + k * STALL;
+        rear.push(P(boxGeo(0.07, 1.80, STALL - 0.12), XR - 0.02, 1.22, zc0));
+        rearBars.push(P(boxGeo(0.05, 0.08, Math.min(0.80, STALL - 0.5)), XR - 0.08, 1.22, zc0));
       }
       mesh(gates, steelMid, rear, true, false);
       mesh(gates, steelDark, rearBars, false, false);
 
       /* 4) 앞문 — 양개식 2짝(힌지 피벗) · 번호별 KRA 색 스트라이프 · 상단 번호판 */
+      var LW = HS - 0.03, LOFF = -(LW / 2 + 0.015);
       for (k = 0; k < NST; k++) {
-        var zc = Z0 + 0.92 + k * STALL;
+        var zc = Z0 + HS + k * STALL;
         var noCol = KRA_NO_COL[k] || '#FFFFFF';
         var stripeMat = stdMat(noCol, 0.5, 0.1);
         [-1, 1].forEach(function (sd) {
-          var hz = zc + sd * 0.92;
+          var hz = zc + sd * HS;
           var grp = new THREE.Group();
           grp.position.set(XF, 0.20, hz);
           var leafParts = [];
-          leafParts.push(P(boxGeo(0.055, 1.98, 0.88), 0, 1.00, -sd * 0.45));
-          leafParts.push(P(boxGeo(0.075, 0.10, 0.88), 0, 1.95, -sd * 0.45));
-          leafParts.push(P(boxGeo(0.075, 0.12, 0.88), 0, 0.07, -sd * 0.45));
+          leafParts.push(P(boxGeo(0.055, 1.98, LW), 0, 1.00, sd * LOFF));
+          leafParts.push(P(boxGeo(0.075, 0.10, LW), 0, 1.95, sd * LOFF));
+          leafParts.push(P(boxGeo(0.075, 0.12, LW), 0, 0.07, sd * LOFF));
           var leafMesh = new THREE.Mesh(mergeParts(leafParts), doorMat);
           leafMesh.castShadow = true;
           grp.add(leafMesh);
-          var st = new THREE.Mesh(boxGeo(0.065, 0.26, 0.88), stripeMat);
-          st.position.set(0, 1.66, -sd * 0.45);
+          var st = new THREE.Mesh(boxGeo(0.065, 0.26, LW), stripeMat);
+          st.position.set(0, 1.66, sd * LOFF);
           grp.add(st);
           var hg = new THREE.Mesh(cylGeo(0.045, 0.045, 2.05, 6), steelDark);
           hg.position.set(0, 1.03, 0);
@@ -1758,7 +1818,8 @@
       mesh(gates, steelDark, tow, true, false);
 
       scene.add(gates);
-    })();
+    }
+    buildGates(10);
 
     /* ---------- 나무 ---------- */
     (function () {
@@ -1977,6 +2038,7 @@
         if (hm.chipMat) { if (hm.chipMat.map) hm.chipMat.map.dispose(); hm.chipMat.dispose(); }
         if (hm.chipTexLo) hm.chipTexLo.dispose();
         if (hm.chipTexHi) hm.chipTexHi.dispose();
+        if (hm.plateMat) { if (hm.plateMat.map) hm.plateMat.map.dispose(); hm.plateMat.dispose(); }
         if (hm.clothMat) { if (hm.clothMat.map) hm.clothMat.map.dispose(); hm.clothMat.dispose(); }
       }
       while (horsesGroup.children.length) horsesGroup.remove(horsesGroup.children[0]);
@@ -1985,6 +2047,8 @@
 
     function setField(field, raceNo) {
       clearHorses();
+      fieldN = Math.max(2, field.length);
+      buildGates(fieldN);          /* 출전 두수만큼 게이트 칸 수를 맞춘다 */
       scoreRaceNo = raceNo || 1;
       applyTrackTheme((scoreRaceNo - 1) % 4);
       if (scoreboard.userData.drawScore) scoreboard.userData.drawScore(scoreRaceNo);
@@ -2339,7 +2403,104 @@
     var camName = 'betting';
     var tmpV = new THREE.Vector3();
     var lastDebug = null;
+    var lastPlates = [];
+    var lastChips = [];
     var _dummy = new THREE.Object3D();
+    var _npA = new THREE.Vector3(), _npB = new THREE.Vector3();
+
+    /* 주행 중 이름표 캡슐 — PC 전에만 · 번호+마명.
+       경주 중에는 상위 5두 후보, 결승 리플레이·결과는 1·2·3착 후보.
+       화면에 투영한 사각형이 겹치거나 화면 밖으로 나가면 자동으로 생략(겹침 0). */
+    function updateNamePlates(st, phase, list, podArr) {
+      var shown = [];
+      var cand = {};
+      var showPhase = (phase === 'racing' || phase === 'replay' || phase === 'result');
+      if (!narrow && showPhase) {
+        if (phase === 'racing') {
+          for (var i = 0; i < list.length && i < 5; i++) cand[list[i].idx] = true;   /* 상위 5두 (밀집하면 겹침 검사에서 3두 안쪽만 남는다) */
+        } else {
+          for (var p = 0; p < podArr.length && p < 3; p++) cand[podArr[p].idx] = true;   /* 1·2·3착 */
+        }
+      }
+      camera.updateMatrixWorld();
+      var rects = [];
+      var tanH = Math.tan(camera.fov * Math.PI / 360);
+      var PLATE_W = 1.55, PLATE_H = 0.56, GAP = 0.10;
+      /* 모든 말의 마번 원형 칩 화면 위치 — 이름표가 다른 말의 마번을 가리지 않게 */
+      var chipRects = [];
+      for (var hc = 0; hc < horses.length; hc++) {
+        var hhm = horses[hc].hm;
+        var c0 = hhm.chip.scale.x;
+        _npA.set(hhm.root.position.x, hhm.chip.position.y, hhm.root.position.z);
+        _npB.copy(_npA).applyMatrix4(camera.matrixWorldInverse);
+        var d0 = -_npB.z;
+        if (d0 <= 0.5) { chipRects.push(null); continue; }
+        _npB.copy(_npA).project(camera);
+        var cx0 = (_npB.x * 0.5 + 0.5) * W, cy0 = (-_npB.y * 0.5 + 0.5) * H;
+        var rr0 = c0 * ((H / 2) / (tanH * d0)) / 2;
+        chipRects.push(rr0 >= 3 ? { x: cx0, y: cy0, r: rr0, hm: hhm, no: horses[hc].e.no } : null);
+      }
+      lastChips = [];
+      for (var cd = 0; cd < chipRects.length; cd++) if (chipRects[cd]) lastChips.push({ no: chipRects[cd].no, x: Math.round(chipRects[cd].x), y: Math.round(chipRects[cd].y), r: Math.round(chipRects[cd].r) });
+      for (var h = 0; h < horses.length; h++) {
+        var HH = horses[h], hm = HH.hm, e = HH.e;
+        if (!hm.plate) continue;
+        var rect = null;
+        if (cand[e.idx]) {
+          var cs = hm.chip.scale.x;
+          _npA.set(hm.root.position.x, hm.chip.position.y, hm.root.position.z);
+          _npB.copy(_npA).applyMatrix4(camera.matrixWorldInverse);
+          var depth = -_npB.z;
+          if (depth > 0.5) {
+            _npB.copy(_npA).project(camera);
+            var sx = (_npB.x * 0.5 + 0.5) * W, sy = (-_npB.y * 0.5 + 0.5) * H;
+            var pxw = (H / 2) / (tanH * depth);
+            var chipPx = cs * pxw;
+            var psc = (phase === 'replay' || phase === 'result') ? 1.4 : 1;   /* 결승 리플레이·결과는 더 선명하게 */
+            var pw = PLATE_W * psc * pxw, ph = PLATE_H * psc * pxw;
+            if (ph >= 9.5) {
+              var gapPx = GAP * pxw;
+              /* 오른쪽 우선 → 넘치면 왼쪽 → 그래도 안 되면 반대쪽 재시도 */
+              var preferRight = !(sx + chipPx / 2 + gapPx + pw > W - 4);
+              var sideOrder = preferRight ? [1, -1] : [-1, 1];
+              var top = sy - ph / 2;
+              for (var so = 0; so < 2 && !rect; so++) {
+                var side = sideOrder[so];
+                var left = side > 0 ? (sx + chipPx / 2 + gapPx) : (sx - chipPx / 2 - gapPx - pw);
+                if (left < 4 || left + pw > W - 4 || top < 2 || top + ph > H - 2) continue;
+                var r = { l: left - 2, t: top - 2, r: left + pw + 2, b: top + ph + 2 };
+                var hit = false;
+                for (var q = 0; q < rects.length; q++) {
+                  var o = rects[q];
+                  if (r.l < o.r && r.r > o.l && r.t < o.b && r.b > o.t) { hit = true; break; }
+                }
+                if (!hit) {
+                  for (var cq = 0; cq < chipRects.length; cq++) {
+                    var cr = chipRects[cq];
+                    if (!cr || cr.hm === hm) continue;
+                    if (cr.r < 6) continue;   /* 멀리 있는 작은 마번 점은 피하지 않는다 */
+                    var nx = Math.max(r.l, Math.min(cr.x, r.r)), ny = Math.max(r.t, Math.min(cr.y, r.b));
+                    if (Math.hypot(cr.x - nx, cr.y - ny) < cr.r + 1) { hit = true; break; }
+                  }
+                }
+                if (hit) continue;
+                rects.push(r);
+                var off = (chipPx / 2 + gapPx + pw / 2) / pw;
+                hm.plate.center.x = side > 0 ? (0.5 - off) : (0.5 + off);
+                hm.plate.position.set(0, hm.chip.position.y, 0);
+                hm.plate.scale.set(PLATE_W * psc, PLATE_H * psc, 1);
+                rect = { no: e.no, name: e.horse.name, l: Math.round(left), t: Math.round(top), r: Math.round(left + pw), b: Math.round(top + ph), side: side };
+              }
+            }
+          }
+        }
+        hm.plate.visible = !!rect;
+        hm.plateOn = !!rect;
+        if (rect) shown.push(rect);
+      }
+      lastPlates = shown;
+      return shown;
+    }
 
     function update(dt, time, st) {
       var wantTheme = (((st.raceNo || 1) - 1) % 4 + 4) % 4;
@@ -2629,6 +2790,9 @@
         crowdMesh.instanceMatrix.needsUpdate = true;
       }
 
+      /* 6-b) 주행 중 이름표 캡슐 (PC 전용 · 상위 5두 / 1·2·3착, 겹치면 자동 생략) */
+      updateNamePlates(st, phase, list, podArr);
+
       lastDebug = {
         phase: phase, stage: camName, p: Math.round(raceP * 1000) / 1000,
         camMode: st.camMode || 'auto', camSet: ((st.raceNo || 1) - 1) % 4, lighting: st.lighting || 'day',
@@ -2644,7 +2808,8 @@
         frozen: frozen, flashLevel: Math.round(fl * 100) / 100, crowd: crowdCount, stages: horses.length,
         theme: themeIdx, themeName: (THEMES[themeIdx] || THEMES[0]).name,
         gateVisible: gates.visible, gateOpen: Math.round(gateOpenK * 100) / 100, gateAngle: Math.round(gateAngle * 100) / 100,
-        padSubj: ctx.padSubj ? { idx: ctx.padSubj.idx, no: ctx.padSubj.no } : null
+        padSubj: ctx.padSubj ? { idx: ctx.padSubj.idx, no: ctx.padSubj.no } : null,
+        fieldN: fieldN, plates: lastPlates.slice(), gateN: gateBuiltN, plateChips: lastChips.slice()
       };
 
       renderer.render(scene, camera);

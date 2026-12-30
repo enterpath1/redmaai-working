@@ -1,6 +1,6 @@
 /* ============================================================
    🏆 레드마컵 경마 — 1단계 로컬 미리보기 (미커밋 · 미배포 · 실 DB 무접촉)
-   - 30두 · 30기수 고정 DB(data.js)에서 매 경주 랜덤 10두(1~10번) 1:1 매칭 출주
+   - 30두 · 30기수 고정 DB(data.js)에서 매 경주 랜덤 7~12두(1~M번) 1:1 매칭 출주
    - 5분 × 10경주 미니 리그 · 전원 1,000,000 레드 시작 · 참가비 무료
    - 승식: 단승 / 복승 / 쌍승 · 간편 금액(10만·30만·50만·전액)
    - 실시간 예상 배당 · 3D 입체 트랙(Canvas 2D 원근) · 결승선 줌 · 누적 리더보드
@@ -59,6 +59,24 @@
 
   var nowDate = new Date();
   var DATE_KEY = '' + nowDate.getFullYear() + pad2(nowDate.getMonth() + 1) + pad2(nowDate.getDate());
+
+  /* 매 경주 출전 두수 — 7~12두 중 매일 시드로 골고루 섞는다 (10경주 연속 같은 두수 없음) */
+  var FIELD_COUNTS = [7, 8, 9, 10, 11, 12];
+  var FIELD_MIN = 7, FIELD_MAX = 12;
+  function buildRaceSizes() {
+    var r = mulberry32(hashStr(DATE_KEY + '|fieldsizes'));
+    var perm = FIELD_COUNTS.slice();
+    shuffle(perm, r);
+    var off = Math.floor(r() * perm.length);
+    var out = [];
+    for (var i = 0; i < TOTAL_RACES; i++) out.push(perm[(off + i) % perm.length]);
+    return out;
+  }
+  var RACE_SIZES = buildRaceSizes();
+  function raceSize(raceNo) {
+    var i = ((Math.max(1, raceNo || 1) - 1) % RACE_SIZES.length + RACE_SIZES.length) % RACE_SIZES.length;
+    return RACE_SIZES[i];
+  }
 
   /* ============================================================
      상태
@@ -137,6 +155,7 @@
   var $pickSlot = $('#pickSlot');
   var $amountInput = $('#amountInput');
   var $betPreview = $('#betPreview');
+  var $betOdds = $('#betOdds'), $betOddsCap = $('#betOddsCap'), $betOddsVal = $('#betOddsVal'), $betOddsPay = $('#betOddsPay');
   var $registerBtn = $('#registerBtn');
   var $analysisList = $('#analysisList');
   var $anRace = $('#anRace');
@@ -221,12 +240,20 @@
     if (d.type === 'rg-theme' && (d.theme === 'dark' || d.theme === 'light')) applyTheme(d.theme);
   });
   function exitToRedgame() {
+    /* 닫기·목록 이동 — 남아 있는 현장음 루프·해설·효과음을 즉시 정지하고 무음으로 닫는다 */
+    if (AUDIO) { try { AUDIO.stopAll(); } catch (e) {} }
     if (IS_EMBED) {
       try { window.parent.postMessage({ source: 'redgame-blind-race', type: 'rg-back' }, '*'); } catch (e) {}
     } else {
       location.href = GO_BACK;
     }
   }
+  /* 페이지 이탈·백그라운드 전환에서도 오디오를 cleanly 정지 */
+  window.addEventListener('pagehide', function () { if (AUDIO) { try { AUDIO.stopAll(); } catch (e) {} } });
+  document.addEventListener('visibilitychange', function () {
+    if (!AUDIO) return;
+    try { if (document.hidden) AUDIO.pauseAll(); else AUDIO.resumeAll(); } catch (e) {}
+  });
   var backBtnEl = $('#backBtn');
   if (backBtnEl) backBtnEl.addEventListener('click', function (ev) { if (IS_EMBED) { ev.preventDefault(); exitToRedgame(); } });
   var closeBtnEl = $('#closeBtn');
@@ -325,23 +352,24 @@
     var seed = hashStr(DATE_KEY + '|race|' + raceNo);
     var rng = mulberry32(seed);
 
-    /* 30두 중 랜덤 10두 → 마번 1~10 (각 마의 고유 마번 풀 우선) */
-    var hi = shuffle(range(HORSES.length), rng).slice(0, 10);
-    var order = shuffle(range(10), rng);
-    var assign = new Array(10).fill(0);
+    /* 30두 중 랜덤 N두(7~12) → 마번 1~N (각 마의 고유 마번 풀 우선) */
+    var nField = clamp(raceSize(raceNo), FIELD_MIN, FIELD_MAX);
+    var hi = shuffle(range(HORSES.length), rng).slice(0, nField);
+    var order = shuffle(range(nField), rng);
+    var assign = new Array(nField).fill(0);
     var used = {};
     order.forEach(function (i) {
       var pool = shuffle(HORSES[hi[i]].numPool.slice(), rng);
       for (var k = 0; k < pool.length; k++) {
-        if (!used[pool[k]]) { assign[i] = pool[k]; used[pool[k]] = true; break; }
+        if (pool[k] <= nField && !used[pool[k]]) { assign[i] = pool[k]; used[pool[k]] = true; break; }
       }
     });
     order.forEach(function (i) {
       if (!assign[i]) {
-        for (var n = 1; n <= 10; n++) if (!used[n]) { assign[i] = n; used[n] = true; break; }
+        for (var n = 1; n <= nField; n++) if (!used[n]) { assign[i] = n; used[n] = true; break; }
       }
     });
-    var ji = shuffle(range(JOCKEYS.length), rng).slice(0, 10);
+    var ji = shuffle(range(JOCKEYS.length), rng).slice(0, nField);
 
     state.field = hi.map(function (h, i) {
       var e = { no: assign[i], horse: HORSES[h], jockey: JOCKEYS[ji[i]], idx: i, phase: rng() * 6.28 };
@@ -546,7 +574,8 @@
   function renderAll() {
     $app.dataset.phase = state.phase;
     $raceNo.textContent = '제' + state.raceNo + '경주';
-    $anRace.textContent = '제' + state.raceNo + '경주 · 10두';
+    $anRace.textContent = '제' + state.raceNo + '경주 · ' + state.field.length + '두';
+    if ($stageWaitSub) $stageWaitSub.textContent = '제' + state.raceNo + '경주 · 출전 ' + state.field.length + '두 · 예측 등록 후 출발';
     $balance.textContent = fmt(state.balance);
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
@@ -641,28 +670,60 @@
 
     var bt = DATA.betTypes[state.betType];
     var need = bt.picks;
+
+    /* 선택 요약 — 배당·환급은 바로 위 `betOdds` 박스에 큰 글씨로 따로 표시 */
+    function selNos() {
+      return state.selected.map(function (i) { return state.field[i].no + '번'; }).join(state.betType === 'exacta' ? ' → ' : ' · ');
+    }
+    function showOdds(mode, capTxt, valTxt, payHtml, warn) {
+      if (!$betOdds) return;
+      $betOdds.hidden = false;
+      $betOdds.classList.toggle('is-idle', mode === 'idle');
+      $betOdds.classList.toggle('is-ready', mode === 'ready');
+      $betOdds.classList.toggle('warn', !!warn && mode === 'ready');
+      $betOddsCap.textContent = capTxt;
+      $betOddsVal.textContent = valTxt;
+      $betOddsPay.innerHTML = payHtml || '';
+    }
+
     if (state.bet) {
-      $betPreview.innerHTML = '<b>등록 완료</b> · ' + betText(state.bet) + ' · ' + fmt(state.bet.amount) + ' 레드 · 배당 <b>' + state.bet.odds.toFixed(1) + '배</b> · 적중 시 <b>' + fmt(state.bet.potential) + ' 레드</b>';
+      $betPreview.innerHTML = '<b>등록 완료</b> · ' + betText(state.bet) + ' · ' + fmt(state.bet.amount) + ' 레드';
       $betPreview.classList.remove('warn');
+      showOdds('ready', bt.label + ' 배당', state.bet.odds.toFixed(1) + '배', '적중 시 <b>' + fmt(state.bet.potential) + ' 레드</b>', false);
       return;
     }
     if (state.phase !== 'betting') {
       $betPreview.textContent = state.phase === 'paddock' ? '예시장이 진행 중입니다. 곧 게이트에 입장합니다.' : state.phase === 'gate' ? '게이트에 입장하고 있습니다. 곧 출발합니다!' : state.phase === 'racing' ? '경주가 진행 중입니다.' : state.phase === 'replay' ? '결승선 사진 판정 중입니다.' : '이번 경주가 끝났습니다. 결과를 확인하세요.';
       $betPreview.classList.remove('warn');
+      if ($betOdds) $betOdds.hidden = !state.bet;
       return;
     }
     if (state.selected.length < need) {
+      var hint = state.betType === 'win' ? '마번을 고르면 배당이 표시돼요'
+        : state.selected.length === 0 ? '두 마리를 고르면 배당이 표시돼요' : '1두 더 선택하면 배당이 표시돼요';
       $betPreview.textContent = state.betType === 'win' ? '마번을 고르면 예상 배당과 적중 시 환수가 표시됩니다.' : (need - state.selected.length) + '두를 더 고르면 예상 배당이 표시됩니다.';
       $betPreview.classList.remove('warn');
+      showOdds('idle', bt.label + ' 배당', '–', hint, false);
       return;
     }
-    var amt = Number($amountInput.value) || 0;
-    if (amt <= 0) { $betPreview.textContent = '금액을 입력해 주세요.'; $betPreview.classList.add('warn'); return; }
-    if (amt > state.balance) { $betPreview.textContent = '보유 레드(' + fmt(state.balance) + ')가 부족합니다.'; $betPreview.classList.add('warn'); return; }
+    /* 2두(또는 단승 1두) 선택 완료 — 실제 정산 공식(oddsWin/oddsPair/oddsExacta) 그대로 배당 산출 */
     var odds = currentOddsFor(state.betType, state.selected);
+    var selTxt = bt.label + ' ' + selNos();
+    var amt = Number($amountInput.value) || 0;
+    if (amt <= 0) {
+      $betPreview.textContent = selTxt + ' · 금액을 입력해 주세요.'; $betPreview.classList.add('warn');
+      showOdds('ready', bt.label + ' 배당', odds.toFixed(1) + '배', '금액을 입력해 주세요.', true);
+      return;
+    }
+    if (amt > state.balance) {
+      $betPreview.textContent = selTxt + ' · 보유 레드(' + fmt(state.balance) + ')가 부족합니다.'; $betPreview.classList.add('warn');
+      showOdds('ready', bt.label + ' 배당', odds.toFixed(1) + '배', '보유 레드가 부족합니다.', true);
+      return;
+    }
     var pot = Math.round(amt * odds);
-    $betPreview.innerHTML = bt.label + ' ' + state.selected.map(function (i) { return state.field[i].no + '번'; }).join(state.betType === 'exacta' ? ' → ' : ' · ') + ' · ' + fmt(amt) + ' 레드 · 배당 <b>' + odds.toFixed(1) + '배</b> · 적중 시 <b>' + fmt(pot) + ' 레드</b>';
+    $betPreview.innerHTML = selTxt + ' · ' + fmt(amt) + ' 레드';
     $betPreview.classList.remove('warn');
+    showOdds('ready', bt.label + ' 배당', odds.toFixed(1) + '배', '예상 환급 <b>' + fmt(pot) + ' 레드</b>', false);
   }
 
   function renderAnalysis() {
@@ -1437,7 +1498,7 @@
     d -= Math.PI * R;
     return { x: -L + d, z: R + off };
   }
-  function laneOff(no) { return -8.3 + (no - 1) * 1.84; }
+  function laneOff(no) { var n = Math.max(2, (state.field || []).length || 10); return -8.3 + (no - 1) * (16.6 / (n - 1)); }
 
   function vsub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function vdot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -1911,10 +1972,11 @@
 
   function drawGateItems(cam, pal, items) {
     if (state.phase !== 'betting') return;
-    /* 출발 게이트: 결승선 자리(x=0)에 10개 마번 칸 */
-    for (var k = 0; k < 10; k++) {
+    /* 출발 게이트: 결승선 자리(x=0)에 출전 두수만큼 마번 칸 */
+    var nGate = Math.max(2, (state.field || []).length || 10), gsp = 16.6 / (nGate - 1);
+    for (var k = 0; k < nGate; k++) {
       (function (k) {
-        var z = TRACK.R - 8.3 + k * 1.84;
+        var z = TRACK.R - 8.3 + k * gsp;
         var b = project(cam, 0, 0, z), t = project(cam, 0, 4.6, z);
         if (!b || !t) return;
         items.push({
@@ -2104,7 +2166,7 @@
     ctx.fillStyle = '#F6F1E4';
     ctx.font = '800 12px "Pretendard Variable", Pretendard, sans-serif';
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-    ctx.fillText('제' + state.raceNo + '경주 · 10두', 20, 22.5);
+    ctx.fillText('제' + state.raceNo + '경주 · ' + state.field.length + '두', 20, 22.5);
   }
 
   function firePhotoFlash() {
@@ -2301,6 +2363,9 @@
     if (withSound) {
       if (state.bet) { if (state.bet.won) SFX.win(); else SFX.lose(); }
       else if (AUDIO) AUDIO.result('none');
+    } else if (AUDIO && AUDIO.settleResult) {
+      /* 결승 리플레이를 다시 본 뒤 결과 화면 — 멘트 없이도 같은 꼬리 시간 뒤 무음 정리 */
+      try { AUDIO.settleResult(0.5); } catch (e) {}
     }
   }
 

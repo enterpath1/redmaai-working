@@ -51,7 +51,7 @@ window.REDMA_CUP_AUDIO = (function () {
   var V_KEYS = [];
   (function () {
     var i;
-    for (i = 1; i <= 10; i++) V_KEYS.push('n' + pad2(i));
+    for (i = 1; i <= 12; i++) V_KEYS.push('n' + pad2(i));   /* 마번 1~12 (경주당 7~12두 편성) */
     for (i = 1; i <= 30; i++) V_KEYS.push('h' + pad2(i));
     for (i = 1; i <= 30; i++) V_KEYS.push('j' + pad2(i));
     for (i = 0; i < PHRASES.length; i++) V_KEYS.push(PHRASES[i]);
@@ -68,7 +68,7 @@ window.REDMA_CUP_AUDIO = (function () {
   var PHRASE_TEXT = {
     p_lead: '선두는', p_hold: '선두 자리 지키는', p_inside: '안쪽에서 올라오는', p_outside: '바깥쪽에서 치고 오는',
     p_back: '뒤에서 무섭게 따라오는', p_duel: '나란히 치고 나오는', p_win: '결승선 통과! 1착은', p_second: '2착은', p_third: '3착은',
-    p_hot: '아슬아슬한 접전입니다!', p_last: '마지막 직선입니다!', p_start: '출발!', p_ready: '모두 게이트에 진입했습니다. 출발 준비!', p_result: '경주 결과가 확정되었습니다!'
+    p_hot: '아슬아슬한 접전입니다!', p_last: '마지막 직선입니다!', p_start: '출발!', p_ready: '모두 게이트에 진입했습니다. 출발 준비!', p_result: '경주 결과가 확정되었습니다. 결과를 확인해 주세요.'
   };
   function keyText(key) {
     if (key.charAt(0) === 'n') return Number(key.slice(1)) + '번';
@@ -98,7 +98,10 @@ window.REDMA_CUP_AUDIO = (function () {
   var live = {
     phase: 'idle', running: false, progress: 0,
     nextStride: 0, stridePeriod: 0.46, intensity: 0,
-    timer: null, crowdSrc: null, crowdGain: null, roarSrc: null, roarGain: null, lastCrowdAt: -1
+    timer: null, crowdSrc: null, crowdGain: null, roarSrc: null, roarGain: null, lastCrowdAt: -1,
+    /* 결과 확정 후 완전 무음 정리 상태 */
+    silent: false, ducked: false, paused: false, resultEndTimer: null, resultEndAt: 0,
+    oneShots: []
   };
   var LOOKAHEAD = 0.18;
 
@@ -206,25 +209,160 @@ window.REDMA_CUP_AUDIO = (function () {
 
   function setEnabled(b) {
     enabled = !!b;
-    if (master) { try { master.gain.setTargetAtTime(enabled ? 0.95 : 0.0001, ctx.currentTime, 0.015); } catch (e) { master.gain.value = enabled ? 0.95 : 0; } }
+    if (master) {
+      try {
+        var now = ctx.currentTime;
+        master.gain.cancelScheduledValues(now);
+        master.gain.setTargetAtTime(enabled ? 0.95 : 0.0001, now, 0.015);
+        if (enabled && live.silent) {
+          /* 결과 후 무음 상태에서 소리만 다시 켠 경우: 버스 복원, 출력은 다음 재생부터 */
+          live.silent = false;
+          if (sfxBus) { sfxBus.gain.cancelScheduledValues(now); sfxBus.gain.setTargetAtTime(live.ducked ? 0.34 : 1.0, now, 0.02); }
+        }
+      } catch (e) { master.gain.value = enabled ? 0.95 : 0; }
+    }
     if (!enabled) stopVoice(true);
   }
   function isEnabled() { return enabled; }
+
+  /* 결과 후 무음을 닫았다가 다음 재생이 시작될 때 출력(마스터·현장음 버스)을 되살린다 */
+  function wakeMaster() {
+    if (!ctx || !master) return;
+    if (live.silent) {
+      live.silent = false;
+      try {
+        var now = ctx.currentTime;
+        master.gain.cancelScheduledValues(now);
+        master.gain.setValueAtTime(0.0001, now);
+        master.gain.setTargetAtTime(enabled ? 0.95 : 0.0001, now, 0.02);
+        if (sfxBus) {
+          sfxBus.gain.cancelScheduledValues(now);
+          sfxBus.gain.setValueAtTime(live.ducked ? 0.34 : 1.0, now);
+        }
+      } catch (e) {}
+    }
+    if (ctx.state === 'suspended' && unlocked && !live.paused) { try { ctx.resume(); } catch (e) {} }
+  }
+
+  /* 결과 확정 후 — 남은 현장음 루프·단음·해설을 모두 페이드아웃하고 정지·해제, 마스터 게인 0(완전 무음) */
+  function clearResultEnd() {
+    if (live.resultEndTimer) { clearTimeout(live.resultEndTimer); live.resultEndTimer = null; }
+  }
+  function fadeOutAll(immediate) {
+    if (!ctx) return;
+    var now = ctx.currentTime, fade = immediate ? 0.05 : 0.22;
+    /* 1) 현장음 버스 페이드아웃 */
+    try { if (sfxBus) { sfxBus.gain.cancelScheduledValues(now); sfxBus.gain.setTargetAtTime(0.0001, now, fade); } } catch (e) {}
+    /* 2) 관중·함성 반복 루프(white-noise hiss 원인) 정지 + 노드 해제 */
+    ['crowdSrc', 'roarSrc'].forEach(function (k) {
+      var gk = k === 'crowdSrc' ? 'crowdGain' : 'roarGain';
+      var s = live[k], g = live[gk];
+      if (!s) return;
+      live[k] = null; live[gk] = null;
+      try { if (g) { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0.0001, now, fade); } } catch (e) {}
+      s.onended = function () { try { s.disconnect(); } catch (e) {} try { if (g) g.disconnect(); } catch (e) {} };
+      try { s.stop(now + fade * 5 + 0.05); } catch (e) {}
+    });
+    /* 3) 남아 있는 단음(축하음·팡파르 등)도 페이드 후 정지 */
+    live.oneShots.slice().forEach(function (rec) {
+      try { rec.gn.gain.cancelScheduledValues(now); rec.gn.gain.setTargetAtTime(0.0001, now, fade); } catch (e) {}
+      try { rec.src.stop(now + fade * 5 + 0.05); } catch (e) {}
+    });
+    /* 4) 마스터 페이드아웃 → 완전 무음 (팝·클릭 방지) */
+    live.silent = true; live.ducked = false;
+    var offT = now + fade * 6 + 0.08;
+    try {
+      master.gain.cancelScheduledValues(now);
+      master.gain.setTargetAtTime(0.0001, now + fade, 0.03);
+      master.gain.setValueAtTime(0, offT);
+    } catch (e) { try { master.gain.value = 0; } catch (e2) {} }
+  }
+  function resultEndTick() {
+    live.resultEndTimer = null;
+    if (live.phase !== 'result') return;
+    if (narr.cur) { live.resultEndTimer = setTimeout(resultEndTick, 200); return; }   /* 마지막 해설이 아직 나오는 중이면 끝날 때까지 기다린다 */
+    fadeOutAll(false);
+  }
+  function scheduleResultSilence(wait) {
+    clearResultEnd();
+    live.resultEndTimer = setTimeout(resultEndTick, Math.max(60, Math.round((wait || 0) * 1000)));
+  }
+  function maybeEndAfterResult() {
+    if (live.phase !== 'result' || narr.cur || live.silent) return;
+    var wait = 0.35;
+    if (ctx && live.resultEndAt) wait = Math.max(0.35, live.resultEndAt - ctx.currentTime);
+    scheduleResultSilence(wait);
+  }
+  /* 리플레이를 다시 본 뒤(결과 멘트 없음) 등 — 결과 화면에서 꼬리 시간 뒤 무음 정리 */
+  function settleResult(tail) {
+    live.phase = 'result'; live.running = false;
+    clearResultEnd();
+    if (!ctx) return;
+    if (live.silent) return;
+    var t = tail == null ? 0.5 : tail;
+    live.resultEndAt = ctx.currentTime + t;
+    scheduleResultSilence(t);
+  }
+  /* 나가기·닫기·페이지 이탈 — 즉시 정지 */
+  function stopAll() {
+    clearResultEnd();
+    live.phase = 'idle'; live.running = false; live.paused = false;
+    if (live.timer) { clearInterval(live.timer); live.timer = null; }
+    if (pdk.timer) { clearInterval(pdk.timer); pdk.timer = null; }
+    stopSeq(true);
+    if (narr.prefetchT) { clearTimeout(narr.prefetchT); narr.prefetchT = null; }
+    fadeOutAll(true);
+  }
+  /* 백그라운드 전환 — 루프·해설 정지 + 컨텍스트 정지 / 복귀 시 경주 중이면 현장음 재개 */
+  function pauseAll() {
+    if (!ctx || live.paused) return;
+    live.paused = true;
+    stopSeq(true);
+    stopCrowd(0.05);
+    if (pdk.timer) { clearInterval(pdk.timer); pdk.timer = null; }
+    try { if (ctx.state === 'running') ctx.suspend(); } catch (e) {}
+  }
+  function resumeAll() {
+    if (!ctx || !live.paused) return;
+    live.paused = false;
+    if (ctx.state === 'suspended' && unlocked) { try { ctx.resume(); } catch (e) {} }
+    if (live.silent) return;   /* 결과 확정 후 무음은 그대로 유지 */
+    var now = ctx.currentTime;
+    if (live.phase === 'paddock') {
+      startCrowd(now + 0.05); setCrowdLevel(0.12, 0.25);
+      if (!pdk.timer) pdk.timer = setInterval(paddockTick, 200);
+    } else if (live.phase === 'prerace') { startCrowd(now + 0.02); setCrowdLevel(0.17, 0.3); }
+    else if (live.phase === 'racing') {
+      startCrowd(now + 0.02); setCrowdLevel(crowdLevel('racing', live.progress), 0.2);
+      if (!live.timer) live.timer = setInterval(gallopTick, 25);
+    } else if (live.phase === 'finished') { startCrowd(now + 0.02); setCrowdLevel(crowdLevel('finished', 1), 0.15); }
+    else if (live.phase === 'replay') { startCrowd(now + 0.02); setCrowdLevel(crowdLevel('replay', 1), 0.25); }
+  }
 
   /* ---------- 실시간 재생 ---------- */
   function play(name, when, gain, rate, pan) {
     if (!ctx || !enabled) return null;
     var buf = buffers[name]; if (!buf) return null;
     try {
+      wakeMaster();
       var t = Math.max(when == null ? ctx.currentTime : when, ctx.currentTime);
       var src = ctx.createBufferSource(); src.buffer = buf;
       src.playbackRate.value = rate || 1;
       var gn = ctx.createGain(); gn.gain.value = gain == null ? 1 : gain;
+      var pn = null;
       if (ctx.createStereoPanner) {
-        var pn = ctx.createStereoPanner(); pn.pan.value = clamp(pan || 0, -1, 1);
+        pn = ctx.createStereoPanner(); pn.pan.value = clamp(pan || 0, -1, 1);
         src.connect(pn); pn.connect(gn);
       } else src.connect(gn);
       gn.connect(sfxBus);
+      var rec = { src: src, gn: gn, pn: pn };
+      live.oneShots.push(rec);
+      src.onended = function () {
+        var q = live.oneShots.indexOf(rec); if (q >= 0) live.oneShots.splice(q, 1);
+        try { src.disconnect(); } catch (e) {}
+        try { if (pn) pn.disconnect(); } catch (e) {}
+        try { gn.disconnect(); } catch (e) {}
+      };
       src.start(t);
       count(name);
       return src;
@@ -234,6 +372,7 @@ window.REDMA_CUP_AUDIO = (function () {
   function tone(freq, dur, type, vol, delay) {
     if (!ctx || !enabled) return;
     try {
+      wakeMaster();
       var t0 = ctx.currentTime + (delay || 0);
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
@@ -241,6 +380,7 @@ window.REDMA_CUP_AUDIO = (function () {
       g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
       o.connect(g); g.connect(sfxBus);
+      o.onended = function () { try { o.disconnect(); } catch (e) {} try { g.disconnect(); } catch (e) {} };
       o.start(t0); o.stop(t0 + dur + 0.03);
       stats.ui++;
     } catch (e) {}
@@ -276,6 +416,7 @@ window.REDMA_CUP_AUDIO = (function () {
   }
 
   function duck(on) {
+    live.ducked = !!on;
     if (!ctx || !sfxBus) return;
     try {
       var now = ctx.currentTime;
@@ -400,11 +541,13 @@ window.REDMA_CUP_AUDIO = (function () {
     narr.cur = null; narr.curI = 0;
     commentary.currentEl = null; commentary.currentKey = null; commentary.curEnd = 0;
     duck(false);
+    maybeEndAfterResult();
   }
   function finishSeq() {
     if (narr.gapTimer) { clearTimeout(narr.gapTimer); narr.gapTimer = null; }
     narr.cur = null; narr.curI = 0;
     drainQueue();
+    if (!narr.cur) maybeEndAfterResult();
   }
   function stopSeq(silent) {
     if (narr.gapTimer) { clearTimeout(narr.gapTimer); narr.gapTimer = null; }
@@ -414,7 +557,7 @@ window.REDMA_CUP_AUDIO = (function () {
       for (var id in narr.els) { try { narr.els[id].el.pause(); } catch (e) {} }
     }
     narr.queue.length = 0;
-    if (!silent) duck(false);
+    if (!silent) { duck(false); maybeEndAfterResult(); }
   }
   function stopVoice(silent) { stopSeq(silent); }
 
@@ -450,6 +593,7 @@ window.REDMA_CUP_AUDIO = (function () {
 
   function startCrowd(now) {
     if (!ctx || !buffers.crowd) return;
+    wakeMaster();
     stopCrowd(0.05);
     try {
       var src = ctx.createBufferSource(); src.buffer = buffers.crowd; src.loop = true;
@@ -481,8 +625,10 @@ window.REDMA_CUP_AUDIO = (function () {
      ============================================================ */
   function paddockStart() {
     var c = getCtx(); if (!c) return;
+    clearResultEnd();
     live.phase = 'paddock'; live.running = false; live.progress = 0;
     pdk.elapsed = 0; pdk.ambAt = 0.9;
+    wakeMaster();
     stopVoice(true);
     startCrowd(c.currentTime + 0.05);
     setCrowdLevel(0.12, 0.25);
@@ -613,6 +759,11 @@ window.REDMA_CUP_AUDIO = (function () {
   function replayStart() {
     live.phase = 'replay'; live.running = false;
     if (live.timer) { clearInterval(live.timer); live.timer = null; }
+    clearResultEnd();
+    if (!ctx) return;
+    wakeMaster();
+    /* 결과 확정 후 루프를 닫아 두었으니, 다시 보기에서는 관중 루프를 새로 켠다 */
+    if (!live.crowdSrc) startCrowd(ctx.currentTime + 0.03);
     setCrowdLevel(crowdLevel('replay', 1), 0.25);
   }
 
@@ -624,15 +775,29 @@ window.REDMA_CUP_AUDIO = (function () {
 
   function result(kind) {
     live.phase = 'result'; live.running = false;
+    clearResultEnd();
+    if (live.timer) { clearInterval(live.timer); live.timer = null; }
+    if (pdk.timer) { clearInterval(pdk.timer); pdk.timer = null; }
     if (!ctx) return;
+    wakeMaster();
+    var now = ctx.currentTime;
     setCrowdLevel(crowdLevel('result', 1), 0.5);
-    narrSay(['ph:result'], { rate: 1.0, tag: 'result', expireAt: Date.now() + 4200 });
-    if (kind === 'win') { play('celebrate', ctx.currentTime + 0.03, 0.95, 1, 0); stats.celebrate++; count('celebrate'); }
-    else if (kind === 'lose') ui('lose');
-    else { play('celebrate', ctx.currentTime + 0.03, 0.5, 1, 0); stats.celebrate++; count('celebrate'); }
+    var r = narrSay(['ph:result'], { rate: 1.0, tag: 'result', expireAt: Date.now() + 4200 });
+    var tail = 0.5;
+    if (kind === 'win') { play('celebrate', now + 0.03, 0.95, 1, 0); stats.celebrate++; count('celebrate'); }
+    else if (kind === 'lose') { ui('lose'); tail = 0.8; }
+    else { play('celebrate', now + 0.03, 0.5, 1, 0); stats.celebrate++; count('celebrate'); }
+    if (kind !== 'lose') tail = Math.max(tail, (buffers.celebrate ? buffers.celebrate.duration : 2.4) + 0.3);
+    var narrDur = 0;
+    var rbuf = buffers['v_' + narr.pack + '_p_result'];
+    if (rbuf && rbuf.duration) narrDur = rbuf.duration / 1.0;
+    live.resultEndAt = now + Math.max(tail, narrDur + 0.35);
+    /* 마지막 해설이 나오지 않는 경우(해설 꺼짐·만료 등)에도 같은 시각에 무음 정리 */
+    if (r !== 'now' && r !== 'queued') scheduleResultSilence(Math.max(0.05, live.resultEndAt - ctx.currentTime));
   }
 
   function reset() {
+    clearResultEnd();
     live.running = false; live.phase = 'idle'; live.progress = 0;
     if (live.timer) { clearInterval(live.timer); live.timer = null; }
     if (pdk.timer) { clearInterval(pdk.timer); pdk.timer = null; }
@@ -651,6 +816,10 @@ window.REDMA_CUP_AUDIO = (function () {
       phase: live.phase, running: live.running, strides: stats.strides, hoofHits: stats.hoofHits,
       plays: JSON.parse(JSON.stringify(stats.plays)), crowdActive: !!live.crowdSrc, roarActive: !!live.roarSrc,
       preStart: stats.preStart, bugle: stats.bugle, neighs: stats.neighs, walk: stats.walk, paddockStarts: stats.paddockStarts,
+      silent: live.silent, ducked: live.ducked, paused: live.paused,
+      masterGain: master ? Math.round(master.gain.value * 10000) / 10000 : null,
+      sfxGain: sfxBus ? Math.round(sfxBus.gain.value * 10000) / 10000 : null,
+      activeOneShots: live.oneShots.length, narrating: !!narr.cur,
       commentary: {
         enabled: commentary.enabled, current: commentary.currentKey, pending: narrationPending(),
         played: Object.keys(commentary.played),
@@ -876,6 +1045,7 @@ window.REDMA_CUP_AUDIO = (function () {
     paddockStart: paddockStart, paddockStop: paddockStop,
     preStart: preStart, raceStart: raceStart, raceUpdate: raceUpdate, firstFinish: firstFinish,
     replayStart: replayStart, replayFlash: replayFlash, result: result, reset: reset,
+    settleResult: settleResult, stopAll: stopAll, pauseAll: pauseAll, resumeAll: resumeAll,
     setCommentary: setCommentary, isCommentary: isCommentary,
     state: state, renderTimeline: renderTimeline, FILES: FILES, CUE_AT: CUE_AT,
     PACK_INFO: PACK_INFO, V_KEYS: V_KEYS
