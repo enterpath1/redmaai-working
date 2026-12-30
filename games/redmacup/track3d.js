@@ -2115,15 +2115,30 @@
     var ANG_KINDS = ['front', 'front225', 'frontq', 'side675', 'run', 'side1125', 'rearq', 'rear1575', 'rear'];
     var ANG_CENTER = [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5, 180];
     var ANG_BOUNDS = [11.25, 33.75, 56.25, 78.75, 101.25, 123.75, 146.25, 168.75];
+    var ANG_HYS = 2.0;   /* 경계 히스테리시스(°) — 3.5° 는 후방 171~172° 말이 157.5° 클립에 눌러앉아 180° 로 안 넘어갔다(v4.7 축소) */
     function pickAngleKind(v, cur) {
       var idx = 0;
       while (idx < ANG_BOUNDS.length && v >= ANG_BOUNDS[idx]) idx++;
       var ci = ANG_KINDS.indexOf(cur);
-      if (ci >= 0) {
+      if (ci >= 0 && Math.abs(ANG_CENTER[ci] - v) <= 34) {
         var lo = ci === 0 ? 0 : ANG_BOUNDS[ci - 1], hi = ci === ANG_KINDS.length - 1 ? 180 : ANG_BOUNDS[ci];
-        if (v >= lo - 3.5 && v <= hi + 3.5) idx = ci;          /* ±3.5° 히스테리시스 — 경계에서 떨림 방지 */
+        if (v >= lo - ANG_HYS && v <= hi + ANG_HYS) idx = ci;  /* ±2° 히스테리시스 — 경계에서 떨림 방지 */
       }
       return ANG_KINDS[idx];
+    }
+    /* 로드된 스프라이트 세트에 그 방향 클립이 없으면(구버전 캐시 5방향 아틀라스 등) 가장 가까운 '있는' 방향으로 대체.
+       기존에는 무조건 정측면(run 90°)으로 떨어져 후미 추격 등에서 말이 옆으로 뛰는 것처럼 보였다. */
+    function nearestCyberKind(cy, ang, skip) {
+      var best = null, bestD = 1e9, bestC = -1;
+      for (var i = 0; i < ANG_KINDS.length; i++) {
+        var k = ANG_KINDS[i];
+        if (k === skip) continue;
+        var key = cy.coat + '_' + k;
+        if (!cyber.meta || !cyber.meta.clips[key] || !cyber.tex[key]) continue;
+        var d = Math.abs(ANG_CENTER[i] - ang);
+        if (d < bestD - 0.01 || (Math.abs(d - bestD) <= 0.01 && ANG_CENTER[i] > bestC)) { bestD = d; bestC = ANG_CENTER[i]; best = k; }
+      }
+      return best;
     }
     var CYBER_NUM = {
       black: [255, 72, 88],     /* 흑마 — 크림슨 레드 네온 */
@@ -2144,11 +2159,13 @@
     })();
     var cyberShadowMat = new THREE.MeshBasicMaterial({ map: cyberShadowTex, transparent: true, depthWrite: false, color: 0x02060F, opacity: 0.88, fog: false });
 
+    /* 스프라이트 자산 버전 — 클립 세트가 바뀌면 함께 올린다. URL 에 붙여 구버전(5방향) 아틀라스 캐시를 무효화한다(v4.7) */
+    var CYBER_SPRITE_VER = 'v47';
     function loadCyberSprites() {
       if (cyber.loading || cyber.ready || cyber.failed) return;
       cyber.loading = true;
       try {
-        fetch('sprites/sprites.json', { cache: 'force-cache' }).then(function (r) {
+        fetch('sprites/sprites.json?ver=' + CYBER_SPRITE_VER, { cache: 'force-cache' }).then(function (r) {
           if (!r.ok) throw new Error('sprites.json ' + r.status);
           return r.json();
         }).then(function (meta) {
@@ -2158,7 +2175,7 @@
           cyber.meta = meta;
           var loader = new THREE.TextureLoader();
           keys.forEach(function (k) {
-            loader.load('sprites/' + clips[k].file, function (t) {
+            loader.load('sprites/' + clips[k].file + '?ver=' + CYBER_SPRITE_VER, function (t) {
               t.encoding = THREE.sRGBEncoding;
               t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
               t.generateMipmaps = false;
@@ -2302,15 +2319,7 @@
         g.drawImage(img, col * cellW + clip.pad, row * cellH + clip.pad, clip.frameW, clip.frameH, 0, 0, W, H);
         g.restore();
       }
-      var accent = CYBER_NUM[coat] || CYBER_NUM.black;
-      var txt = String(no);
-      if (clip.anchor) {
-        var PART_ORDER = ['saddle', 'back', 'chest', 'helmet'];
-        for (var pi = 0; pi < PART_ORDER.length; pi++) {
-          var pk = PART_ORDER[pi];
-          if (clip.anchor[pk] && clip.anchor[pk][frame]) stampCyberNumber(g, W, H, clip.anchor[pk][frame], txt, accent, flip, pk);
-        }
-      }
+      /* v4.7 — 말 몸통·기수 헬멧에 찍던 마번 각인 제거(원본 아트 그대로). 마번은 머리 위 원형 배지·이름표에만 표기 */
       view.tex.needsUpdate = true;
       view.frame = frame; view.flip = flip; view.no = no;
     }
@@ -2341,8 +2350,9 @@
     var _cyMat = new THREE.Matrix4(), _cyX = new THREE.Vector3(), _cyY = new THREE.Vector3(), _cyZ = new THREE.Vector3();
     var CYBER_TOP_PITCH = 30;      /* 이보다 높게 내려다보는 카메라(전체 조망 ≈54° · 헬기 부감 ≈75°)는 지면 눕힘 모드 */
     var CYBER_FLAT_ACROSS = 0.52;  /* 눕힘 모드에서 말 몸통 너비(위에서 본 실제 비율에 가깝게) */
+    var CYBER_FLAT_POSE_TILT = 10 * Math.PI / 180;  /* run 클립 갤럽 자세(등뼈가 앞쪽으로 솟은 그림)만큼 접선에서 보정 — 눕혔을 때 등뼈가 차선과 나란히 */
     var hdrmPhase = '', hdrmSubj = null, hdrmPadIdx = -1;      /* 헤드룸 가드가 볼 말 — 예시장은 소개 중인 1두만 */
-    function updateCyberBillboards(phase, poseDt, dtRaw, rpSpeed, leadP) {
+    function updateCyberBillboards(phase, poseDt, dtRaw, rpSpeed, leadP, snapAngles) {
       hdrmPhase = phase; hdrmSubj = null;
       var active = cyber.ready && !!(THEMES[themeIdx] && THEMES[themeIdx].cyber);
       lastCyber = [];
@@ -2350,6 +2360,7 @@
         for (var q = 0; q < horses.length; q++) {
           var hq = horses[q].hm;
           if (hq.cyber) { hq.cyber.mesh.visible = false; hq.cyber.shadow.visible = false; hq.cyber.visible = false; }
+          hq._cyTop = false;
           hq.body.visible = true;
           if (hq.reins) { hq.reins[0].visible = true; hq.reins[1].visible = true; }
         }
@@ -2368,20 +2379,34 @@
         if (hm.reins) { hm.reins[0].visible = false; hm.reins[1].visible = false; }
         var mode = hm._cyMode || 'walk';
         if (phase === 'paddock' && e.idx === hdrmPadIdx) hdrmSubj = hm;
-        /* 주행 중에는 말 진행 접선과 카메라 시선의 실제 각도(정면 0° · 정측면 90° · 뒷모습 180°)에 맞는 각도 스프라이트를 고른다 */
-        var sLat = hm._cyDx * _cyRight.x + hm._cyDz * _cyRight.z;                     /* 화면 오른쪽(+) 진행 성분 */
-        var fAway = hm._cyDx * _cyFwd.x + hm._cyDz * _cyFwd.z;                         /* 카메라에서 멀어지는(+) 성분 */
-        var viewDeg = Math.atan2(Math.abs(sLat), -fAway) * 180 / Math.PI;              /* 0=정면 · 90=정측면 · 180=뒷모습 */
+        /* 주행 중 각도 — 카메라 '시선(카메라→이 말)' 벡터와 말의 진행 접선 사이의 실제 각도(정면 0° · 정측면 90° · 뒷모습 180°).
+           카메라 광축(camForward) 기준이면 화면 가장자리 말이 실제 원근과 어긋나므로 말마다 시선 벡터로 계산한다. */
+        var sLat = hm._cyDx * _cyRight.x + hm._cyDz * _cyRight.z;                     /* 화면 오른쪽(+) 진행 성분 → flipX */
+        var _vx = hm.root.position.x - camera.position.x, _vz = hm.root.position.z - camera.position.z;
+        var _vl = Math.sqrt(_vx * _vx + _vz * _vz) || 1;
+        var fAway = (hm._cyDx * _vx + hm._cyDz * _vz) / _vl;                          /* 카메라에서 멀어지는(+) 성분 */
+        var sSide = (hm._cyDx * _vz - hm._cyDz * _vx) / _vl;                          /* 시선 대비 좌우 성분 */
+        var viewDeg = Math.atan2(Math.abs(sSide), -fAway) * 180 / Math.PI;            /* 0=정면 · 90=정측면 · 180=뒷모습 */
         if (mode === 'run') {
-          hm._cyAng = hm._cyAng == null ? viewDeg : hm._cyAng + (viewDeg - hm._cyAng) * (1 - Math.exp(-(dtRaw || 0.016) * 22));
-          hm._cyKind = pickAngleKind(hm._cyAng, hm._cyKind);
+          if (snapAngles || hm._cyAng == null) {
+            /* 카메라 컷 전환 순간 — 이전 컷 각도 스무딩·히스테리시스 잔재를 즉시 버리고 새 컷의 목표 각도로 스냅 */
+            hm._cyAng = viewDeg;
+            hm._cyKind = pickAngleKind(viewDeg, null);
+          } else {
+            hm._cyAng += (viewDeg - hm._cyAng) * (1 - Math.exp(-(dtRaw || 0.016) * 24));
+            hm._cyKind = pickAngleKind(hm._cyAng, hm._cyKind);
+          }
         } else {
           hm._cyAng = null; hm._cyKind = null;
         }
         /* 고각도(전체 조망·헬기 부감)에서는 정측면 클립을 지면에 눕혀 접선 방향으로 회전하고, 그 외에는 9방향 각도 클립 */
         var kind = mode === 'run' ? (topMode ? 'run' : (hm._cyKind || 'run')) : 'walk';
         var view = cyberView(cy, kind);
-        if (!view && kind !== 'run') view = cyberView(cy, 'run');            /* 각도 클립 미로드 시 정측면 폴백 */
+        if (!view && kind !== 'run' && kind !== 'walk') {
+          var altKind = nearestCyberKind(cy, hm._cyAng == null ? 90 : hm._cyAng, kind);   /* 미로드 방향 클립 → 가장 가까운 방향으로 대체 */
+          if (altKind) view = cyberView(cy, altKind);
+        }
+        if (!view && kind !== 'run') view = cyberView(cy, 'run');
         if (!view) view = cyberView(cy, 'walk');
         if (!view) { hm.body.visible = true; cy.mesh.visible = false; cy.shadow.visible = false; cy.visible = false; continue; }
         kind = view.kind;
@@ -2413,9 +2438,12 @@
         var wWorld = hWorld * (m.frameW / m.frameH);
         var rx = hm.root.position.x, rz = hm.root.position.z;
         if (topMode) {
-          /* 고각도 — 스프라이트를 트랙 지면에 눕혀 말의 진행 접선 방향으로 정확히 회전 (옆으로 미끄러짐 0) */
-          _cyX.set(hm._cyDx, 0, hm._cyDz);
-          _cyY.set(hm._cyDz, 0, -hm._cyDx);
+          /* 고각도 — 스프라이트를 트랙 지면에 눕혀 말의 진행 접선 방향으로 정확히 회전 (옆으로 미끄러짐 0)
+             run 클립의 갤럽 자세(등뼈가 앞쪽으로 기운 그림)만큼 접선에서 −10° 보정해 등뼈·머리가 차선과 나란해진다 */
+          var _dtx = hm._cyDx, _dtz = hm._cyDz;
+          var _ct = Math.cos(-CYBER_FLAT_POSE_TILT), _st = Math.sin(-CYBER_FLAT_POSE_TILT);
+          _cyX.set(_dtx * _ct + _dtz * _st, 0, -_dtx * _st + _dtz * _ct);
+          _cyY.set(_dtz * _ct - _dtx * _st, 0, -_dtz * _st - _dtx * _ct);
           _cyZ.set(0, 1, 0);
           _cyMat.makeBasis(_cyX, _cyY, _cyZ);
           cy.mesh.quaternion.setFromRotationMatrix(_cyMat);
@@ -2430,6 +2458,7 @@
           cy.mesh.scale.set(wWorld, hWorld, 1);
         }
         cy.mesh.visible = true;
+        hm._cyTop = !!topMode;
         /* 지면 타원 그림자 — 진행 방향으로 길게 */
         cy.shadow.position.set(rx, 0.04, rz);
         cy.shadow.rotation.set(-Math.PI / 2, Math.atan2(-hm._cyDz, hm._cyDx), 0);
@@ -2651,18 +2680,29 @@
     }
 
     /* ---------- 질주 기본 샷 ---------- */
+    /* 선두의 현재 트랙 오프셋(±8.3)을 경로 좌표에서 구한다 — 카메라를 선두 '자기 레인' 기준으로 배치하기 위해 */
+    function trackOffsetOf(pt, s) {
+      var ctr = pathPoint(s || 0, 0);
+      var ox = -pt.dz, oz = pt.dx;
+      return (pt.x - ctr.x) * ox + (pt.z - ctr.z) * oz;
+    }
     function shotSideLow(c, narrow2) {
-      /* 바깥 레일 안쪽 띠(off 9.0~9.5)에서 따라가는 측면 로우 — 말이 카메라를 뚫고 지나가지 않게 */
+      /* 바깥 레일 안쪽 띠(off 9.0~9.5)에서 선두보다 살짝 앞서 따라가는 측면 로우 —
+         선두가 가장 앞이므로 카메라가 선두 속도로 도망가면 뒤따르는 말들이 카메라 앞으로 들어오지 않는다 */
       var t = c.top3;
       var sL = (c.lead && c.lead.s) || 0;
       var cp = pathPoint(sL + (narrow2 ? 0.007 : 0.010), narrow2 ? 9.0 : 9.5);
       return shot([cp.x, narrow2 ? 1.5 : 1.72, cp.z], [t.x + c.fwd.x * 0.3, 1.45, t.z + c.fwd.z * 0.3], narrow2 ? 33 : 27);
     }
     function shotChase(c, narrow2) {
-      /* 후미 추격 — 바깥 띠에서 선두 뒤로 약 10~12유닛, 무리를 향해 따라붙는 앵글 */
+      /* 후미 추격 — 선두의 '제 레인 바로 뒤'에 바짝 따라붙어 무리를 향해 달린다.
+         (구 v4.6 은 선두 레인과 무관하게 바깥 띠 off 9.3 에 고정돼, 안쪽 레인 선두면 카메라가 옆으로 12m 벗어나
+          선두가 후미 추격인데도 옆모습으로 보였다) */
       var lead = c.lead;
-      var sL = (c.lead && c.lead.s) || 0;
-      var cp = pathPoint(sL - (narrow2 ? 0.017 : 0.023), narrow2 ? 8.9 : 9.3);
+      var sL = (lead && lead.s) || 0;
+      var leadOff = trackOffsetOf(lead, sL);
+      var camOff = clamp(leadOff + (narrow2 ? 1.5 : 1.9), -TRACK.HW + 0.7, TRACK.HW - 0.55);
+      var cp = pathPoint(sL - (narrow2 ? 0.017 : 0.023), camOff);
       return shot([cp.x, narrow2 ? 2.7 : 3.5, cp.z], [lead.x + c.fwd.x * 6, 1.25, lead.z + c.fwd.z * 6], narrow2 ? 44 : 38);
     }
     function shotWide(c, narrow2) {
@@ -2672,12 +2712,19 @@
         : shot(offs(pc, c.fwd, c.out, -8, -24, 36), [pc.x + c.fwd.x * 2, 0.4, pc.z + c.fwd.z * 2], 48);
     }
     function shotCornerClose(c, narrow2, time) {
-      /* 인필드 안쪽 펜스 밀착 — 선두를 가까이 붙어 따라간다 */
+      /* 인필드 안쪽 펜스 밀착 — 선두를 가까이 붙어 따라간다.
+         카메라를 안쪽 레일(-(HW+0.55))에서 최소 3.4m 더 안쪽 인필드로 물리고 높이를 올려
+         레일·펜스가 화면 앞을 가로막지 않게 한다(구 v4.6 은 펜스 바로 뒤 1.5m 높이에서 레일이 화면 절반을 덮었다) */
       var lead = c.lead;
       var drift = Math.sin((time || 0) * 0.45) * 0.9;
-      return narrow2
-        ? shot(offs(lead, c.fwd, c.out, 1.6 + drift * 0.4, -9.6, 1.5), [lead.x + c.fwd.x * 0.5, 1.5, lead.z + c.fwd.z * 0.5], 31)
-        : shot(offs(lead, c.fwd, c.out, 2.2 + drift * 0.5, -12.0, 1.65), [lead.x + c.fwd.x * 0.55, 1.45, lead.z + c.fwd.z * 0.55], 27);
+      var ahead = narrow2 ? (1.6 + drift * 0.4) : (2.2 + drift * 0.5);
+      var offBase = narrow2 ? -9.6 : -12.0;
+      var ctr = pathPoint(lead.s || 0, 0);
+      var ox = -lead.dz, oz = lead.dx;                       /* 바깥쪽 법선 */
+      var leadOff = (lead.x - ctr.x) * ox + (lead.z - ctr.z) * oz;   /* 선두의 트랙 오프셋(±8.3) */
+      var camOff = Math.min(leadOff + offBase, -(TRACK.HW + 0.55 + 3.4));
+      var cp = pathPoint((lead.s || 0) + ahead / T_CENTER, camOff);
+      return shot([cp.x, narrow2 ? 2.85 : 2.6, cp.z], [lead.x + c.fwd.x * 0.5, 1.45, lead.z + c.fwd.z * 0.5], narrow2 ? 31 : 27);
     }
     function shotStraightZoom(c, narrow2, k) {
       /* 인필드 펜스 안쪽 직선 카메라 — 다가오는 선두를 롱렌즈로 급줌(배경에 관중석·조명탑) */
@@ -2704,24 +2751,38 @@
         : shot(offs(lead, c.fwd, c.out, 18, 3.0, 1.5), [lead.x, 1.3, lead.z], 30);
     }
 
-    /* ---------- ① 정통 TV 중계 — 구간별 컷 (2바퀴 · 막판 직선은 관중석 배경 직선 줌) ---------- */
-    var TV_CUTS = [
-      [0.000, 'side'], [0.080, 'chase'], [0.190, 'wide'], [0.305, 'corner'],
-      [0.420, 'straight'], [0.505, 'side'], [0.580, 'chase'], [0.665, 'corner'],
-      [0.705, 'straight'], [0.830, 'corner'], [0.925, 'straight']
+    /* ---------- ① 다각도 TV 중계 — 모든 경주 공통 (2바퀴 · 앞/뒤/옆/위를 고루, 위는 짧은 호흡으로만) ----------
+       v4.6 은 경주 번호 4교대(setIdx)마다 카메라 세트가 고정돼 3경주는 대회 내내 헬기 부감뿐이었다 →
+       모든 경주가 같은 다각도 일정표를 쓰고, 경주 홀짝으로 두 변주(A/B)만 번갈아 쓴다. */
+    var TV_SETS = [
+      /* A — 표준 다각도 중계 */
+      [[0.000, 'side'], [0.070, 'chase'], [0.170, 'straight'], [0.250, 'corner'],
+       [0.345, 'chase'], [0.425, 'wide'], [0.472, 'straight'], [0.560, 'side'],
+       [0.640, 'corner'], [0.715, 'chase'], [0.772, 'aerial'], [0.806, 'straight'],
+       [0.878, 'side'], [0.930, 'corner']],
+      /* B — 후미·측면·정면 순서 변주 */
+      [[0.000, 'chase'], [0.082, 'side'], [0.170, 'corner'], [0.250, 'straight'],
+       [0.335, 'chase'], [0.412, 'aerial'], [0.452, 'corner'], [0.532, 'side'],
+       [0.612, 'straight'], [0.690, 'chase'], [0.758, 'wide'], [0.798, 'corner'],
+       [0.880, 'straight'], [0.936, 'side']]
     ];
-    var TV_NAMES = { side: '선두 측면 로우', chase: '후미 추격', wide: '전체 조망', corner: '코너 밀착', straight: '직선 줌' };
-    function tvSeg(p) {
+    var TV_NAMES = { side: '선두 측면 로우', chase: '후미 추격', wide: '전체 조망', corner: '코너 밀착', straight: '직선 줌', aerial: '헬기 부감', front: '정면 로우' };
+    var tvVariant = 0;
+    function tvSeg(p, variant) {
+      var cuts = TV_SETS[(((variant | 0) % TV_SETS.length) + TV_SETS.length) % TV_SETS.length];
+      tvVariant = TV_SETS.indexOf(cuts);
       var idx = 0;
-      for (var i = 0; i < TV_CUTS.length; i++) if (p >= TV_CUTS[i][0]) idx = i;
-      return { idx: idx, kind: TV_CUTS[idx][1], st0: TV_CUTS[idx][0], st1: (idx + 1 < TV_CUTS.length) ? TV_CUTS[idx + 1][0] : 1.0 };
+      for (var i = 0; i < cuts.length; i++) if (p >= cuts[i][0]) idx = i;
+      return { idx: idx, kind: cuts[idx][1], st0: cuts[idx][0], st1: (idx + 1 < cuts.length) ? cuts[idx + 1][0] : 0.984 };
     }
     function tvShot(seg, p, c, narrow2, time) {
       var kind = seg.kind;
       if (kind === 'side') return shotSideLow(c, narrow2);
       if (kind === 'chase') return shotChase(c, narrow2);
       if (kind === 'wide') return shotWide(c, narrow2);
+      if (kind === 'aerial') return shotAerialHigh(c, narrow2);
       if (kind === 'corner') return shotCornerClose(c, narrow2, time);
+      if (kind === 'front') return shotFrontLow(c, narrow2);
       /* straight — 컷 구간 안에서 급줌 */
       var k = clamp((p - seg.st0) / Math.max(0.02, (seg.st1 - seg.st0) * 0.88), 0, 1);
       return shotStraightZoom(c, narrow2, k);
@@ -2738,43 +2799,9 @@
         var kk = Math.pow(0.5 - 0.5 * Math.cos(((tt % 4.2) / 4.2) * Math.PI * 2), 1.0);
         return { s: shotStraightZoom(c, narrow2, kk), name: '직선 줌', key: 'm:straight' };
       }
-      if (setIdx === 1) {
-        /* ② 코너 밀착 추적 — 레이스 내내 선두 밀착 */
-        var lapN = Math.floor(p * (st.raceLaps || 1));
-        var s2 = lapN % 2 === 0 ? shotCornerClose(c, narrow2, time) : shotSideLow(c, narrow2);
-        return { s: s2, name: '코너 밀착 추적', key: 'set2:' + (lapN % 2) };
-      }
-      if (setIdx === 2) {
-        /* ③ 헬기 부감 → 급줌 (4.2초 주기 · 카메라 위치는 그대로 두고 렌즈만 망원으로 당긴다) */
-        var cyc = tt % 4.2;
-        var aer = shotAerialHigh(c, narrow2);
-        var leadH = c.lead;
-        var tele = shot(aer.pos, [leadH.x + c.fwd.x * 2.2, 0.9, leadH.z + c.fwd.z * 2.2], narrow2 ? 10.5 : 8.5);
-        var kz = 0;
-        if (cyc < 2.10) kz = 0;
-        else if (cyc < 2.60) kz = smoothstep(2.10, 2.60, cyc);
-        else if (cyc < 3.50) kz = 1;
-        else kz = 1 - smoothstep(3.50, 4.2, cyc);
-        var zs = mixShot(aer, tele, kz);
-        return { s: zs, name: kz > 0.5 ? '급줌' : '헬기 부감', key: 'set3' };
-      }
-      if (setIdx === 3) {
-        /* ④ 승부처 빠른 컷 — 1.5초마다 컷 */
-        var qIdx = Math.floor(tt / 1.5) % 6;
-        var qk = ['side', 'chase', 'straight', 'corner', 'wide', 'front'];
-        var qkind = qk[qIdx];
-        var qs;
-        if (qkind === 'side') qs = shotSideLow(c, narrow2);
-        else if (qkind === 'chase') qs = shotChase(c, narrow2);
-        else if (qkind === 'straight') qs = shotStraightZoom(c, narrow2, 0.35 + 0.55 * clamp((tt % 1.5) / 1.5, 0, 1));
-        else if (qkind === 'corner') qs = shotCornerClose(c, narrow2, time);
-        else if (qkind === 'wide') qs = shotWide(c, narrow2);
-        else qs = shotFrontLow(c, narrow2);
-        return { s: qs, name: '빠른 컷 · ' + (qkind === 'front' ? '정면 로우' : TV_NAMES[qkind]), key: 'set4:' + qIdx };
-      }
-      /* ① 정통 TV 중계 */
-      var seg = tvSeg(p);
-      return { s: tvShot(seg, p, c, narrow2, time), name: TV_NAMES[seg.kind], key: 'tv:' + seg.idx };
+      /* ① 다각도 중계 — 모든 경주 공통 일정표(앞·뒤·옆·위 고루, 위는 짧게). 경주마다 A/B 변주만 교대 */
+      var seg = tvSeg(p, setIdx % 2);
+      return { s: tvShot(seg, p, c, narrow2, time), name: TV_NAMES[seg.kind], key: 'tv:' + tvVariant + ':' + seg.idx };
     }
 
     /* 결승선 고정 카메라 — 홈스트레이트(+x 진행)의 결승선(x=0 · z=TRACK.R)을 바깥쪽에서 넓게 고정.
@@ -2951,14 +2978,16 @@
       for (var i = 0; i < horses.length; i++) {
         var hm = horses[i].hm, cy = hm.cyber;
         if (!cy || !cy.mesh.visible) continue;
+        if (hm._cyTop) continue;                                /* 고각도 눕힘 모드 — 상단 잘림 개념이 없고, 먼 말의 옆면까지 맞추면 FOV 가 튄다 */
         if (hdrmPhase === 'paddock' && hdrmSubj && hm !== hdrmSubj) continue;   /* 예시장 단독 클로즈업 — 소개 중인 말만 기준 */
         /* 빌보드(스프라이트)는 카메라 평면에 정렬돼 있으므로 꼭대기 NDC = 중심 NDC + 반높이/(깊이·tanV) 로 정확히 계산한다 */
         var items = [
-          [cy.mesh.position.y, cy.mesh.scale.y * 0.5],           /* 말+기수 스프라이트(헬멧 꼭대기) */
-          [hm.chip.position.y, hm.chip.scale.y * 0.5]            /* 머리 위 원형 마번 배지 */
+          [cy.mesh.position.y, cy.mesh.scale.y * 0.5]            /* 말+기수 스프라이트(헬멧 꼭대기) */
         ];
-        if (!(hdrmPhase === 'paddock')) {
-          items.length = 1;                                      /* 주행·리플레이·결과는 헬멧 꼭대기 기준(기존 구도 유지) */
+        /* 머리 위 원형 마번 배지 — 수직 빌보드(주행·예시장)일 때는 항상 포함해 배지 꼭대기까지 상단 11.5% 여유를 보장한다.
+           (고각도 눕힘 모드에서는 배지가 말 옆에 낮게 떠서 화면 끝 먼 말의 배지까지 맞추면 FOV 가 튀므로 제외) */
+        if (!hm._cyTop) {
+          items.push([hm.chip.position.y, hm.chip.scale.y * 0.5]);
         }
         if (hm.plate && hm.plate.visible) items.push([hm.plate.position.y, hm.plate.scale.y * 0.5]);
         if (hm.badge && hm.badge.visible) items.push([hm.badge.position.y, hm.badge.scale.y * 0.5]);
@@ -3221,7 +3250,8 @@
       var res = getShot(st, ctx, time, { p: raceP });
       camName = res.name;
       var want = res.s;
-      var cut = phaseChanged || res.key !== lastShotKey || (res.cut && phaseChanged);
+      var camCut = phaseChanged || res.key !== lastShotKey;
+      var cut = camCut || (res.cut && phaseChanged);
       lastShotKey = res.key;
       if (cut) cam.ready = false;
       if (phaseChanged) cam.ready = false;
@@ -3254,7 +3284,7 @@
 
       /* 4-b) ⚡ 사이버 스타디움 — 말·기수 스프라이트 빌보드 갱신 (카메라 확정 후) */
       hdrmPadIdx = (phase === 'paddock' && st.padIdx != null) ? st.padIdx : -1;
-      cyberVehicle = updateCyberBillboards(phase, poseDt, dt, rp ? rp.speed : 0.25, raceP);
+      cyberVehicle = updateCyberBillboards(phase, poseDt, dt, rp ? rp.speed : 0.25, raceP, camCut);
       if (cyberVehicle) applyCyberHeadroom();
 
       /* 5) 하늘 돔은 카메라를 따라 */

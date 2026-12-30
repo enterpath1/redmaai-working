@@ -2884,7 +2884,7 @@
 
   /* 캔버스 위 CAM 태그 — 3D 디렉터가 알려준 현재 컷 이름 + 카메라 세트 */
   var _lastCamTag = '';
-  var CAM_SET_NAME = ['① TV 중계', '② 코너 밀착', '③ 헬기 부감', '④ 승부처 컷'];
+  var CAM_SET_NAME = ['① TV 중계', '① TV 중계', '① TV 중계', '① TV 중계'];   /* v4.7 — 모든 경주 자동 모드가 다각도 중계 일정표를 쓰므로 세트 라벨 통일 */
   function updateCamTag() {
     if (!$camTag || !$camTagTxt) return;
     var hide = (state.phase === 'opening' || state.phase === 'paddock' || state.phase === 'replay' || state.phase === 'result');
