@@ -3040,16 +3040,16 @@
       var vPrev = st._v3dPrev || (st._v3dPrev = {});
       var phaseChanged = prevPhase !== phase;
       if (phaseChanged) { vPrev = {}; st._v3dPrev = vPrev; }
-      /* 0) 출발 게이트 문 열림 애니메이션 — 게이트 카운트 마지막 0.45초에 앞문이 바깥으로 힘차게 벌어지고(출발 신호), 출발 후에도 잠깐 유지 */
+      /* 0) 출발 게이트 문 열림 애니메이션 — v4.8: 출발(LAUNCH) 전 'gate' 단계에서는 닫힘 유지(st._gateOpenSec=0),
+            'racing' 진입(출발과 정확히 같은 순간)부터 0.40초에 걸쳐 열린다 (상태값 연동만 변경 · 렌더 로직 그대로) */
       var gateOpenSec = 0;
       if (phase === 'gate') {
-        var gRem = ((st.endsAt != null ? st.endsAt : Date.now()) - Date.now()) / 1000;
         gateAnimT = 0; gateArmed = false;
-        gateOpenSec = (gRem <= 0.45) ? clamp(0.45 - gRem, 0, 0.45) : 0;
+        gateOpenSec = (st._gateOpenSec != null) ? Math.max(0, st._gateOpenSec) : 0;
       } else if (phase === 'racing') {
         if (!gateArmed) { gateArmed = true; gateAnimT = 0; }
         gateAnimT += dt;
-        gateOpenSec = 0.45 + gateAnimT;
+        gateOpenSec = gateAnimT;
       } else { gateAnimT = 0; gateArmed = false; gateOpenSec = 0; }
       var gateOpenK = gateOpenSec > 0 ? clamp(gateOpenSec / 0.40, 0, 1) : 0;
       var gateAngle = (1 - Math.pow(1 - gateOpenK, 3)) * 1.90;   /* easeOutCubic → 약 109° */

@@ -47,17 +47,30 @@ window.REDMA_CUP_AUDIO = (function () {
     m: { name: '남', label: '남자 해설', voice: 'ko-kr-podcaster-9' },
     f: { name: '여', label: '여자 해설', voice: 'ko-kr-podcaster-4' }
   };
-  var PHRASES = ['p_lead', 'p_hold', 'p_inside', 'p_outside', 'p_back', 'p_duel', 'p_win', 'p_second', 'p_third', 'p_hot', 'p_last', 'p_start', 'p_ready', 'p_result'];
+  var PHRASES = ['p_lead', 'p_hold', 'p_inside', 'p_outside', 'p_back', 'p_duel', 'p_win', 'p_second', 'p_third', 'p_hot', 'p_last', 'p_start', 'p_ready', 'p_result', 'p_go'];
+  /* v5 긴박(하이텐션) 전용 클립 — 번호 x01~x12 + 짧은 외침 멘트 */
+  var X_PHRASES = ['x_close', 'x_go', 'x_last', 'x_leadchg', 'x_overtake', 'x_pass', 'x_chase', 'x_inside', 'x_outside', 'x_attack', 'x_notyet', 'x_break', 'x_rush'];
+  /* v5 예시장 힌트 드립(d_*) · 관전 포인트 요약(s_*) 클립 */
+  var D_KEYS = ['d_fav', 'd_form', 'd_press', 'd_combo', 'd_dark', 'd_quant', 'd_gate', 'd_strong', 'd_pop', 'd_odds', 'd_front', 'd_stalker', 'd_closer', 'd_speed', 'd_kick', 'd_stay', 'd_cond'];
+  var S_KEYS = ['s_point', 's_ai', 's_top', 's_lead', 's_close', 's_form', 's_formend', 's_drive'];
   var V_KEYS = [];
   (function () {
     var i;
     for (i = 1; i <= 12; i++) V_KEYS.push('n' + pad2(i));   /* 마번 1~12 (경주당 7~12두 편성) */
+    for (i = 1; i <= 12; i++) V_KEYS.push('x' + pad2(i));   /* v5 긴박 번호 1~12 ("3번!") */
     for (i = 1; i <= 30; i++) V_KEYS.push('h' + pad2(i));
     for (i = 1; i <= 30; i++) V_KEYS.push('j' + pad2(i));
     for (i = 0; i < PHRASES.length; i++) V_KEYS.push(PHRASES[i]);
+    for (i = 0; i < X_PHRASES.length; i++) V_KEYS.push(X_PHRASES[i]);
+    for (i = 0; i < D_KEYS.length; i++) V_KEYS.push(D_KEYS[i]);
+    for (i = 0; i < S_KEYS.length; i++) V_KEYS.push(S_KEYS[i]);
   })();
   function pad2(n) { n = Number(n) || 0; return (n < 10 ? '0' : '') + n; }
   function tokKey(tok) {
+    if (tok.indexOf('xn:') === 0) return 'x' + pad2(Number(tok.slice(3)));
+    if (tok.indexOf('xh:') === 0) return 'x_' + tok.slice(3);
+    if (tok.indexOf('dh:') === 0) return 'd_' + tok.slice(3);
+    if (tok.indexOf('sh:') === 0) return 's_' + tok.slice(3);
     if (tok.indexOf('n:') === 0) return 'n' + pad2(Number(tok.slice(2)));
     if (tok.indexOf('hn:') === 0) return 'h' + pad2(HORSE_IDX[tok.slice(3)] || 1);
     if (tok.indexOf('jy:') === 0) return 'j' + pad2(JOCKEY_IDX[tok.slice(3)] || 1);
@@ -68,9 +81,33 @@ window.REDMA_CUP_AUDIO = (function () {
   var PHRASE_TEXT = {
     p_lead: '선두는', p_hold: '선두 자리 지키는', p_inside: '안쪽에서 올라오는', p_outside: '바깥쪽에서 치고 오는',
     p_back: '뒤에서 무섭게 따라오는', p_duel: '나란히 치고 나오는', p_win: '결승선 통과! 1착은', p_second: '2착은', p_third: '3착은',
-    p_hot: '아슬아슬한 접전입니다!', p_last: '마지막 직선입니다!', p_start: '출발!', p_ready: '모두 게이트에 진입했습니다. 출발 준비!', p_result: '경주 결과가 확정되었습니다. 결과를 확인해 주세요.'
+    p_hot: '아슬아슬한 접전입니다!', p_last: '마지막 직선입니다!', p_start: '출발!', p_ready: '모두 게이트에 진입했습니다. 출발 준비!', p_result: '경주 결과가 확정되었습니다. 결과를 확인해 주세요.',
+    p_go: '경기 시작되었습니다!'
+  };
+  var X_TEXT = {
+    x_close: '막판 접전!', x_go: '치고 나갑니다!', x_last: '결승선 직전!', x_leadchg: '선두가 바뀝니다!', x_overtake: '역전입니다!',
+    x_pass: '치고 올라옵니다!', x_chase: '무섭게 추격합니다!', x_inside: '안쪽을 파고듭니다!', x_outside: '외곽에서 치고 나옵니다!',
+    x_attack: '외곽 강습입니다!', x_notyet: '아직 끝이 아닙니다!', x_break: '내측 돌파!', x_rush: '무섭게 치고 들어옵니다!'
+  };
+  var D_TEXT = {
+    d_fav: '오늘 가장 큰 기대를 모으는 우승 후보입니다!', d_form: '최근 기세가 무섭습니다, 급상승세입니다!',
+    d_press: '예상지가 꼽은 컨센서스 1순위입니다!', d_combo: '기수와의 호흡이 아주 돋보입니다!',
+    d_dark: '전개가 딱 맞아떨어질 다크호스입니다!', d_quant: '배당 대비 기대값이 높은 복병입니다!',
+    d_gate: '게이트 자리가 좋아 초반이 유리합니다!', d_strong: '지난 성적이 엄청나네요, 실전 강자입니다!',
+    d_pop: '배당이 가장 낮은 인기 1순위입니다!', d_odds: '배당은 높지만 복병으로 주목받고 있습니다!',
+    d_front: '선행 각질로 초반 주도권을 노립니다!', d_stalker: '중위권에서 기회를 노리는 선입형입니다!',
+    d_closer: '막판 뒷심이 일품인 추입형입니다!', d_speed: '초반 스피드가 좋습니다!',
+    d_kick: '막판 폭발력이 뛰어난 말입니다!', d_stay: '지구력이 좋아 끝까지 버텨 줍니다!', d_cond: '최근 컨디션이 좋아 보입니다!'
+  };
+  var S_TEXT = {
+    s_point: '오늘의 관전 포인트입니다!', s_ai: '레드마 AI 적합도 1순위는', s_top: '최고의 기대주입니다!',
+    s_lead: '오늘 초반 주도권은', s_close: '막판 추격전은', s_form: '오늘 폼이 가장 좋은 말은',
+    s_formend: '상승세가 가장 돋보입니다!', s_drive: '두 말의 경쟁이 뜨겁겠는데요!'
   };
   function keyText(key) {
+    if (key.charAt(0) === 'x') return key.charAt(1) === '_' ? (X_TEXT[key] || '') : (Number(key.slice(1)) + '번!');
+    if (key.indexOf('d_') === 0) return D_TEXT[key] || '';
+    if (key.indexOf('s_') === 0) return S_TEXT[key] || '';
     if (key.charAt(0) === 'n') return Number(key.slice(1)) + '번';
     if (key.charAt(0) === 'h') return ((DATA.horses || [])[Number(key.slice(1)) - 1] || {}).name || '';
     if (key.charAt(0) === 'j') return (((DATA.jockeys || [])[Number(key.slice(1)) - 1] || {}).name || '') + ' 기수';
@@ -81,7 +118,7 @@ window.REDMA_CUP_AUDIO = (function () {
     var out = '';
     for (var i = 0; i < items.length; i++) {
       var k = items[i].key, tx = keyText(k);
-      if (k.charAt(0) === 'h') out += tx + ', ';
+      if (k.charAt(0) === 'h') out += tx + (i < items.length - 1 ? ', ' : '');
       else out += tx + (tx ? ' ' : '');
     }
     return out.replace(/\s+/g, ' ').trim();
@@ -447,28 +484,45 @@ window.REDMA_CUP_AUDIO = (function () {
     narr.pack = p; loadPack(p); return p;
   }
 
-  /* tokens: ['ph:lead', 'n:3', 'jy:김도윤'] (또는 {t:'n:3', gap:0.12}) */
-  function narrSay(tokens, opts) {
-    opts = opts || {};
-    if (!commentary.enabled || !enabled) return 'off';
-    if (!ctx) return 'noctx';
-    var items = [], i, dg = opts.gap != null ? opts.gap : 0.055;
+  /* tokens: ['ph:lead', 'n:3', 'jy:김도윤'] (또는 {t:'n:3', gap:0.12})
+     또는 tokens 자리에 함수(builder) — 대기 중이었다가 '실제 발화 시작 시점'에 호출되어
+     그 순간의 실시간 순위로 토큰을 만든다. builder 반환: {tokens:[...], rate?, gap?, tag?, text?} */
+  function buildItems(tokens, dgDefault) {
+    var items = [], i, dg = dgDefault != null ? dgDefault : 0.055;
     for (i = 0; i < tokens.length; i++) {
       var tk = tokens[i];
       var gap = dg;
       if (tk && typeof tk === 'object') { gap = tk.gap != null ? tk.gap : dg; tk = tk.t; }
       items.push({ key: tokKey(String(tk)), gap: gap });
     }
-    if (!items.length) return 'empty';
+    return items;
+  }
+  function dropQueued(reason) {
+    while (narr.queue.length) {
+      var q = narr.queue.shift();
+      narr.log.push({ dropped: q.tag || ('seq' + q.id), reason: reason || 'stale', at: Math.round(Date.now()) });
+    }
+  }
+  function narrSay(tokens, opts) {
+    opts = opts || {};
+    if (!commentary.enabled || !enabled) return 'off';
+    if (!ctx) return 'noctx';
+    var isBuilder = typeof tokens === 'function';
+    var items = isBuilder ? null : buildItems(tokens, opts.gap);
+    if (!isBuilder && !items.length) return 'empty';
     var req = {
-      id: ++narr.seqId, items: items, rate: opts.rate || 1, tag: opts.tag || null,
-      at: Date.now(), expireAt: opts.expireAt || 0, interrupt: !!opts.interrupt, onDone: opts.onDone || null, onFail: opts.onFail || null
+      id: ++narr.seqId, items: items, builder: isBuilder ? tokens : null, valid: opts.valid || null,
+      rate: opts.rate || 1, gap: opts.gap != null ? opts.gap : 0.055, tag: opts.tag || null,
+      at: Date.now(), expireAt: opts.expireAt || 0, interrupt: !!opts.interrupt, bufferDirect: !!opts.bufferDirect,
+      onDone: opts.onDone || null, onFail: opts.onFail || null,
+      text: opts.text != null ? opts.text : (items ? seqText(items) : null)
     };
-    req.text = opts.text || seqText(items);
     if (narr.cur) {
       if (req.interrupt) stopSeq(false);
       else {
-        if (narr.queue.length >= 3) return 'dropped';
+        if (opts.replace) dropQueued(typeof opts.replace === 'string' ? opts.replace : 'stale');
+        var qmax = opts.queueMax != null ? opts.queueMax : 3;
+        if (narr.queue.length >= qmax) return 'dropped';
         narr.queue.push(req); return 'queued';
       }
     }
@@ -477,13 +531,29 @@ window.REDMA_CUP_AUDIO = (function () {
 
   function startSeq(req) {
     if (req.expireAt && Date.now() > req.expireAt) {
-      narr.log.push({ dropped: req.tag || '', at: Math.round(Date.now()) });
+      narr.log.push({ dropped: req.tag || '', reason: 'expire', at: Math.round(Date.now()) });
       return false;
+    }
+    if (req.valid) {
+      var okv = false;
+      try { okv = !!req.valid(); } catch (e) { okv = false; }
+      if (!okv) { narr.log.push({ dropped: req.tag || '', reason: 'stale', at: Math.round(Date.now()) }); return false; }
+    }
+    if (req.builder) {
+      var b = null;
+      try { b = req.builder(); } catch (e) { b = null; }
+      if (!b || !b.tokens || !b.tokens.length) { narr.log.push({ dropped: req.tag || '', reason: 'empty', at: Math.round(Date.now()) }); return false; }
+      req.items = buildItems(b.tokens, b.gap != null ? b.gap : req.gap);
+      if (!req.items.length) { narr.log.push({ dropped: req.tag || '', reason: 'empty', at: Math.round(Date.now()) }); return false; }
+      if (b.rate) req.rate = b.rate;
+      if (b.tag) req.tag = b.tag;
+      if (b.gap != null) req.gap = b.gap;
+      req.text = b.text != null ? b.text : seqText(req.items);
     }
     narr.cur = req; narr.curI = 0;
     commentary.currentKey = req.tag || ('seq' + req.id);
     stats.cues.push({
-      tag: req.tag, pack: narr.pack, rate: req.rate,
+      tag: req.tag, pack: narr.pack, rate: req.rate, gap: req.gap, text: req.text,
       keys: req.items.map(function (x) { return x.key; }),
       at: Math.round((ctx ? ctx.currentTime : 0) * 100) / 100
     });
@@ -498,6 +568,36 @@ window.REDMA_CUP_AUDIO = (function () {
     if (narr.curI >= req.items.length) { finishSeq(); return; }
     var it = req.items[narr.curI];
     var pack = narr.pack;
+    /* v5: 출발 멘트 등 '탕! 과 같은 순간'에 정확히 시작해야 하는 클립은 WebAudio 버퍼 소스로 직접 재생(샘플 정확) */
+    var bufD = (req.bufferDirect && ctx) ? buffers['v_' + pack + '_' + it.key] : null;
+    if (bufD) {
+      try {
+        var rateD = req.rate || 1;
+        var bsrc = ctx.createBufferSource(); bsrc.buffer = bufD; bsrc.playbackRate.value = rateD;
+        var bg = ctx.createGain(); bg.gain.value = 1.0; bsrc.connect(bg); bg.connect(voiceBus);
+        var durD = bufD.duration / rateD;
+        commentary.currentEl = null; commentary.currentKey = req.tag || ('seq' + req.id);
+        commentary.curEnd = ctx.currentTime + durD;
+        commentary.log.push({ key: pack + ':' + it.key, rate: rateD, at: Math.round(ctx.currentTime * 100) / 100 });
+        stats.voiceParts++; count('v:' + it.key);
+        var doneD = false, wdD = null;
+        function advanceD() {
+          if (doneD || narr.cur !== req) return;
+          doneD = true; clearTimeout(wdD);
+          narr.curI++;
+          if (narr.curI >= req.items.length) { finishSeq(); return; }
+          var gD = it.gap || 0;
+          if (gD > 0) { narr.gapTimer = setTimeout(playNextPart, Math.round(gD * 1000)); }
+          else playNextPart();
+        }
+        var tStartD = ctx.currentTime;
+        if (req.tag === 'start' && live.launchTl && live.launchTl.launchAt > tStartD) tStartD = live.launchTl.launchAt;
+        bsrc.onended = function () { try { bsrc.disconnect(); bg.disconnect(); } catch (e) {} advanceD(); };
+        wdD = setTimeout(advanceD, Math.max(450, Math.round(durD * 1000) + 800));
+        bsrc.start(tStartD);
+        return;
+      } catch (e) { /* 실패 시 아래 <audio> 요소 경로로 폴백 */ }
+    }
     var rec = getEl(pack, it.key);
     if (!rec) { narr.curI++; return playNextPart(); }
     var el = rec.el, rate = req.rate || 1;
@@ -585,6 +685,20 @@ window.REDMA_CUP_AUDIO = (function () {
     }
     narr.queue.length = 0;
     if (!silent) { duck(false); maybeEndAfterResult(); }
+  }
+  /* 대기 중인(아직 발화 전인) 큐만 비우기 — 지금 말하는 중인 해설은 유지 */
+  function clearPending(reason) { dropQueued(reason || 'cleared'); }
+  function pendingTag() { return narr.queue.length ? (narr.queue[narr.queue.length - 1].tag || 'queued') : null; }
+  function isBusy() { return !!(narr.cur || narr.queue.length); }
+  /* 출발 시나리오 동기 확인용 — 현재 오디오 시계가 예약된 출발(탕!) 시각 대비 얼마나 지났는지(ms) */
+  function launchSync() {
+    if (!ctx || !live.launchTl) return null;
+    return { ctxNow: Math.round(ctx.currentTime * 1000) / 1000, launchAt: Math.round(live.launchTl.launchAt * 1000) / 1000, driftMs: Math.round((ctx.currentTime - live.launchTl.launchAt) * 1000) };
+  }
+  function textOfKeys(keys) {
+    var arr = [];
+    for (var i = 0; i < keys.length; i++) arr.push({ key: keys[i] });
+    return seqText(arr);
   }
   /* 해설 시퀀스 예상 재생 길이(초) — 예시장 소개 창 길이 계산용 */
   function narrEstimate(tokens, opts) {
@@ -708,23 +822,58 @@ window.REDMA_CUP_AUDIO = (function () {
   /* ============================================================
      출발 직전 · 질주 · 결승
      ============================================================ */
-  function preStart() {
-    var c = getCtx(); if (!c) return;
+  /* v5 출발 시나리오 — 게이트 닫힘·대기(씬 시작) → waitSec(3.0s) → 나팔(bugle) →
+     나팔 실제 종료 + holdSec(1.0s) 정적 → 탕!(gate) : 모두 WebAudio 시계로 예약해 1ms 오차 없이 맞춘다. */
+  function preStart(opts) {
+    opts = opts || {};
+    var c = getCtx(); if (!c) return null;
     if (pdk.timer) { clearInterval(pdk.timer); pdk.timer = null; }
     live.phase = 'prerace'; live.running = false; live.progress = 0;
-    var t0 = c.currentTime + 0.04;
-    play('bugle', t0, 0.95, 1, 0); stats.bugle++; count('bugle');
-    var n = 3 + Math.floor(Math.random() * 2);
-    for (var i = 0; i < n; i++) {
-      var kd = NEIGH_KINDS[Math.floor(Math.random() * 3)];
-      var at = t0 + 0.25 + Math.random() * 3.0;
-      play(kd, at, kd === 'snort' ? 0.80 : 0.72, 0.93 + Math.random() * 0.16, (Math.random() - 0.5) * 1.3);
+    var wait = opts.waitSec != null ? opts.waitSec : 3.0;
+    var hold = opts.holdSec != null ? opts.holdSec : 1.0;
+    var now = c.currentTime;
+    var fanBuf = buffers.bugle;
+    var fanDur = (fanBuf && fanBuf.duration) ? fanBuf.duration : 3.19;
+    var tFanStart = now + wait;
+    var tFanEnd = tFanStart + fanDur;
+    var tLaunch = tFanEnd + hold;
+    clearResultEnd();
+    wakeMaster();
+    /* 관중: 게이트 대기 동안 낮게 */
+    if (!live.crowdSrc) startCrowd(now + 0.02);
+    setCrowdLevel(0.17, 0.35, now + 0.02);
+    /* 말울음·콧김 — 대기 중과 나팔 뒤 정적 구간에만 (나팔·탕! 구간과 절대 겹치지 않게) */
+    var n1 = 2, i, kd, at;
+    for (i = 0; i < n1; i++) {
+      kd = NEIGH_KINDS[Math.floor(Math.random() * 3)];
+      at = now + 0.35 + Math.random() * Math.max(0.2, wait - 0.85);
+      play(kd, at, kd === 'snort' ? 0.78 : 0.68, 0.93 + Math.random() * 0.16, (Math.random() - 0.5) * 1.3);
     }
-    stats.neighs += n;
-    if (!live.crowdSrc) startCrowd(t0 + 0.02);
-    setCrowdLevel(0.17, 0.35, t0);
+    var kd2 = NEIGH_KINDS[Math.floor(Math.random() * 3)];
+    play(kd2, tFanEnd + 0.12 + Math.random() * Math.max(0.05, hold - 0.45), kd2 === 'snort' ? 0.72 : 0.62, 0.96, (Math.random() - 0.5) * 1.1);
+    stats.neighs += n1 + 1;
     stats.preStart++;
-    narrSay(['ph:ready'], { rate: 1.0, tag: 'ready', interrupt: true, expireAt: Date.now() + 3200 });
+    /* ② 나팔 — 정확히 wait 초 뒤 시작 */
+    var fsrc = play('bugle', tFanStart, 0.98, 1, 0); stats.bugle++; count('bugle');
+    var tl = {
+      now: now, waitSec: wait, holdSec: hold, fanDur: fanDur,
+      fanfareStart: tFanStart, fanfareEnd: tFanEnd, launchAt: tLaunch,
+      fanStartDelayMs: Math.max(0, (tFanStart - now) * 1000), launchDelayMs: Math.max(0, (tLaunch - now) * 1000),
+      fanfareEndedAt: 0
+    };
+    if (fsrc) {
+      var prevEnd = fsrc.onended;
+      fsrc.onended = function () { tl.fanfareEndedAt = Date.now(); if (prevEnd) { try { prevEnd(); } catch (e) {} } };
+    }
+    /* ④ 탕! — 정확히 tLaunch 에 (게이트 열림·주행 시작·"경기 시작되었습니다!" 와 같은 순간) */
+    play('gate', tLaunch, 1.0, 1, -0.05); stats.gate++; count('gate');
+    /* 게이트 대기 멘트 — 나팔 시작 전에 끝나도록 배속 보정 */
+    var rb = buffers['v_' + narr.pack + '_p_ready'];
+    var rDur = (rb && rb.duration) ? rb.duration : 2.7;
+    var rRate = rDur > (wait - 0.15) ? Math.min(1.45, rDur / (wait - 0.15)) : 1.0;
+    narrSay(['ph:ready'], { rate: Math.round(rRate * 100) / 100, tag: 'ready', interrupt: true, expireAt: Date.now() + Math.round(wait * 1000) });
+    live.launchTl = tl;
+    return tl;
   }
 
   function scheduleStride(t0, period, inten) {
@@ -764,19 +913,17 @@ window.REDMA_CUP_AUDIO = (function () {
 
   function raceStart() {
     var c = getCtx(); if (!c) return;
-    var wasPre = (live.phase === 'prerace');
     if (pdk.timer) { clearInterval(pdk.timer); pdk.timer = null; }
     if (live.phase === 'paddock') { stopVoice(); stopCrowd(0.12); }
     live.phase = 'racing'; live.running = true; live.progress = 0; live.intensity = 0;
-    live.stridePeriod = 0.47; live.nextStride = c.currentTime + 0.30;
-    if (wasPre) { play('fanfare', c.currentTime + 0.02, 0.80, 1, 0); stats.fanfare++; }
-    else { play('bugle', c.currentTime + 0.02, 0.95, 1, 0); stats.bugle++; count('bugle'); }
-    play('gate', c.currentTime + 0.09, 0.9, 1, -0.05); stats.gate++; count('gate');
-    if (!live.crowdSrc) startCrowd(c.currentTime + 0.05);
-    setCrowdLevel(crowdLevel('racing', 0), 0.15);
+    live.stridePeriod = 0.47; live.nextStride = c.currentTime + 0.24;
+    /* v5: 나팔·탕! 은 preStart() 시나리오에서 이미 예약·재생됨 — 여기서는 주행 사운드만 시작 */
+    if (!live.crowdSrc) startCrowd(c.currentTime + 0.02);
+    setCrowdLevel(crowdLevel('racing', 0), 0.15, c.currentTime + 0.02);
     if (!live.timer) live.timer = setInterval(gallopTick, 25);
     gallopTick();
-    narrSay(['ph:start'], { rate: 1.05, tag: 'start', interrupt: true, expireAt: Date.now() + 2500 });
+    /* v5: "출발!" 제거 → 간결하게 "경기 시작되었습니다!" — 탕!·게이트 열림·주행 시작과 같은 순간 */
+    narrSay(['ph:go'], { rate: 1.0, tag: 'start', interrupt: true, bufferDirect: true, expireAt: Date.now() + 2500 });
   }
 
   function raceUpdate(progress) {
@@ -846,6 +993,7 @@ window.REDMA_CUP_AUDIO = (function () {
     stopCrowd(0.12);
     commentary.played = {}; commentary.pending = null; commentary.log = []; stats.cues = [];
     narr.played = []; narr.log = [];
+    live.launchTl = null;
   }
 
   function state() {
@@ -861,6 +1009,8 @@ window.REDMA_CUP_AUDIO = (function () {
       masterGain: master ? Math.round(master.gain.value * 10000) / 10000 : null,
       sfxGain: sfxBus ? Math.round(sfxBus.gain.value * 10000) / 10000 : null,
       activeOneShots: live.oneShots.length, narrating: !!narr.cur,
+      now: ctx ? Math.round(ctx.currentTime * 1000) / 1000 : null,
+      launch: live.launchTl ? { now: Math.round(live.launchTl.now * 1000) / 1000, waitSec: live.launchTl.waitSec, holdSec: live.launchTl.holdSec, fanDur: live.launchTl.fanDur, fanfareStart: Math.round(live.launchTl.fanfareStart * 1000) / 1000, fanfareEnd: Math.round(live.launchTl.fanfareEnd * 1000) / 1000, launchAt: Math.round(live.launchTl.launchAt * 1000) / 1000, fanfareEndedAt: live.launchTl.fanfareEndedAt || 0 } : null,
       commentary: {
         enabled: commentary.enabled, current: commentary.currentKey, pending: narrationPending(),
         played: Object.keys(commentary.played),
@@ -1089,6 +1239,6 @@ window.REDMA_CUP_AUDIO = (function () {
     settleResult: settleResult, stopAll: stopAll, pauseAll: pauseAll, resumeAll: resumeAll,
     setCommentary: setCommentary, isCommentary: isCommentary,
     state: state, renderTimeline: renderTimeline, FILES: FILES, CUE_AT: CUE_AT,
-    PACK_INFO: PACK_INFO, V_KEYS: V_KEYS
+    PACK_INFO: PACK_INFO, V_KEYS: V_KEYS, clearPending: clearPending, pendingTag: pendingTag, isBusy: isBusy, textOfKeys: textOfKeys, launchSync: launchSync,
   };
 })();

@@ -18,10 +18,12 @@
   var START_RED = META.startRed;
   var RACE_DUR = 27;              /* 질주 본 경주(선두 골인 목표) ≈ 27~29초 — 결승 직선 완급 포함 */
   var COUNTDOWN_MS = ROUND_MS - 35000;   /* 라운드 시작(예시장 포함)+265초 → 남는 35초는 질주≈29s + 프리즈 리플레이≈6.6s */
-  var PADDOCK_MS = 30000;         /* 예시장(파독) 기본 30초 — 이제 말마다 소개 음성 끝까지(최소 3초 + 호흡 간격) 재생 후 다음 말로 (건너뛰기 가능) */
+  var PADDOCK_MS = 30000;         /* 예시장(파독) 기본 30초 — 말마다 소개 음성 끝까지(최소 3초 + 호흡 간격) 재생 후 다음 말로 (건너뛰기 가능) */
   var PADDOCK_WIN_MIN = 3000;     /* 말 1두 소개 카드 최소 노출(3초) */
-  var PADDOCK_BREATH_MS = 380;    /* 소개 음성 종료 후 다음 말 단독 클로즈업으로 넘어가기 전 호흡 간격 */
-  var PADDOCK_WIN_MAX = 9000;     /* 음성이 재생되지 않는 경우(해설 꺼짐 등)에도 다음 말로 넘어가는 상한 */
+  var PADDOCK_BREATH_MS = 460;    /* v5: 소개 음성 종료 후 다음 말로 넘어가기 전 여유 호흡 간격 */
+  var PADDOCK_WIN_MAX = 13000;    /* v5: 음성이 재생되지 않는 경우(해설 꺼짐 등)에도 다음 말로 넘어가는 상한 */
+  var PADDOCK_END_BUFFER_MS = 350;   /* v5: 게이트 입장(GATE_MS) 전 여유 */
+  var PADDOCK_MIN_SEG_MS = 2600;     /* v5: 게이트까지 남은 시간이 이보다 짧으면 새 소개를 시작하지 않고 마무리 */
   var GATE_MS = 5000;             /* 게이트 진입/대기 5초 — 클로즈업 + 말울음·콧김 + 나팔 */
   /* 방송 오프닝 시퀀스 v2 — 예시장 진입 직전: 로고 글로우 인트로(3.0s) → 타이틀 카드(2.5s) → 예시장 페이드 */
   var OPENING_INTRO_MS = 3000;
@@ -122,6 +124,8 @@
     paddockElapsed: 0,
     paddockIdx: -1,
     padIdx: -1,                 /* 현재 단독 소개 중인 말 idx (3D 카메라·소개 카드와 동기) */
+    padSegI: -1,                /* v5 예시장 세그먼트 인덱스 */
+    padPlan: [],                /* v5 예시장 세그먼트 플랜(소개+힌트 드립+관전 포인트) */
     padK: 0,                    /* 현재 소개 창 진행률 0..1 */
     paddockTotal: 30,           /* 예시장 전체 예상 길이(초) — 말별 소개 음성 길이 합 */
     /* 결승 드라마 3벌 순환 (raceNo%3): chase=추격 역전 / solo=독주 / pack=떼 골인 */
@@ -143,6 +147,13 @@
     leaderS: 0,
     simT: 0,
     firstFinish: null,
+    /* v5 출발 시나리오 · 라이브 해설 디렉터 */
+    gateSeq: null,
+    startLog: null,
+    racHist: [],
+    cmtLog: [],
+    cmtSeq: 0,
+    ev: null,
     flashUntil: 0,
     rankSig: '',
     rankOrder: [],
@@ -355,7 +366,10 @@
     state.preStart = false;
     state._pdkIntro = {};
     state._pdkTries = {};
+    if (state.gateSeq && state.gateSeq.launchTimer) clearTimeout(state.gateSeq.launchTimer);
+    state.gateSeq = null; state.startLog = null;
     state.calls = {};
+    state.racHist = []; state.cmtLog = []; state.ev = null; state.cmtSeq = 0;
     state.finishOrder = [];
     state.openingStart = Date.now();
     state.paddockStart = 0;
@@ -363,6 +377,8 @@
     state.paddockElapsed = 0;
     state.paddockIdx = -1;
     state.padIdx = -1;
+    state.padSegI = -1;
+    state.padPlan = [];
     state.padK = 0;
     state._padDoneAt = 0;
     state._padWinStart = 0;
@@ -1012,12 +1028,9 @@
       return;
     }
     if (state.phase === 'gate') {
-      var leftG = Math.max(0, state.endsAt - nowN);
+      var leftG = Math.max(0, (state.endsAt || nowN) - nowN);
       renderCountdown(leftG);
-      var secG = Math.ceil(leftG / 1000);
-      if (secG <= 5 && secG > 0 && secG !== lastTickSec) { lastTickSec = secG; SFX.tick(); }
-      if (leftG <= 0) startRace();
-      return;
+      return;                     /* 출발(탕!)은 게이트 시나리오 타이머(launchRaceNow)가 정확한 순간에 실행 */
     }
     if (state.phase === 'paddock') {
       var el = Math.max(0, nowN - state.paddockStart);
@@ -1056,108 +1069,259 @@
       '</span>' +
       '<span class="pdk-dots" aria-hidden="true">' + dots + '</span>';
   }
-  /* 예시장 1두 소개 해설 토큰 — `N번 ○○○, ○○○ 기수` */
-  function paddockTokens(e) {
-    return [
-      { t: 'n:' + e.no, gap: 0.07 },
-      { t: 'hn:' + e.horse.name, gap: 0.11 },
-      { t: 'jy:' + e.jockey.name }
-    ];
+  /* ============================================================
+     v5 예시장(파독) — 한 마리 한 마리 7종 분석 힌트 드립 + 관전 포인트 요약
+     · 데이터(레드마AI·폼·예상지·궁합·전개·기대값·게이트·배당·각질·능력치)와 100% 일치하는 힌트만
+     · 말별 음성은 onended 완주 후 호흡 간격 → 다음 말 / 관전 포인트 요약 → 시간 남으면 라운드 반복
+     · 게이트 입장 시각(endsAt - GATE_MS)에 맞춰 예시장이 자연스럽게 끝난다
+  ============================================================ */
+  function analysisByKey(key) {
+    var A = state.analysis || [];
+    for (var i = 0; i < A.length; i++) if (A[i].key === key) return A[i];
+    return null;
   }
-  /* 소개 멘트 예상 재생 길이(초) — 실제 클립 길이 합 ÷ 배속 + 토큰 간 간격 */
-  function paddockIntroSec(e) {
-    if (AUDIO && AUDIO.narrEstimate) { try { return AUDIO.narrEstimate(paddockTokens(e), { rate: 1.12 }); } catch (err) {} }
-    return 2.6;
+  function fieldSortedIdx(scoreFn) {
+    return state.field.slice().sort(function (a, b) { return scoreFn(b) - scoreFn(a); }).map(function (e) { return e.idx; });
   }
-  function paddockWinEstMs(e) {
-    return Math.max(PADDOCK_WIN_MIN, Math.round(paddockIntroSec(e) * 1000 + PADDOCK_BREATH_MS + 140));
+  /* 말별 데이터 기반 힌트 드립 목록 (우선순위 순, 모두 실제 데이터 조건과 일치) */
+  function horseHintKeys(e) {
+    var F = state.field, out = [];
+    var ai = analysisByKey('ai'), jra = analysisByKey('jra'), quant = analysisByKey('quant'), press = analysisByKey('press');
+    var gate = analysisByKey('gate'), combo = analysisByKey('combo'), form = analysisByKey('form');
+    if (ai && ai.idx === e.idx) out.push('dh:fav');              /* 레드마AI 종합 적합도 1순위 */
+    if (form && form.idx === e.idx) out.push('dh:form');         /* 최근 폼 1순위 */
+    if (press && press.idx === e.idx) out.push('dh:press');      /* 예상지 컨센서스 1순위 */
+    if (combo && combo.idx === e.idx) out.push('dh:combo');      /* 기수·조교사 궁합 1순위 */
+    if (jra && jra.idx === e.idx) out.push('dh:dark');           /* 전개 예측 유리 */
+    if (quant && quant.idx === e.idx) out.push('dh:quant');      /* 배당 대비 기대값 1위 */
+    if (gate && gate.idx === e.idx) out.push('dh:gate');         /* 게이트·주로 적성 1위 */
+    var byJockey = F.slice().sort(function (a, b) { return b.jockey.winRate - a.jockey.winRate; });
+    if ((byJockey[0] && byJockey[0].idx === e.idx) || (byJockey[1] && byJockey[1].idx === e.idx)) out.push('dh:strong');
+    if (state.probs && state.probs.win) {
+      var byWin = F.slice().sort(function (a, b) { return state.probs.win[b.idx] - state.probs.win[a.idx]; });
+      if (byWin[0] && byWin[0].idx === e.idx) out.push('dh:pop');
+      if (byWin[F.length - 1] && byWin[F.length - 1].idx === e.idx) out.push('dh:odds');
+    }
+    if (e.horse.style === '선행') out.push('dh:front');
+    else if (e.horse.style === '선입') out.push('dh:stalker');
+    else out.push('dh:closer');
+    var byEarly = fieldSortedIdx(function (x) { return x.horse.stats.early; });
+    var byKick = fieldSortedIdx(function (x) { return x.horse.stats.kick; });
+    var byStam = fieldSortedIdx(function (x) { return x.horse.stats.stamina; });
+    var byForm = fieldSortedIdx(function (x) { return x.horse.stats.form; });
+    if (byEarly.indexOf(e.idx) < 3) out.push('dh:speed');
+    if (byKick.indexOf(e.idx) < 3) out.push('dh:kick');
+    if (byStam.indexOf(e.idx) < 3) out.push('dh:stay');
+    if (byForm.indexOf(e.idx) < 3) out.push('dh:cond');
+    if (!out.length) out.push('dh:cond');
+    return out;
+  }
+  function paddockSegTokens(seg) {
+    var F = state.field;
+    if (!seg) return [];
+    if (seg.kind === 'horse') {
+      var e = F[seg.idx];
+      if (!e) return [];
+      return [
+        { t: 'n:' + e.no, gap: 0.07 },
+        { t: 'hn:' + e.horse.name, gap: 0.11 },
+        { t: 'jy:' + e.jockey.name, gap: 0.085 },
+        { t: 'dh:' + seg.hint.slice(3) }
+      ];
+    }
+    return (seg.tokens || []).slice();
+  }
+  function summarySegments(round) {
+    var F = state.field, segs = [];
+    if (!F.length) return segs;
+    var ai = analysisByKey('ai'), form = analysisByKey('form');
+    var byEarly = fieldSortedIdx(function (x) { return x.horse.stats.early; });
+    var byKick = fieldSortedIdx(function (x) { return x.horse.stats.kick; });
+    if (ai && F[ai.idx]) {
+      var e1 = F[ai.idx];
+      segs.push({ kind: 'summary', type: 'ai', focusIdx: ai.idx, tag: 'pad:s' + round + ':ai', tokens: ['sh:point', 'sh:ai', 'n:' + e1.no, 'hn:' + e1.horse.name, 'sh:top'] });
+    }
+    if (byEarly.length >= 2) {
+      var a = F[byEarly[0]], b = F[byEarly[1]];
+      segs.push({ kind: 'summary', type: 'lead', focusIdx: byEarly[0], tag: 'pad:s' + round + ':lead', tokens: ['sh:lead', 'n:' + a.no, 'n:' + b.no, 'sh:drive'] });
+    }
+    if (byKick.length >= 2) {
+      var c = F[byKick[0]], d = F[byKick[1]];
+      segs.push({ kind: 'summary', type: 'close', focusIdx: byKick[0], tag: 'pad:s' + round + ':close', tokens: ['sh:close', 'n:' + c.no, 'n:' + d.no, 'sh:drive'] });
+    }
+    if (form && F[form.idx]) {
+      var f = F[form.idx];
+      segs.push({ kind: 'summary', type: 'form', focusIdx: form.idx, tag: 'pad:s' + round + ':form', tokens: ['sh:form', 'n:' + f.no, 'hn:' + f.horse.name, 'sh:formend'] });
+    }
+    return segs;
+  }
+  /* 세그먼트 예상 재생 길이(ms) — 실제 클립 길이 합 ÷ 배속 + 토큰 간 간격 + 호흡 */
+  function paddockSegEstMs(seg) {
+    var rate = seg.kind === 'horse' ? 1.08 : 1.10;
+    var tokens = paddockSegTokens(seg);
+    var sec = 0;
+    if (AUDIO && AUDIO.narrEstimate) { try { sec = AUDIO.narrEstimate(tokens, { rate: rate, gap: 0.075 }); } catch (err) { sec = 0; } }
+    if (!sec) sec = seg.kind === 'horse' ? 5.5 : 3.5;
+    return Math.max(PADDOCK_WIN_MIN, Math.round(sec * 1000 + PADDOCK_BREATH_MS + 140));
+  }
+  function buildPaddockPlan() {
+    var F = state.field || [], n = F.length;
+    if (!n) return [];
+    var hints = {};
+    F.forEach(function (e) { hints[e.idx] = horseHintKeys(e); });
+    var remainToGate = Math.max(10000, (state.endsAt || (Date.now() + 150000)) - Date.now() - GATE_MS - PADDOCK_END_BUFFER_MS);
+    var plan = [], est = 0, round = 0, guard = 0;
+    while (est < remainToGate + 8000 && guard++ < 14) {
+      for (var i = 0; i < n; i++) {
+        var e = F[i], hs = hints[e.idx];
+        var hk = hs[round % hs.length];
+        var seg = { kind: 'horse', idx: e.idx, hint: hk, round: round, tag: 'pad:r' + round + ':h' + e.no + ':' + hk.slice(3) };
+        seg.est = paddockSegEstMs(seg);
+        plan.push(seg); est += seg.est;
+      }
+      var sums = summarySegments(round);
+      for (var s = 0; s < sums.length; s++) { sums[s].est = paddockSegEstMs(sums[s]); plan.push(sums[s]); est += sums[s].est; }
+      round++;
+    }
+    return plan;
   }
   function paddockTotalSec() {
-    var F = state.field || [], tot = 0;
-    for (var i = 0; i < F.length; i++) tot += paddockWinEstMs(F[i]) / 1000;
+    var plan = state.padPlan || [], tot = 0;
+    for (var i = 0; i < plan.length; i++) tot += (plan[i].est || 0) / 1000;
     return Math.max(3, tot);
   }
-  /* 예시장 1두 소개 해설 — 음성이 끝까지 재생(onDone)되면 _padDoneAt 기록.
+  /* 예시장 세그먼트 해설 — 음성이 끝까지 재생(onDone)되면 _padDoneAt 기록.
      오디오가 아직 잠겨 있으면 시도하지 않고(첫 터치 후 다음 tick 에 재시도),
      브라우저 정책으로 재생이 막히면 onFail 로 표시를 되돌려 다시 시도한다. */
-  function maybePaddockNarr(e, idx) {
-    if (!e || !AUDIO || !AUDIO.narrSay || !state.commentary) return false;
-    if (state.phase !== 'paddock' || state.padIdx !== idx) return false;
+  function maybePaddockNarr(seg, segI) {
+    if (!seg || !AUDIO || !AUDIO.narrSay || !state.commentary) return false;
+    if (state.phase !== 'paddock' || state.padSegI !== segI) return false;
     if (!state._pdkIntro) state._pdkIntro = {};
     if (!state._pdkTries) state._pdkTries = {};
-    if (state._pdkIntro[idx]) return true;
+    if (state._pdkIntro[segI]) return true;
     if (AUDIO.isReady && !AUDIO.isReady()) return false;   /* AudioContext 가 아직 잠겨 있으면(첫 제스처 전) 대기 — 다음 tick 에 재시도 */
-    var tries = state._pdkTries[idx] || 0;
-    if (tries >= 3) { state._pdkIntro[idx] = 'gaveup'; state._padDoneAt = state._padDoneAt || Date.now(); return true; }
-    var ret = AUDIO.narrSay(paddockTokens(e), {
-      rate: 1.12, tag: 'paddock:' + idx + ':' + e.no, interrupt: true, expireAt: Date.now() + 5000,
+    var tries = state._pdkTries[segI] || 0;
+    if (tries >= 3) { state._pdkIntro[segI] = 'gaveup'; state._padDoneAt = state._padDoneAt || Date.now(); return true; }
+    var tokens = paddockSegTokens(seg);
+    if (!tokens.length) { state._pdkIntro[segI] = 'gaveup'; state._padDoneAt = state._padDoneAt || Date.now(); return true; }
+    var ret = AUDIO.narrSay(tokens, {
+      rate: seg.kind === 'horse' ? 1.08 : 1.10, gap: 0.075, tag: seg.tag || ('pad:' + segI), interrupt: true, expireAt: Date.now() + 5000,
       onDone: function (res) {
-        if (state.phase !== 'paddock' || state.padIdx !== idx) return;
+        if (state.phase !== 'paddock' || state.padSegI !== segI) return;
         if (res && res.interrupted) return;
         state._padDoneAt = Date.now();
       },
       onFail: function () {
-        state._pdkTries[idx] = (state._pdkTries[idx] || 0) + 1;
-        delete state._pdkIntro[idx];
+        state._pdkTries[segI] = (state._pdkTries[segI] || 0) + 1;
+        delete state._pdkIntro[segI];
       }
     });
-    if (ret === 'now' || ret === 'queued') { state._pdkIntro[idx] = true; return true; }
+    if (ret === 'now' || ret === 'queued') { state._pdkIntro[segI] = true; return true; }
     return false;
   }
-  function startPaddockWindow(idx, nowN) {
-    var F = state.field;
-    state.padIdx = idx;
-    state.paddockIdx = idx;
+  function startPaddockWindow(segI, nowN) {
+    var F = state.field, plan = state.padPlan || [];
+    var seg = plan[segI]; if (!seg) return false;
+    state.padSegI = segI;
+    state.padIdx = (seg.focusIdx != null) ? seg.focusIdx : seg.idx;   /* 3D 단독 카메라·소개 카드 대상 */
+    state.paddockIdx = state.padIdx;
     state._padWinStart = nowN;
     state._padDoneAt = 0;
-    state._padWinEst = paddockWinEstMs(F[idx]);
+    state._padWinEst = seg.est || paddockSegEstMs(seg);
     state.padK = 0;
-    if ($pdkCard) $pdkCard.innerHTML = paddockCardHtml(F[idx], idx, F.length);
-    maybePaddockNarr(F[idx], idx);
-  }  function updatePaddockUI(el) {
+    var e = F[state.padIdx];
+    if ($pdkCard && e) $pdkCard.innerHTML = paddockCardHtml(e, state.padIdx, F.length);
+    maybePaddockNarr(seg, segI);
+    return true;
+  }
+  function updatePaddockUI(el) {
     var F = state.field;
     var nowN = Date.now();
     if (!F.length || !$pdkCard) return;
-    if (state.padIdx < 0) {
+    var plan = state.padPlan || [];
+    if (!plan.length) { enterBettingFromPaddock(); return; }
+    if (state.padSegI == null || state.padSegI < 0) {
       startPaddockWindow(0, nowN);
     } else {
-      var idx = state.padIdx;
-      maybePaddockNarr(F[idx], idx);
+      var segI = state.padSegI, seg = plan[segI];
+      maybePaddockNarr(seg, segI);
       var wdt = Math.max(0, nowN - state._padWinStart);
       state.padK = clamp(wdt / Math.max(1, state._padWinEst), 0, 1);
-      var started = !!(state._pdkIntro && state._pdkIntro[idx]);
-      var minOver = wdt >= PADDOCK_WIN_MIN;
+      var started = !!(state._pdkIntro && state._pdkIntro[segI]);
       var done = !!state._padDoneAt && (nowN - state._padDoneAt) >= PADDOCK_BREATH_MS;
       var unl = !AUDIO || !AUDIO.isReady || AUDIO.isReady();
       var noVoice = !started && wdt >= (unl ? PADDOCK_WIN_MIN : 4500);   /* 해설 꺼짐·오디오 잠김(터치 전) → 잠시 기다렸다 다음 말 */
       var maxOver = wdt >= PADDOCK_WIN_MAX;           /* 음성이 중간에 멈췄 경우의 상한 */
       if (started && done || noVoice || maxOver) {
-        if (idx + 1 < F.length) startPaddockWindow(idx + 1, nowN);
-        else { enterBettingFromPaddock(); return; }
+        var nextI = segI + 1;
+        var timeToGate = ((state.endsAt || nowN) - nowN) - GATE_MS - PADDOCK_END_BUFFER_MS;
+        /* 게이트 입장 시각이 다가오면 — 새 소개를 시작하지 않고(지금 멘트는 끝까지 완주) 예시장 종료 */
+        if (nextI >= plan.length || timeToGate < PADDOCK_MIN_SEG_MS) { enterBettingFromPaddock(); return; }
+        startPaddockWindow(nextI, nowN);
       }
     }
-    /* 남은 시간·전체 길이 예상 — 현재 말 소개창 종료 예상 + 남은 말들의 소개 길이 합 */
+    /* 남은 시간·전체 길이 예상 — 게이트 입장까지 남은 실제 시간을 넘지 않게 */
     var remainMs = 0;
-    if (state.padIdx >= 0) {
+    if (state.padSegI != null && state.padSegI >= 0) {
       remainMs = Math.max(0, state._padWinStart + state._padWinEst - nowN);
-      for (var i = state.padIdx + 1; i < F.length; i++) remainMs += paddockWinEstMs(F[i]);
+      for (var i = state.padSegI + 1; i < plan.length; i++) remainMs += (plan[i].est || 0);
     }
-    state.paddockTotal = Math.max(1, el / 1000 + remainMs / 1000);
+    var toGate = Math.max(0, (state.endsAt || nowN) - nowN - GATE_MS);
+    var showRem = toGate > 0 ? Math.min(remainMs || toGate, toGate) : (remainMs || 0);
+    state.paddockTotal = Math.max(1, el / 1000 + showRem / 1000);
     if ($pdkTime) {
-      var rem = Math.max(0, Math.ceil(remainMs / 1000));
+      var rem = Math.max(0, Math.ceil(showRem / 1000));
       $pdkTime.textContent = pad2(Math.floor(rem / 60)) + ':' + pad2(rem % 60);
     }
   }
-  function enterGateEntry() {
-    if (state.phase !== 'betting') return;
+  /* ============================================================
+     v5 출발 시나리오 — 게이트 닫힘·대기(3.0s) → 나팔(entry-bugle) →
+     나팔 실제 종료 + 정적(1.0s) → 정확히 같은 순간: 탕! + 게이트 열림 + 주행 시작(progress 0) + "경기 시작되었습니다!"
+  ============================================================ */
+  var GATE_WAIT_SEC = 3.0;      /* 씬 시작(게이트 닫힘) → 나팔까지 */
+  var GATE_HOLD_SEC = 1.0;      /* 나팔 종료 → 탕!(출발)까지 정적 */
+  var GATE_FANFARE_FALLBACK = 3.19;
+  function enterGateEntry() { beginGateScene('auto'); }
+
+  function beginGateScene(src) {
+    if (state.phase === 'opening' || state.phase === 'racing' || state.phase === 'replay' || state.phase === 'result') return;
+    if (state.gateSeq && state.gateSeq.armed && !state.gateSeq.launched) return;   /* 이미 시나리오 진행 중 */
+    if (state.phase === 'paddock') {
+      if (AUDIO) { try { AUDIO.paddockStop(); } catch (e) {} }
+      if ($pdkUi) $pdkUi.hidden = true;
+    }
+    stopCountdown();
     state.phase = 'gate';
     state.preStart = true;
+    state.leaderS = 0; state.simT = 0; state.firstFinish = null;
+    resetFinishFlashQueue();
     renderHeadPhase();
     updatePhaseControls();
     renderBetTypes();
     renderHorseGrid();
     renderBetPreview();
-    if (AUDIO) { try { AUDIO.preStart(); } catch (e) {} }
+    var t0ms = Date.now(), t0perf = performance.now();
+    var tl = null;
+    if (AUDIO && AUDIO.preStart) { try { tl = AUDIO.preStart({ waitSec: GATE_WAIT_SEC, holdSec: GATE_HOLD_SEC }); } catch (e) { tl = null; } }
+    var fanDur = (tl && tl.fanDur) ? tl.fanDur : GATE_FANFARE_FALLBACK;
+    var fanStartMs = t0ms + GATE_WAIT_SEC * 1000;
+    var fanEndMs = fanStartMs + fanDur * 1000;
+    var launchMs = fanEndMs + GATE_HOLD_SEC * 1000;
+    var seq = {
+      armed: true, launched: false, src: src || 'auto',
+      tSceneStartMs: t0ms, tSceneStartPerf: t0perf,
+      tFanfareStartMs: fanStartMs, tFanfareStartPerf: t0perf + GATE_WAIT_SEC * 1000,
+      tFanfareEndMs: fanEndMs, tFanfareEndPerf: t0perf + (GATE_WAIT_SEC + fanDur) * 1000,
+      tLaunchMs: launchMs, tLaunchPerf: t0perf + (GATE_WAIT_SEC + fanDur + GATE_HOLD_SEC) * 1000,
+      fanDur: fanDur, waitSec: GATE_WAIT_SEC, holdSec: GATE_HOLD_SEC,
+      audioTl: tl, launchTimer: null, launchedAtMs: 0, launchedAtPerf: 0, launchDriftMs: 0,
+      narrationAtMs: 0, gateOpenAtStart: null
+    };
+    state.gateSeq = seq;
+    state.startLog = seq;                 /* 검증 로그 */
+    state.endsAt = launchMs;              /* 게이트 카운트다운 = 출발(탕!)까지 남은 시간 */
+    seq.launchTimer = setTimeout(function () { launchRaceNow(); }, Math.max(0, launchMs - Date.now()));
+    startCountdown();                     /* 게이트 카운트다운 표시 */
   }
   function enterBettingFromPaddock() {
     if (state.phase !== 'paddock') return;
@@ -1165,6 +1329,7 @@
     state.phase = 'betting';
     state.preStart = false;
     state.padIdx = -1;
+    state.padSegI = -1;
     state.padK = 0;
     if ($pdkUi) $pdkUi.hidden = true;
     renderHeadPhase();
@@ -1334,6 +1499,8 @@
     if (state.phase !== 'opening') return;
     state.phase = 'paddock';
     state.paddockStart = Date.now();
+    state.padPlan = buildPaddockPlan();           /* v5: 전 두수 소개 + 7종 힌트 드립 + 관전 포인트 요약(시간 맞춤 반복) */
+    state.padSegI = -1;
     state.paddockTotal = paddockTotalSec();
     state.paddockEnds = state.paddockStart + Math.round(state.paddockTotal * 1000);
     state.paddockElapsed = 0;
@@ -1372,13 +1539,26 @@
     return early * kick * stam * form;
   }
 
+  /* startRace(공개 훅·즉시 출발 버튼) → 게이트 시나리오 시작(게이트 닫힘 → 3.0s → 나팔 → 1.0s → 탕!·출발) */
   function startRace() {
-    if (state.phase !== 'betting' && state.phase !== 'paddock' && state.phase !== 'gate') return;
-    stopCountdown();
-    if (state.phase === 'paddock') {
-      if (AUDIO) { try { AUDIO.paddockStop(); } catch (e) {} }
-      if ($pdkUi) $pdkUi.hidden = true;
+    if (state.phase === 'betting' || state.phase === 'paddock' || state.phase === 'gate') beginGateScene('hook');
+  }
+
+  /* 정확히 t = LAUNCH 순간에 실행 — 탕!(예약됨) + 게이트 열림 + 주행 시작(progress 0) + "경기 시작되었습니다!" */
+  function launchRaceNow() {
+    if (state.phase !== 'gate') return;
+    var seq = state.gateSeq;
+    if (seq) {
+      if (seq.launched) return;
+      seq.launched = true;
+      seq.launchedAtMs = Date.now();
+      seq.launchedAtPerf = performance.now();
+      seq.launchDriftMs = seq.launchedAtMs - seq.tLaunchMs;
+      seq.launchDriftPerfMs = Math.round((seq.launchedAtPerf - seq.tLaunchPerf) * 10) / 10;
+      try { var lsy = (AUDIO && AUDIO.launchSync) ? AUDIO.launchSync() : null; seq.audioDriftMs = lsy ? lsy.driftMs : null; } catch (e) { seq.audioDriftMs = null; }
+      seq.launchTimer = null;
     }
+    stopCountdown();
     state.phase = 'racing';
     state.preStart = false;
     state.leaderS = 0;
@@ -1388,6 +1568,8 @@
     state.results = null;
     state.calls = {};
     state.finishOrder = [];
+    /* v5 라이브 해설 디렉터 초기화 */
+    initDirector();
     /* 결승 드라마 3벌 순환: (raceNo-1)%3 → chase · solo · pack */
     state.finishDrama = ['chase', 'solo', 'pack'][(state.raceNo - 1) % 3];
     state.raceLaps = RACE_LAPS;
@@ -1399,6 +1581,7 @@
     $$('.an-item', $analysisList).forEach(function (el) { el.classList.add('locked'); });
     renderBetPreview();
     SFX.start();
+    if (state.gateSeq) state.gateSeq.narrationAtMs = Date.now();
 
     var F = state.field;
     var meanStrength = avg(F.map(function (e) { return e.strength; }));
@@ -1521,66 +1704,380 @@
   }
 
   /* ============================================================
-     v4 주행 해설 — 실제 순위(말번호 + 기수명)를 모듈 클립으로 호명
-     · 진행률 트리거마다 그 순간의 선두/추격을 실제 시뮬레이션 순위에서 읽는다
-     · `선두는 N번 ○○○ 기수` · `안쪽/바깥쪽/뒤에서 … N번 ○○○ 기수` · `마지막 직선입니다!`
+     v5 라이브 해설 디렉터 — 발화 시작 시점의 실제 순위를 그대로 호명
+     · 모든 큐는 builder 함수로 넘겨져 '실제 발화가 시작되는 순간(startSeq)'에
+       현재 화면과 같은 raceOrder()·히스토리 스냅샷을 다시 읽어 번호·이름을 고른다
+     · 큐 깊이 1(최신 1개) + replace — 진행률이 다음 구간으로 넘어가면 낡은 대기 멘트 폐기
+     · 추월/역전은 매 프레임 감지해 interrupt 로 즉시 발화 + 같은 말 3초 쿨다운
+     · 막바지(0.79~)는 긴박 번호 클립(x*) + 빠른 playbackRate(1.24~1.34) + 좁은 간격(0.028~0.03)
   ============================================================ */
   var RACE_CALL_CUES = [
-    { p: 0.16, key: 'early', rate: 1.05 },
-    { p: 0.27, key: 'early2', rate: 1.09 },
-    { p: 0.40, key: 'corner', rate: 1.13 },
-    { p: 0.505, key: 'corner2', rate: 1.17 },
-    { p: 0.62, key: 'stretch', rate: 1.21 },
-    { p: 0.80, key: 'last', rate: 1.25 },
-    { p: 0.875, key: 'stretch2', rate: 1.30 }
+    { p: 0.14, key: 'lead1', kind: 'leader', rate: 1.06 },
+    { p: 0.25, key: 'climb1', kind: 'climber', rate: 1.10 },
+    { p: 0.36, key: 'lead2', kind: 'leader', rate: 1.13 },
+    { p: 0.46, key: 'climb2', kind: 'climber', rate: 1.16 },
+    { p: 0.56, key: 'lead3', kind: 'leader', rate: 1.19 },
+    { p: 0.66, key: 'climb3', kind: 'climber', rate: 1.22 },
+    { p: 0.745, key: 'lead4', kind: 'leaderShort', rate: 1.24 },
+    { p: 0.795, key: 'last', kind: 'last', rate: 1.30 },
+    { p: 0.822, key: 'hot_close', kind: 'hot3', rate: 1.28 },
+    { p: 0.850, key: 'hot_roll', kind: 'hotRoll', rate: 1.32 },
+    { p: 0.878, key: 'hot_name', kind: 'hotName', rate: 1.32 },
+    { p: 0.905, key: 'hot_roll2', kind: 'hotRoll', rate: 1.34 },
+    { p: 0.932, key: 'hot_go', kind: 'hotGo', rate: 1.34 },
+    { p: 0.960, key: 'hot_final', kind: 'hotFinal', rate: 1.36 }
   ];
+  function orderKeyOf(e) {
+    return e.sim.finished ? 2 + (1 / (e.sim.finishTime + 0.001)) : e.sim.pos;
+  }
   function raceOrder() {
-    return state.field.slice().sort(function (a, b) {
-      var fa = a.sim.finished ? 2 + (1 / (a.sim.finishTime + 0.001)) : a.sim.pos;
-      var fb = b.sim.finished ? 2 + (1 / (b.sim.finishTime + 0.001)) : b.sim.pos;
-      return fb - fa;
-    });
+    return state.field.slice().sort(function (a, b) { return orderKeyOf(b) - orderKeyOf(a); });
   }
-  function chaseConn(lead, chaser) {
-    var gap = (lead.sim.pos - chaser.sim.pos);
-    if (gap < 0.010) return 'duel';
-    if (chaser.horse.style === '추입') return 'back';
-    return chaser.no < lead.no ? 'inside' : 'outside';
+  function initDirector() {
+    state.racHist = [];
+    state.cmtLog = [];
+    state.cmtSeq = 0;
+    state.ev = {
+      prevLeaderIdx: -1, pendingLeaderIdx: -1, pendingLeaderCount: 0,
+      lastEventAt: 0, lastLeadEventAt: 0, lastOvertakeAt: 0, eventCount: 0, noCooldownUntil: {}
+    };
   }
-  function driveRaceCalls() {
+  function histSnap(msAgo, nowH) {
+    var h = state.racHist || [];
+    if (!h.length) return null;
+    var target = nowH - msAgo;
+    for (var i = h.length - 1; i >= 0; i--) if (h[i].t <= target) return h[i];
+    return h[0];
+  }
+  /* 현재 실제 순위·추격자·추월 후보를 한 번에 계산 (호출 시점 기준) */
+  function liveRaceInfo(useCooldown) {
+    var F = state.field, n = F.length;
+    var ord = raceOrder();
+    var nowH = performance.now();
+    var posNow = new Array(n), rankNow = new Array(n);
+    for (var i = 0; i < n; i++) posNow[i] = (F[i].sim && F[i].sim.pos != null) ? F[i].sim.pos : 0;
+    for (var k = 0; k < ord.length; k++) rankNow[ord[k].idx] = k + 1;
+    var s8 = histSnap(800, nowH), s16 = histSnap(1600, nowH);
+    var info = {
+      t: nowH, ord: ord, leader: ord[0], second: ord[1] || null, top5: ord.slice(0, 5),
+      rankNow: rankNow, posNow: posNow, prevLeader: (s8 && F[s8.order[0]]) || ord[0],
+      s8: s8, s16: s16, climber: null
+    };
+    if (s16 && ord[0]) {
+      var leadIdx0 = ord[0].idx, leadThen = s16.order[0];
+      var cool = (useCooldown && state.ev) ? state.ev.noCooldownUntil : null;
+      var best = null, bestScore = -1e9;
+      for (var j = 0; j < n; j++) {
+        var e = F[j];
+        if (!e.sim || e.idx === leadIdx0) continue;
+        var ri = s16.order.indexOf(e.idx);
+        if (ri < 0) continue;
+        var rThen = ri + 1;
+        var dRank = rThen - rankNow[e.idx];
+        var gapNow = posNow[leadIdx0] - posNow[e.idx];
+        var gapThen = s16.pos[leadThen] - s16.pos[e.idx];
+        var gapGain = gapThen - gapNow;
+        if (dRank >= 1 || gapGain > 0.0008) {
+          var sc = dRank * 1000 + (rankNow[e.idx] <= 5 ? 600 : 0) + (rankNow[e.idx] <= 3 ? 300 : 0) + gapGain * 100 + (n - rankNow[e.idx]) * 0.5;
+          if (sc > bestScore) { bestScore = sc; best = { idx: e.idx, no: e.no, name: e.horse.name, deltaRank: dRank, gapGain: gapGain, rankNow: rankNow[e.idx], rankThen: rThen }; }
+        }
+      }
+      /* 쿨다운(같은 말 2.6초) — 쿨다운 중인 말은 제외하고 다음 후보를 고른다 */
+      if (best && cool && cool[best.no] && nowH < cool[best.no]) {
+        best = null; bestScore = -1e9;
+        for (var j2 = 0; j2 < n; j2++) {
+          var e2 = F[j2];
+          if (!e2.sim || e2.idx === leadIdx0) continue;
+          if (cool[e2.no] && nowH < cool[e2.no]) continue;
+          var ri2 = s16.order.indexOf(e2.idx);
+          if (ri2 < 0) continue;
+          var rThen2 = ri2 + 1;
+          var dRank2 = rThen2 - rankNow[e2.idx];
+          var gapNow2 = posNow[leadIdx0] - posNow[e2.idx];
+          var gapThen2 = s16.pos[leadThen] - s16.pos[e2.idx];
+          var gapGain2 = gapThen2 - gapNow2;
+          if (dRank2 >= 1 || gapGain2 > 0.0008) {
+            var sc2 = dRank2 * 1000 + (rankNow[e2.idx] <= 5 ? 600 : 0) + (rankNow[e2.idx] <= 3 ? 300 : 0) + gapGain2 * 100 + (n - rankNow[e2.idx]) * 0.5;
+            if (sc2 > bestScore) { bestScore = sc2; best = { idx: e2.idx, no: e2.no, name: e2.horse.name, deltaRank: dRank2, gapGain: gapGain2, rankNow: rankNow[e2.idx], rankThen: rThen2 }; }
+          }
+        }
+      }
+      info.climber = best;
+    }
+    return info;
+  }
+  /* 토큰 → 클립 키(로그·자막 대조용, audio.js tokKey 와 동일 규칙) */
+  var H_NAME_IDX = {}, J_NAME_IDX = {};
+  (DATA.horses || []).forEach(function (h, i) { H_NAME_IDX[h.name] = i + 1; });
+  (DATA.jockeys || []).forEach(function (j, i) { J_NAME_IDX[j.name] = i + 1; });
+  function tokKeyOf(tok) {
+    if (tok.indexOf('xn:') === 0) return 'x' + pad2(Number(tok.slice(3)));
+    if (tok.indexOf('xh:') === 0) return 'x_' + tok.slice(3);
+    if (tok.indexOf('dh:') === 0) return 'd_' + tok.slice(3);
+    if (tok.indexOf('sh:') === 0) return 's_' + tok.slice(3);
+    if (tok.indexOf('n:') === 0) return 'n' + pad2(Number(tok.slice(2)));
+    if (tok.indexOf('hn:') === 0) return 'h' + pad2(H_NAME_IDX[tok.slice(3)] || 1);
+    if (tok.indexOf('jy:') === 0) return 'j' + pad2(J_NAME_IDX[tok.slice(3)] || 1);
+    if (tok.indexOf('ph:') === 0) return 'p_' + tok.slice(3);
+    return tok;
+  }
+  function nowPerf() { return performance.now(); }
+  function logCmt(kind, tokens, info, rate, gap, cueKey, extra) {
+    var keys = [], i;
+    for (i = 0; i < tokens.length; i++) keys.push(tokKeyOf(String(tokens[i])));
+    var nums = [], names = [];
+    for (i = 0; i < keys.length; i++) {
+      var k = keys[i];
+      if (k.charAt(0) === 'n' || (k.charAt(0) === 'x' && k.charAt(1) !== '_')) nums.push(Number(k.slice(1)));
+      if (k.charAt(0) === 'h') names.push(((DATA.horses || [])[Number(k.slice(1)) - 1] || {}).name || '');
+    }
+    var top = [];
+    for (i = 0; i < info.top5.length; i++) top.push(info.top5[i].no);
+    var entry = {
+      i: ++state.cmtSeq, kind: kind, atMs: Date.now(), perf: Math.round(info.t * 10) / 10,
+      phase: state.phase, progress: Math.round((state.leaderS || 0) * 1000) / 1000,
+      speaker: (state.raceNo % 2 === 1) ? '남' : '여', pack: (state.raceNo % 2 === 1) ? 'm' : 'f',
+      cueKey: cueKey || null, tokens: tokens.slice(), keys: keys,
+      cueText: (AUDIO && AUDIO.textOfKeys) ? AUDIO.textOfKeys(keys) : '',
+      spokenNumbers: nums, spokenNames: names,
+      targetNo: extra && extra.targetNo != null ? extra.targetNo : (nums.length ? nums[0] : null),
+      liveTop5: top, liveLeader: info.leader ? info.leader.no : null,
+      liveBestClimber: info.climber ? { no: info.climber.no, name: info.climber.name, deltaRank: info.climber.deltaRank, gapGain: Math.round(info.climber.gapGain * 10000) / 10000 } : null,
+      rate: Math.round(rate * 100) / 100, gap: gap
+    };
+    if (entry.targetNo != null) {
+      var F0 = state.field || [], tIdx = -1;
+      for (i = 0; i < F0.length; i++) if (F0[i].no === entry.targetNo) { tIdx = i; break; }
+      if (tIdx >= 0) {
+        entry.targetRankNow = info.rankNow[tIdx];
+        if (info.s8) entry.targetRank900 = info.s8.order.indexOf(tIdx) + 1;
+        if (info.s16) entry.targetRank1600 = info.s16.order.indexOf(tIdx) + 1;
+      }
+    }
+    if (extra) for (var ek in extra) if (ek !== 'targetNo') entry[ek] = extra[ek];
+    if (!state.cmtLog) state.cmtLog = [];
+    state.cmtLog.push(entry);
+    if (cueKey) { if (!state.calls) state.calls = {}; state.calls['spoke_' + cueKey] = true; }
+    state.lastCueStartAt = nowPerf();   /* 방금 발화가 시작된 시각(너무 짧게 끊기지 않게 이벤트 interrupt 판단에 사용) */
+    return entry;
+  }
+  function top3Nos(info) {
+    var a = info.top5, out = [];
+    for (var i = 0; i < 3 && i < a.length; i++) out.push(a[i].no);
+    while (out.length < 3 && out.length && out.length < a.length) out.push(out[out.length - 1]);
+    return out;
+  }
+  function climberPhrase(tgtNo, info, variant, allowAttack) {
+    var L = info.leader;
+    var inside = tgtNo < L.no;
+    var p = variant % 4;
+    if (allowAttack && !inside && p === 0) return 'attack';   /* 외곽 강습입니다! */
+    if (inside) return p === 1 ? 'break' : 'inside';
+    return p === 0 ? 'chase' : (p === 2 ? 'pass' : 'chase');
+  }
+  /* 예약 큐가 실제 발화 시작될 때 호출되는 builder — 이 순간의 실시간 순위로 토큰 결정 */
+  function buildCue(cue) {
+    var info = liveRaceInfo(true);
+    if (!info.leader) return null;
+    var kind = cue.kind, rate = cue.rate || 1.1, gap = 0.05, tokens, tag = cue.key, targetNo = null, extra = null;
+    if (kind === 'leader') {
+      var L = info.leader, S = info.second;
+      var gapNow = S ? (info.posNow[L.idx] - info.posNow[S.idx]) : 1;
+      var wasLeader = info.s8 ? (info.s8.order[0] === L.idx) : false;
+      var ph = (S && gapNow < 0.010) ? 'duel' : (wasLeader ? 'hold' : 'lead');
+      tokens = ['ph:' + ph, 'n:' + L.no, 'jy:' + L.jockey.name];
+      tag = cue.key + ':' + L.no; targetNo = L.no;
+      if (state.ev) state.ev.noCooldownUntil[L.no] = performance.now() + 2600;
+      logCmt('leader', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: ph, gapToSecond: Math.round(gapNow * 10000) / 10000, wasLeader: wasLeader });
+    } else if (kind === 'leaderShort') {
+      var Ls = info.leader, Ss = info.second;
+      var gs = Ss ? (info.posNow[Ls.idx] - info.posNow[Ss.idx]) : 1;
+      var wasLs = info.s8 ? (info.s8.order[0] === Ls.idx) : false;
+      var phs = (Ss && gs < 0.010) ? 'duel' : (wasLs ? 'hold' : 'lead');
+      tokens = ['ph:' + phs, 'n:' + Ls.no]; gap = 0.045;
+      tag = cue.key + ':' + Ls.no; targetNo = Ls.no;
+      if (state.ev) state.ev.noCooldownUntil[Ls.no] = performance.now() + 2600;
+      logCmt('leader-short', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: phs, wasLeader: wasLs });
+    } else if (kind === 'climber') {
+      var cl = info.climber;   /* liveRaceInfo(true) 가 쿨다운 중인 말을 제외하고 고른 추격자 */
+      if (cl) {
+        var cno = cl.no;
+        var cph = climberPhrase(cno, info, Math.max(1, cl.deltaRank || 1), false);
+        if (cl.deltaRank < 1) cph = (cph === 'inside' || cph === 'break') ? 'pass' : cph;   /* 순위 변화 없이 격차만 좁히면 '치고 올라옵니다/무섭게 추격합니다' */
+        tokens = ['n:' + cno, 'hn:' + cl.name, 'xh:' + cph];
+        gap = 0.045; rate = Math.max(rate, 1.18);
+        tag = cue.key + ':' + cno; targetNo = cno;
+        if (state.ev) state.ev.noCooldownUntil[cno] = performance.now() + 2600;
+        logCmt('climber', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: cph, deltaRank: cl.deltaRank, gapGain: Math.round(cl.gapGain * 10000) / 10000 });
+      } else {
+        var L2 = info.leader, S2 = info.second;
+        var g2 = S2 ? (info.posNow[L2.idx] - info.posNow[S2.idx]) : 1;
+        var wasL2 = info.s8 ? (info.s8.order[0] === L2.idx) : false;
+        var ph2 = (S2 && g2 < 0.010 && !wasL2) ? 'duel' : (wasL2 ? 'hold' : 'lead');
+        tokens = ['ph:' + ph2, 'n:' + L2.no, 'jy:' + L2.jockey.name];
+        tag = cue.key + ':' + L2.no; targetNo = L2.no;
+        if (state.ev) state.ev.noCooldownUntil[L2.no] = performance.now() + 2600;
+        logCmt('leader-fallback', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: ph2, cooldownSkip: !!info.climber });
+      }
+    } else if (kind === 'last') {
+      tokens = ['ph:last'];
+      logCmt('last', tokens, info, rate, gap, cue.key, { targetNo: null, tag: tag });
+    } else if (kind === 'hot3') {
+      var t3 = top3Nos(info);
+      tokens = ['xh:close', 'xn:' + t3[0], 'xn:' + t3[1]]; gap = 0.03;
+      tag = cue.key + ':' + t3[0] + '-' + t3[1];
+      logCmt('hotTop2', tokens, info, rate, gap, cue.key, { targetNo: t3[0], tag: tag, hotTop3: t3 });
+    } else if (kind === 'hotName') {
+      var h1 = info.leader;
+      tokens = ['xn:' + h1.no, 'hn:' + h1.horse.name, 'xh:go']; gap = 0.035;
+      tag = cue.key + ':' + h1.no;
+      logCmt('hotName', tokens, info, rate, gap, cue.key, { targetNo: h1.no, tag: tag, hotTop3: top3Nos(info) });
+    } else if (kind === 'hotRoll') {
+      var r3 = top3Nos(info);
+      tokens = ['xn:' + r3[0], 'xn:' + r3[1], 'xn:' + r3[2]]; gap = 0.028;
+      tag = cue.key + ':' + r3.join('-');
+      logCmt('hotRoll', tokens, info, rate, gap, cue.key, { targetNo: r3[0], tag: tag, hotTop3: r3 });
+    } else if (kind === 'hotGo') {
+      var g3 = top3Nos(info);
+      tokens = ['xn:' + g3[0], 'xn:' + g3[1], 'xh:go']; gap = 0.03;
+      tag = cue.key + ':' + g3.join('-');
+      logCmt('hotGo', tokens, info, rate, gap, cue.key, { targetNo: g3[0], tag: tag, hotTop3: g3 });
+    } else if (kind === 'hotFinal') {
+      var f1 = info.leader;
+      tokens = ['xh:last', 'xn:' + f1.no, 'hn:' + f1.horse.name]; gap = 0.03;
+      tag = cue.key + ':' + f1.no;
+      logCmt('hotFinal', tokens, info, rate, gap, cue.key, { targetNo: f1.no, tag: tag, hotTop3: top3Nos(info) });
+    }
+    if (!tokens) return null;
+    return { tokens: tokens, rate: rate, gap: gap, tag: tag };
+  }
+  function driveRaceCalls(nowH) {
     if (!AUDIO || !AUDIO.narrSay) return;
+    if (state.firstFinish !== null) return;   /* 결승선 통과 이후에는 주행 큐를 발사하지 않는다 */
     if (!state.calls) state.calls = {};
     var ls = state.leaderS || 0;
     for (var i = 0; i < RACE_CALL_CUES.length; i++) {
       var cue = RACE_CALL_CUES[i];
       if (ls < cue.p || state.calls[cue.key]) continue;
       state.calls[cue.key] = true;
-      var ord = raceOrder();
-      var L = ord[0], S = ord[1];
-      if (!L) continue;
-      var toks, tagNo = L.no;
-      if (cue.key === 'last') {
-        toks = ['ph:last'];
-      } else if (cue.key === 'early' || cue.key === 'corner') {
-        var c1 = (cue.key === 'corner' && S && (L.sim.pos - S.sim.pos) < 0.008) ? 'duel' : 'lead';
-        toks = ['ph:' + c1, 'n:' + L.no, 'jy:' + L.jockey.name];
-      } else if (cue.key === 'stretch') {
-        var c2 = (S && (L.sim.pos - S.sim.pos) < 0.008) ? 'duel' : 'hold';
-        toks = ['ph:' + c2, 'n:' + L.no, 'jy:' + L.jockey.name];
-      } else {
-        /* early2 · corner2 · stretch2 → 2위 추격 호명 */
-        var tgt = S || L;
-        var cc = (tgt === L) ? 'hold' : chaseConn(L, S);
-        toks = ['ph:' + cc, 'n:' + tgt.no, 'jy:' + tgt.jockey.name];
-        tagNo = tgt.no;
+      scheduleLiveCue(cue);
+    }
+    /* 막바지 긴박 리듬 — 추월/역전 이벤트에 밀려 아직 못 나온 핫 콜이 있으면 해설자가 빈 순간 바로 이어서 발사 */
+    if (ls >= 0.80 && AUDIO.isBusy && !AUDIO.isBusy()) {
+      var pick = null;
+      for (var j = 0; j < RACE_CALL_CUES.length; j++) {
+        var hc = RACE_CALL_CUES[j];
+        if (hc.kind.indexOf('hot') !== 0) continue;
+        if (ls < hc.p) continue;
+        if (state.calls['spoke_' + hc.key]) continue;
+        if (!pick || hc.p > pick.p) pick = hc;
       }
-      AUDIO.narrSay(toks, {
-        rate: cue.rate, tag: cue.key + ':' + tagNo,
-        expireAt: Date.now() + 2300, gap: 0.05
-      });
+      if (pick) { state.calls[pick.key] = true; scheduleLiveCue(pick); }
     }
   }
-
+  function scheduleLiveCue(cue) {
+    var hot = cue.kind.indexOf('hot') === 0;
+    /* 이미 대기 중인 큐가 있으면 새 핫 콜은 건너뛴다 — 대기 큐도 발화 시작 시점에 실시간 번호로 말하므로 최신 1개만 유지 */
+    if (hot && AUDIO.pendingTag && AUDIO.pendingTag()) return;
+    AUDIO.narrSay(function () { return buildCue(cue); }, {
+      rate: cue.rate, tag: cue.key, replace: 'stale', queueMax: 1,
+      valid: function () {
+        if (state.phase !== 'racing') return false;
+        if (hot) return true;
+        return (state.leaderS || 0) < cue.p + 0.075;   /* 다음 구간으로 넘어간 낡은 대기 멘트 폐기 */
+      },
+      expireAt: Date.now() + (hot ? 4000 : 3200)
+    });
+  }
+  /* 역전·추월 이벤트는 interrupt 로 즉시 발화 — 말번호 + 말이름 + 긴박 멘트
+     · 방금 다른 멘트가 시작된 지 420ms 미만이면 그 멘트를 너무 짧게 끊지 않도록 430ms 뒤 재판정
+     · 쿨다운: 같은 말 3.2초 · 추월 이벤트 전역 간격 2.0초 · 선두 교체 1.2초 */
+  function eventDelayRetry(fn) {
+    var since = performance.now() - (state.lastCueStartAt || -99999);
+    if (since < 0 || since >= 420) return false;
+    setTimeout(function () {
+      if (state.phase === 'racing' && state.firstFinish === null) fn();
+    }, Math.round(430 - since));
+    return true;
+  }
+  function fireLeadChangeEvent(nowH, ls, oldE) {
+    var ev = state.ev; if (!ev) return;
+    var leader = raceOrder()[0]; if (!leader) return;
+    var ci = (nowH - ev.lastEventAt > 700);
+    if (ci && eventDelayRetry(function () { if (state.phase === 'racing' && state.firstFinish === null) fireLeadChangeEvent(performance.now(), state.leaderS || 0, oldE); })) return;
+    ev.lastLeadEventAt = nowH; ev.lastEventAt = nowH; ev.lastOvertakeAt = nowH;
+    speakLeadChange(leader, oldE, ls, ci);
+  }
+  function speakLeadChange(newLeaderE, oldLeaderE, ls, canInterrupt) {
+    var late = ls >= 0.88;
+    var ex = { targetNo: newLeaderE.no, oldLeader: oldLeaderE ? oldLeaderE.no : null, event: 'leadchange', late: late, tag: 'leadchange:' + newLeaderE.no };
+    var rate = late ? 1.36 : (ls >= 0.78 ? 1.32 : 1.26);
+    var ev = state.ev;
+    AUDIO.narrSay(function () {
+      var info = liveRaceInfo(true);
+      var e2 = state.field[newLeaderE.idx] || newLeaderE;
+      var tokens = [late ? 'xh:overtake' : 'xh:leadchg', 'n:' + e2.no, 'hn:' + e2.horse.name, 'xh:go'];
+      logCmt(late ? 'leadchange-late' : 'leadchange', tokens, info, rate, 0.045, 'event:leadchange', ex);
+      return { tokens: tokens, rate: rate, gap: 0.045, tag: 'leadchange:' + e2.no };
+    }, { rate: rate, gap: 0.045, tag: 'leadchange:' + newLeaderE.no, interrupt: canInterrupt !== false,
+         replace: 'stale', queueMax: 1, expireAt: Date.now() + 1500,
+         valid: function () { return state.phase === 'racing' && state.firstFinish === null; } });
+    if (ev) { ev.eventCount++; ev.noCooldownUntil[newLeaderE.no] = performance.now() + 3200; if (oldLeaderE) ev.noCooldownUntil[oldLeaderE.no] = performance.now() + 3200; }
+  }
+  function fireOvertakeEvent(nowH, ls) {
+    var ev = state.ev; if (!ev) return;
+    var info = liveRaceInfo(true);
+    var cl = info.climber;
+    if (!cl || cl.deltaRank < 1) return;
+    var e = state.field[cl.idx]; if (!e) return;
+    var ci = (nowH - ev.lastEventAt > 700);
+    if (ci && eventDelayRetry(function () { if (state.phase === 'racing' && state.firstFinish === null) fireOvertakeEvent(performance.now(), state.leaderS || 0); })) return;
+    ev.lastOvertakeAt = nowH; ev.lastEventAt = nowH;
+    speakOvertake(e, cl.deltaRank, ls, ci);
+  }
+  function speakOvertake(e, deltaRank, ls, canInterrupt) {
+    var ev = state.ev;
+    var variant = ev ? ev.eventCount : 0;
+    var rate = (ls >= 0.78) ? 1.34 : 1.24;
+    var ex = { targetNo: e.no, event: 'overtake', deltaRank: deltaRank, tag: 'overtake:' + e.no };
+    AUDIO.narrSay(function () {
+      var info = liveRaceInfo(true);
+      var e2 = state.field[e.idx] || e;
+      var ph = climberPhrase(e2.no, info, variant, true);
+      var tokens;
+      if (ph === 'attack') tokens = ['xh:attack', 'n:' + e2.no, 'hn:' + e2.horse.name];
+      else tokens = ['n:' + e2.no, 'hn:' + e2.horse.name, 'xh:' + ph];
+      logCmt('overtake', tokens, info, rate, 0.045, 'event:overtake', ex);
+      return { tokens: tokens, rate: rate, gap: 0.045, tag: 'overtake:' + e2.no };
+    }, { rate: rate, gap: 0.045, tag: 'overtake:' + e.no, interrupt: canInterrupt !== false,
+         replace: 'stale', queueMax: 1, expireAt: Date.now() + 1500,
+         valid: function () { return state.phase === 'racing' && state.firstFinish === null; } });
+    if (ev) { ev.eventCount++; ev.noCooldownUntil[e.no] = performance.now() + 3200; }
+  }
+  function driveRaceEvents(nowH) {
+    if (!AUDIO || !AUDIO.narrSay || !state.commentary) return;
+    if (state.firstFinish !== null) return;   /* 결승선 통과 이후에는 추월/역전 이벤트를 발사하지 않는다 */
+    var ev = state.ev; if (!ev) return;
+    var ls = state.leaderS || 0;
+    if (ls < 0.075) return;
+    var ord = raceOrder();
+    var leader = ord[0]; if (!leader) return;
+    var leadIdx = leader.idx;
+    /* 1) 선두 교체 — 5프레임 연속 같은 새 선두면 확정 */
+    if (ev.prevLeaderIdx < 0) { ev.prevLeaderIdx = leadIdx; }
+    else if (leadIdx !== ev.prevLeaderIdx) {
+      if (ev.pendingLeaderIdx === leadIdx) ev.pendingLeaderCount++;
+      else { ev.pendingLeaderIdx = leadIdx; ev.pendingLeaderCount = 1; }
+      if (ev.pendingLeaderCount >= 5) {
+        var oldE = state.field[ev.prevLeaderIdx];
+        ev.prevLeaderIdx = leadIdx; ev.pendingLeaderIdx = -1; ev.pendingLeaderCount = 0;
+        if (nowH - ev.lastLeadEventAt > 1200) { fireLeadChangeEvent(nowH, ls, oldE); return; }
+      }
+    } else { ev.pendingLeaderIdx = -1; ev.pendingLeaderCount = 0; }
+    /* 2) 강한 추격·추월 — 1.6초 전 대비 순위 상승(dRank>=1)한 실제 마번(liveRaceInfo.climber 와 동일 기준) + 같은 말 3초 쿨다운 */
+    if (nowH - ev.lastOvertakeAt < (ls >= 0.78 ? 2900 : 2000)) return;   /* 막바지에는 긴박 번호 콜과 번갈아 나오도록 추월 이벤트 간격을 조금 더 둔다 */
+    fireOvertakeEvent(nowH, ls);
+  }
   function stepSimulation(dt) {
     if (state.phase !== 'racing') return;
     var drama = state.finishDrama;
@@ -1617,6 +2114,8 @@
           var fplace = state.finishOrder.length;
           /* 결승 호명 — 1착·2착·3착 실제 순서 그대로 (말번호 + 기수명) */
           if (fplace <= 3 && AUDIO && AUDIO.narrSay) {
+            /* 1착 통과 순간 — 대기 중인 주행 큐는 폐기하고 결승 호명으로 넘어간다 */
+            if (fplace === 1 && AUDIO.clearPending) { try { AUDIO.clearPending('finish'); } catch (e) {} }
             var fph = fplace === 1 ? 'ph:win' : fplace === 2 ? 'ph:second' : 'ph:third';
             AUDIO.narrSay([fph, 'n:' + e.no, 'jy:' + e.jockey.name], {
               rate: fplace === 1 ? 1.20 : fplace === 2 ? 1.10 : 1.05,
@@ -1645,7 +2144,18 @@
     }
     state.leaderS = leaderS;
     if (AUDIO) AUDIO.raceUpdate(leaderS);
-    driveRaceCalls();
+    /* v5 해설 디렉터 — 실시간 스냅샷 기록 + 추월/역전 감지 + 구간 큐 */
+    var nowH = performance.now();
+    if (!state.racHist) state.racHist = [];
+    var ordH = raceOrder();
+    var posH = new Array(F.length);
+    var orderIdxH = [];
+    for (var hq = 0; hq < F.length; hq++) posH[hq] = (F[hq].sim && F[hq].sim.pos != null) ? F[hq].sim.pos : 0;
+    for (var hr = 0; hr < ordH.length; hr++) orderIdxH.push(ordH[hr].idx);
+    state.racHist.push({ t: nowH, p: leaderS, order: orderIdxH, pos: posH });
+    while (state.racHist.length > 2 && nowH - state.racHist[0].t > 2600) state.racHist.shift();
+    driveRaceEvents(nowH);
+    driveRaceCalls(nowH);
     updateStagePill();
     state.replayFrames.push({ t: t, d: F.map(function (e2) { return [e2.sim.pos, e2.sim.gallop, e2.sim.finished ? 1 : 0, e2.sim.runout]; }) });
 
@@ -2875,8 +3385,11 @@
   function updateCmtSub() {
     if (!$cmtSub || !$cmtSubTxt) return;
     var t = (AUDIO && AUDIO.nowText && state.commentary) ? AUDIO.nowText() : null;
-    var hide = !t || state.phase === 'paddock' || state.phase === 'betting' || state.phase === 'opening';
+    var hide = !t || state.phase === 'betting' || state.phase === 'opening';
     if ($cmtSub.hidden !== hide) $cmtSub.hidden = hide;
+    /* v5: 예시장에서도 해설 자막 표시 — 소개 카드·시계와 겹치지 않게 위로 올림 */
+    var pb = state.phase === 'paddock' ? (window.innerWidth <= 980 ? '94px' : '80px') : '';
+    if ($cmtSub.style.bottom !== pb) $cmtSub.style.bottom = pb;
     if (hide) return;
     if (t.text !== _lastSub) { _lastSub = t.text; $cmtSubTxt.textContent = t.text; }
     if (t.speaker !== _lastSubSpk) { _lastSubSpk = t.speaker; $cmtSub.dataset.spk = t.speaker; }
@@ -2905,8 +3418,11 @@
     var elapsed = Math.max(0.001, (now - state.lastFrame) / 1000 || 0.016);
     var rawDt = Math.min(0.25, elapsed);
     var dt = Math.min(0.05, rawDt);
+    state.frameMs = state.frameMs ? (state.frameMs * 0.8 + Math.min(elapsed * 1000, 200) * 0.2) : 16.7;
     state.lastFrame = now;
     state.raf = requestAnimationFrame(loop);
+    /* v5 출발 시나리오 — 정확히 t = LAUNCH 순간(가장 가까운 프레임)에 탕!·게이트 열림·주행 시작·"경기 시작되었습니다!" 동시 발동 */
+    if (state.phase === 'gate' && state.gateSeq && state.gateSeq.armed && !state.gateSeq.launched && now + Math.min(45, state.frameMs * 0.5) >= state.gateSeq.tLaunchPerf) launchRaceNow();
     if (state.phase === 'paddock') state.paddockElapsed = Math.max(0, (Date.now() - state.paddockStart) / 1000);
     if (state.phase === 'racing') stepSimulation(dt);
     else if (state.phase === 'replay') stepReplay(Math.min(0.6, elapsed));
@@ -2963,7 +3479,7 @@
   $registerBtn.addEventListener('click', registerBet);
   $startNowBtn.addEventListener('click', function () {
     SFX.click();
-    if (state.phase === 'betting' || state.phase === 'paddock') { state.endsAt = Date.now(); startRace(); }
+    if (state.phase === 'betting' || state.phase === 'paddock') { startRace(); }
   });
   if ($pdkSkipBtn) $pdkSkipBtn.addEventListener('click', function () { SFX.click(); enterBettingFromPaddock(); });
   if ($replaySkipBtn) $replaySkipBtn.addEventListener('click', function () { SFX.click(); finishReplay(); });
