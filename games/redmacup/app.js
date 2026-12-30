@@ -1183,6 +1183,9 @@
     $opening.classList.add('is-title');
     openingFlash();
     op.titleAudioOn = opPlayClip('title', 0);
+    /* 타이틀 카드는 실제로 나타난 시점부터 2.5s를 꽉 채운다 (메인 스레드가 바빠 늦게 떠도 잘리지 않게) */
+    clearTimeout(op.endT);
+    op.endT = setTimeout(function () { if (op.active) finishOpening(false); }, OPENING_TITLE_MS);
   }
 
   /* 오프닝 종료(또는 건너뛰기) → 예시장 진입 */
