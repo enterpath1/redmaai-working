@@ -354,6 +354,7 @@
     state.phase = 'opening';        /* 예시장 진입 직전 — 방송 오프닝(로고 인트로 → 타이틀 카드) */
     state.preStart = false;
     state._pdkIntro = {};
+    state._pdkTries = {};
     state.calls = {};
     state.finishOrder = [];
     state.openingStart = Date.now();
@@ -1343,6 +1344,7 @@
     state._padDoneAt = 0;
     state._padWinEst = 3000;
     state._pdkIntro = {};
+    state._pdkTries = {};
     if (AUDIO) { try { AUDIO.paddockStart(); } catch (e) {} }
     if ($pdkUi) $pdkUi.hidden = false;
     renderHeadPhase();
