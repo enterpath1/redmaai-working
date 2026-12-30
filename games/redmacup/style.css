@@ -606,8 +606,12 @@ html[data-theme="dark"] .bd-row.rank-1 .bd-rank { color: #1B1408; }
 }
 .rp-flash { position: absolute; inset: 0; background: #FFFFFF; opacity: 0; pointer-events: none; }
 .rp-flash.go { animation: rpFlash 0.24s ease-out forwards; }
+.rp-flash.go.strong { animation: rpFlashStrong 0.22s ease-out forwards; }
+.rp-flash.go.mid { animation: rpFlashMid 0.22s ease-out forwards; }
 .rp-flash.go.soft { animation: rpFlashSoft 0.19s ease-out forwards; }
 @keyframes rpFlash { 0% { opacity: .85; } 100% { opacity: 0; } }
+@keyframes rpFlashStrong { 0% { opacity: .78; } 100% { opacity: 0; } }
+@keyframes rpFlashMid { 0% { opacity: .62; } 100% { opacity: 0; } }
 @keyframes rpFlashSoft { 0% { opacity: .36; } 100% { opacity: 0; } }
 
 /* 결과 창 버튼 줄 (결승 리플레이 + 다음 경주) */
@@ -785,10 +789,17 @@ html[data-theme="dark"] .sd-chip.sd-commentary.active { color: #B9F5E4; }
 .sd-track[data-theme="1"] { border-color: rgba(14,116,144,.5); color: #0E7490; background: rgba(56,189,248,.12); }
 .sd-track[data-theme="2"] { border-color: rgba(21,128,61,.5); color: #15803D; background: rgba(249,115,22,.10); }
 .sd-track[data-theme="3"] { border-color: rgba(217,164,65,.7); color: #92400E; background: linear-gradient(180deg, rgba(243,198,119,.30), rgba(200,16,46,.10)); }
+.sd-track[data-theme="4"] { border-color: rgba(34,211,238,.65); color: #0E7490; background: linear-gradient(180deg, rgba(34,211,238,.18), rgba(244,63,94,.12)); }
 html[data-theme="dark"] .sd-track[data-theme="0"] { color: #C7D7FF; }
 html[data-theme="dark"] .sd-track[data-theme="1"] { color: #9FE7F5; }
 html[data-theme="dark"] .sd-track[data-theme="2"] { color: #A7F3BF; }
 html[data-theme="dark"] .sd-track[data-theme="3"] { color: #FFE7A3; }
+html[data-theme="dark"] .sd-track[data-theme="4"] { color: #A5F3FC; }
+/* 테마 배지 — 이제 버튼(클릭하면 다음 테마로 전환) */
+button.sd-track { font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform .08s ease, filter .12s ease; }
+button.sd-track:hover { filter: brightness(1.08); }
+button.sd-track:active { transform: translateY(1px) scale(.98); }
+button.sd-track:focus-visible { outline: 2px solid #22D3EE; outline-offset: 1px; }
 .sd-track .tt-short { display: none; }
 .sd-chip.sd-commentary .cm-short { display: none; }
 

@@ -963,7 +963,7 @@
       chip: chip, chipMat: chipMat, chipTexLo: chipLo.tex, chipTexHi: chipHi.tex, chipTexLoRec: chipLo, chipTexHiRec: chipHi,
       ring: ring, ringMat: ringMat, badge: badge, badgeMat: badgeMat, ringOn: -1,
       plate: plate, plateMat: plateMat, plateRec: plateRec, plateOn: false,
-      updateReins: updateReins,
+      reins: reins, updateReins: updateReins,
       gait: Math.random() * 6.28, seed: Math.random() * 6.28, chipHiOn: false
     };
   }
@@ -1489,9 +1489,8 @@
     scene.add(standLights);
 
     /* ============================================================
-       경주장 비주얼 포인트 4벌 (경주 번호별 자동 로테이션 · (raceNo-1) % 4)
-       0 서울 클래식 · 1 부경 오션 브리즈 · 2 제주 에메랄드 · 3 그랑프리 골드
-       — 4개를 색만이 아니라 인필드 연출·깃발·레일·잔디/모래 톤·결승 아치까지 확 다르게
+       경주장 비주얼 포인트 5벌 (디렉터 바 테마 배지로 전환 · 기본 ④ ⚡ 사이버 스타디움)
+       0 서울 클래식 · 1 부경 오션 브리즈 · 2 제주 에메랄드 · 3 그랑프리 골드 · 4 ⚡ 사이버 스타디움
     ============================================================ */
     var THEMES = [
       {
@@ -1549,6 +1548,21 @@
         fogDay: 0xf3e2c2, fogNight: 0x1a0f1e,
         skyDay: 0xffe3bd, skyNight: 0xd9c8ff,
         scoreLine: 'GRAND PRIX GOLD · REDMA CUP'
+      },
+      {
+        /* ⑤ ⚡ 사이버 스타디움 — 젖은 다크 슬레이트/네이비 트랙 · 네온 시안/크림슨 레일 · 밤하늘 스타디움 조명 */
+        name: '사이버 스타디움', short: '사이버', ico: '⚡', cyber: true,
+        banner: 'CYBER STADIUM · 사이버 스타디움', bannerBg: '#050A18', bannerFg: '#E6FBFF', bannerTrim: '#22D3EE',
+        rail: '#22D3EE', arch: '#16213E', archGold: '#F43F5E',
+        standA: '#1A2238', standB: '#101728', roof: '#070B16', col: '#243352', fascia: '#0B1224',
+        dirtDay: 0x3D5FE0, dirtNight: 0x243FAE,
+        groundDay: 0x060D1E, groundNight: 0x04091A,
+        infieldDay: 0x06202E, infieldNight: 0x05192A,
+        hemiDay: 0x9CC8FF, hemiGroundDay: 0x12203C, hemiNight: 0x86B4FF, hemiGroundNight: 0x0B1428,
+        sunDay: 0xE9F7FF, sunDisc: 0xA5F3FC,
+        fogDay: 0x0B1226, fogNight: 0x050912,
+        skyDay: 0x8EA4E0, skyNight: 0x4F63A8,
+        scoreLine: 'CYBER STADIUM · REDMA CUP'
       }
     ];
     var themeIdx = 0, themeApplied = false, themeDirty = true, decoGroups = [];
@@ -1822,10 +1836,13 @@
     buildGates(10);
 
     /* ---------- 나무 ---------- */
+    var treeTrunkMat = stdMat('#6B4E35', 0.9, 0.0);
+    var treeLeafMat = stdMat('#4E8250', 0.9, 0.0);
+    var treeLeafMat2 = stdMat('#3E6E43', 0.9, 0.0);
     (function () {
-      var trunkMat = stdMat('#6B4E35', 0.9, 0.0);
-      var leafMat = stdMat('#4E8250', 0.9, 0.0);
-      var leafMat2 = stdMat('#3E6E43', 0.9, 0.0);
+      var trunkMat = treeTrunkMat;
+      var leafMat = treeLeafMat;
+      var leafMat2 = treeLeafMat2;
       var spots = [
         [-128, 26, 1.2], [-140, -6, 1.05], [-130, -38, 1.25], [-118, -66, 1.0],
         [128, 28, 1.15], [142, -4, 1.05], [132, -40, 1.25], [118, -68, 1.0],
@@ -1847,7 +1864,7 @@
     })();
 
     /* ============================================================
-       경주장 테마 4벌 — 인필드 연출 · 깃발 · 레일 포인트 (테마별 그룹 하나씩 보임)
+       경주장 테마 5벌 — 인필드 연출 · 깃발 · 레일 포인트 (테마별 그룹 하나씩 보임)
     ============================================================ */
     (function buildDecoGroups() {
       var k;
@@ -1958,6 +1975,38 @@
       });
       var gRing = new THREE.Mesh(new THREE.RingGeometry(21.2, 22.4, 72), goldTrimMat);
       gRing.rotation.x = -Math.PI / 2; gRing.position.set(0, 0.05, 0); g3.add(gRing);
+
+      /* ⑤ ⚡ 사이버 스타디움 — 네온 시안/크림슨 레일 라인 · 인필드 네온 링 · 홀로그램 파일런 */
+      var g4 = addGroup(4);
+      function neonTube(off, y, r, color) {
+        var pts = [];
+        for (var i = 0; i < 110; i++) { var p = pathPoint(i / 110, off); pts.push(new THREE.Vector3(p.x, y, p.z)); }
+        var curve = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.5);
+        var m = new THREE.Mesh(new THREE.TubeGeometry(curve, 220, r, 5, true), new THREE.MeshBasicMaterial({ color: color, fog: false }));
+        g4.add(m); return m;
+      }
+      neonTube(-(TRACK.HW + 0.55), 1.30, 0.060, 0x22D3EE);   /* 안쪽 레일 — 네온 시안 */
+      neonTube((TRACK.HW + 0.55), 1.30, 0.060, 0xF43F5E);    /* 바깥 레일 — 네온 크림슨 */
+      neonTube(-(TRACK.HW + 0.55), 0.50, 0.030, 0x9AF3FF, 0.8);
+      neonTube((TRACK.HW + 0.55), 0.50, 0.030, 0xFF7A96, 0.8);
+
+      var nRingA = new THREE.Mesh(new THREE.RingGeometry(19.3, 19.9, 110), new THREE.MeshBasicMaterial({ color: 0x22D3EE, fog: false }));
+      nRingA.rotation.x = -Math.PI / 2; nRingA.position.set(0, 0.072, 0); g4.add(nRingA);
+      var nRingB = new THREE.Mesh(new THREE.RingGeometry(16.9, 17.2, 110), new THREE.MeshBasicMaterial({ color: 0xF43F5E, fog: false }));
+      nRingB.rotation.x = -Math.PI / 2; nRingB.position.set(0, 0.076, 0); g4.add(nRingB);
+      /* 인필드 스캔 라인 (가로 네온 띠 2줄) */
+      [[-52, 0.06, 0x22D3EE], [-40, 0.06, 0x22D3EE], [40, 0.06, 0xF43F5E], [52, 0.06, 0xF43F5E]].forEach(function (q) {
+        var ln = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 26), new THREE.MeshBasicMaterial({ color: q[2], transparent: true, opacity: 0.85, fog: false }));
+        ln.rotation.x = -Math.PI / 2; ln.position.set(q[0], q[1], 0); g4.add(ln);
+      });
+      /* 홀로그램 파일런 — 인필드 둘레 6기 (시안 4 · 크림슨 2) */
+      var pyl = [[-44, 11, 0x7DF9FF], [-44, -11, 0x7DF9FF], [0, 16.5, 0x7DF9FF], [0, -16.5, 0x7DF9FF], [44, 11, 0xFF5B7A], [44, -11, 0xFF5B7A]];
+      pyl.forEach(function (q) {
+        var bar = new THREE.Mesh(boxGeo(0.26, 5.6, 0.26), new THREE.MeshBasicMaterial({ color: q[2], fog: false }));
+        bar.position.set(q[0], 2.8, q[1]); g4.add(bar);
+        var cap = new THREE.Mesh(sphGeo(), new THREE.MeshBasicMaterial({ color: q[2], fog: false }));
+        cap.position.set(q[0], 5.7, q[1]); cap.scale.set(0.42, 0.42, 0.42); g4.add(cap);
+      });
     })();
 
     /* ---------- 흙먼지 파티클 ---------- */
@@ -1974,7 +2023,7 @@
     dustGeo.setAttribute('aAlpha', new THREE.BufferAttribute(dust.alpha, 1));
     var dustMat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
-      uniforms: { uScale: { value: 600 } },
+      uniforms: { uScale: { value: 600 }, uColor: { value: new THREE.Color(0.90, 0.82, 0.68) } },
       vertexShader: [
         'attribute float aSize; attribute float aAlpha; varying float vA; uniform float uScale;',
         'void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0);',
@@ -1982,9 +2031,9 @@
         ' gl_Position = projectionMatrix * mv; vA = aAlpha; }'
       ].join('\n'),
       fragmentShader: [
-        'varying float vA;',
+        'uniform vec3 uColor; varying float vA;',
         'void main(){ vec2 d = gl_PointCoord - vec2(0.5); float r = length(d); if (r > 0.5) discard;',
-        ' float a = smoothstep(0.5, 0.08, r) * vA; gl_FragColor = vec4(0.90, 0.82, 0.68, a); }'
+        ' float a = smoothstep(0.5, 0.08, r) * vA; gl_FragColor = vec4(uColor, a); }'
       ].join('\n')
     });
     var dustPoints = new THREE.Points(dustGeo, dustMat);
@@ -2032,9 +2081,157 @@
     var horses = [];
     var prevPhase = '';
 
+    /* ============================================================
+       ⚡ 사이버 스타디움 — AI 말·기수 스프라이트 시트 빌보드
+       sprites/*.webp 투명 아틀라스 6장(흑·갈·백 × walk/run) · iOS Safari 호환 RGBA WebP
+       · 예시장=walk · 경주/리플레이=run(2.0× 전력질주) · 화면상 왼쪽으로 달릴 때 UV 좌우 반전
+    ============================================================ */
+    var CYBER_COATS = ['black', 'bay', 'white'];
+    var CYBER_H = { walk: 2.62, run: 2.78 };          /* 월드 높이 */
+    var cyberGroup = new THREE.Group(); scene.add(cyberGroup);
+    var cyberShadowGroup = new THREE.Group(); scene.add(cyberShadowGroup);
+    var cyberPlaneGeo = new THREE.PlaneGeometry(1, 1);
+    var cyber = { ready: false, loading: false, failed: false, meta: null, tex: {}, loaded: 0 };
+    var cyberShadowTex = (function () {
+      var cv = makeCanvas(128, 128), g = cv.getContext('2d');
+      var gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
+      gr.addColorStop(0, 'rgba(255,255,255,0.78)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.40)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(cv);
+    })();
+    var cyberShadowMat = new THREE.MeshBasicMaterial({ map: cyberShadowTex, transparent: true, depthWrite: false, color: 0x02060F, opacity: 0.88, fog: false });
+
+    function loadCyberSprites() {
+      if (cyber.loading || cyber.ready || cyber.failed) return;
+      cyber.loading = true;
+      try {
+        fetch('sprites/sprites.json', { cache: 'force-cache' }).then(function (r) {
+          if (!r.ok) throw new Error('sprites.json ' + r.status);
+          return r.json();
+        }).then(function (meta) {
+          var clips = (meta && meta.clips) || {};
+          var keys = Object.keys(clips);
+          if (!keys.length) throw new Error('empty sprites.json');
+          cyber.meta = meta;
+          var loader = new THREE.TextureLoader();
+          keys.forEach(function (k) {
+            loader.load('sprites/' + clips[k].file, function (t) {
+              t.encoding = THREE.sRGBEncoding;
+              t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+              t.generateMipmaps = false;
+              t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+              cyber.tex[k] = t; cyber.loaded++;
+              if (cyber.loaded === keys.length) cyber.ready = true;
+            }, undefined, function () { cyber.failed = true; });
+          });
+        }).catch(function () { cyber.failed = true; });
+      } catch (e) { cyber.failed = true; }
+    }
+    loadCyberSprites();
+
+    function makeCyberHorse(hm, e) {
+      var coat = CYBER_COATS[(e.no - 1) % CYBER_COATS.length];
+      var mw = cyber.meta.clips[coat + '_walk'], mr = cyber.meta.clips[coat + '_run'];
+      if (!mw || !mr || !cyber.tex[coat + '_walk'] || !cyber.tex[coat + '_run']) { hm.cyber = null; return null; }
+      function mk(clip) {
+        var t = cyber.tex[clip.coat + '_' + clip.kind].clone();   /* 같은 GPU 텍스처(source 공유) · UV만 인스턴스별 */
+        var mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, alphaTest: 0.015, side: THREE.DoubleSide, fog: false });
+        return { tex: t, mat: mat, meta: clip, cellW: clip.frameW + clip.pad * 2, cellH: clip.frameH + clip.pad * 2 };
+      }
+      var walk = mk(mw), run = mk(mr);
+      var mesh = new THREE.Mesh(cyberPlaneGeo, walk.mat);
+      mesh.renderOrder = 6; mesh.frustumCulled = false; mesh.visible = false;
+      cyberGroup.add(mesh);
+      var shadow = new THREE.Mesh(cyberPlaneGeo, cyberShadowMat);
+      shadow.rotation.order = 'YXZ'; shadow.renderOrder = 2; shadow.visible = false;
+      cyberShadowGroup.add(shadow);
+      var cy = {
+        coat: coat, walk: walk, run: run, mesh: mesh, shadow: shadow,
+        cyc: (e.no * 7.3) % 24, frame: 0, clip: 'walk', flip: false, visible: false, side: 1
+      };
+      hm.cyber = cy;
+      hm.disposeCyber = function () {
+        cyberGroup.remove(mesh); cyberShadowGroup.remove(shadow);
+        walk.mat.dispose(); run.mat.dispose();
+      };
+      return cy;
+    }
+
+    var _cyRight = new THREE.Vector3();
+    function updateCyberBillboards(phase, poseDt, dtRaw, rpSpeed, leadP) {
+      var active = cyber.ready && !!(THEMES[themeIdx] && THEMES[themeIdx].cyber);
+      lastCyber = [];
+      if (!active) {
+        for (var q = 0; q < horses.length; q++) {
+          var hq = horses[q].hm;
+          if (hq.cyber) { hq.cyber.mesh.visible = false; hq.cyber.shadow.visible = false; hq.cyber.visible = false; }
+          hq.body.visible = true;
+          if (hq.reins) { hq.reins[0].visible = true; hq.reins[1].visible = true; }
+        }
+        return false;
+      }
+      camera.updateMatrixWorld();
+      _cyRight.setFromMatrixColumn(camera.matrixWorld, 0);
+      var eps = 0.5;
+      for (var i = 0; i < horses.length; i++) {
+        var HH = horses[i], hm = HH.hm, e = HH.e;
+        var cy = hm.cyber || makeCyberHorse(hm, e);
+        if (!cy) { hm.body.visible = true; continue; }
+        hm.body.visible = false;
+        if (hm.reins) { hm.reins[0].visible = false; hm.reins[1].visible = false; }
+        var mode = hm._cyMode || 'walk';
+        /* 프레임 진행 — 예시장 천천히 걷기 / 주행 2.0× 질주 (선두가 살짝 더 빠르게) */
+        if (mode === 'run') {
+          var f = 1;
+          if (phase === 'racing') {
+            var ep = e.sim ? (e.sim.finished ? 1 : e.sim.pos) : 0;
+            f = 1 + 0.10 * clamp(1 - (leadP - ep) * 14, 0, 1);
+            if (e.sim && e.sim.finished) f = 0.38;
+          } else if (phase === 'replay') f = (rpSpeed != null ? rpSpeed : 0.25) / 1;
+          else if (phase === 'result') f = 0.34;
+          cy.cyc += poseDt * 24 * f;
+        } else if (mode === 'walk') {
+          cy.cyc += poseDt * 9.5;
+        } else {
+          cy.cyc += poseDt * 2.4;
+        }
+        if (cy.cyc > 1e6) cy.cyc = cy.cyc % 24;
+        var clip = mode === 'run' ? cy.run : cy.walk;
+        var m = clip.meta;
+        var frame = Math.floor(cy.cyc + (mode === 'run' ? 0 : (e.no * 1.7))) % m.frames;
+        if (frame < 0) frame += m.frames;
+        /* 좌우 반전 — 말이 화면 오른쪽(+)으로 달리면 원본, 왼쪽(−)이면 UV flipX */
+        var dot = hm._cyDx * _cyRight.x + hm._cyDz * _cyRight.z;
+        var flip = dot < 0;
+        var col = frame % m.cols, row = Math.floor(frame / m.cols);
+        var innerW = m.frameW - 2 * eps, innerH = m.frameH - 2 * eps;
+        var x0 = col * clip.cellW + m.pad + eps, y0 = row * clip.cellH + m.pad + eps;
+        var t = clip.tex;
+        t.repeat.set((flip ? -innerW : innerW) / m.atlasW, innerH / m.atlasH);
+        t.offset.set((flip ? (x0 + innerW) : x0) / m.atlasW, 1 - (y0 + innerH) / m.atlasH);
+        if (cy.mesh.material !== clip.mat) cy.mesh.material = clip.mat;
+        var hWorld = CYBER_H[mode === 'run' ? 'run' : 'walk'];
+        var wWorld = hWorld * (m.frameW / m.frameH);
+        var rx = hm.root.position.x, rz = hm.root.position.z;
+        cy.mesh.position.set(rx, hWorld * 0.5 + 0.01, rz);
+        cy.mesh.quaternion.copy(camera.quaternion);
+        cy.mesh.scale.set(wWorld, hWorld, 1);
+        cy.mesh.visible = true;
+        /* 지면 타원 그림자 — 진행 방향으로 길게 */
+        cy.shadow.position.set(rx, 0.04, rz);
+        cy.shadow.rotation.set(-Math.PI / 2, Math.atan2(-hm._cyDz, hm._cyDx), 0);
+        cy.shadow.scale.set(wWorld * 0.78, wWorld * 0.40, 1);
+        cy.shadow.visible = (mode === 'run' || mode === 'walk');
+        cy.frame = frame; cy.clip = (mode === 'run') ? 'run' : 'walk'; cy.flip = flip; cy.visible = true;
+        lastCyber.push({ no: e.no, coat: cy.coat, clip: cy.clip, frame: frame, flip: flip, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
+      }
+      return true;
+    }
+
     function clearHorses() {
       for (var i = 0; i < horses.length; i++) {
         var hm = horses[i].hm;
+        if (hm.disposeCyber) { try { hm.disposeCyber(); } catch (e) {} }
         if (hm.chipMat) { if (hm.chipMat.map) hm.chipMat.map.dispose(); hm.chipMat.dispose(); }
         if (hm.chipTexLo) hm.chipTexLo.dispose();
         if (hm.chipTexHi) hm.chipTexHi.dispose();
@@ -2045,12 +2242,13 @@
       horses.length = 0;
     }
 
-    function setField(field, raceNo) {
+    function setField(field, raceNo, themeIdxOpt) {
       clearHorses();
       fieldN = Math.max(2, field.length);
       buildGates(fieldN);          /* 출전 두수만큼 게이트 칸 수를 맞춘다 */
       scoreRaceNo = raceNo || 1;
-      applyTrackTheme((scoreRaceNo - 1) % 4);
+      /* 테마: 앱에서 고른 테마(없으면 ⚡ 사이버 스타디움 = 마지막 테마) */
+      applyTrackTheme(themeIdxOpt != null ? themeIdxOpt : (THEMES.length - 1));
       if (scoreboard.userData.drawScore) scoreboard.userData.drawScore(scoreRaceNo);
       for (var i = 0; i < field.length; i++) {
         var hm = buildHorse(field[i], redrawList);
@@ -2067,55 +2265,85 @@
       themeDirty = false;
       curDark = dark;
       var T = THEMES[themeIdx] || THEMES[0];
-      skyDome.material.map = dark ? skyNightTex : skyDayTex;
+      var cyber = !!T.cyber;
+      /* ⚡ 사이버 스타디움은 주·야간 모두 야간 조명 모델(밤하늘·조명탑·빔) — 주간은 밝은 네온 둔황, 야간은 깊은 미드나이트 */
+      var night = dark || cyber;
+      skyDome.material.map = night ? skyNightTex : skyDayTex;
       skyDome.material.color.set(dark ? T.skyNight : T.skyDay);
       skyDome.material.needsUpdate = true;
-      sunDisc.visible = !dark;
-      moonDisc.visible = dark;
-      stars.visible = dark;
+      sunDisc.visible = !night;
+      moonDisc.visible = night;
+      stars.visible = night;
       sunDisc.material.color.set(T.sunDisc);
       hemi.color.set(dark ? T.hemiNight : T.hemiDay);
       hemi.groundColor.set(dark ? T.hemiGroundNight : T.hemiGroundDay);
-      hemi.intensity = dark ? 0.74 : 0.70;
-      sun.color.set(dark ? 0xa9bcff : T.sunDay);
-      sun.intensity = dark ? 0.66 : 1.08;
+      hemi.intensity = dark ? 0.74 : (cyber ? 0.86 : 0.70);
+      sun.color.set(dark ? (cyber ? 0x9FD8FF : 0xa9bcff) : T.sunDay);
+      sun.intensity = dark ? 0.66 : (cyber ? 0.92 : 1.08);
       sun.position.set(dark ? -40 : -58, dark ? 86 : 92, dark ? 50 : 62);
-      fillLight.intensity = dark ? 0.12 : 0.18;
+      fillLight.intensity = dark ? 0.12 : (cyber ? 0.16 : 0.18);
+      fillLight.color.set(cyber ? 0x5FD7FF : 0xbfd4ff);
       spotA.intensity = dark ? 1.25 : 0;
       spotB.intensity = dark ? 1.25 : 0;
       spotC.intensity = dark ? 1.15 : 0;
       spotD.intensity = dark ? 1.15 : 0;
-      lampMat.emissiveIntensity = dark ? 2.6 : 0;
-      beamGroup.visible = dark;
-      standLights.visible = dark;
-      renderer.toneMappingExposure = dark ? 1.0 : 0.95;
+      if (cyber) {
+        spotA.color.set(0x8FE9FF); spotB.color.set(0xB6F2FF); spotC.color.set(0xFF6B8A); spotD.color.set(0x8FE9FF);
+        if (!dark) { spotA.intensity = 0.58; spotB.intensity = 0.58; spotC.intensity = 0.46; spotD.intensity = 0.46; }
+      } else {
+        spotA.color.set(0xffe2b0); spotB.color.set(0xffe2b0); spotC.color.set(0xffe9c0); spotD.color.set(0xffe9c0);
+      }
+      lampMat.emissiveIntensity = dark ? 2.6 : (cyber ? 2.0 : 0);
+      beamGroup.visible = night;
+      standLights.visible = night;
+      renderer.toneMappingExposure = dark ? 1.0 : (cyber ? 1.02 : 0.95);
       scene.fog.color.set(dark ? T.fogNight : T.fogDay);
-      scene.fog.near = dark ? 160 : 240;
-      scene.fog.far = dark ? 620 : 700;
+      scene.fog.near = dark ? 160 : (cyber ? 190 : 240);
+      scene.fog.far = dark ? 620 : (cyber ? 660 : 700);
       trackMat.color.set(dark ? T.dirtNight : T.dirtDay);
       infield.material.color.set(dark ? T.infieldNight : T.infieldDay);
       ground.material.color.set(dark ? T.groundNight : T.groundDay);
       /* ④ 그랑프리 골드 — 낮에도 황혼 골드 스포트라이트로 화려하게 */
       if (themeIdx === 3 && !dark) { spotA.intensity = 0.30; spotB.intensity = 0.30; lampMat.emissiveIntensity = 0.9; }
-      else if (!dark) { lampMat.emissiveIntensity = 0; }
+      else if (!dark && !cyber) { lampMat.emissiveIntensity = 0; }
     }
 
     /* 테마 적용 — 색·배너·전광판·인필드 연출·깃발·레일을 한번에 교체 */
     function applyTrackTheme(ti) {
-      ti = ((ti % 4) + 4) % 4;
+      var NT = THEMES.length;
+      ti = ((ti % NT) + NT) % NT;
       if (ti === themeIdx && themeApplied) return;
       themeApplied = true;
       themeIdx = ti;
       var T = THEMES[ti];
-      for (var k = 0; k < 4; k++) if (decoGroups[k]) decoGroups[k].visible = (k === ti);
+      var isCyber = !!T.cyber;
+      for (var k = 0; k < decoGroups.length; k++) if (decoGroups[k]) decoGroups[k].visible = (k === ti);
       railMat.color.set(T.rail);
+      railMat.emissive.set(isCyber ? '#0B7E8F' : '#000000'); railMat.emissiveIntensity = isCyber ? 0.5 : 1;
       archMat.color.set(T.arch);
+      archMat.emissive.set(isCyber ? '#0A1230' : '#000000'); archMat.emissiveIntensity = isCyber ? 0.6 : 1;
       archGoldMat.color.set(T.archGold);
+      archGoldMat.emissive.set(isCyber ? '#8F1B33' : '#000000'); archGoldMat.emissiveIntensity = isCyber ? 0.8 : 1;
       standMat.color.set(T.standA);
       standMatDark.color.set(T.standB);
       roofMat.color.set(T.roof);
       colMat.color.set(T.col);
       stdMat('#F3EFE4', 0.6, 0.0).color.set(T.fascia);
+      /* ⚡ 사이버 스타디움 — 젖은 다크 슬레이트 트랙(은은한 반사광) · 네온 조명 */
+      trackMat.roughness = isCyber ? 0.33 : 0.96;
+      trackMat.metalness = isCyber ? 0.22 : 0.0;
+      trackMat.bumpScale = isCyber ? 0.025 : 0.07;
+      infield.material.roughness = isCyber ? 0.55 : 1;
+      ground.material.roughness = isCyber ? 0.62 : 1;
+      lampMat.color.set(isCyber ? '#9FF2FF' : '#fff3cf'); lampMat.emissive.set(isCyber ? '#39D7FF' : '#ffe2a0');
+      beamMat.color.set(isCyber ? '#4FD8FF' : '#fff0c8');
+      standLightMat.color.set(isCyber ? '#39E6FF' : '#ffe8b0');
+      treeTrunkMat.color.set(isCyber ? '#14203A' : '#6B4E35');
+      treeLeafMat.color.set(isCyber ? '#0E3448' : '#4E8250');
+      treeLeafMat2.color.set(isCyber ? '#0B2A3C' : '#3E6E43');
+      if (dustMat.uniforms && dustMat.uniforms.uColor) {
+        if (isCyber) dustMat.uniforms.uColor.value.setRGB(0.38, 0.86, 1.0); else dustMat.uniforms.uColor.value.setRGB(0.90, 0.82, 0.68);
+      }
       bannerTheme = ti;
       drawBannerTheme(ti);
       scoreThemeLine = T.scoreLine;
@@ -2405,6 +2633,7 @@
     var lastDebug = null;
     var lastPlates = [];
     var lastChips = [];
+    var lastCyber = [];
     var _dummy = new THREE.Object3D();
     var _npA = new THREE.Vector3(), _npB = new THREE.Vector3();
 
@@ -2480,7 +2709,7 @@
                     if (!cr || cr.hm === hm) continue;
                     if (cr.r < 6) continue;   /* 멀리 있는 작은 마번 점은 피하지 않는다 */
                     var nx = Math.max(r.l, Math.min(cr.x, r.r)), ny = Math.max(r.t, Math.min(cr.y, r.b));
-                    if (Math.hypot(cr.x - nx, cr.y - ny) < cr.r + 1) { hit = true; break; }
+                    if (Math.hypot(cr.x - nx, cr.y - ny) < cr.r + 3) { hit = true; break; }
                   }
                 }
                 if (hit) continue;
@@ -2503,9 +2732,13 @@
     }
 
     function update(dt, time, st) {
-      var wantTheme = (((st.raceNo || 1) - 1) % 4 + 4) % 4;
+      /* 테마 — 앱이 고른 테마(st.trackTheme) 우선, 없으면 경주 번호 로테이션 */
+      var wantTheme;
+      if (st.trackTheme != null) wantTheme = (((st.trackTheme | 0) % THEMES.length) + THEMES.length) % THEMES.length;
+      else wantTheme = ((((st.raceNo || 1) - 1) % THEMES.length) + THEMES.length) % THEMES.length;
       if (wantTheme !== themeIdx) applyTrackTheme(wantTheme);
       applyTheme(st.lighting === 'night');
+      var cyberVehicle = cyber.ready && !!(THEMES[themeIdx] && THEMES[themeIdx].cyber);
       var phase = st.phase || 'betting';
       var F = st.field || [];
       var i, e, sim;
@@ -2669,12 +2902,16 @@
         }
         hm.root.position.set(p2.x, 0, p2.z);
         hm.root.rotation.y = Math.atan2(-d2.z, d2.x);
+        hm._cyMode = (mode === 'gallop') ? 'run' : (mode === 'walk' ? 'walk' : 'idle');
+        hm._cyDx = d2.x; hm._cyDz = d2.z;
 
         updateHorsePose(hm, poseDt, time, {
           mode: mode, rate: rate, amp: amp,
           selected: (st.selected || []).indexOf(e2.idx) >= 0,
           replayHi: !!replayHiIdx[e2.idx]
         });
+        /* ⚡ 사이버 스타디움 — 말·기수는 스프라이트 빌보드로 띄우므로 3D 조립 말 몸통은 숨긴다(마번 칩·이름표·링·배지는 유지) */
+        if (cyberVehicle && hm.cyber) hm.chip.position.y = 3.06;
         hm.root.updateMatrixWorld(true);
         if (hm.updateReins) hm.updateReins();
 
@@ -2746,6 +2983,9 @@
       if (Math.abs(camera.fov - cam.fov) > 0.005) { camera.fov = cam.fov; camera.updateProjectionMatrix(); }
       camera.lookAt(cam.tgt);
 
+      /* 4-b) ⚡ 사이버 스타디움 — 말·기수 스프라이트 빌보드 갱신 (카메라 확정 후) */
+      cyberVehicle = updateCyberBillboards(phase, poseDt, dt, rp ? rp.speed : 0.25, raceP);
+
       /* 5) 하늘 돔은 카메라를 따라 */
       skyDome.position.set(cam.pos.x, 0, cam.pos.z);
 
@@ -2795,7 +3035,7 @@
 
       lastDebug = {
         phase: phase, stage: camName, p: Math.round(raceP * 1000) / 1000,
-        camMode: st.camMode || 'auto', camSet: ((st.raceNo || 1) - 1) % 4, lighting: st.lighting || 'day',
+        camMode: st.camMode || 'auto', camSet: themeIdx, lighting: st.lighting || 'day',
         cam: [Math.round(cam.pos.x * 10) / 10, Math.round(cam.pos.y * 10) / 10, Math.round(cam.pos.z * 10) / 10],
         tgt: [Math.round(cam.tgt.x * 10) / 10, Math.round(cam.tgt.y * 10) / 10, Math.round(cam.tgt.z * 10) / 10],
         fov: Math.round(camera.fov * 10) / 10,
@@ -2809,7 +3049,9 @@
         theme: themeIdx, themeName: (THEMES[themeIdx] || THEMES[0]).name,
         gateVisible: gates.visible, gateOpen: Math.round(gateOpenK * 100) / 100, gateAngle: Math.round(gateAngle * 100) / 100,
         padSubj: ctx.padSubj ? { idx: ctx.padSubj.idx, no: ctx.padSubj.no } : null,
-        fieldN: fieldN, plates: lastPlates.slice(), gateN: gateBuiltN, plateChips: lastChips.slice()
+        fieldN: fieldN, plates: lastPlates.slice(), gateN: gateBuiltN, plateChips: lastChips.slice(),
+        themeCount: THEMES.length, cyberTheme: !!(THEMES[themeIdx] && THEMES[themeIdx].cyber),
+        cyberSprite: { loaded: cyber.ready, count: cyber.loaded, failed: !!cyber.failed, active: !!cyberVehicle, horses: lastCyber }
       };
 
       renderer.render(scene, camera);
@@ -2854,6 +3096,8 @@
       info: function () { return { renderer: renderer.info.render, narrow: narrow, mobile: mobile, dark: curDark }; },
       themeName: themeName,
       themeIndex: function () { return themeIdx; },
+      themeCount: function () { return THEMES.length; },
+      cyberInfo: function () { return { ready: cyber.ready, failed: !!cyber.failed, count: cyber.loaded, active: !!(cyber.ready && THEMES[themeIdx] && THEMES[themeIdx].cyber), horses: lastCyber.slice() }; },
       setTheme: function (i) { applyTrackTheme(i); },
       renderer: renderer,
       scene: scene,

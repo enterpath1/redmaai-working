@@ -102,6 +102,7 @@
     sound: true,
     lighting: 'day',            /* day | night — 홀수/짝수 경주 자동 교대 */
     lightOverride: null,
+    trackTheme: 4,              /* 경주장 테마 — 첫 진입은 ⚡ 사이버 스타디움(4), 배지 클릭으로 전환 */
     camMode: 'auto',            /* auto | full | corner | straight */
     preStart: false,
     commentary: true,
@@ -189,13 +190,15 @@
   var $camTag = $('#camTag'), $camTagTxt = $('#camTagTxt'), $envBadge = $('#envBadge');
   var $trackBadge = $('#trackBadge');
   var $cmtSub = $('#cmtSub'), $cmtSubTxt = $('#cmtSubTxt');
-  /* 경주장 비주얼 4벌 — 경주 번호별 자동 로테이션 (track3d.js THEMES 와 동일 순서) */
+  /* 경주장 비주얼 5벌 — 디렉터 바 테마 배지를 눌러 직접 전환 (기본 ⚡ 사이버 스타디움) */
   var TRACK_THEMES = [
     { name: '서울 클래식', short: '서울', ico: '🏟' },
     { name: '부경 오션 브리즈', short: '부경', ico: '🌊' },
     { name: '제주 에메랄드', short: '제주', ico: '🌿' },
-    { name: '그랑프리 골드', short: '골드', ico: '🏆' }
+    { name: '그랑프리 골드', short: '골드', ico: '🏆' },
+    { name: '사이버 스타디움', short: '사이버', ico: '⚡' }
   ];
+  var TRACK_THEME_CYBER = 4;
 
   /* ============================================================
      SFX — 방송 중계 사운드 엔진(audio.js) 위임
@@ -331,6 +334,8 @@
     state.dramaArmed = false;
     state.drama = { hero: -1, pace: -1, g0: 0 };
     state.replayFrozen = false; state.freezeT = 0; state.freezeStep = 0;
+    state.lastReplayFlashAt = 0;
+    resetFinishFlashQueue();
     /* 홀수 경주 = 주간 / 짝수 경주 = 야간 자동 교대 (수동 전환은 현재 경주에만) */
     state.lighting = (raceNo % 2 === 1) ? 'day' : 'night';
     state.lightOverride = null;
@@ -591,7 +596,7 @@
     if (state.phase === 'paddock') updatePaddockUI(Math.max(0, Date.now() - state.paddockStart));
     applyLightUI();
     applyCamUI();
-    if (T3D) { try { T3D.setField(state.field, state.raceNo); } catch (e) {} }
+    if (T3D) { try { T3D.setField(state.field, state.raceNo, state.trackTheme); } catch (e) {} }
     applyTrackThemeUI();
     applyCommentaryUI();
     renderHorseGrid();
@@ -605,15 +610,25 @@
 
   function applyTrackThemeUI() {
     if (!$trackBadge) return;
-    var T = TRACK_THEMES[(Math.max(1, state.raceNo) - 1) % TRACK_THEMES.length];
+    var idx = state.trackTheme == null ? 0 : state.trackTheme;
+    var T = TRACK_THEMES[idx] || TRACK_THEMES[0];
     var html = '<i class="tt-ico" aria-hidden="true">' + T.ico + '</i>' +
       '<span class="tt-full">' + T.name + '</span>' +
       '<span class="tt-short">' + T.short + '</span>';
-    if ($trackBadge.dataset.theme !== String((state.raceNo - 1) % 4)) {
-      $trackBadge.dataset.theme = String((state.raceNo - 1) % 4);
+    if ($trackBadge.dataset.theme !== String(idx) || $trackBadge.dataset.built !== '1') {
+      $trackBadge.dataset.theme = String(idx);
+      $trackBadge.dataset.built = '1';
       $trackBadge.innerHTML = html;
-      $trackBadge.title = '경주장 테마 · ' + T.name;
     }
+    $trackBadge.title = '경주장 테마 전환 · ' + T.name;
+    $trackBadge.setAttribute('aria-label', '경주장 테마 전환 — 현재 ' + T.name);
+  }
+  function setTrackTheme(i) {
+    var n = TRACK_THEMES.length;
+    state.trackTheme = ((i % n) + n) % n;
+    if (T3D && T3D.setTheme) { try { T3D.setTheme(state.trackTheme); } catch (e) {} }
+    applyTrackThemeUI();
+    return state.trackTheme;
   }
 
   function renderBetTypes() {
@@ -1081,6 +1096,7 @@
     state.leaderS = 0;
     state.simT = 0;
     state.firstFinish = null;
+    resetFinishFlashQueue();
     state.results = null;
     state.calls = {};
     state.finishOrder = [];
@@ -1316,7 +1332,11 @@
             $stageFlash.classList.add('show');
             firePhotoFlash();
             SFX.finish();   /* 결승선 통과 순간 — 셔터 + 관중 함성 피크 + 말발굽 정지 */
+            finishFlashNextAt = performance.now() + FLASH_GAP_MS;   /* 2·3착 플래시는 이 뒤부터 */
             setTimeout(function () { $stageFlash.classList.remove('show'); $stageFlash.hidden = true; }, 1150);
+          } else if (fplace <= 3) {
+            /* 2착 · 3착 도착 순간에도 카메라 플래시 + 셔터 (총 3번) */
+            queueFinishFlash(fplace === 2 ? 0.92 : 0.86);
           }
         }
       } else {
@@ -2178,6 +2198,27 @@
   }
 
   /* ============================================================
+     결승선 도착 플래시(1·2·3착) — 본 경주 · 느린 판정 모두 3번
+     도착 간격이 너무 좁아도 최소 FLASH_GAP_MS 간격으로 밀어 세 번의 번쩍임이 또렷이 보이게
+  ============================================================ */
+  var FLASH_GAP_MS = 220;
+  var finishFlashNextAt = 0, finishFlashTimers = [];
+  function resetFinishFlashQueue() {
+    finishFlashNextAt = 0;
+    for (var i = 0; i < finishFlashTimers.length; i++) clearTimeout(finishFlashTimers[i]);
+    finishFlashTimers.length = 0;
+  }
+  /* 본 경주 2·3착 도착 — 쏘고 싶은 시각이 지겨 있으면 FLASH_GAP_MS 뒤로 미룬다 */
+  function queueFinishFlash(power) {
+    var now = performance.now();
+    var at = Math.max(now, finishFlashNextAt);
+    finishFlashNextAt = at + FLASH_GAP_MS;
+    var delay = at - now;
+    if (delay < 10) { firePhotoFlash(); SFX.shutter(power); return; }
+    finishFlashTimers.push(setTimeout(function () { firePhotoFlash(); SFX.shutter(power); }, delay));
+  }
+
+  /* ============================================================
      결승선 SLOW 리플레이 + 프리즈 여운 (약 6.6초)
   ============================================================ */
   function buildReplay() {
@@ -2214,6 +2255,7 @@
     if ($rpBadge) $rpBadge.innerHTML = '<i class="rp-dot" aria-hidden="true"></i>SLOW · 결승 판정';
     state.rpShown = 0;
     state.rpFlash = [false, false, false];
+    state.lastReplayFlashAt = 0;
     state.replayPaused = false;
     state.replayFrozen = false;
     state.freezeT = 0;
@@ -2255,10 +2297,14 @@
 
   function fireReplayFlash(power) {
     if (!$replayFlash) return;
-    $replayFlash.classList.remove('go', 'soft');
+    $replayFlash.classList.remove('go', 'soft', 'mid', 'strong');
     void $replayFlash.offsetWidth;
     $replayFlash.classList.add('go');
-    if (power < 1) $replayFlash.classList.add('soft');
+    if (power < 0.99) {
+      if (power >= 0.78) $replayFlash.classList.add('strong');   /* 2·3착 — 뚜렷하게 */
+      else if (power >= 0.45) $replayFlash.classList.add('mid');
+      else $replayFlash.classList.add('soft');
+    }
   }
 
   /* ------------------------------------------------------------
@@ -2267,6 +2313,9 @@
      1·2·3착 링/배지 차례로 등장 → ✓ 공식 결과 확정 → 결과 오버레이
   ------------------------------------------------------------ */
   var FREEZE_DUR = 3.0;
+  /* 1·2·3착 플래시 최소 간격(초) — 도착 간격이 좁아도 3번의 번쩍임이 또렷이 보이게 */
+  var REVEAL_GAP = 0.25;
+  var REVEAL_GAP_MS = 250;
 
   function addPodiumRow(k) {
     var rp = state.replay; if (!rp) return;
@@ -2304,9 +2353,15 @@
   function stepFreeze(dt) {
     state.freezeT += dt;
     var ft = state.freezeT;
-    if (state.freezeStep < 2 && ft >= 0.45) { state.freezeStep = 2; revealPlace(1, 0.55); }
-    if (state.freezeStep < 3 && ft >= 0.95) { state.freezeStep = 3; revealPlace(2, 0.5); }
-    if (state.freezeStep < 4 && ft >= 1.35) { state.freezeStep = 4; showOfficialBadge(); }
+    var now = performance.now();
+    /* 1착(ft=0) → 2착 → 3착 순서로 플래시·셔터 3연발 — 시뮬 시간(250ms)과 실시간(250ms) 둘 다 지켜 겹쳐도 또렷하게 */
+    if (state.freezeStep < 2 && ft >= REVEAL_GAP && now - (state.lastReplayFlashAt || 0) >= REVEAL_GAP_MS) {
+      state.freezeStep = 2; state.lastReplayFlashAt = now; revealPlace(1, 0.88);
+    }
+    if (state.freezeStep < 3 && ft >= REVEAL_GAP * 2 && now - (state.lastReplayFlashAt || 0) >= REVEAL_GAP_MS) {
+      state.freezeStep = 3; state.lastReplayFlashAt = now; revealPlace(2, 0.86);
+    }
+    if (state.freezeStep < 4 && state.freezeStep >= 3 && ft >= REVEAL_GAP * 2 + 0.50) { state.freezeStep = 4; showOfficialBadge(); }
     if (ft >= FREEZE_DUR) finishReplay();
   }
 
@@ -2319,6 +2374,7 @@
     if (t >= ft && !state.rpFlash[0]) {
       revealPlace(0, 1);
       enterFreeze();
+      state.lastReplayFlashAt = performance.now();
     }
   }
 
@@ -2445,6 +2501,10 @@
     if (b) setLighting(b.dataset.light);
   });
   if ($commentaryBtn) $commentaryBtn.addEventListener('click', function () { toggleCommentary(); });
+  if ($trackBadge) $trackBadge.addEventListener('click', function () {
+    SFX.click();
+    setTrackTheme(state.trackTheme + 1);
+  });
 
   /* 해설 자막 바 — 지금 나오는 호명(말번호+기수명)을 화면에 그대로 표시 */
   var _lastSub = '', _lastSubSpk = '';
@@ -2609,6 +2669,7 @@
     bcastPhase: bcastPhase,
     setCamMode: setCamMode,
     setLighting: setLighting,
+    setTrackTheme: setTrackTheme,
     toggleCommentary: toggleCommentary,
     skipPaddock: enterBettingFromPaddock,
     enterGate: enterGateEntry,
