@@ -21325,9 +21325,37 @@ function setAuthMode(m){
   if(m === 'signup'){ try{ if(typeof trackRedmaClick === 'function') trackRedmaClick('auth.signup', 'funnel'); }catch(e){} }
   authMode = m; authMsg = ''; authMsgOk = false; renderAuth();
 }
+/* ⏱️ 인증 요청 상한 — 네트워크가 멈춰도 로그인 버튼이 '처리 중…'에 갇히지 않도록 (2026-12-30) */
+const AUTH_TIMEOUT_MS = 12000;
+const AUTH_HANDLE_TIMEOUT_MS = 10000;
+function authWithTimeout(promise, ms){
+  return new Promise(function(resolve, reject){
+    let done = false;
+    const timer = setTimeout(function(){
+      if(done) return; done = true;
+      const err = new Error('로그인 응답이 지연되고 있습니다. 잠시 후 다시 시도해 주세요.');
+      err.isTimeout = true;
+      reject(err);
+    }, ms || AUTH_TIMEOUT_MS);
+    Promise.resolve(promise).then(
+      function(v){ if(done) return; done = true; clearTimeout(timer); resolve(v); },
+      function(e){ if(done) return; done = true; clearTimeout(timer); reject(e); }
+    );
+  });
+}
+function authResetSubmitBtn(){
+  try{
+    const btn = document.getElementById('authSubmitBtn');
+    if(btn){ btn.disabled = false; btn.textContent = (authMode === 'signup' && !TEST_INVITE_ONLY) ? '가입하고 시작하기' : '로그인'; }
+  }catch(e){}
+}
 let authBusy = false;
 async function authSubmit(){
-  if(authBusy || !sb) return;
+  if(authBusy) return;
+  if(!sb){
+    authMsg = '로그인 서버에 연결하지 못했습니다. 잠시 후 새로고침 후 다시 시도해 주세요.';
+    authMsgOk = false; renderAuth(); return;
+  }
   const emailEl = document.getElementById('authEmail'), pwEl = document.getElementById('authPw'), nickEl = document.getElementById('authNick');
   const rawEmail = emailEl ? emailEl.value.trim() : '';
   const isSignup = !TEST_INVITE_ONLY && authMode === 'signup';
@@ -21342,16 +21370,19 @@ async function authSubmit(){
   if(isSignup && pw.length < 6){ authMsg = '비밀번호는 6자 이상이어야 합니다.'; authMsgOk = false; renderAuth(); return; }
   authBusy = true;
   const btn = document.getElementById('authSubmitBtn'); if(btn){ btn.disabled = true; btn.textContent = '처리 중…'; }
+  let _signedInSession = null, _skipSessionSync = false;
   try{
     if(isSignup){
       const nickname = (nickEl && nickEl.value.trim()) || e.split('@')[0];
-      const { data, error } = await sb.auth.signUp({ email: e, password: pw, options: { data: { nickname } } });
+      const { data, error } = await authWithTimeout(sb.auth.signUp({ email: e, password: pw, options: { data: { nickname } } }));
       if(error) throw error;
-      if(!data.session){ authMsg = '가입 완료. 이메일 확인 후 로그인해 주세요.'; authMsgOk = true; authMode = 'login'; renderAuth(); return; }
+      _signedInSession = (data && data.session) || null;
+      if(!_signedInSession){ authMsg = '가입 완료. 이메일 확인 후 로그인해 주세요.'; authMsgOk = true; authMode = 'login'; _skipSessionSync = true; return; }
       authMsg = '🎉 가입 완료 — ' + nickname + ' 님, 로그인되었습니다.'; authMsgOk = true;
     } else {
-      const { error } = await sb.auth.signInWithPassword({ email: e, password: pw });
+      const { data, error } = await authWithTimeout(sb.auth.signInWithPassword({ email: e, password: pw }));
       if(error) throw error;
+      _signedInSession = (data && data.session) || null;
       authMsg = '로그인되었습니다.'; authMsgOk = true;
     }
   }catch(err){
@@ -21359,29 +21390,37 @@ async function authSubmit(){
     if(/Invalid login/i.test(authMsg)) authMsg = (TEST_INVITE_ONLY ? '아이디 또는 비밀번호가 올바르지 않습니다. (계정은 관리자가 개설합니다)' : '이메일 또는 비밀번호가 올바르지 않습니다.');
     authMsgOk = false;
   }finally{
+    let _after = '', _adminTab = 0, _trialRegion = null;
+    if(authMsgOk && !_skipSessionSync){
+      try{
+        const _gatePendingView = window.authPendingView;
+        /* 세션 조회가 실패·지연돼도 방금 로그인한 세션으로 이어서 진행한다 */
+        let _sess = _signedInSession;
+        try{
+          const _sdRes = await authWithTimeout(sb.auth.getSession(), AUTH_TIMEOUT_MS);
+          if(_sdRes && _sdRes.data && _sdRes.data.session) _sess = _sdRes.data.session;
+        }catch(e){ console.warn('auth getSession', e); }
+        try{ await authWithTimeout(supaHandleSession(_sess), AUTH_HANDLE_TIMEOUT_MS); }
+        catch(e){ console.warn('auth handleSession', e); }
+        if(SUPA.session){ try{ await authWithTimeout(authLogStart(), 5000); }catch(e){} }
+        authResetSubmitBtn();
+        if(SUPA.session && authPendingAdminTab != null && SUPA.isAdmin){
+          _adminTab = authPendingAdminTab; authPendingAdminTab = null;
+          closeAuth(); _after = 'admin';
+        } else if(SUPA.session && _gatePendingView){
+          closeAuth();   // 🔒 게이트에서 로그인 성공 — 원래 보려던 탭이 바로 열리도록 모달을 닫는다
+          _after = 'gate';
+        } else if(SUPA.session && window.dailyTrialPending){
+          _trialRegion = window.dailyTrialPending; window.dailyTrialPending = null;
+          closeAuth(); _after = 'trial';
+        }
+      }catch(e){ console.warn('auth finally', e); }
+    }
+    if(!_after){ try{ renderAuth(); }catch(e){ console.warn('renderAuth', e); } }
+    authResetSubmitBtn();
     authBusy = false;
-    const _gatePendingView = window.authPendingView;
-    const { data: sd } = await sb.auth.getSession();
-    await supaHandleSession(sd.session);
-    if(authMsgOk && SUPA.session){ try{ await authLogStart(); }catch(e){} }
-    if(authMsgOk && SUPA.session && authPendingAdminTab != null && SUPA.isAdmin){
-      const t = authPendingAdminTab; authPendingAdminTab = null;
-      closeAuth();
-      openAdmin(t);
-      return;
-    }
-    if(authMsgOk && SUPA.session && _gatePendingView){
-      closeAuth();   // 🔒 게이트에서 로그인 성공 — 원래 보려던 탭이 바로 열리도록 모달을 닫는다
-      return;
-    }
-    if(authMsgOk && SUPA.session && window.dailyTrialPending){
-      const _dtRegion = window.dailyTrialPending;
-      window.dailyTrialPending = null;
-      closeAuth();
-      setTimeout(function(){ try{ startDailyFreeTrial(_dtRegion); }catch(e){} }, 80);
-      return;
-    }
-    renderAuth();
+    if(_after === 'admin'){ try{ openAdmin(_adminTab); }catch(e){ console.warn('openAdmin', e); } }
+    else if(_after === 'trial'){ setTimeout(function(){ try{ startDailyFreeTrial(_trialRegion); }catch(e){} }, 80); }
   }
 }
 async function authLogout(endReason){
@@ -21527,21 +21566,23 @@ async function supaHandleSession(session){
   if(!SUPA.session) closeMyPage();
   /* 🎬 로그아웃(세션 없음)이면 오프닝 영상 1회 재생 플래그를 초기화 — 재로그인 첫 진입 때 다시 1회 재생 (2026-12-29) */
   if(!session && typeof heroOpeningReset === 'function'){ try{ heroOpeningReset(); }catch(e){} }
-  await supaRefreshAccess();
-  if (window.WonilToolbox) WonilToolbox.setAllowedForEmail(SUPA.session && SUPA.isAdmin ? ((SUPA.profile && SUPA.profile.email) || (SUPA.session.user && SUPA.session.user.email) || '') : '');
-  renderPublicRaces(); renderManagers(); renderExperts(); renderJapanRaces();
-  renderChat();
-  if(SUPA.isAdmin){
-    await supaAdminLoadAll();
-    renderAdminAll();
-  }
+  /* 🔒 어떤 예외·지연이 나도 아래 화면 갱신(게이트·힌트 해제·renderAuth)까지 반드시 도달하도록 단계마다 격리 (2026-12-30) */
+  try{ await authWithTimeout(supaRefreshAccess(), AUTH_HANDLE_TIMEOUT_MS); }catch(e){ console.warn('supaRefreshAccess', e); }
+  try{ if (window.WonilToolbox) WonilToolbox.setAllowedForEmail(SUPA.session && SUPA.isAdmin ? ((SUPA.profile && SUPA.profile.email) || (SUPA.session.user && SUPA.session.user.email) || '') : ''); }catch(e){}
+  try{ renderPublicRaces(); renderManagers(); renderExperts(); renderJapanRaces(); renderChat(); }catch(e){ console.warn('supaHandleSession render', e); }
   /* 🔒 세션 확인 완료 — 첫 페인트용 힌트 해제(세션이 없으면 이때 #view-gate 가 드러난다)
      · 전환 순서: 먼저 화면 전환(gateApplyAuth→goView)으로 #view-redma 에 .active 를 붙인 뒤 힌트를 뺀다.
        힌트를 먼저 빼면 goView 안의 레이아웃 재계산 순간 #view-redma 가 잠깐 display:none 이 되어
        viewIn 애니메이션이 처음부터 다시 실행(0.25초 페이드)되기 때문 (2026-12-29) */
-  if(typeof gateApplyAuth === 'function') gateApplyAuth();
+  try{ if(typeof gateApplyAuth === 'function') gateApplyAuth(); }catch(e){ console.warn('gateApplyAuth', e); }
   document.documentElement.classList.remove('has-auth-hint');
-  renderAuth();
+  try{ renderAuth(); }catch(e){ console.warn('renderAuth', e); }
+  /* 👑 관리자 데이터 로드는 화면 전환·로그인 모달을 붙잡지 않도록 백그라운드로 — 끝나면 관리자 화면을 다시 그린다 (2026-12-30) */
+  if(SUPA.isAdmin){
+    Promise.resolve().then(function(){ return supaAdminLoadAll(); }).then(function(){
+      if(SUPA.isAdmin){ try{ renderAdminAll(); }catch(e){} }
+    }).catch(function(e){ console.warn('supaAdminLoadAll', e); });
+  }
 }
 
 /* ---------- 초기화 ---------- */
