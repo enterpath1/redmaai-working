@@ -77,8 +77,25 @@
           <div class="live-rank" id="liveRank" aria-live="off"></div>
           <span class="stage-pill" id="stagePill">출발 대기</span>
         </div>
+        <div class="stage-director" id="stageDirector" role="group" aria-label="중계 카메라·조명·해설 설정">
+          <span class="sd-cap">카메라</span>
+          <div class="sd-seg" id="camChips" role="group" aria-label="카메라 선택">
+            <button type="button" class="sd-chip active" data-cam="auto" aria-pressed="true">자동</button>
+            <button type="button" class="sd-chip" data-cam="full" aria-pressed="false">전체</button>
+            <button type="button" class="sd-chip" data-cam="corner" aria-pressed="false">코너</button>
+            <button type="button" class="sd-chip" data-cam="straight" aria-pressed="false">직선</button>
+          </div>
+          <div class="sd-seg sd-light" id="lightToggle" role="group" aria-label="주간·야간 전환">
+            <button type="button" class="sd-chip active" data-light="day" aria-pressed="true">☀️ 주간</button>
+            <button type="button" class="sd-chip" data-light="night" aria-pressed="false">🌙 야간</button>
+          </div>
+          <button type="button" class="sd-chip sd-commentary active" id="commentaryBtn" aria-pressed="true">🎙 해설 ON</button>
+        </div>
         <div class="canvas-wrap" id="canvasWrap">
           <canvas id="trackCanvas" aria-label="레드마컵 경마 3D 트랙"></canvas>
+          <div class="photo-flash" id="photoFlash" aria-hidden="true"></div>
+          <div class="cam-tag" id="camTag"><i aria-hidden="true"></i><b id="camTagTxt">CAM 01</b></div>
+          <div class="env-badge" id="envBadge">☀️ 주간</div>
           <div class="stage-flash" id="stageFlash" hidden>🏁 골인!</div>
           <div class="stage-wait" id="stageWait">
             <div class="sw-label" id="stageWaitLabel">출발까지</div>
@@ -87,9 +104,18 @@
           </div>
           <div class="stage-result" id="stageResult" hidden role="status" aria-live="polite"></div>
 
-          <!-- 결승선 SLOW 0.25x 사진 판정 리플레이 -->
+          <!-- 예시장(파독) — 3D 말 걷기 연출 · 출전마 소개 카드 · 건너뛰기 -->
+          <div class="pdk-ui" id="pdkUi" hidden>
+            <div class="pdk-tag"><i aria-hidden="true"></i>PARADE · 예시장</div>
+            <button type="button" class="pdk-skip" id="pdkSkipBtn">건너뛰기 →</button>
+            <div class="pdk-card" id="pdkCard" aria-live="polite"></div>
+            <div class="pdk-clock">게이트 입장까지 <b id="pdkTime">00:30</b></div>
+          </div>
+
+          <!-- 결승선 SLOW 사진 판정 리플레이 + 프리즈 여운 -->
           <div class="replay-ui" id="replayUi" hidden aria-label="슬로우 결승 판정 리플레이">
-            <div class="rp-badge"><i class="rp-dot" aria-hidden="true"></i>SLOW 0.25x · 결승 판정</div>
+            <div class="rp-badge" id="rpBadge"><i class="rp-dot" aria-hidden="true"></i>SLOW · 결승 판정</div>
+            <div class="rp-official" id="rpOfficial" hidden>✓ 공식 결과 확정</div>
             <button type="button" class="rp-skip" id="replaySkipBtn">건너뛰기 →</button>
             <div class="rp-podium" id="replayPodium" aria-live="polite"></div>
             <div class="rp-flash" id="replayFlash" aria-hidden="true"></div>
@@ -181,6 +207,7 @@
 
 <script src="data.js"></script>
 <script src="vendor/three.min.js"></script>
+<script src="audio.js"></script>
 <script src="track3d.js"></script>
 <script src="app.js"></script>
 </body>

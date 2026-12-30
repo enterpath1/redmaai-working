@@ -14,9 +14,13 @@
   var HORSES = DATA.horses;
   var JOCKEYS = DATA.jockeys;
   var TOTAL_RACES = META.totalRaces;
-  var COUNTDOWN_MS = META.raceIntervalMinutes * 60 * 1000;
+  var ROUND_MS = META.raceIntervalMinutes * 60 * 1000;   /* 5분 라운드 */
   var START_RED = META.startRed;
-  var RACE_DUR = 15.5;            /* 선두 골인 목표 시간(초) */
+  var RACE_DUR = 27;              /* 질주 본 경주(선두 골인 목표) ≈ 27~29초 — 결승 직선 완급 포함 */
+  var COUNTDOWN_MS = ROUND_MS - 35000;   /* 라운드 시작(예시장 포함)+265초 → 남는 35초는 질주≈29s + 프리즈 리플레이≈6.6s */
+  var PADDOCK_MS = 30000;         /* 예시장(파독) 30초 — 건너뛰기 가능 */
+  var GATE_MS = 5000;             /* 게이트 진입/대기 5초 — 클로즈업 + 말울음·콧김 + 나팔 */
+  var RACE_LAPS = 2;              /* 질주 코스 = 트랙 2바퀴(체감 속도 유지하며 방속 시간 확보) */
 
   var IS_EMBED = (function () { try { return window.parent !== window; } catch (e) { return false; } })();
   var GO_BACK = '../../index.html#redgame';
@@ -61,7 +65,7 @@
   ============================================================ */
   var state = {
     raceNo: 1,
-    phase: 'betting',           /* betting | racing | result */
+    phase: 'betting',           /* paddock | betting | gate | racing | replay | result */
     balance: START_RED,
     betType: 'win',
     selected: [],               /* field index 배열 */
@@ -78,6 +82,28 @@
     endsAt: 0,
     nextMarketAt: 0,
     sound: true,
+    lighting: 'day',            /* day | night — 홀수/짝수 경주 자동 교대 */
+    lightOverride: null,
+    camMode: 'auto',            /* auto | full | corner | straight */
+    preStart: false,
+    commentary: true,
+    /* 예시장(파독) */
+    paddockStart: 0,
+    paddockEnds: 0,
+    paddockElapsed: 0,
+    paddockIdx: -1,
+    /* 결승 드라마 3벌 순환 (raceNo%3): chase=추격 역전 / solo=독주 / pack=떼 골인 */
+    finishDrama: 'chase',
+    dramaArmed: false,
+    drama: { hero: -1, pace: -1, g0: 0 },
+    /* 질주 코스 */
+    raceLaps: RACE_LAPS,
+    raceDur: RACE_DUR,
+    /* 결승 프리즈 + 여운 */
+    replayFrozen: false,
+    freezeT: 0,
+    freezeStep: 0,
+    freezeBurst: 0,
     /* 캔버스/카메라 */
     cw: 0, ch: 0, dpr: 1,
     camCur: null,
@@ -126,6 +152,8 @@
   var $startNowBtn = $('#startNowBtn');
   var $toast = $('#toast');
   var canvas = $('#trackCanvas');
+  var $photoFlash = $('#photoFlash');
+  var AUDIO = window.REDMA_CUP_AUDIO || null;
   /* 진짜 3D (Three.js · WebGL) — 미지원/실패 시 기존 Canvas 2D 안전 폴백 */
   var T3D = null;
   try {
@@ -136,57 +164,24 @@
   var $replayPodium = $('#replayPodium');
   var $replayFlash = $('#replayFlash');
   var $replaySkipBtn = $('#replaySkipBtn');
+  var $pdkUi = $('#pdkUi'), $pdkSkipBtn = $('#pdkSkipBtn'), $pdkCard = $('#pdkCard'), $pdkTime = $('#pdkTime');
+  var $rpOfficial = $('#rpOfficial'), $rpBadge = $('#rpBadge');
+  var $camChips = $('#camChips'), $lightToggle = $('#lightToggle'), $commentaryBtn = $('#commentaryBtn');
+  var $camTag = $('#camTag'), $camTagTxt = $('#camTagTxt'), $envBadge = $('#envBadge');
 
   /* ============================================================
-     SFX (WebAudio · 가벼움)
+     SFX — 방송 중계 사운드 엔진(audio.js) 위임
   ============================================================ */
-  var AC = null;
-  function audio() {
-    if (!state.sound) return null;
-    try {
-      if (!AC) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; AC = new C(); }
-      if (AC.state === 'suspended') AC.resume();
-      return AC;
-    } catch (e) { return null; }
-  }
-  function tone(freq, dur, type, vol, delay) {
-    var ac = audio(); if (!ac) return;
-    try {
-      var t0 = ac.currentTime + (delay || 0);
-      var o = ac.createOscillator(), g = ac.createGain();
-      o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t0);
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.exponentialRampToValueAtTime(vol || 0.05, t0 + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-      o.connect(g); g.connect(ac.destination);
-      o.start(t0); o.stop(t0 + dur + 0.03);
-    } catch (e) {}
-  }
   var SFX = {
-    click: function () { tone(520, 0.04, 'sine', 0.025); },
-    tick: function () { tone(880, 0.05, 'sine', 0.03); },
-    start: function () { tone(392, 0.12, 'triangle', 0.05); tone(523.25, 0.16, 'triangle', 0.05, 0.13); },
-    gate: function () { tone(659.25, 0.22, 'square', 0.035); },
-    finish: function () { tone(783.99, 0.12, 'triangle', 0.05); tone(1046.5, 0.28, 'triangle', 0.05, 0.12); },
-    win: function () { [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) { tone(f, 0.15, 'triangle', 0.055, i * 0.09); }); tone(1318.5, 0.3, 'sine', 0.04, 0.4); },
-    lose: function () { tone(392, 0.16, 'sine', 0.04); tone(311.1, 0.24, 'sine', 0.035, 0.13); },
-    err: function () { tone(220, 0.09, 'triangle', 0.045); tone(196, 0.12, 'triangle', 0.04, 0.09); },
-    shutter: function (gain) {
-      var ac = audio(); if (!ac) return;
-      try {
-        var g0 = gain == null ? 1 : gain;
-        var sr = ac.sampleRate, dur = 0.085, n = Math.floor(sr * dur);
-        var buf = ac.createBuffer(1, n, sr), d = buf.getChannelData(0);
-        for (var i = 0; i < n; i++) { var u = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - u, 2.4); }
-        [0, 0.052].forEach(function (off, k) {
-          var src = ac.createBufferSource(); src.buffer = buf;
-          var f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = k === 0 ? 2500 : 1500; f.Q.value = 0.9;
-          var gn = ac.createGain(); gn.gain.value = (k === 0 ? 0.12 : 0.08) * g0;
-          src.connect(f); f.connect(gn); gn.connect(ac.destination);
-          src.start(ac.currentTime + off);
-        });
-      } catch (e) {}
-    }
+    click: function () { if (AUDIO) AUDIO.ui('click'); },
+    tick: function () { if (AUDIO) AUDIO.ui('tick'); },
+    start: function () { if (AUDIO) AUDIO.raceStart(); },
+    gate: function () { },
+    finish: function () { if (AUDIO) AUDIO.firstFinish(); },
+    win: function () { if (AUDIO) AUDIO.result('win'); },
+    lose: function () { if (AUDIO) AUDIO.result('lose'); },
+    err: function () { if (AUDIO) AUDIO.ui('err'); },
+    shutter: function (gain) { if (AUDIO) AUDIO.replayFlash(gain == null ? 1 : gain); }
   };
 
   /* ============================================================
@@ -232,13 +227,24 @@
     $('#soundTxt').textContent = state.sound ? '소리 ON' : '소리 OFF';
     soundBtn.classList.toggle('off', !state.sound);
     soundBtn.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
+    if (AUDIO) AUDIO.setEnabled(state.sound);
   }
+  /* 브라우저 자동재생 제한: 첫 사용자 클릭·터치·키 입력에서 AudioContext.resume() */
+  var audioUnlocked = false;
+  function unlockAudio() {
+    if (audioUnlocked || !AUDIO) return;
+    audioUnlocked = true;
+    try { AUDIO.preload(); AUDIO.unlock(); } catch (e) {}
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (evt) {
+    document.addEventListener(evt, unlockAudio, { capture: true, passive: true });
+  });
   applySound();
   soundBtn.addEventListener('click', function () {
     state.sound = !state.sound;
     try { localStorage.setItem('redma_cup_sound', state.sound ? 'on' : 'off'); } catch (e) {}
     applySound();
-    if (state.sound) SFX.click();
+    if (state.sound) { if (AUDIO) AUDIO.unlock(); SFX.click(); }
   });
 
   /* ============================================================
@@ -277,7 +283,18 @@
 
   function setupRace(raceNo) {
     state.raceNo = raceNo;
-    state.phase = 'betting';
+    state.phase = 'paddock';
+    state.preStart = false;
+    state.paddockStart = Date.now();
+    state.paddockEnds = state.paddockStart + PADDOCK_MS;
+    state.paddockElapsed = 0;
+    state.paddockIdx = -1;
+    state.dramaArmed = false;
+    state.drama = { hero: -1, pace: -1, g0: 0 };
+    state.replayFrozen = false; state.freezeT = 0; state.freezeStep = 0;
+    /* 홀수 경주 = 주간 / 짝수 경주 = 야간 자동 교대 (수동 전환은 현재 경주에만) */
+    state.lighting = (raceNo % 2 === 1) ? 'day' : 'night';
+    state.lightOverride = null;
     state.selected = [];
     state.bet = null;
     state.results = null;
@@ -362,10 +379,11 @@
 
     buildAnalysis();
     placeBotBets(seed);
-    state.endsAt = Date.now() + COUNTDOWN_MS;
+    state.endsAt = state.paddockStart + COUNTDOWN_MS;
     state.amount = Math.min(state.amount || 300000, state.balance) || 0;
 
     renderAll();
+    if (AUDIO) { try { AUDIO.paddockStart(); } catch (e) {} }
     startCountdown();
     updateCam(1 / 60, true);
   }
@@ -518,11 +536,17 @@
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
     $startNowBtn.hidden = state.phase !== 'betting';
-    $stageWait.hidden = state.phase !== 'betting';
+    $stageWait.hidden = !(state.phase === 'betting' || state.phase === 'gate');
+    $stageWait.classList.toggle('is-gate', state.phase === 'gate');
     $stageResult.hidden = true;
     $stageFlash.hidden = true;
     if ($replayUi) $replayUi.hidden = true;
     if ($replayPodium) $replayPodium.innerHTML = '';
+    if ($pdkUi) $pdkUi.hidden = state.phase !== 'paddock';
+    state.paddockIdx = -1;
+    if (state.phase === 'paddock') updatePaddockUI(Math.max(0, Date.now() - state.paddockStart));
+    applyLightUI();
+    applyCamUI();
     if (T3D) { try { T3D.setField(state.field, state.raceNo); } catch (e) {} }
     renderHorseGrid();
     renderBetTypes();
@@ -593,7 +617,7 @@
       return;
     }
     if (state.phase !== 'betting') {
-      $betPreview.textContent = state.phase === 'racing' ? '경주가 진행 중입니다.' : state.phase === 'replay' ? '결승선 사진 판정 중입니다.' : '이번 경주가 끝났습니다. 결과를 확인하세요.';
+      $betPreview.textContent = state.phase === 'paddock' ? '예시장이 진행 중입니다. 곧 게이트에 입장합니다.' : state.phase === 'gate' ? '게이트에 입장하고 있습니다. 곧 출발합니다!' : state.phase === 'racing' ? '경주가 진행 중입니다.' : state.phase === 'replay' ? '결승선 사진 판정 중입니다.' : '이번 경주가 끝났습니다. 결과를 확인하세요.';
       $betPreview.classList.remove('warn');
       return;
     }
@@ -662,20 +686,46 @@
     $stageWaitTime.textContent = txt;
   }
 
-  function stagePillText() {
-    return state.phase === 'betting' ? '출발 대기' : state.phase === 'racing' ? '질주 중' : state.phase === 'replay' ? '결승 판정' : '도착';
+  function bcastPhase() {
+    if (state.phase === 'paddock') return '예시장';
+    if (state.phase === 'gate') return '게이트 입장';
+    if (state.phase === 'betting') return '출발 대기';
+    if (state.phase === 'replay') return '결승 판정';
+    if (state.phase === 'result') return '도착';
+    var p = state.leaderS || 0;
+    var lapS = (((p * (state.raceLaps || 1)) % 1) + 1) % 1;
+    if (p < 0.045) return '출발';
+    if (p > 0.955) return '결승';
+    if (lapS >= 0.555 && lapS < 0.807) return '3~4코너';
+    if (lapS >= 0.052 && lapS < 0.307) return '1·2코너';
+    if (lapS >= 0.807) return '직선 스퍼트';
+    if (p > 0.80) return '막판 스퍼트';
+    return '전반';
+  }
+  function stagePillText() { return bcastPhase(); }
+  /* 질주 중 구간 배지 업데이트 (약 8Hz, 값이 바뀔 때만 DOM 갱신) */
+  var _lastPhaseTxt = '';
+  function updateStagePill() {
+    var pt = bcastPhase();
+    if (pt !== _lastPhaseTxt) {
+      _lastPhaseTxt = pt;
+      if ($stagePill) { $stagePill.textContent = pt; $stagePill.dataset.mode = state.phase; }
+    }
   }
 
   function renderHeadPhase() {
     $app.dataset.phase = state.phase;
+    _lastPhaseTxt = '';
+    updateStagePill();
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
     $startNowBtn.hidden = state.phase !== 'betting';
-    $stageWait.hidden = state.phase !== 'betting';
-    if (state.phase === 'betting') {
+    $stageWait.hidden = !(state.phase === 'betting' || state.phase === 'gate');
+    $stageWait.classList.toggle('is-gate', state.phase === 'gate');
+    if (state.phase === 'betting' || state.phase === 'paddock' || state.phase === 'gate') {
       $countLabel.textContent = '출발까지';
-      $countdown.textContent = '05:00';
-      $stageWaitLabel.textContent = '출발까지';
+      $countdown.classList.remove('is-word');
+      $stageWaitLabel.textContent = state.phase === 'gate' ? '게이트 입장' : '출발까지';
     } else if (state.phase === 'racing') {
       $countLabel.textContent = '경주 상태';
       $countdown.textContent = '질주 중';
@@ -698,7 +748,7 @@
     $('#amtQuick').querySelectorAll('button').forEach(function (b) { b.disabled = state.phase !== 'betting' || !!state.bet; });
     $amountInput.disabled = state.phase !== 'betting' || !!state.bet;
     $registerBtn.disabled = state.phase !== 'betting' || !!state.bet;
-    $registerBtn.textContent = state.bet ? '예측 등록 완료' : state.phase === 'racing' ? '경주 진행 중' : state.phase === 'replay' ? '결승 판정 중' : state.phase === 'result' ? '경주 종료' : '예측 등록';
+    $registerBtn.textContent = state.bet ? '예측 등록 완료' : state.phase === 'paddock' ? '예시장 진행 중' : state.phase === 'gate' ? '게이트 입장 중' : state.phase === 'racing' ? '경주 진행 중' : state.phase === 'replay' ? '결승 판정 중' : state.phase === 'result' ? '경주 종료' : '예측 등록';
     $$('.an-item', $analysisList).forEach(function (el) { el.classList.toggle('locked', state.phase !== 'betting' || !!state.bet); });
   }
 
@@ -813,14 +863,86 @@
   }
   function stopCountdown() { if (countTimer) { clearInterval(countTimer); countTimer = null; } }
   function tickCountdown() {
+    var nowN = Date.now();
+    if (state.phase === 'gate') {
+      var leftG = Math.max(0, state.endsAt - nowN);
+      renderCountdown(leftG);
+      var secG = Math.ceil(leftG / 1000);
+      if (secG <= 5 && secG > 0 && secG !== lastTickSec) { lastTickSec = secG; SFX.tick(); }
+      if (leftG <= 0) startRace();
+      return;
+    }
+    if (state.phase === 'paddock') {
+      var el = Math.max(0, nowN - state.paddockStart);
+      state.paddockElapsed = el / 1000;
+      updatePaddockUI(el);
+      renderCountdown(Math.max(0, state.endsAt - nowN));
+      if (el >= PADDOCK_MS) enterBettingFromPaddock();
+      return;
+    }
     if (state.phase !== 'betting') return;
-    var now = Date.now();
-    var left = Math.max(0, state.endsAt - now);
+    var left = Math.max(0, state.endsAt - nowN);
     renderCountdown(left);
+    /* 마지막 5초 = 게이트 진입/대기 (베팅 마감 → 게이트 클로즈업 + 말울음 + 나팔) */
+    if (left <= GATE_MS) { enterGateEntry(); return; }
     var sec = Math.ceil(left / 1000);
-    if (sec <= 5 && sec > 0 && sec !== lastTickSec) { lastTickSec = sec; SFX.tick(); }
-    if (now >= state.nextMarketAt) { state.nextMarketAt = now + 2600; jitterMarket(); }
-    if (left <= 0) startRace();
+    if (sec <= 8 && sec > 0 && sec !== lastTickSec) { lastTickSec = sec; SFX.tick(); }
+    if (nowN >= state.nextMarketAt) { state.nextMarketAt = nowN + 2600; jitterMarket(); }
+  }
+
+  /* ---------- 예시장(파독) — 3초마다 출전마 소개 카드 · 건너뛰기 ---------- */
+  function styleBg(style) { return style === '선행' ? '#C4183C' : style === '선입' ? '#A66A12' : '#2563A8'; }
+  function paddockTrait(e) {
+    var h = e.horse.stats;
+    if (e.horse.style === '선행') return '선두를 노리는 선행형 · 초반 강도 ' + h.early;
+    if (e.horse.style === '선입') return '중위권에서 승부 · 기수 궁합 ' + h.chem;
+    return '막판 승부 추입형 · 뒷심 ' + h.kick;
+  }
+  function paddockCardHtml(e, i, n) {
+    var dots = '';
+    for (var k = 0; k < n; k++) dots += '<i' + (k === i ? ' class="on"' : '') + '></i>';
+    return '<i class="pc-no" style="' + silkVar(e) + '">' + e.no + '</i>' +
+      '<span class="pc-body">' +
+        '<span class="pc-l1"><b>' + e.horse.name + '</b><em class="pc-style" style="background:' + styleBg(e.horse.style) + '">' + e.horse.style + '</em><em>' + e.jockey.name + ' 기수 · 승률 ' + e.jockey.winRate.toFixed(1) + '%</em></span>' +
+        '<span class="pc-l2">' + paddockTrait(e) + ' · ' + e.horse.trainer + ' 조교사</span>' +
+        '<span class="pc-l3">' + e.no + '번 출전 · 출전마 소개 ' + (i + 1) + ' / ' + n + '</span>' +
+      '</span>' +
+      '<span class="pdk-dots" aria-hidden="true">' + dots + '</span>';
+  }
+  function updatePaddockUI(el) {
+    if ($pdkTime) {
+      var rem = Math.max(0, Math.ceil((PADDOCK_MS - el) / 1000));
+      $pdkTime.textContent = pad2(Math.floor(rem / 60)) + ':' + pad2(rem % 60);
+    }
+    var F = state.field;
+    if (!F.length || !$pdkCard) return;
+    var idx = Math.floor(el / 3000) % F.length;
+    if (idx === state.paddockIdx) return;
+    state.paddockIdx = idx;
+    $pdkCard.innerHTML = paddockCardHtml(F[idx], idx, F.length);
+  }
+  function enterGateEntry() {
+    if (state.phase !== 'betting') return;
+    state.phase = 'gate';
+    state.preStart = true;
+    renderHeadPhase();
+    updatePhaseControls();
+    renderBetTypes();
+    renderHorseGrid();
+    renderBetPreview();
+    if (AUDIO) { try { AUDIO.preStart(); } catch (e) {} }
+  }
+  function enterBettingFromPaddock() {
+    if (state.phase !== 'paddock') return;
+    if (AUDIO) { try { AUDIO.paddockStop(); } catch (e) {} }
+    state.phase = 'betting';
+    state.preStart = false;
+    if ($pdkUi) $pdkUi.hidden = true;
+    renderHeadPhase();
+    updatePhaseControls();
+    renderBetTypes();
+    renderHorseGrid();
+    renderBetPreview();
   }
 
   /* ============================================================
@@ -841,13 +963,24 @@
   }
 
   function startRace() {
-    if (state.phase !== 'betting') return;
+    if (state.phase !== 'betting' && state.phase !== 'paddock' && state.phase !== 'gate') return;
     stopCountdown();
+    if (state.phase === 'paddock') {
+      if (AUDIO) { try { AUDIO.paddockStop(); } catch (e) {} }
+      if ($pdkUi) $pdkUi.hidden = true;
+    }
     state.phase = 'racing';
+    state.preStart = false;
     state.leaderS = 0;
     state.simT = 0;
     state.firstFinish = null;
     state.results = null;
+    /* 결승 드라마 3벌 순환: (raceNo-1)%3 → chase · solo · pack */
+    state.finishDrama = ['chase', 'solo', 'pack'][(state.raceNo - 1) % 3];
+    state.raceLaps = RACE_LAPS;
+    state.raceDur = RACE_DUR;
+    state.dramaArmed = false;
+    state.drama = { hero: -1, pace: -1, g0: 0 };
     renderHeadPhase();
     updatePhaseControls();
     $$('.an-item', $analysisList).forEach(function (el) { el.classList.add('locked'); });
@@ -870,19 +1003,112 @@
     /* 결승선 슬로우 리플레이용 프레임 기록 시작 */
     state.replay = null;
     state.replayPaused = false;
+    state.replayFrozen = false;
+    state.freezeT = 0; state.freezeStep = 0;
     state.resultShown = false;
     state.replayFrames = [{ t: 0, d: F.map(function () { return [0, 0, 0, 0]; }) }];
     state._rpi = 0;
-    updateRankChips(F.map(function (e) { return e.idx; }), 'predict');
+    updateRankChips(F.slice().sort(function (a, b) { return b.strength - a.strength; }).map(function (e) { return e.idx; }), 'predict');
     state.rankSig = '';
     updateRankChips(F.map(function (e) { return e.idx; }), 'live');
-    setTimeout(function () { if (state.phase === 'racing') SFX.gate(); }, 60);
+  }
+
+  /* ============================================================
+     결승 드라마 3벌 — 막판 직선(진행률 0.80~1.0) 속도 커브.
+     실제 시뮬레이션(finishTime)으로 순위·정산이 정해지므로
+     화면의 역전/독주/떼 골인과 공식 결과가 100% 일치한다.
+  ============================================================ */
+  function armFinishDrama() {
+    var F = state.field, d = state.finishDrama;
+    state.dramaArmed = true;
+    state.drama = { hero: -1, pace: -1, g0: 0 };
+    var arr = F.filter(function (e) { return e.sim && !e.sim.finished; }).sort(function (a, b) { return b.sim.pos - a.sim.pos; });
+    if (!arr.length) return;
+    var lead = arr[0];
+    state.drama.pace = lead.idx;
+    if (d === 'chase') {
+      /* 추격 영웅: 직선 진입 시 2~4위 중 뒷심·폼이 좋은 말 */
+      var best = null, bs = -1e9;
+      arr.slice(1, 4).forEach(function (e) {
+        var st = e.horse.stats;
+        var sc = st.kick * 0.62 + st.form * 0.38 + (e.sim.pos - lead.sim.pos) * 420;
+        if (sc > bs) { bs = sc; best = e; }
+      });
+      if (best) { state.drama.hero = best.idx; state.drama.g0 = Math.max(0.004, lead.sim.pos - best.sim.pos); }
+    } else if (d === 'solo' && arr.length > 1) {
+      state.drama.g0 = Math.max(0.002, lead.sim.pos - arr[1].sim.pos);
+    }
+  }
+
+  function dramaFactors(L) {
+    var F = state.field, d = state.finishDrama, dr = state.drama;
+    var fac = new Array(F.length);
+    for (var q = 0; q < fac.length; q++) fac[q] = 1;
+    var racing = [];
+    for (var i = 0; i < F.length; i++) { var sm = F[i].sim; if (sm && !sm.finished) racing.push(F[i]); }
+    if (racing.length < 3) return fac;
+    racing.sort(function (a, b) { return b.sim.pos - a.sim.pos; });
+    var r, err;
+    if (d === 'chase') {
+      var pace = F[dr.pace], hero = dr.hero >= 0 ? F[dr.hero] : null;
+      if (!hero || !pace || hero.sim.finished) return fac;
+      if (!pace.sim.finished) fac[pace.idx] = 0.915;
+      /* 간격 목표: 0.80에서 추격 시작 → 0.925에서 나란히 → 0.992에서 앞서 역전 */
+      var desired = dr.g0 * (1 - smoothstep(0.80, 0.925, L)) - 0.0026 * smoothstep(0.935, 0.992, L);
+      err = (pace.sim.pos - hero.sim.pos) - desired;
+      fac[hero.idx] = 0.915 + clamp(err * 110, -0.45, 0.65);
+      /* 나머지 마필은 선두·영웅과의 간격이 좁으면 강하게 눌러 1·2착 구도를 지킨다 */
+      for (r = 0; r < racing.length; r++) {
+        var e = racing[r];
+        if (e.idx === pace.idx || e.idx === hero.idx) continue;
+        var gToDuel = Math.max(pace.sim.pos, hero.sim.pos) - e.sim.pos;
+        fac[e.idx] = clamp(0.42 + gToDuel * 60, 0.42, 0.92);
+      }
+    } else if (d === 'solo') {
+      var lead = F[dr.pace];
+      if (!lead || lead.sim.finished) return fac;
+      /* 1착 말이 직선에서 치고 나가 약 2마신 차 독주 — '추격 그룹 최상위'와의 간격을 제어 */
+      var othersMax = 0;
+      for (r = 0; r < racing.length; r++) {
+        var oe = racing[r];
+        if (oe.idx !== lead.idx && oe.sim.pos > othersMax) othersMax = oe.sim.pos;
+      }
+      var target = dr.g0 + (0.0082 - dr.g0) * smoothstep(0.80, 0.94, L);
+      err = (lead.sim.pos - othersMax) - target;
+      fac[lead.idx] = 1 - clamp(err * 90, -0.26, 0.22);
+      for (r = 0; r < racing.length; r++) {
+        var oe2 = racing[r];
+        if (oe2.idx !== lead.idx) fac[oe2.idx] = 1 + clamp(err * 90, -0.50, 0.45);
+      }
+    } else {
+      /* 떼 골인: 2~5위를 좁은 간격으로 묶고 2·3위가 뒤섞이다 정리 */
+      var gaps = [0.0014, 0.0028, 0.0042, 0.0060];
+      var oscOn = smoothstep(0.82, 0.88, L) * (1 - smoothstep(0.935, 0.985, L));
+      var osc = Math.sin(state.simT * 2.7) * 0.0011 * oscOn;
+      fac[racing[0].idx] = 1 - 0.045;
+      for (r = 1; r < Math.min(5, racing.length); r++) {
+        var dg = gaps[r - 1];
+        if (r === 1) dg = Math.max(0.0004, dg + osc);
+        else if (r === 2) dg = Math.max(0.0010, dg - osc * 0.85);
+        err = (L - racing[r].sim.pos) - dg;
+        fac[racing[r].idx] = 1 + clamp(err * 58, -0.10, 0.45);
+      }
+    }
+    return fac;
   }
 
   function stepSimulation(dt) {
     if (state.phase !== 'racing') return;
-    state.simT += dt;
+    var drama = state.finishDrama;
+    var inStretch = (state.leaderS || 0) >= 0.80;
+    /* 클라이맥스 직선 체감 속도 완급: 추격전 0.80× · 떼 골인 0.88× */
+    var dts = dt;
+    if (inStretch && drama !== 'solo') dts = dt * (drama === 'chase' ? 0.80 : 0.88);
+    state.simT += dts;
     var t = state.simT;
+    if (inStretch && !state.dramaArmed) armFinishDrama();
+    var fac = (inStretch && state.dramaArmed) ? dramaFactors((state.leaderS || 0)) : null;
+    state._fac = fac;
     var F = state.field;
     var leaderS = 0;
     var allDone = true;
@@ -896,10 +1122,10 @@
           var wob = 1 + 0.011 * Math.sin(t * 3.1 + sim.theta) + 0.007 * Math.sin(t * 5.3 + sim.theta * 2.1);
           /* 마지막 직선(결승선 12% 구간)은 모두 결승선 가속 */
           var sprint = 1 + 0.12 * smoothstep(0.88, 0.99, u);
-          v = (1 / RACE_DUR) * styleShape(e.horse.style, u) * abilityShape(e, u) * sprint * sim.speedFactor * sim.cond * wob;
+          v = (1 / RACE_DUR) * styleShape(e.horse.style, u) * abilityShape(e, u) * sprint * sim.speedFactor * sim.cond * wob * (fac ? fac[e.idx] : 1);
         }
-        sim.pos += v * dt;
-        sim.gallop += dt * 17;
+        sim.pos += v * dts;
+        sim.gallop += dts * 17;
         if (sim.pos >= 1) {
           sim.pos = 1; sim.finished = true; sim.finishTime = t;
           if (state.firstFinish === null) {
@@ -907,16 +1133,19 @@
             state.flashUntil = performance.now() + 1200;
             $stageFlash.hidden = false;
             $stageFlash.classList.add('show');
-            SFX.finish();
+            firePhotoFlash();
+            SFX.finish();   /* 결승선 통과 순간 — 셔터 + 관중 함성 피크 + 말발굽 정지 */
             setTimeout(function () { $stageFlash.classList.remove('show'); $stageFlash.hidden = true; }, 1150);
           }
         }
       } else {
-        sim.runout = Math.min(0.036, sim.runout + dt * 0.024);
+        sim.runout = Math.min(0.036, sim.runout + dts * 0.024);
       }
       if (sim.pos > leaderS) leaderS = sim.pos;
     }
     state.leaderS = leaderS;
+    if (AUDIO) AUDIO.raceUpdate(leaderS);
+    updateStagePill();
     state.replayFrames.push({ t: t, d: F.map(function (e2) { return [e2.sim.pos, e2.sim.gallop, e2.sim.finished ? 1 : 0, e2.sim.runout]; }) });
 
     /* 실시간 순위 칩 (약 8Hz) */
@@ -978,7 +1207,7 @@
     state.rankBefore = prev;
     state.leagueOver = state.raceNo >= TOTAL_RACES;
 
-    /* 결과 오버레이 전에 — 결승선 SLOW 0.25x 사진 판정 리플레이 (~3.8초) */
+    /* 결과 오버레이 전에 — 결승선 SLOW 리플레이 + 프리즈 여운 (약 6.6초) */
     buildReplay();
     state.phase = 'replay';
     state.replayT = 0;
@@ -988,6 +1217,7 @@
     updatePhaseControls();
     updateRankChips(order, 'final');
     openReplayUi();
+    if (AUDIO) AUDIO.replayStart();
   }
 
   function betWon(bet, podiumIdx) {
@@ -1756,11 +1986,17 @@
     ctx.fillText('제' + state.raceNo + '경주 · 10두', 20, 22.5);
   }
 
-  /* ============================================================
-     결승선 SLOW 0.25x 사진 판정 리플레이 (~3.8초)
-  ============================================================ */
-  var REPLAY_REAL_DUR = 3.8;
+  function firePhotoFlash() {
+    if (!$photoFlash) return;
+    $photoFlash.classList.remove('go');
+    void $photoFlash.offsetWidth;
+    $photoFlash.classList.add('go');
+    setTimeout(function () { $photoFlash.classList.remove('go'); }, 520);
+  }
 
+  /* ============================================================
+     결승선 SLOW 리플레이 + 프리즈 여운 (약 6.6초)
+  ============================================================ */
   function buildReplay() {
     var F = state.field, r = state.results;
     var podium = r.podiumIdx;
@@ -1770,15 +2006,14 @@
     var tThird = times[podium[2]];
     var frames = state.replayFrames || [];
     var lastT = frames.length ? frames[frames.length - 1].t : state.simT;
-    /* 1~3착 접전 구간(약 1초)을 0.25x 슬로우로 — 실시간 약 3.8초 */
+    /* 1착 통과 직전 0.45~0.75초(시뮬) 구간을 약 4.0초 슬로우로 → 통과 순간 프리즈 */
     var diff = isFinite(tThird) ? Math.max(0, tThird - tFirst) : 0.6;
-    var span = clamp(diff + 0.36, 0.72, 1.05);
-    var before = Math.max(0.12, Math.min(0.5, span - diff));
+    var before = clamp(diff + 0.30, 0.45, 0.75);
     var tStart = Math.max(0, tFirst - before);
-    var tEnd = Math.min(lastT, Math.max(tStart + span, (isFinite(tThird) ? tThird : tFirst) + 0.05));
-    if (tEnd - tStart < 0.55) tEnd = Math.min(lastT, tStart + 0.55);
+    var tEnd = Math.min(lastT, tFirst + 0.08);
+    if (tEnd - tStart < 0.3) tEnd = Math.min(lastT, tStart + 0.5);
     var win = Math.max(0.3, tEnd - tStart);
-    var durReal = clamp(win / 0.25, 3.5, 4.0);   /* 실시간 3.5~4초 · 배속 ≈ 0.25x */
+    var durReal = 4.0;
     state.replay = {
       tStart: tStart, tEnd: tEnd, speed: win / durReal, durReal: durReal,
       times: times, podium: podium.slice(), order: r.order.slice()
@@ -1792,15 +2027,21 @@
     if ($replayUi) $replayUi.hidden = false;
     if ($replayPodium) $replayPodium.innerHTML = '';
     if ($replayFlash) $replayFlash.classList.remove('go', 'soft');
+    if ($rpOfficial) $rpOfficial.hidden = true;
+    if ($rpBadge) $rpBadge.innerHTML = '<i class="rp-dot" aria-hidden="true"></i>SLOW · 결승 판정';
     state.rpShown = 0;
     state.rpFlash = [false, false, false];
     state.replayPaused = false;
+    state.replayFrozen = false;
+    state.freezeT = 0;
+    state.freezeStep = 0;
   }
 
   function closeReplayUi() {
     if ($replayUi) $replayUi.hidden = true;
     if ($replayPodium) $replayPodium.innerHTML = '';
     if ($replayFlash) $replayFlash.classList.remove('go', 'soft');
+    if ($rpOfficial) $rpOfficial.hidden = true;
   }
 
   function findReplayIndex(t) {
@@ -1837,36 +2078,76 @@
     if (power < 1) $replayFlash.classList.add('soft');
   }
 
+  /* ------------------------------------------------------------
+     결승선 프리즈(정지) + 여운 연출
+     통과 순간 플래시 → 약 3.0초 정지 → 플래시·비네트 서서히 소멸 →
+     1·2·3착 링/배지 차례로 등장 → ✓ 공식 결과 확정 → 결과 오버레이
+  ------------------------------------------------------------ */
+  var FREEZE_DUR = 3.0;
+
+  function addPodiumRow(k) {
+    var rp = state.replay; if (!rp) return;
+    var idx = rp.podium[k]; if (idx == null) return;
+    var e = state.field[idx];
+    if (!$replayPodium) return;
+    var row = document.createElement('div');
+    row.className = 'rp-prow place-' + (k + 1);
+    row.innerHTML = '<em>' + (k + 1) + '착</em><i style="' + silkVar(e) + '">' + e.no + '</i><b>' + e.horse.name + '</b>';
+    $replayPodium.appendChild(row);
+  }
+
+  function revealPlace(k, power) {
+    if (state.rpFlash[k]) return;
+    state.rpFlash[k] = true;
+    addPodiumRow(k);
+    /* 카메라 플래시 · 셔터음 — 1착 통과 정각에 선명하게, 2·3착은 가볍게 */
+    fireReplayFlash(power);
+    SFX.shutter(power);
+  }
+
+  function enterFreeze() {
+    state.replayFrozen = true;
+    state.freezeT = 0;
+    state.freezeStep = 1;
+    state.freezeBurst = (state.freezeBurst || 0) + 1;
+  }
+
+  function showOfficialBadge() {
+    if ($rpOfficial) $rpOfficial.hidden = false;
+    if ($rpBadge) $rpBadge.innerHTML = '<i class="rp-dot" aria-hidden="true"></i>SLOW · 결승 판정';
+    state.freezeBurst = (state.freezeBurst || 0) + 1;   /* 공식 확정 순간 2차 플래시 */
+  }
+
+  function stepFreeze(dt) {
+    state.freezeT += dt;
+    var ft = state.freezeT;
+    if (state.freezeStep < 2 && ft >= 0.45) { state.freezeStep = 2; revealPlace(1, 0.55); }
+    if (state.freezeStep < 3 && ft >= 0.95) { state.freezeStep = 3; revealPlace(2, 0.5); }
+    if (state.freezeStep < 4 && ft >= 1.35) { state.freezeStep = 4; showOfficialBadge(); }
+    if (ft >= FREEZE_DUR) finishReplay();
+  }
+
   function updateReplayPodiumDom(t) {
     var rp = state.replay; if (!rp) return;
-    var F = state.field;
-    for (var k = 0; k < 3; k++) {
-      var idx = rp.podium[k];
-      if (idx == null) continue;
-      var ft = rp.times[idx];
-      if (t >= ft && !state.rpFlash[k]) {
-        state.rpFlash[k] = true;
-        var e = F[idx];
-        if ($replayPodium) {
-          var row = document.createElement('div');
-          row.className = 'rp-prow place-' + (k + 1);
-          row.innerHTML = '<em>' + (k + 1) + '착</em><i style="' + silkVar(e) + '">' + e.no + '</i><b>' + e.horse.name + '</b>';
-          $replayPodium.appendChild(row);
-        }
-        /* 카메라 플래시 · 셔터음 — 1착 통과 정각에 선명하게, 2·3착은 가볍게 */
-        fireReplayFlash(k === 0 ? 1 : 0.55);
-        SFX.shutter(k === 0 ? 1 : 0.55);
-      }
+    /* 슬로우 구간에서는 1착 통과 정각까지만 진행 → 통과 순간 프리즈 */
+    var idx = rp.podium[0];
+    if (idx == null) return;
+    var ft = rp.times[idx];
+    if (t >= ft && !state.rpFlash[0]) {
+      revealPlace(0, 1);
+      enterFreeze();
     }
   }
 
   function stepReplay(dt) {
     var rp = state.replay;
     if (!rp) { finishReplay(); return; }
+    if (state.replayFrozen) { stepFreeze(dt); return; }
     if (!state.replayPaused) state.replayT += dt;
     state.replaySimT = Math.min(rp.tEnd, rp.tStart + state.replayT * rp.speed);
     applyReplayFrame(state.replaySimT);
     updateReplayPodiumDom(state.replaySimT);
+    if (state.replayFrozen) return;
     if (state.replayT >= rp.durReal) finishReplay();
   }
 
@@ -1881,6 +2162,7 @@
     }
     state.phase = 'result';
     state.replayPaused = false;
+    state.replayFrozen = false;
     closeReplayUi();
     var withSound = !state.resultShown;
     state.resultShown = true;
@@ -1897,13 +2179,14 @@
     renderStageResult();
     if (withSound) {
       if (state.bet) { if (state.bet.won) SFX.win(); else SFX.lose(); }
-      else SFX.finish();
+      else if (AUDIO) AUDIO.result('none');
     }
   }
 
   function replayAgain() {
     if (state.phase !== 'result' || !state.replay) return;
     SFX.click();
+    if (AUDIO) AUDIO.replayStart();
     state.phase = 'replay';
     state.replayT = 0;
     state._rpi = 0;
@@ -1916,6 +2199,80 @@
   }
 
   /* ============================================================
+     v3 디렉터 컨트롤 — 3D 카메라 4벌 · 주간/야간 · 해설 ON/OFF
+  ============================================================ */
+  function applyCamUI() {
+    if (!$camChips) return;
+    $$('.sd-chip', $camChips).forEach(function (b) {
+      var on = b.dataset.cam === state.camMode;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  function applyLightUI() {
+    if (!$lightToggle) return;
+    $$('.sd-chip', $lightToggle).forEach(function (b) {
+      var on = b.dataset.light === state.lighting;
+      b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    if ($envBadge) {
+      var night = state.lighting === 'night';
+      $envBadge.innerHTML = night ? '🌙 야간' : '☀️ 주간';
+      $envBadge.classList.toggle('night', night);
+    }
+  }
+  function applyCommentaryUI() {
+    if (!$commentaryBtn) return;
+    $commentaryBtn.textContent = state.commentary ? '🎙 해설 ON' : '🎙 해설 OFF';
+    $commentaryBtn.classList.toggle('active', state.commentary);
+    $commentaryBtn.classList.toggle('off', !state.commentary);
+    $commentaryBtn.setAttribute('aria-pressed', state.commentary ? 'true' : 'false');
+  }
+  function setCamMode(m) {
+    if (['auto', 'full', 'corner', 'straight'].indexOf(m) < 0) return;
+    state.camMode = m;
+    SFX.click();
+    applyCamUI();
+  }
+  function setLighting(m) {
+    if (m !== 'day' && m !== 'night') return;
+    state.lighting = m; state.lightOverride = m;
+    SFX.click();
+    applyLightUI();
+  }
+  function toggleCommentary(force) {
+    state.commentary = force == null ? !state.commentary : !!force;
+    try { localStorage.setItem('redma_cup_commentary', state.commentary ? 'on' : 'off'); } catch (e) {}
+    if (AUDIO) AUDIO.setCommentary(state.commentary);
+    SFX.click();
+    applyCommentaryUI();
+  }
+  if ($camChips) $camChips.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.sd-chip');
+    if (b) setCamMode(b.dataset.cam);
+  });
+  if ($lightToggle) $lightToggle.addEventListener('click', function (ev) {
+    var b = ev.target.closest('.sd-chip');
+    if (b) setLighting(b.dataset.light);
+  });
+  if ($commentaryBtn) $commentaryBtn.addEventListener('click', function () { toggleCommentary(); });
+
+  /* 캔버스 위 CAM 태그 — 3D 디렉터가 알려준 현재 컷 이름 + 카메라 세트 */
+  var _lastCamTag = '';
+  var CAM_SET_NAME = ['① TV 중계', '② 코너 밀착', '③ 헬기 부감', '④ 승부처 컷'];
+  function updateCamTag() {
+    if (!$camTag || !$camTagTxt) return;
+    var hide = (state.phase === 'paddock' || state.phase === 'replay' || state.phase === 'result');
+    if ($camTag.hidden !== hide) $camTag.hidden = hide;
+    if (hide || !T3D || !T3D.cameraName) return;
+    var nm = T3D.cameraName() || '';
+    var setIdx = (state.raceNo - 1) % 4;
+    var setLbl = state.camMode === 'auto' ? CAM_SET_NAME[setIdx]
+      : state.camMode === 'full' ? '전체 조망' : state.camMode === 'corner' ? '코너 밀착' : '직선 줌';
+    var txt = nm ? ('CAM · ' + nm + '  |  ' + setLbl) : setLbl;
+    if (txt !== _lastCamTag) { _lastCamTag = txt; $camTagTxt.textContent = txt; }
+  }
+
+  /* ============================================================
      메인 루프
   ============================================================ */
   function loop(now) {
@@ -1924,10 +2281,12 @@
     var dt = Math.min(0.05, rawDt);
     state.lastFrame = now;
     state.raf = requestAnimationFrame(loop);
+    if (state.phase === 'paddock') state.paddockElapsed = Math.max(0, (Date.now() - state.paddockStart) / 1000);
     if (state.phase === 'racing') stepSimulation(dt);
     else if (state.phase === 'replay') stepReplay(Math.min(0.6, elapsed));
     if (T3D) {
-      try { T3D.update(dt, now / 1000, state); } catch (e) { /* 렌더 오류 무시 */ }
+      try { T3D.update(dt, now / 1000, state); state._t3derr = null; } catch (e) { state._t3derr = String(e && e.stack || e); }
+      updateCamTag();
       return;
     }
     updateCam(dt, false);
@@ -1976,8 +2335,9 @@
   $registerBtn.addEventListener('click', registerBet);
   $startNowBtn.addEventListener('click', function () {
     SFX.click();
-    if (state.phase === 'betting') { state.endsAt = Date.now(); startRace(); }
+    if (state.phase === 'betting' || state.phase === 'paddock') { state.endsAt = Date.now(); startRace(); }
   });
+  if ($pdkSkipBtn) $pdkSkipBtn.addEventListener('click', function () { SFX.click(); enterBettingFromPaddock(); });
   if ($replaySkipBtn) $replaySkipBtn.addEventListener('click', function () { SFX.click(); finishReplay(); });
 
   /* 모바일 탭 */
@@ -2010,7 +2370,10 @@
   ============================================================ */
   function init() {
     try { if (localStorage.getItem('redma_cup_sound') === 'off') state.sound = false; } catch (e) {}
+    try { if (localStorage.getItem('redma_cup_commentary') === 'off') state.commentary = false; } catch (e) {}
     applySound();
+    applyCommentaryUI();
+    if (AUDIO) { try { AUDIO.setCommentary(state.commentary); AUDIO.preload(); } catch (e) {} }
     resizeCanvas();
     setupRace(1);
     setMobileTab('bet');
@@ -2038,6 +2401,17 @@
     replayAgain: replayAgain,
     finishReplay: finishReplay,
     renderer3d: T3D,
+    audio: AUDIO,
+    bcastPhase: bcastPhase,
+    setCamMode: setCamMode,
+    setLighting: setLighting,
+    toggleCommentary: toggleCommentary,
+    skipPaddock: enterBettingFromPaddock,
+    enterGate: enterGateEntry,
+    stopCountdown: stopCountdown,
+    startCountdown: startCountdown,
+    updatePaddockUI: updatePaddockUI,
+    updateCamTag: updateCamTag,
     replaySeek: function (simT) {
       var rp = state.replay; if (!rp || state.phase !== 'replay') return false;
       var t = clamp(simT, rp.tStart, rp.tEnd);
@@ -2056,7 +2430,7 @@
       state.lastFrame = performance.now();
       if (state.phase === 'racing') stepSimulation(dt);
       else if (state.phase === 'replay') stepReplay(dt);
-      if (T3D) { try { T3D.update(dt, performance.now() / 1000, state); } catch (e) {} return; }
+      if (T3D) { try { T3D.update(dt, performance.now() / 1000, state); state._t3derr = null; } catch (e) { state._t3derr = String(e && e.stack || e); } updateCamTag(); return; }
       updateCam(dt, false);
       drawCanvas(performance.now() / 1000);
     }

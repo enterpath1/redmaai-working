@@ -613,3 +613,141 @@ html[data-theme="dark"] .bd-row.rank-1 .bd-rank { color: #1B1408; }
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* ============================================================
+   v3 · 진짜 3D — 중계 디렉터 바 · 3D 오버레이 · 예시장 · 프리즈 여운
+   ============================================================ */
+.stage-result { z-index: 7; }
+.stage-wait { z-index: 3; }
+.stage-flash { z-index: 4; }
+
+/* 중계 디렉터 바 (카메라 4모드 · 주간/야간 · 해설) */
+.stage-director { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin: 0 0 5px; padding: 4px 6px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--border); }
+.sd-cap { font-size: 9.5px; font-weight: 900; letter-spacing: .04em; color: var(--ink-3); margin-right: 1px; white-space: nowrap; }
+.sd-seg { display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); }
+.sd-chip {
+  height: 22px; padding: 0 8px; border-radius: 999px; border: 1px solid transparent; background: transparent;
+  color: var(--ink-2); font-size: 10.5px; font-weight: 900; white-space: nowrap; cursor: pointer; line-height: 1;
+  display: inline-flex; align-items: center; gap: 2px; transition: background .12s ease, color .12s ease;
+}
+.sd-chip:hover { background: rgba(128,128,128,.14); color: var(--ink); }
+.sd-chip.active { background: linear-gradient(180deg, #F3C677, #D9A441); color: #1B1408; border-color: rgba(255,255,255,.35); }
+.sd-seg.sd-light .sd-chip.active[data-light="night"] { background: linear-gradient(180deg, #6E8DFF, #3B5BD9); color: #FFFFFF; }
+.sd-chip.sd-commentary { margin-left: auto; border: 1px solid var(--border); background: var(--card); }
+.sd-chip.sd-commentary.active { background: rgba(47,169,140,.22); border-color: rgba(47,169,140,.75); color: #147A63; }
+html[data-theme="dark"] .sd-chip.sd-commentary.active { color: #B9F5E4; }
+.sd-chip.sd-commentary.off { color: var(--ink-3); border-style: dashed; background: transparent; }
+
+/* 3D 캔버스 위 오버레이 — CAM 태그(좌상) · 주야간 배지(우상) */
+.cam-tag {
+  position: absolute; left: 10px; top: 10px; z-index: 4; display: inline-flex; align-items: center; gap: 6px; height: 24px;
+  padding: 0 10px 0 8px; border-radius: 999px; background: rgba(10,8,16,.78); border: 1.5px solid rgba(243,198,119,.8);
+  color: #FFE7A3; font-size: 11px; font-weight: 900; white-space: nowrap; pointer-events: none; max-width: calc(100% - 120px); overflow: hidden;
+}
+.cam-tag b { font-weight: 900; overflow: hidden; text-overflow: ellipsis; }
+.cam-tag i { width: 7px; height: 7px; border-radius: 50%; background: #FF3B30; box-shadow: 0 0 7px #FF3B30; animation: rpBlink 0.9s steps(2, start) infinite; flex: 0 0 auto; }
+.cam-tag[hidden] { display: none; }
+.env-badge {
+  position: absolute; right: 10px; top: 10px; z-index: 4; display: inline-flex; align-items: center; gap: 4px; height: 24px;
+  padding: 0 10px; border-radius: 999px; background: rgba(10,12,20,.78); border: 1.5px solid rgba(255,255,255,.35);
+  color: #FFE7A3; font-size: 11px; font-weight: 900; white-space: nowrap; pointer-events: none;
+}
+.env-badge.night { background: rgba(16,24,58,.86); border-color: rgba(140,165,255,.8); color: #D6E0FF; }
+
+.photo-flash { position: absolute; inset: 0; background: #FFFFFF; opacity: 0; pointer-events: none; z-index: 5; }
+.photo-flash.go { animation: photoFlash .5s ease-out forwards; }
+@keyframes photoFlash { 0% { opacity: .92; } 100% { opacity: 0; } }
+
+/* 예시장(파독) UI — 건너뛰기는 우상단 주야간 배지 아래에 둔다(겹침 방지) */
+.pdk-ui { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
+.pdk-tag {
+  position: absolute; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; height: 24px;
+  padding: 0 10px 0 8px; border-radius: 999px; background: rgba(10,8,16,.78); border: 1.5px solid rgba(243,198,119,.8);
+  color: #FFE7A3; font-size: 11px; font-weight: 900; white-space: nowrap;
+}
+.pdk-tag i { width: 7px; height: 7px; border-radius: 50%; background: #F3C677; box-shadow: 0 0 7px #F3C677; animation: rpBlink 0.9s steps(2, start) infinite; }
+.pdk-skip, .replay-ui .rp-skip {
+  position: absolute; right: 10px; top: 42px; pointer-events: auto; cursor: pointer; height: 28px; padding: 0 12px;
+  border-radius: 999px; border: 1.5px solid rgba(255,255,255,.6); background: rgba(10,12,20,.78); color: #FFFFFF;
+  font-size: 11.5px; font-weight: 900; white-space: nowrap;
+}
+.pdk-skip:hover, .replay-ui .rp-skip:hover { background: #F3C677; color: #1B1408; border-color: #F3C677; }
+.pdk-clock {
+  position: absolute; right: 10px; bottom: 10px; height: 24px; display: inline-flex; align-items: center; gap: 4px;
+  padding: 0 10px; border-radius: 999px; background: rgba(10,12,20,.72); border: 1px solid rgba(255,255,255,.22);
+  color: #CFE0F5; font-size: 10.5px; font-weight: 900; white-space: nowrap;
+}
+.pdk-clock b { color: #FFD166; font-size: 12px; font-variant-numeric: tabular-nums; }
+.pdk-card {
+  position: absolute; left: 10px; bottom: 10px; max-width: min(440px, calc(100% - 20px)); display: flex; align-items: center; gap: 9px;
+  padding: 7px 12px 7px 8px; border-radius: 12px; background: linear-gradient(180deg, rgba(12,10,18,.92), rgba(8,8,14,.92));
+  border: 1.5px solid rgba(243,198,119,.75); color: #FFFFFF; box-shadow: 0 4px 16px rgba(0,0,0,.4);
+  animation: pdkIn .35s cubic-bezier(.2,1.4,.4,1) both;
+}
+.pdk-card .pc-no {
+  width: 34px; height: 34px; border-radius: 50%; background: var(--silk); color: #fff; font-size: 16px; font-weight: 900;
+  display: inline-flex; align-items: center; justify-content: center; border: 2px solid rgba(255,255,255,.9); flex: 0 0 auto;
+  text-shadow: 0 1px 2px rgba(0,0,0,.4); font-style: normal;
+}
+.pdk-card .pc-body { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pdk-card .pc-l1 { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.pdk-card .pc-l1 b { font-size: 15px; font-weight: 900; letter-spacing: -.01em; }
+.pdk-card .pc-style { font-style: normal; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 999px; color: #fff; }
+.pdk-card .pc-l1 em { font-style: normal; font-size: 10.5px; font-weight: 800; color: #9FB0C8; }
+.pdk-card .pc-l2 { font-size: 11px; font-weight: 800; color: #E6EDF7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pdk-card .pc-l3 { font-size: 10.5px; font-weight: 800; color: #F3C677; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pdk-dots { display: inline-flex; gap: 3px; margin-left: 6px; }
+.pdk-dots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.25); }
+.pdk-dots i.on { background: #FFD166; }
+@keyframes pdkIn { 0% { opacity: 0; transform: translateY(10px) scale(.94); } 100% { opacity: 1; transform: none; } }
+
+/* 결승 프리즈 · 공식 확정 배지 */
+.rp-official {
+  position: absolute; left: 50%; top: 12px; transform: translateX(-50%);
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px; height: 30px; padding: 0 15px; border-radius: 999px;
+  background: linear-gradient(180deg, rgba(64,42,8,.95), rgba(26,18,6,.95)); border: 1.5px solid #F3C677; color: #FFE7A3;
+  font-size: 12.5px; font-weight: 900; letter-spacing: .02em; white-space: nowrap;
+  box-shadow: 0 4px 18px rgba(243,198,119,.4);
+  animation: rpOfficialIn .5s cubic-bezier(.2,1.5,.4,1) both;
+}
+.rp-official[hidden] { display: none; }
+@keyframes rpOfficialIn {
+  0% { opacity: 0; transform: translateX(-50%) scale(.7); }
+  60% { opacity: 1; transform: translateX(-50%) scale(1.08); }
+  100% { opacity: 1; transform: translateX(-50%) scale(1); }
+}
+.stage-result:not([hidden]) { animation: srIn .42s cubic-bezier(.2,.9,.3,1) both; }
+@keyframes srIn {
+  0% { opacity: 0; transform: scale(.965) translateY(6px); }
+  100% { opacity: 1; transform: none; }
+}
+
+@media (max-width: 980px) {
+  .stage-director { gap: 4px; padding: 3px 5px; margin-bottom: 4px; }
+  .sd-chip { height: 21px; font-size: 10px; padding: 0 7px; }
+  .sd-cap { font-size: 9px; }
+  .pdk-card { left: 6px; bottom: 6px; padding: 5px 8px 5px 6px; gap: 7px; max-width: calc(100% - 12px); }
+  .pdk-card .pc-no { width: 28px; height: 28px; font-size: 13.5px; }
+  .pdk-card .pc-l1 b { font-size: 13px; }
+  .pdk-card .pc-l2 { font-size: 10px; }
+  .pdk-card .pc-l3 { font-size: 9.5px; }
+  .pdk-tag, .cam-tag { left: 6px; top: 6px; height: 21px; font-size: 10px; padding: 0 8px 0 6px; }
+  .env-badge { right: 6px; top: 6px; height: 21px; font-size: 10px; padding: 0 8px; }
+  .pdk-skip, .replay-ui .rp-skip { right: 6px; top: 34px; height: 25px; font-size: 10.5px; padding: 0 9px; }
+  .pdk-clock { right: 6px; bottom: 6px; height: 21px; font-size: 9.5px; padding: 0 8px; }
+  .rp-official { height: 25px; font-size: 10.5px; top: 34px; padding: 0 11px; }
+}
+@media (max-width: 560px) {
+  .sd-cap { display: none; }
+  .pdk-card .pc-l1 em { display: none; }
+}
+
+/* 게이트 대기 5초 — 카운트다운을 캔버스 상단 중앙의 작은 배너로(말·게이트 클로즈업 가리지 않게) */
+.stage-wait.is-gate { justify-content: flex-start; padding-top: 42px; background: none; gap: 0; }
+.stage-wait.is-gate .sw-label { font-size: 10px; letter-spacing: .12em; }
+.stage-wait.is-gate .sw-time { font-size: 24px; line-height: 1.05; }
+.stage-wait.is-gate .sw-sub { display: none; }
+@media (max-width: 980px) {
+  .stage-wait.is-gate { padding-top: 32px; }
+  .stage-wait.is-gate .sw-time { font-size: 20px; }
+}

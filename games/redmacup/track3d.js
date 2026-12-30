@@ -890,18 +890,75 @@
     root.add(chip);
     redraws.push(function () { drawChip(chipLo); drawChip(chipHi); });
 
+    /* ---- 결승 프리즈 — 1·2·3착 지면 링 + 말 위 배지 (프리즈 때 차례로 등장) ---- */
+    var ringMat = new THREE.MeshBasicMaterial({ color: 0xFFD166, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false, fog: false });
+    var ring = new THREE.Mesh(new THREE.TorusGeometry(1.15, 0.085, 8, 44), ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(0, 0.12, 0);
+    ring.visible = false;
+    root.add(ring);
+    var badgeMat = new THREE.SpriteMaterial({ map: null, transparent: true, depthWrite: false, fog: false });
+    var badge = new THREE.Sprite(badgeMat);
+    badge.position.set(0, 3.75, 0);
+    badge.scale.set(0, 0, 1);
+    badge.visible = false;
+    root.add(badge);
+
     return {
       root: root, body: body, neck: neck, neckUp: neckUp, head: head,
       tail: tail, tail2: tail2, tail3: tail3, maneTufts: [], legs: legs,
       jockey: jockey, cloth: cloth, clothMat: clothMat, clothTex: clothRec.tex,
       chip: chip, chipMat: chipMat, chipTexLo: chipLo.tex, chipTexHi: chipHi.tex, chipTexLoRec: chipLo, chipTexHiRec: chipHi,
+      ring: ring, ringMat: ringMat, badge: badge, badgeMat: badgeMat, ringOn: -1,
       updateReins: updateReins,
       gait: Math.random() * 6.28, seed: Math.random() * 6.28, chipHiOn: false
     };
   }
 
-  /* ---------- 갤럽 · 정지 자세 ---------- */
+  /* ---------- 갤럽 · 걷기(예시장) · 정지 자세 ---------- */
   function updateHorsePose(hm, dt, time, info) {
+    var walk = info.mode === 'walk';
+    if (walk) {
+      /* 예시장 천천히 걷기 — 4박자 걷기, 목·머리 끄덕임 */
+      hm.gait += dt * 4.4 * (info.rate || 1);
+      var gt = frac(hm.gait / (Math.PI * 2));
+      var ws = 2 * Math.PI * gt;
+      hm.body.position.y = 0.012 * Math.sin(2 * ws);
+      hm.body.rotation.z = 0.012 * Math.sin(ws + 0.4);
+      hm.body.rotation.x = 0.008 * Math.sin(ws);
+      for (var wi = 0; wi < 4; wi++) {
+        var WL = hm.legs[wi];
+        var wu = frac(gt - WL.off);
+        var wq = wu < 0.55 ? wu / 0.55 : (wu - 0.55) / 0.45;
+        var wsw = Math.sin(Math.PI * wq);
+        var wh, wk, wf;
+        if (wu < 0.55) {
+          wh = WL.front ? lerp(0.40, -0.32, wq) : lerp(0.28, -0.38, wq);
+          wk = WL.front ? -0.04 - 0.12 * wsw : 0.10 + 0.12 * wsw;
+          wf = WL.front ? 0.12 - 0.08 * wsw : 0.12 - 0.05 * wsw;
+        } else {
+          wh = WL.front ? lerp(-0.32, 0.40, smoothstep(0, 1, wq)) : lerp(-0.38, 0.28, smoothstep(0, 1, wq));
+          wk = WL.front ? -0.04 - 0.72 * wsw : 0.10 + 0.46 * wsw;
+          wf = WL.front ? 0.12 + 0.46 * wsw : 0.12 + 0.26 * wsw;
+        }
+        WL.hip.rotation.z = wh; WL.knee.rotation.z = wk; WL.fet.rotation.z = wf;
+      }
+      hm.neck.rotation.z = -0.58 + 0.07 * Math.sin(ws);
+      hm.neckUp.rotation.z = 0.24 + 0.03 * Math.sin(ws + 0.5);
+      hm.head.rotation.z = -1.66 + 0.05 * Math.sin(ws + 0.9);
+      hm.tail.rotation.z = 2.36 + 0.10 * Math.sin(time * 1.6 + hm.seed);
+      hm.tail2.rotation.z = 0.20 + 0.07 * Math.sin(time * 1.9 + hm.seed + 0.5);
+      hm.tail3.rotation.z = 0.24 + 0.09 * Math.sin(time * 2.1 + hm.seed + 1.0);
+      for (var wm = 0; wm < hm.maneTufts.length; wm++) {
+        hm.maneTufts[wm].rotation.z = hm.maneTufts[wm].userData.base + 0.05 * Math.sin(time * 1.4 + wm);
+      }
+      hm.jockey.position.y = 1.50 + 0.006 * Math.sin(2 * ws);
+      hm.jockey.rotation.z = 0.02 * Math.sin(ws);
+      hm.chip.scale.set(0.74, 0.74, 1);
+      hm.chip.position.y = 2.76;
+      if (hm.chipHiOn) { hm.chipHiOn = false; hm.chipMat.map = hm.chipTexLo; hm.chipMat.needsUpdate = true; }
+      return;
+    }
     var run = info.mode === 'gallop';
     if (run) hm.gait += dt * 17 * info.rate;
     var g = hm.gait;
@@ -1012,7 +1069,7 @@
   function create(canvas) {
     var renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
     } catch (e) { return null; }
     renderer.setPixelRatio(1);
     renderer.outputEncoding = THREE.sRGBEncoding;
@@ -1027,6 +1084,31 @@
 
     var W = 640, H = 260, narrow = false, mobile = false;
     var redrawList = [];   /* 폰트 로드 후 텍스트 캔버스 다시 그리기 */
+    var PLACE_COLORS = [0xFFD166, 0xD7DEEA, 0xE2A97E];
+    var placeTex = [];
+    (function () {
+      var cols = [['#FFD166', '#3A2603'], ['#D7DEEA', '#1D2634'], ['#E2A97E', '#3A2110']];
+      var labels = ['1착', '2착', '3착'];
+      for (var k = 0; k < 3; k++) {
+        var pc = makeCanvas(256, 96), pg = pc.getContext('2d');
+        pg.clearRect(0, 0, 256, 96);
+        var r = 40;
+        pg.beginPath();
+        pg.moveTo(r, 6); pg.lineTo(256 - r, 6); pg.quadraticCurveTo(250, 6, 250, r);
+        pg.lineTo(250, 96 - r); pg.quadraticCurveTo(250, 90, 256 - r, 90);
+        pg.lineTo(r, 90); pg.quadraticCurveTo(6, 90, 6, 96 - r);
+        pg.lineTo(6, r); pg.quadraticCurveTo(6, 6, r, 6);
+        pg.closePath();
+        pg.fillStyle = cols[k][0]; pg.fill();
+        pg.lineWidth = 6; pg.strokeStyle = 'rgba(255,255,255,0.92)'; pg.stroke();
+        pg.fillStyle = cols[k][1];
+        pg.font = '900 54px "Pretendard Variable", Pretendard, sans-serif';
+        pg.textAlign = 'center'; pg.textBaseline = 'middle';
+        pg.fillText(labels[k], 128, 52);
+        var t = new THREE.CanvasTexture(pc); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+        placeTex.push(t);
+      }
+    })();
 
     /* ---------- 조명 ---------- */
     var hemi = new THREE.HemisphereLight(0xcfe4ff, 0x7a9a66, 0.70);
@@ -1055,6 +1137,12 @@
     var spotB = new THREE.SpotLight(0xffe2b0, 0, 300, 0.66, 0.7, 1.1);
     spotB.position.set(62, 36, -30); spotB.target.position.set(18, 0, 16);
     scene.add(spotB); scene.add(spotB.target);
+    var spotC = new THREE.SpotLight(0xffe9c0, 0, 360, 0.72, 0.75, 1.0);
+    spotC.position.set(-34, 42, 34); spotC.target.position.set(-4, 0, 32);
+    scene.add(spotC); scene.add(spotC.target);
+    var spotD = new THREE.SpotLight(0xffe9c0, 0, 360, 0.72, 0.75, 1.0);
+    spotD.position.set(34, 42, 34); spotD.target.position.set(4, 0, 34);
+    scene.add(spotD); scene.add(spotD.target);
 
     /* ---------- 하늘 돔 · 해/달 · 별 ---------- */
     var skyDayTex = makeSkyTexture(false), skyNightTex = makeSkyTexture(true);
@@ -1193,34 +1281,88 @@
       scene.add(posts);
     })();
 
-    /* ---------- 관중석 (계단식 좌석 + 지붕 + 관중) ---------- */
+    /* ---------- 관중석 (계단식 좌석 + 지붕 + 움직이는 관중 + 카메라 플래시) ---------- */
+    var gz0 = -53, gx = 78;
+    var crowdMesh = null, crowdCount = 0, crowdX, crowdY, crowdZ, crowdPh, crowdSp, crowdSc;
+    var flashMat = null;
     (function () {
       var standMat = stdMat('#D9CEBB', 0.85, 0.0);
       var standMatDark = stdMat('#B9AC95', 0.85, 0.0);
       var roofMat = stdMat('#8A3B22', 0.7, 0.05);
       var colMat = stdMat('#ECE6D8', 0.7, 0.02);
-      var gz0 = -53, gx = 78;
       for (var i = 0; i < 10; i++) {
         var step = new THREE.Mesh(boxGeo(gx * 2, 1.15, 4.0), i % 2 === 0 ? standMat : standMatDark);
         step.position.set(0, 0.75 + i * 1.12, gz0 - 2.2 - i * 3.9);
         scene.add(step);
       }
-      /* 관중 (InstancedMesh + 색상) */
-      var crowdN = 680;
-      var crowd = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.9, 0.5), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), crowdN);
+      /* 관중 — 10열 × 150명 = 1,500명, 경주 중 들썩임(InstancedMesh) */
+      var perRow = 150, rowsN = 10;
+      crowdCount = perRow * rowsN;
+      crowdMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.9, 0.5), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 }), crowdCount);
+      crowdMesh.frustumCulled = false;
+      crowdX = new Float32Array(crowdCount); crowdY = new Float32Array(crowdCount); crowdZ = new Float32Array(crowdCount);
+      crowdPh = new Float32Array(crowdCount); crowdSp = new Float32Array(crowdCount); crowdSc = new Float32Array(crowdCount);
       var d = new THREE.Object3D(), col = new THREE.Color();
       var palette = ['#C8102E', '#1D4ED8', '#F3C677', '#FFFFFF', '#0F766E', '#374151', '#EA580C', '#7C3AED', '#F1C9A5', '#CA8A04', '#BE185D', '#0E7490'];
-      for (var c = 0; c < crowdN; c++) {
-        var row = Math.floor(Math.random() * 10);
-        d.position.set((Math.random() * 2 - 1) * (gx - 2), 0.75 + row * 1.12 + 0.45, gz0 - 2.2 - row * 3.9 - 0.5 + Math.random() * 1.2);
-        d.updateMatrix();
-        crowd.setMatrixAt(c, d.matrix);
-        col.set(palette[Math.floor(Math.random() * palette.length)]);
-        crowd.setColorAt(c, col);
+      for (var row = 0; row < rowsN; row++) {
+        for (var cc = 0; cc < perRow; cc++) {
+          var c = row * perRow + cc;
+          var bx = -((gx - 2) * 2) * ((cc + 0.5 + (Math.random() - 0.5) * 0.7) / perRow) + (gx - 2) - (gx - 2);
+          bx = (Math.random() * 2 - 1) * (gx - 2);
+          var by = 0.75 + row * 1.12 + 0.45;
+          var bz = gz0 - 2.2 - row * 3.9 - 0.5 + Math.random() * 1.2;
+          crowdX[c] = bx; crowdY[c] = by; crowdZ[c] = bz;
+          crowdPh[c] = Math.random() * 6.283; crowdSp[c] = 0.75 + Math.random() * 0.85; crowdSc[c] = 0.85 + Math.random() * 0.35;
+          d.position.set(bx, by, bz); d.scale.set(crowdSc[c], crowdSc[c], crowdSc[c]); d.updateMatrix();
+          crowdMesh.setMatrixAt(c, d.matrix);
+          col.set(palette[Math.floor(Math.random() * palette.length)]);
+          crowdMesh.setColorAt(c, col);
+        }
       }
-      crowd.instanceMatrix.needsUpdate = true;
-      if (crowd.instanceColor) crowd.instanceColor.needsUpdate = true;
-      scene.add(crowd);
+      crowdMesh.instanceMatrix.needsUpdate = true;
+      if (crowdMesh.instanceColor) crowdMesh.instanceColor.needsUpdate = true;
+      scene.add(crowdMesh);
+
+      /* 카메라 플래시 — 관중석 점멸(쉐이더) · 막판 직선~결승에서 폭발 */
+      var FN = 460;
+      var fp = new Float32Array(FN * 3), fph = new Float32Array(FN), fsd = new Float32Array(FN);
+      for (var f = 0; f < FN; f++) {
+        var frow = Math.floor(Math.random() * rowsN);
+        fp[f * 3] = (Math.random() * 2 - 1) * (gx - 4);
+        fp[f * 3 + 1] = 0.75 + frow * 1.12 + 0.85 + Math.random() * 0.5;
+        fp[f * 3 + 2] = gz0 - 2.2 - frow * 3.9 - 0.2 + Math.random() * 1.4;
+        fph[f] = Math.random() * 100; fsd[f] = Math.random();
+      }
+      var fgeo = new THREE.BufferGeometry();
+      fgeo.setAttribute('position', new THREE.BufferAttribute(fp, 3));
+      fgeo.setAttribute('aPhase', new THREE.BufferAttribute(fph, 1));
+      fgeo.setAttribute('aSeed', new THREE.BufferAttribute(fsd, 1));
+      flashMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
+        uniforms: { uTime: { value: 0 }, uLevel: { value: 0 }, uScale: { value: 500 } },
+        vertexShader: [
+          'attribute float aPhase; attribute float aSeed; varying float vA; uniform float uTime; uniform float uLevel; uniform float uScale;',
+          'float hash(float n){ return fract(sin(n * 127.1) * 43758.5453123); }',
+          'void main(){',
+          '  float tick = floor(uTime * (7.0 + aSeed * 9.0) + aPhase * 13.0);',
+          '  float on = step(1.0 - clamp(uLevel, 0.0, 1.0), hash(tick + aPhase));',
+          '  vA = on;',
+          '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+          '  gl_PointSize = (0.9 + aSeed * 2.4) * (uScale / max(1.0, -mv.z)) * (0.5 + 0.5 * on);',
+          '  gl_Position = projectionMatrix * mv;',
+          '}'
+        ].join('\n'),
+        fragmentShader: [
+          'varying float vA;',
+          'void main(){ if (vA < 0.5) discard;',
+          '  vec2 d = gl_PointCoord - vec2(0.5); float r = length(d); if (r > 0.5) discard;',
+          '  float a = smoothstep(0.5, 0.0, r);',
+          '  gl_FragColor = vec4(1.0, 0.97, 0.86, a); }'
+        ].join('\n')
+      });
+      var flashes = new THREE.Points(fgeo, flashMat);
+      flashes.frustumCulled = false;
+      scene.add(flashes);
 
       /* 지붕 (경사 슬랩) */
       var roof = new THREE.Mesh(boxGeo(gx * 2 + 10, 0.7, 30), roofMat);
@@ -1260,6 +1402,38 @@
         scene.add(lamp);
       }
     });
+
+    /* ---------- 야간 조명 빔(4기 → 트랙) + 스탠드 조명 ---------- */
+    var beamGroup = new THREE.Group();
+    var beamMat = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: 0.085, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+    [[-90, -46], [90, -46], [-90, 52], [90, 52]].forEach(function (p) {
+      var from = new THREE.Vector3(p[0], 34.1, p[1]);
+      var to = new THREE.Vector3(p[0] * 0.30, 0, p[1] < 0 ? -8 : 32);
+      var len = from.distanceTo(to);
+      var coneGeo = new THREE.ConeGeometry(12, len, 22, 1, true);
+      coneGeo.translate(0, -len / 2, 0);
+      var cone = new THREE.Mesh(coneGeo, beamMat);
+      cone.position.copy(from);
+      cone.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), to.clone().sub(from).normalize());
+      beamGroup.add(cone);
+    });
+    beamGroup.visible = false;
+    scene.add(beamGroup);
+
+    var standLightMat = new THREE.MeshBasicMaterial({ color: 0xffe8b0, fog: false, transparent: true, opacity: 0.92 });
+    var standLights = new THREE.Group();
+    for (var slx = -72; slx <= 72; slx += 12) {
+      var sl = new THREE.Mesh(boxGeo(6.4, 0.34, 0.34), standLightMat);
+      sl.position.set(slx, 18.9, gz0 - 4.5);
+      standLights.add(sl);
+    }
+    for (var srow = 0; srow < 10; srow += 3) {
+      var sband = new THREE.Mesh(boxGeo(gx * 2 - 6, 0.16, 0.16), standLightMat);
+      sband.position.set(0, 0.75 + srow * 1.12 + 0.12, gz0 - 2.2 - srow * 3.9 + 2.05);
+      standLights.add(sband);
+    }
+    standLights.visible = false;
+    scene.add(standLights);
 
     /* ---------- 결승선 아치 + 배너 ---------- */
     (function () {
@@ -1495,27 +1669,32 @@
       stars.visible = dark;
       hemi.color.set(dark ? 0x4a5a92 : 0xcfe4ff);
       hemi.groundColor.set(dark ? 0x1b2334 : 0x7a9a66);
-      hemi.intensity = dark ? 0.62 : 0.70;
-      sun.color.set(dark ? 0x9db4ff : 0xfff1d6);
-      sun.intensity = dark ? 0.55 : 1.08;
+      hemi.intensity = dark ? 0.74 : 0.70;
+      sun.color.set(dark ? 0xa9bcff : 0xfff1d6);
+      sun.intensity = dark ? 0.66 : 1.08;
       sun.position.set(dark ? -40 : -58, dark ? 86 : 92, dark ? 50 : 62);
       fillLight.intensity = dark ? 0.12 : 0.18;
       spotA.intensity = dark ? 1.25 : 0;
       spotB.intensity = dark ? 1.25 : 0;
+      spotC.intensity = dark ? 1.15 : 0;
+      spotD.intensity = dark ? 1.15 : 0;
       lampMat.emissiveIntensity = dark ? 2.6 : 0;
+      beamGroup.visible = dark;
+      standLights.visible = dark;
       renderer.toneMappingExposure = dark ? 1.0 : 0.95;
-      scene.fog.color.set(dark ? 0x0a1322 : 0xdde8ee);
-      scene.fog.near = dark ? 130 : 240;
-      scene.fog.far = dark ? 560 : 700;
+      scene.fog.color.set(dark ? 0x0d1728 : 0xdde8ee);
+      scene.fog.near = dark ? 160 : 240;
+      scene.fog.far = dark ? 620 : 700;
       trackMat.color.set(dark ? 0x9c8c7c : 0xffffff);
       infield.material.color.set(dark ? 0x86907f : 0xffffff);
       ground.material.color.set(dark ? 0x77806f : 0xffffff);
     }
 
     /* ============================================================
-       카메라 디렉터
+       카메라 디렉터 v3 — 4벌 세트 · 2바퀴 · 예시장 · 게이트 클로즈업 · 프리즈
     ============================================================ */
     var cam = { pos: new THREE.Vector3(0, 28, 96), tgt: new THREE.Vector3(0, 1, 20), fov: 46, ready: false };
+    var lastShotKey = '';
 
     function shot(pos, tgt, fov) { return { pos: pos, tgt: tgt, fov: fov }; }
     function mixShot(a, b, k) {
@@ -1529,11 +1708,10 @@
       return [base.x + f.x * a + o.x * b, y, base.z + f.z * a + o.z * b];
     }
 
-    /* 진행률 0~1 구간별 시네마틱 컷 */
-    var STAGE_STARTS = [0.00, 0.10, 0.30, 0.50, 0.72, 0.85];
-    var BAND = 0.022;
+    /* 예시장 걷기 구간 — 최종 직선(x -62 → -8)을 천천히 */
+    var PADDOCK_S = 0.874, PADDOCK_SPAN = 0.116;
 
-    function stageBetting(time) {
+    function shotBetting(time) {
       if (narrow) {
         var a = Math.sin(time * 0.14) * 0.22;
         return shot([Math.sin(a) * 44, 12.5, 22 + Math.cos(a) * 44], [0, 1.4, 23], 47);
@@ -1541,81 +1719,189 @@
       var a2 = Math.sin(time * 0.12) * 0.16;
       return shot([Math.sin(a2) * 64, 16.5, 12 + Math.cos(a2) * 64], [0, 1.2, 18], 43);
     }
+    /* 게이트 클로즈업 — 출발 직전 천천히 밀고 들어가는 로우 앵글 */
+    function shotGate(k, time) {
+      k = clamp(k, 0, 1);
+      var sway = Math.sin(time * 1.3) * 0.12;
+      if (narrow) {
+        return shot([lerp(10.5, 6.4, k), lerp(2.5, 1.8, k), lerp(43.5, 40.2, k)],
+          [0.3 + sway, 1.35, TRACK.R + 0.2], lerp(50, 40, k));
+      }
+      return shot([lerp(14.0, 8.4, k), lerp(3.0, 1.95, k), lerp(47.5, 42.4, k)],
+        [0.3 + sway, 1.4, TRACK.R + 0.2], lerp(44, 33, k));
+    }
+    /* 예시장(파독) — 걷는 10두를 3단으로 따라가는 연출 */
+    function shotPaddock(c, el, narrow2) {
+      var lead = c.padLead || c.lead;
+      var pc = c.packAll || c.lead;              /* 10두 무리 중심 */
+      var f = c.padFwd || c.fwd, o = c.padOut || c.out;
+      if (el < 10) {
+        /* ① 바깥 원경 — 줄지어 걷는 10두 + 관중석·결승 아치 배경 */
+        var d1 = clamp(el / 10, 0, 1);
+        var pos = narrow2 ? [pc.x - 4 + d1 * 9, 4.4, 46.5 - d1 * 2] : [pc.x - 8 + d1 * 12, 5.4, 49.5 - d1 * 3];
+        return shot(pos, [pc.x + 3.0, 1.2, pc.z + 0.5], narrow2 ? 50 : 42);
+      }
+      if (el < 20) {
+        /* ② 선두 밀착 트래킹 — 바깥에서 나란히 따라가며 걷는 다리·기수 */
+        var d2 = (el - 10) / 10;
+        var pos2 = narrow2 ? offs(lead, f, o, 1.4 + d2 * 1.4, 4.6, 1.45) : offs(lead, f, o, 2.2 + d2 * 1.8, 6.6, 1.6);
+        return shot(pos2, [lead.x + f.x * 0.5, 1.5, lead.z + f.z * 0.5], narrow2 ? 36 : 31);
+      }
+      /* ③ 결승 아치 아래 정면 — 다가오는 행렬을 맞이하는 컷 */
+      var d3 = (el - 20) / 10;
+      var pos3 = narrow2 ? [9.6 - d3 * 1.4, 2.45, 35.8] : [11.4 - d3 * 1.8, 2.6, 36.4];
+      return shot(pos3, [pc.x + 2.0, 1.55, pc.z], narrow2 ? 44 : 36);
+    }
 
-    function stageStart(c, narrow2) {
-      return narrow2
-        ? shot(offs(c.pack, c.fwd, c.out, 15, 10, 5.0), [c.pack.x + c.fwd.x * 1.5, 1.0, c.pack.z + c.fwd.z * 1.5], 47)
-        : shot(offs(c.pack, c.fwd, c.out, 19, 13, 6.5), [c.pack.x + c.fwd.x * 1.5, 1.0, c.pack.z + c.fwd.z * 1.5], 42);
+    /* ---------- 질주 기본 샷 ---------- */
+    function shotSideLow(c, narrow2) {
+      /* 바깥 레일 안쪽 띠(off 9.0~9.5)에서 따라가는 측면 로우 — 말이 카메라를 뚫고 지나가지 않게 */
+      var t = c.top3;
+      var sL = (c.lead && c.lead.s) || 0;
+      var cp = pathPoint(sL + (narrow2 ? 0.007 : 0.010), narrow2 ? 9.0 : 9.5);
+      return shot([cp.x, narrow2 ? 1.5 : 1.72, cp.z], [t.x + c.fwd.x * 0.3, 1.45, t.z + c.fwd.z * 0.3], narrow2 ? 33 : 27);
     }
-    function stageClose1(c, narrow2) {
-      var t = c.top2;
-      return narrow2
-        ? shot(offs(t, c.fwd, c.out, 3.1, 4.3, 0.95), [t.x + c.fwd.x * 0.35, 1.42, t.z + c.fwd.z * 0.35], 29)
-        : shot(offs(t, c.fwd, c.out, 3.9, 5.9, 1.0), [t.x + c.fwd.x * 0.35, 1.38, t.z + c.fwd.z * 0.35], 26);
+    function shotChase(c, narrow2) {
+      /* 후미 추격 — 바깥 띠에서 선두 뒤로 약 10~12유닛, 무리를 향해 따라붙는 앵글 */
+      var lead = c.lead;
+      var sL = (c.lead && c.lead.s) || 0;
+      var cp = pathPoint(sL - (narrow2 ? 0.017 : 0.023), narrow2 ? 8.9 : 9.3);
+      return shot([cp.x, narrow2 ? 2.7 : 3.5, cp.z], [lead.x + c.fwd.x * 6, 1.25, lead.z + c.fwd.z * 6], narrow2 ? 44 : 38);
     }
-    function stageAerial(c, narrow2) {
-      /* 인필드 상공에서 내려다보는 와이드 항공 샷 — 10두 전체 대열·코너링 한눈에 */
+    function shotWide(c, narrow2) {
       var pc = c.packAll || c.pack;
       return narrow2
         ? shot(offs(pc, c.fwd, c.out, -6, -16, 28), [pc.x + c.fwd.x * 2, 0.4, pc.z + c.fwd.z * 2], 52)
         : shot(offs(pc, c.fwd, c.out, -8, -24, 36), [pc.x + c.fwd.x * 2, 0.4, pc.z + c.fwd.z * 2], 48);
     }
-    function stageSide2(c, narrow2) {
-      var t = c.top3;
-      return narrow2
-        ? shot(offs(t, c.fwd, c.out, 1.3, 5.1, 1.45), [t.x, 1.48, t.z], 29)
-        : shot(offs(t, c.fwd, c.out, 1.9, 7.2, 1.7), [t.x, 1.42, t.z], 27);
-    }
-    /* 0.72~0.85 와이드 풀백 → 홈스트레이트 전면 전환 / 0.85~1.00 측면 로우 클로즈업 피니시 줌 */
-    function stageFinishRun(p, c, narrow2) {
+    function shotCornerClose(c, narrow2, time) {
+      /* 인필드 안쪽 펜스 밀착 — 선두를 가까이 붙어 따라간다 */
       var lead = c.lead;
-      if (p < 0.85) {
-        var u = smoothstep(0.05, 0.95, (p - 0.72) / 0.13);
-        var ang = lerp(151, 45, u) * Math.PI / 180;
-        var rad = lerp(narrow2 ? 17.5 : 22.5, narrow2 ? 10.6 : 13.5, u);
-        var h = lerp(narrow2 ? 10 : 12.5, 1.55, u);
-        var fov = lerp(narrow2 ? 48 : 44, narrow2 ? 34 : 32, u);
-        return shot(offs(lead, c.fwd, c.out, Math.cos(ang) * rad, Math.sin(ang) * rad, h),
-          [lead.x + c.fwd.x * 0.5, 1.4, lead.z + c.fwd.z * 0.5], fov);
-      }
-      var u2 = smoothstep(0, 1, clamp((p - 0.85) / 0.15, 0, 1));
-      var ang2 = lerp(45, narrow2 ? 81 : 80, u2) * Math.PI / 180;
-      var rad2 = lerp(narrow2 ? 10.6 : 13.5, narrow2 ? 5.2 : 6.5, u2);
-      var h2 = lerp(1.55, narrow2 ? 1.0 : 1.08, u2);
-      var fov2 = lerp(narrow2 ? 34 : 32, narrow2 ? 23.5 : 21.5, u2);
-      return shot(offs(lead, c.fwd, c.out, Math.cos(ang2) * rad2, Math.sin(ang2) * rad2, h2),
-        [lead.x + c.fwd.x * 0.4, 1.45, lead.z + c.fwd.z * 0.4], fov2);
+      var drift = Math.sin((time || 0) * 0.45) * 0.9;
+      return narrow2
+        ? shot(offs(lead, c.fwd, c.out, 1.6 + drift * 0.4, -9.6, 1.5), [lead.x + c.fwd.x * 0.5, 1.5, lead.z + c.fwd.z * 0.5], 31)
+        : shot(offs(lead, c.fwd, c.out, 2.2 + drift * 0.5, -12.0, 1.65), [lead.x + c.fwd.x * 0.55, 1.45, lead.z + c.fwd.z * 0.55], 27);
+    }
+    function shotStraightZoom(c, narrow2, k) {
+      /* 인필드 펜스 안쪽 직선 카메라 — 다가오는 선두를 롱렌즈로 급줌(배경에 관중석·조명탑) */
+      var lead = c.lead;
+      k = clamp(k, 0, 1);
+      var a = narrow2 ? lerp(17, 8.5, k) : lerp(25, 11.5, k);
+      var b = narrow2 ? lerp(-9.2, -8.2, k) : lerp(-10.6, -9.8, k);
+      var y = narrow2 ? lerp(2.7, 1.35, k) : lerp(3.0, 1.5, k);
+      var fov = narrow2 ? lerp(38, 22.5, k) : lerp(35, 20.5, k);
+      return shot(offs(lead, c.fwd, c.out, a, b, y), [lead.x + c.fwd.x * 0.7, 1.42, lead.z + c.fwd.z * 0.7], fov);
+    }
+    function shotAerialHigh(c, narrow2) {
+      /* 헬기 부감 — 인필드 상공에서 내려다보는 와이드 */
+      var pc = c.packAll || c.pack;
+      return narrow2
+        ? shot(offs(pc, c.fwd, c.out, -10, -4, 46), [pc.x + c.fwd.x * 1.5, 0.2, pc.z + c.fwd.z * 1.5], 46)
+        : shot(offs(pc, c.fwd, c.out, -14, -6, 56), [pc.x + c.fwd.x * 1.5, 0.2, pc.z + c.fwd.z * 1.5], 42);
+    }
+    function shotFrontLow(c, narrow2) {
+      /* 정면 로우 — 선두가 카메라를 향해 돌진 */
+      var lead = c.lead;
+      return narrow2
+        ? shot(offs(lead, c.fwd, c.out, 13, 2.2, 1.35), [lead.x, 1.35, lead.z], 34)
+        : shot(offs(lead, c.fwd, c.out, 18, 3.0, 1.5), [lead.x, 1.3, lead.z], 30);
     }
 
-    function raceShot(p, c, narrow2) {
-      var fns = [
-        function () { return stageStart(c, narrow2); },
-        function () { return stageClose1(c, narrow2); },
-        function () { return stageAerial(c, narrow2); },
-        function () { return stageSide2(c, narrow2); },
-        function () { return stageFinishRun(p, c, narrow2); },
-        function () { return stageFinishRun(p, c, narrow2); }
-      ];
+    /* ---------- ① 정통 TV 중계 — 구간별 컷 (2바퀴 · 막판 직선은 관중석 배경 직선 줌) ---------- */
+    var TV_CUTS = [
+      [0.000, 'side'], [0.080, 'chase'], [0.190, 'wide'], [0.305, 'corner'],
+      [0.420, 'straight'], [0.505, 'side'], [0.580, 'chase'], [0.665, 'corner'],
+      [0.705, 'straight'], [0.830, 'corner'], [0.925, 'straight']
+    ];
+    var TV_NAMES = { side: '선두 측면 로우', chase: '후미 추격', wide: '전체 조망', corner: '코너 밀착', straight: '직선 줌' };
+    function tvSeg(p) {
       var idx = 0;
-      for (var i = 0; i < STAGE_STARTS.length; i++) if (p >= STAGE_STARTS[i]) idx = i;
-      var cur = fns[idx]();
-      if (idx > 0 && p < STAGE_STARTS[idx] + BAND) {
-        var k = smoothstep(STAGE_STARTS[idx] - BAND, STAGE_STARTS[idx] + BAND, p);
-        return mixShot(fns[idx - 1](), cur, k);
-      }
-      return cur;
+      for (var i = 0; i < TV_CUTS.length; i++) if (p >= TV_CUTS[i][0]) idx = i;
+      return { idx: idx, kind: TV_CUTS[idx][1], st0: TV_CUTS[idx][0], st1: (idx + 1 < TV_CUTS.length) ? TV_CUTS[idx + 1][0] : 1.0 };
+    }
+    function tvShot(seg, p, c, narrow2, time) {
+      var kind = seg.kind;
+      if (kind === 'side') return shotSideLow(c, narrow2);
+      if (kind === 'chase') return shotChase(c, narrow2);
+      if (kind === 'wide') return shotWide(c, narrow2);
+      if (kind === 'corner') return shotCornerClose(c, narrow2, time);
+      /* straight — 컷 구간 안에서 급줌 */
+      var k = clamp((p - seg.st0) / Math.max(0.02, (seg.st1 - seg.st0) * 0.88), 0, 1);
+      return shotStraightZoom(c, narrow2, k);
     }
 
-    function stageReplay(c, narrow2, u) {
-      /* 결승선을 통과하는 말 중심 · 슬로우 진행에 따라 톡 조여드는 피니시 롱렌즈 줌 */
+    function raceShot(st, c, p, narrow2, time, setIdx) {
+      var mode = st.camMode || 'auto';
+      var tt = p * (st.raceDur || 27);
+      if (mode === 'full') return { s: shotWide(c, narrow2), name: '전체 조망', key: 'm:full' };
+      if (mode === 'corner') return { s: shotCornerClose(c, narrow2, time), name: '코너 밀착', key: 'm:corner' };
+      if (mode === 'straight') {
+        var kk = Math.pow(0.5 - 0.5 * Math.cos(((tt % 4.2) / 4.2) * Math.PI * 2), 1.0);
+        return { s: shotStraightZoom(c, narrow2, kk), name: '직선 줌', key: 'm:straight' };
+      }
+      if (setIdx === 1) {
+        /* ② 코너 밀착 추적 — 레이스 내내 선두 밀착 */
+        var lapN = Math.floor(p * (st.raceLaps || 1));
+        var s2 = lapN % 2 === 0 ? shotCornerClose(c, narrow2, time) : shotSideLow(c, narrow2);
+        return { s: s2, name: '코너 밀착 추적', key: 'set2:' + (lapN % 2) };
+      }
+      if (setIdx === 2) {
+        /* ③ 헬기 부감 → 급줌 (4.2초 주기 · 카메라 위치는 그대로 두고 렌즈만 망원으로 당긴다) */
+        var cyc = tt % 4.2;
+        var aer = shotAerialHigh(c, narrow2);
+        var leadH = c.lead;
+        var tele = shot(aer.pos, [leadH.x + c.fwd.x * 2.2, 0.9, leadH.z + c.fwd.z * 2.2], narrow2 ? 10.5 : 8.5);
+        var kz = 0;
+        if (cyc < 2.10) kz = 0;
+        else if (cyc < 2.60) kz = smoothstep(2.10, 2.60, cyc);
+        else if (cyc < 3.50) kz = 1;
+        else kz = 1 - smoothstep(3.50, 4.2, cyc);
+        var zs = mixShot(aer, tele, kz);
+        return { s: zs, name: kz > 0.5 ? '급줌' : '헬기 부감', key: 'set3' };
+      }
+      if (setIdx === 3) {
+        /* ④ 승부처 빠른 컷 — 1.5초마다 컷 */
+        var qIdx = Math.floor(tt / 1.5) % 6;
+        var qk = ['side', 'chase', 'straight', 'corner', 'wide', 'front'];
+        var qkind = qk[qIdx];
+        var qs;
+        if (qkind === 'side') qs = shotSideLow(c, narrow2);
+        else if (qkind === 'chase') qs = shotChase(c, narrow2);
+        else if (qkind === 'straight') qs = shotStraightZoom(c, narrow2, 0.35 + 0.55 * clamp((tt % 1.5) / 1.5, 0, 1));
+        else if (qkind === 'corner') qs = shotCornerClose(c, narrow2, time);
+        else if (qkind === 'wide') qs = shotWide(c, narrow2);
+        else qs = shotFrontLow(c, narrow2);
+        return { s: qs, name: '빠른 컷 · ' + (qkind === 'front' ? '정면 로우' : TV_NAMES[qkind]), key: 'set4:' + qIdx };
+      }
+      /* ① 정통 TV 중계 */
+      var seg = tvSeg(p);
+      return { s: tvShot(seg, p, c, narrow2, time), name: TV_NAMES[seg.kind], key: 'tv:' + seg.idx };
+    }
+
+    function stageReplay(c, narrow2, u, frozen) {
+      /* 결승선을 통과하는 말 중심 · 슬로우 진행에 따라 톡 조여드는 피니시 롱렌즈 줌
+         → 프리즈 순간에는 한 발 물러나 1·2·3착 말·링·배지가 한 화면에 들어오게 */
       var t = u == null ? 0 : clamp(u, 0, 1);
       var us = smoothstep(0, 1, t);
-      var rr = narrow2 ? lerp(7.4, 4.9, us) : lerp(10.8, 6.6, us);
-      var fw = narrow2 ? lerp(1.5, 1.05, us) : lerp(2.2, 1.25, us);
-      var yy = narrow2 ? lerp(1.15, 0.95, us) : lerp(1.25, 1.05, us);
-      var fov = narrow2 ? lerp(30, 25, us) : lerp(30, 24, us);
-      var tg = c.podT || c.pod;
-      return shot(offs(tg, c.pod.fwd, c.pod.out, fw, rr, yy), [tg.x, 1.45, tg.z], fov);
+      var rr, fw, yy, fov, tg;
+      if (frozen) {
+        /* 프리즈 확정 컷 — 결승 아치 기둥을 피해 비스듬히 물러선 구도(1·2착 말·링·배지가 한 화면에) */
+        rr = narrow2 ? 9.2 : 12.6;      /* 바깥(out) 거리 */
+        fw = narrow2 ? 7.6 : 10.8;      /* 앞(fwd) 거리 */
+        yy = narrow2 ? 2.3 : 2.55;
+        fov = narrow2 ? 35 : 30.5;
+        tg = c.podFirst || c.podT || c.pod;
+        return shot(offs(tg, c.pod.fwd, c.pod.out, fw, rr, yy),
+          [tg.x + c.pod.fwd.x * 0.8, 1.9, tg.z + c.pod.fwd.z * 0.8], fov);
+      } else {
+        /* 슬로우 롱렌즈 — 바깥 펜스(±10.05)를 넘지 않게 바깥 거리를 제한하고 높이를 올려 펜스에 가리지 않게 */
+        rr = narrow2 ? lerp(6.4, 4.5, us) : lerp(9.4, 5.6, us);
+        fw = narrow2 ? lerp(1.5, 1.05, us) : lerp(2.2, 1.25, us);
+        yy = narrow2 ? lerp(1.55, 1.35, us) : lerp(1.75, 1.5, us);
+        fov = narrow2 ? lerp(31, 25, us) : lerp(31, 23.5, us);
+        tg = c.podT || c.pod;
+      }
+      return shot(offs(tg, c.pod.fwd, c.pod.out, fw, rr, yy), [tg.x, frozen ? 1.9 : 1.45, tg.z], fov);
     }
     function stageResult(c, narrow2) {
       var tg = c.pod;
@@ -1623,59 +1909,83 @@
       return shot(offs(tg, tg.fwd, tg.out, 3.2, rr, narrow2 ? 2.2 : 2.8), [tg.x, 1.3, tg.z], narrow2 ? 36 : 34);
     }
 
-    function getShot(st, c, time) {
+    function getShot(st, c, time, extra) {
       var phase = st.phase || 'betting';
-      var p = clamp(c.lead ? c.lead.s : 0, 0, 1);
-      var stageName = 'betting';
-      if (phase === 'betting') return { s: stageBetting(time), name: 'start-grid' };
+      var p = extra.p;
+      if (phase === 'paddock') {
+        var el = st.paddockElapsed || 0;
+        var seg = el < 10 ? 0 : el < 20 ? 1 : 2;
+        return { s: shotPaddock(c, el, narrow), name: '예시장 파독', key: 'pad:' + seg, cut: true };
+      }
+      if (phase === 'betting') return { s: shotBetting(time), name: '게이트 대기', key: 'bet', cut: false };
+      if (phase === 'gate') {
+        var gk = st.gateK != null ? st.gateK : clamp(1 - (st.endsAt - Date.now()) / 5000, 0, 1);
+        return { s: shotGate(gk, time), name: '게이트 클로즈업', key: 'gate', cut: false };
+      }
       if (phase === 'replay') {
         var rp = st.replay;
         var u = rp ? clamp((st.replaySimT - rp.tStart) / Math.max(0.001, rp.tEnd - rp.tStart), 0, 1) : 0;
-        return { s: stageReplay(c, narrow, u), name: 'photo-finish-slowmo' };
+        var frz = !!st.replayFrozen;
+        return { s: stageReplay(c, narrow, u, frz), name: frz ? '포토피니시 · 확정' : '포토피니시', key: frz ? 'replay-f' : 'replay', cut: true };
       }
-      if (phase === 'result') {
-        return { s: stageResult(c, narrow), name: 'result' };
-      }
-      var names = ['start-wide', 'close-low-zoom1', 'aerial-wide', 'side-zoom2', 'homestretch-front', 'finish-low-zoom'];
-      var idx = 0;
-      for (var i = 0; i < STAGE_STARTS.length; i++) if (p >= STAGE_STARTS[i]) idx = i;
-      stageName = names[idx];
-      return { s: raceShot(p, c, narrow), name: stageName };
+      if (phase === 'result') return { s: stageResult(c, narrow), name: '공식 결과', key: 'result', cut: true };
+      var setIdx = ((st.raceNo || 1) - 1) % 4;
+      var r = raceShot(st, c, p, narrow, time, setIdx);
+      r.cut = true;
+      return r;
     }
 
     /* ---------- 메인 업데이트 ---------- */
     var camName = 'betting';
     var tmpV = new THREE.Vector3();
     var lastDebug = null;
+    var _dummy = new THREE.Object3D();
 
     function update(dt, time, st) {
-      applyTheme(document.documentElement.getAttribute('data-theme') === 'dark');
+      applyTheme(st.lighting === 'night');
       var phase = st.phase || 'betting';
       var F = st.field || [];
       var i, e, sim;
+      var laps = st.raceLaps || 1;
+      var frozen = phase === 'replay' && !!st.replayFrozen;
+      var poseDt = frozen ? 0 : dt;
+      var pdkEl = st.paddockElapsed || 0;
+      var walkBase = PADDOCK_S + clamp(pdkEl / 30, 0, 1) * PADDOCK_SPAN;
 
-      /* 1) 말 월드 좌표 (카메라 스무딩 지연 보정 — 속도 예측) */
+      /* 1) 말 월드 좌표 · 카메라용 목록 */
       var vPrev = st._v3dPrev || (st._v3dPrev = {});
       var phaseChanged = prevPhase !== phase;
       if (phaseChanged) { vPrev = {}; st._v3dPrev = vPrev; }
-      var tau = phase === 'racing' ? 0.36 : phase === 'replay' ? 0.30 : 0.26;
+      var tau = phase === 'racing' ? 0.085 : 0.0;   /* 카메라 스무딩 지연 보정 — kk=12(시상수 0.083s)와 짝을 맞춰 선두가 늘 프레임 가운데에 오게 */
       var list = [];
       for (i = 0; i < F.length; i++) {
-        e = F[i]; sim = e.sim;
+        e = F[i];
+        var off0 = laneOff(e.no);
+        if (phase === 'paddock') {
+          var sW = walkBase - (e.idx || 0) * 0.0072;
+          var pW = pathPoint(sW, off0), dW = pathDir(sW, off0);
+          list.push({ idx: e.idx, no: e.no, s: sW, raceP: sW, x: pW.x, z: pW.z, dx: dW.x, dz: dW.z });
+          continue;
+        }
+        if (phase === 'betting' || phase === 'gate') {
+          var pG = pathPoint(0, off0), dG = pathDir(0, off0);
+          list.push({ idx: e.idx, no: e.no, s: 0, raceP: 0, x: pG.x, z: pG.z, dx: dG.x, dz: dG.z });
+          continue;
+        }
+        sim = e.sim;
         if (!sim) continue;
-        var s = sim.finished ? 1 + (sim.runout || 0) : sim.pos;
+        var sRaw = (sim.finished ? 1 + (sim.runout || 0) : sim.pos) * laps;
         var pv = vPrev[e.idx];
         var vel = 0;
-        if (pv != null && dt > 0.0001 && phase !== 'betting' && !phaseChanged) vel = clamp((s - pv) / dt, 0, 80);
-        if (phase === 'betting' || phase === 'result') vel = 0;
-        var sp = phase === 'betting' ? s : s + vel * tau;
-        var off = laneOff(e.no);
-        var pt = pathPoint(sp, off);
-        var dir = pathDir(sp, off);
-        vPrev[e.idx] = s;
-        list.push({ e: e, idx: e.idx, no: e.no, s: s, x: pt.x, z: pt.z, dx: dir.x, dz: dir.z });
+        if (pv != null && dt > 0.0001 && phase === 'racing' && !phaseChanged) vel = clamp((sRaw - pv) / dt, 0, 60);
+        if (phase === 'replay' || phase === 'result') vel = 0;
+        var sp = sRaw + vel * tau;
+        var sMod = ((sp % 1) + 1) % 1;
+        var pt = pathPoint(sMod, off0), dir = pathDir(sMod, off0);
+        vPrev[e.idx] = sRaw;
+        list.push({ idx: e.idx, no: e.no, s: sMod, raceP: sim.finished ? 1 + (sim.runout || 0) : sim.pos, x: pt.x, z: pt.z, dx: dir.x, dz: dir.z });
       }
-      list.sort(function (a, b) { return b.s - a.s; });
+      list.sort(function (a, b) { return (b.raceP != null ? b.raceP : 0) - (a.raceP != null ? a.raceP : 0); });
 
       function centroid(arr) {
         if (!arr.length) return { x: 0, z: 0 };
@@ -1683,12 +1993,11 @@
         for (var k = 0; k < arr.length; k++) { sx += arr[k].x; sz += arr[k].z; }
         return { x: sx / arr.length, z: sz / arr.length };
       }
-      var lead = list[0] || { x: 0, z: TRACK.R, dx: 1, dz: 0, s: 0 };
-      /* 클로즈업은 선두 중심 — 바로 뒤 추격마가 가까울 때만 살짝 포함 */
+      var lead = list[0] || { x: 0, z: TRACK.R, dx: 1, dz: 0, s: 0, raceP: 0 };
       var near = [lead];
       for (i = 1; i < list.length && near.length < 3; i++) {
         var gapL = Math.hypot(list[i].x - lead.x, list[i].z - lead.z);
-        if (gapL <= (near.length === 1 ? 8.5 : 12)) near.push(list[i]); else break;
+        if (gapL <= (near.length === 1 ? 9.5 : 14)) near.push(list[i]); else break;
       }
       var packC = centroid(list);
       var ctx = {
@@ -1698,9 +2007,9 @@
         pack: { x: lead.x * 0.45 + packC.x * 0.55, z: lead.z * 0.45 + packC.z * 0.55 },
         packAll: { x: packC.x, z: packC.z },
         fwd: { x: lead.dx, z: lead.dz },
-        out: { x: -lead.dz, z: lead.dx }
+        out: { x: -lead.dz, z: lead.dx },
+        padLead: { x: lead.x, z: lead.z }, padFwd: { x: lead.dx, z: lead.dz }, padOut: { x: -lead.dz, z: lead.dx }
       };
-      /* 판정 대상 (포디움 1~3착) 중심 */
       var byIdx = {};
       for (i = 0; i < list.length; i++) byIdx[list[i].idx] = list[i];
       var podArr = [];
@@ -1711,7 +2020,6 @@
       var podC = centroid(podArr);
       var podLead = podArr[0] || lead;
       ctx.pod = { x: podC.x, z: podC.z, fwd: { x: podLead.dx, z: podLead.dz }, out: { x: -podLead.dz, z: podLead.dx } };
-      /* 슬로우 판정 타깃 — 지금 결승선을 통과하는(또는 막 통과한) 포디움 말 중심 */
       var act = podArr[0] || lead;
       if (phase === 'replay' && st.replay && st.replaySimT != null) {
         for (i = 0; i < st.replay.podium.length; i++) {
@@ -1720,9 +2028,13 @@
         }
       }
       ctx.podT = { x: act.x, z: act.z };
+      /* 1착(포디움 0번) 말 위치 — 프리즈 확정 컷의 구도 기준 */
+      var firstP = (st.replay && st.replay.podium && byIdx[st.replay.podium[0]]) || podLead || lead;
+      ctx.podFirst = { x: firstP.x, z: firstP.z };
+      var raceP = clamp(lead.raceP != null ? lead.raceP : 0, 0, 1.05);
 
       /* 2) 게이트 · 판정 라인 표시 */
-      gates.visible = phase === 'betting';
+      gates.visible = (phase === 'betting' || phase === 'gate');
       finishLineGroup.visible = phase === 'replay';
       if (phase === 'replay') {
         for (i = 0; i < flPulse.length; i++) flPulse[i].opacity = (i < 3 ? 0.78 + 0.2 * Math.sin(time * 9) : 0.22 + 0.08 * Math.sin(time * 6));
@@ -1730,10 +2042,11 @@
 
       /* 3) 경주마 포즈 · 위치 */
       var replayHiIdx = {};
-      if (phase === 'replay' && st.replay && st.replaySimT >= 0) {
+      if (phase === 'replay' && st.replay) {
         for (i = 0; i < st.replay.podium.length; i++) {
           var pidx = st.replay.podium[i];
-          if (st.replaySimT >= st.replay.times[pidx]) replayHiIdx[pidx] = true;
+          var hi = frozen ? !!(st.rpFlash && st.rpFlash[i]) : (st.replaySimT >= st.replay.times[pidx]);
+          if (hi) replayHiIdx[pidx] = true;
         }
       }
       if (prevPhase !== phase) {
@@ -1748,25 +2061,29 @@
       prevPhase = phase;
       var rp = st.replay;
       for (i = 0; i < horses.length; i++) {
-        var H = horses[i], e2 = H.e, hm = H.hm;
-        if (!e2.sim) continue;
-        var s2 = e2.sim.finished ? 1 + (e2.sim.runout || 0) : e2.sim.pos;
+        var HH = horses[i], e2 = HH.e, hm = HH.hm;   /* H(캔버스 높이)와 이름 충돌 금지 */
         var off2 = laneOff(e2.no);
-        var p2 = pathPoint(s2, off2);
-        var d2 = pathDir(s2, off2);
+        var mode = 'idle', rate = 1, amp = 1;
+        var p2, d2;
+        if (phase === 'paddock') {
+          var sW2 = walkBase - (e2.idx || 0) * 0.0072;
+          p2 = pathPoint(sW2, off2); d2 = pathDir(sW2, off2);
+          mode = 'walk';
+        } else if (phase === 'betting' || phase === 'gate' || !e2.sim) {
+          p2 = pathPoint(0, off2); d2 = pathDir(0, off2);
+          mode = 'idle';
+        } else {
+          var sRaw2 = (e2.sim.finished ? 1 + (e2.sim.runout || 0) : e2.sim.pos) * laps;
+          var sMod2 = ((sRaw2 % 1) + 1) % 1;
+          p2 = pathPoint(sMod2, off2); d2 = pathDir(sMod2, off2);
+          if (phase === 'racing') { mode = 'gallop'; rate = e2.sim.finished ? 0.36 : 1; amp = e2.sim.finished ? 0.5 : 1; }
+          else if (phase === 'replay') { mode = 'gallop'; rate = frozen ? 0 : (rp ? rp.speed : 0.25); amp = 1; }
+          else if (phase === 'result') { mode = 'gallop'; rate = 0.34; amp = 0.5; }
+        }
         hm.root.position.set(p2.x, 0, p2.z);
         hm.root.rotation.y = Math.atan2(-d2.z, d2.x);
 
-        var mode = 'idle', rate = 1, amp = 1;
-        if (phase === 'racing') {
-          if (!e2.sim.finished) { mode = 'gallop'; rate = 1; amp = 1; }
-          else { mode = 'gallop'; rate = 0.36; amp = 0.5; }
-        } else if (phase === 'replay') {
-          mode = 'gallop'; rate = rp ? rp.speed : 0.25; amp = 1;
-        } else if (phase === 'result') {
-          mode = 'gallop'; rate = 0.34; amp = 0.5;
-        }
-        updateHorsePose(hm, dt, time, {
+        updateHorsePose(hm, poseDt, time, {
           mode: mode, rate: rate, amp: amp,
           selected: (st.selected || []).indexOf(e2.idx) >= 0,
           replayHi: !!replayHiIdx[e2.idx]
@@ -1774,8 +2091,32 @@
         hm.root.updateMatrixWorld(true);
         if (hm.updateReins) hm.updateReins();
 
+        /* 결승 프리즈 — 1·2·3착 링·배지 순차 등장 */
+        var placeK = -1;
+        if (phase === 'replay' && st.rpFlash && st.replay && st.replay.podium) {
+          for (var pk = 0; pk < 3; pk++) if (st.rpFlash[pk] && st.replay.podium[pk] === e2.idx) placeK = pk;
+        }
+        if (placeK >= 0) {
+          if (hm.ringOn !== placeK) {
+            hm.ringOn = placeK;
+            hm.ring.visible = true;
+            hm.ringMat.color.setHex(PLACE_COLORS[placeK]);
+            hm.badge.visible = true;
+            hm.badgeMat.map = placeTex[placeK];
+            hm.badgeMat.needsUpdate = true;
+          }
+          var pulse = 1 + 0.06 * Math.sin(time * 9);
+          hm.ring.scale.set(pulse, pulse, 1);
+          hm.badge.scale.set(1.75, 0.66, 1);
+          hm.badge.position.y = 3.62 + 0.05 * Math.sin(time * 4);
+        } else if (hm.ringOn !== -1) {
+          hm.ringOn = -1;
+          hm.ring.visible = false;
+          hm.badge.visible = false;
+        }
+
         /* 발굽 타이밍 흙먼지 — 뒷다리 밀어차기 순간 */
-        if (mode === 'gallop' && (phase === 'racing' || phase === 'replay')) {
+        if (mode === 'gallop' && !frozen && (phase === 'racing' || phase === 'replay')) {
           var tt2 = frac(hm.gait / (Math.PI * 2));
           for (var l = 2; l < 4; l++) {
             var L2 = hm.legs[l];
@@ -1790,18 +2131,21 @@
         }
       }
 
-      /* 4) 카메라 — 판정 리플레이/결과는 하드 컷 */
-      var res = getShot(st, ctx, time);
+      /* 4) 카메라 — 컷 전환은 하드 컷 */
+      var res = getShot(st, ctx, time, { p: raceP });
       camName = res.name;
       var want = res.s;
-      if (phaseChanged && (phase === 'replay' || phase === 'result')) cam.ready = false;
+      var cut = phaseChanged || res.key !== lastShotKey || (res.cut && phaseChanged);
+      lastShotKey = res.key;
+      if (cut) cam.ready = false;
+      if (phaseChanged) cam.ready = false;
       if (!cam.ready) {
         cam.pos.set(want.pos[0], want.pos[1], want.pos[2]);
         cam.tgt.set(want.tgt[0], want.tgt[1], want.tgt[2]);
         cam.fov = want.fov;
         cam.ready = true;
       } else {
-        var kk = 1 - Math.exp(-dt * (phase === 'betting' ? 1.5 : phase === 'replay' ? 5.2 : phase === 'result' ? 2.2 : 2.8));
+        var kk = 1 - Math.exp(-dt * (phase === 'betting' ? 1.5 : phase === 'paddock' ? 3.0 : phase === 'replay' ? 5.2 : phase === 'result' ? 2.2 : 12.0));
         cam.pos.x += (want.pos[0] - cam.pos.x) * kk;
         cam.pos.y += (want.pos[1] - cam.pos.y) * kk;
         cam.pos.z += (want.pos[2] - cam.pos.z) * kk;
@@ -1818,23 +2162,64 @@
       /* 5) 하늘 돔은 카메라를 따라 */
       skyDome.position.set(cam.pos.x, 0, cam.pos.z);
 
-      /* 6) 흙먼지 */
-      stepDust(dt);
+      /* 6) 흙먼지 · 카메라 플래시 · 관중 들썩임 */
+      stepDust(poseDt);
       var pr = renderer.getPixelRatio();
-      dustMat.uniforms.uScale.value = (H * pr) / (2 * Math.tan(camera.fov * Math.PI / 360));
+      var uSc = (H * pr) / (2 * Math.tan(camera.fov * Math.PI / 360));
+      dustMat.uniforms.uScale.value = uSc;
+      var fl = 0.012;
+      if (phase === 'racing') fl = 0.02 + 0.58 * smoothstep(0.70, 0.97, raceP);
+      else if (phase === 'replay') {
+        if (frozen) {
+          var ft = st.freezeT || 0;
+          fl = Math.max(0, 0.95 * Math.exp(-ft * 0.95));
+          if (ft >= 1.35) fl = Math.max(fl, 0.85 * Math.max(0, 1 - (ft - 1.35) / 0.5));
+        } else fl = 0.22;
+      } else if (phase === 'result') fl = 0.008;
+      else if (phase === 'gate') fl = 0.06;
+      else if (phase === 'paddock') fl = 0.02;
+      if (flashMat) {
+        flashMat.uniforms.uTime.value = time;
+        flashMat.uniforms.uLevel.value = fl;
+        flashMat.uniforms.uScale.value = uSc;
+      }
+      if (crowdMesh && !frozen) {
+        var excite = 0.08;
+        if (phase === 'racing') excite = 0.10 + 0.78 * smoothstep(0.55, 0.95, raceP) + (raceP > 0.94 ? 0.22 : 0);
+        else if (phase === 'replay') excite = frozen ? 0.9 : 0.35;
+        else if (phase === 'result') excite = 0.22;
+        else if (phase === 'gate') excite = 0.14;
+        else if (phase === 'paddock') excite = 0.07;
+        var ampC = 0.03 + 0.40 * excite;
+        var spdC = 3.4 + 5.2 * excite;
+        for (var ci = 0; ci < crowdCount; ci++) {
+          var bob = Math.abs(Math.sin(time * spdC * crowdSp[ci] + crowdPh[ci]));
+          var sc2 = crowdSc[ci];
+          _dummy.position.set(crowdX[ci] + Math.sin(time * 1.6 * crowdSp[ci] + crowdPh[ci]) * 0.06, crowdY[ci] + bob * ampC * (0.4 + 0.6 * sc2), crowdZ[ci]);
+          _dummy.scale.set(sc2, sc2, sc2);
+          _dummy.updateMatrix();
+          crowdMesh.setMatrixAt(ci, _dummy.matrix);
+        }
+        crowdMesh.instanceMatrix.needsUpdate = true;
+      }
 
       lastDebug = {
-        phase: phase, stage: camName, p: clamp(lead.s, 0, 1),
+        phase: phase, stage: camName, p: Math.round(raceP * 1000) / 1000,
+        camMode: st.camMode || 'auto', camSet: ((st.raceNo || 1) - 1) % 4, lighting: st.lighting || 'day',
         cam: [Math.round(cam.pos.x * 10) / 10, Math.round(cam.pos.y * 10) / 10, Math.round(cam.pos.z * 10) / 10],
         tgt: [Math.round(cam.tgt.x * 10) / 10, Math.round(cam.tgt.y * 10) / 10, Math.round(cam.tgt.z * 10) / 10],
         fov: Math.round(camera.fov * 10) / 10,
         lead: [Math.round(lead.x * 10) / 10, Math.round(lead.z * 10) / 10],
+        podT: ctx.podT ? [Math.round(ctx.podT.x * 10) / 10, Math.round(ctx.podT.z * 10) / 10] : null,
+        pod: [Math.round(ctx.pod.x * 10) / 10, Math.round(ctx.pod.z * 10) / 10, Math.round(ctx.pod.fwd.x * 100) / 100, Math.round(ctx.pod.fwd.z * 100) / 100],
         dist: Math.round(Math.hypot(cam.pos.x - lead.x, cam.pos.z - lead.z) * 10) / 10,
         calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
-        horses: horses.length, finishLine: finishLineGroup.visible, dark: !!curDark, narrow: narrow
+        horses: horses.length, finishLine: finishLineGroup.visible, dark: !!curDark, narrow: narrow,
+        frozen: frozen, flashLevel: Math.round(fl * 100) / 100, crowd: crowdCount, stages: horses.length
       };
 
       renderer.render(scene, camera);
+      return lastDebug;
     }
 
     function resize(w, h, dpr) {
@@ -1846,6 +2231,14 @@
       narrow = (W / H) < 1.72 || (window.innerWidth <= 768);
       mobile = window.innerWidth <= 768;
     }
+
+    /* 첫 표시 전에 주간·야간 셰이더·텍스처를 모두 컴파일(주야간 첫 전환 때 멈칫함 방지) */
+    try {
+      applyTheme(true);
+      renderer.render(scene, camera);
+      applyTheme(false);
+      renderer.render(scene, camera);
+    } catch (e) {}
 
     /* 폰트 로드 완료 후 텍스트 캔버스 텍스처 다시 그리기 */
     if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
