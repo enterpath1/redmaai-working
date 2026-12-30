@@ -553,20 +553,37 @@
   /* ============================================================
      3D 경주마 + 기수 모델 (서러브레드 체형 · 다관절 밀착 · 털결 텍스처)
   ============================================================ */
-  function makeChipTexture(no, bodyColor, hi) {
-    var c = makeCanvas(128, 128), g = c.getContext('2d');
+  /* 마번 칩·이름표 숫자 잉크 — 실크가 밝으면 검은 숫자 + 흰 테두리, 어두우면 흰 숫자 + 검은 테두리 */
+  function chipInk(hex) {
+    var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+    if (!m) return { fill: '#FFFFFF', edge: 'rgba(7,10,18,0.95)' };
+    var r = parseInt(m[1], 16), g = parseInt(m[2], 16), b = parseInt(m[3], 16);
+    var L = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    if (L > 0.52) return { fill: '#0B1220', edge: 'rgba(255,255,255,0.92)' };
+    return { fill: '#FFFFFF', edge: 'rgba(7,10,18,0.95)' };
+  }
+  function paintChip(g, rec) {
     g.clearRect(0, 0, 128, 128);
     g.beginPath(); g.arc(64, 64, 53, 0, Math.PI * 2);
-    g.fillStyle = hi ? '#FFD166' : 'rgba(255,255,255,0.96)'; g.fill();
+    g.fillStyle = rec.hi ? '#FFD166' : 'rgba(255,255,255,0.96)'; g.fill();
     g.beginPath(); g.arc(64, 64, 46, 0, Math.PI * 2);
-    g.fillStyle = bodyColor; g.fill();
-    if (hi) { g.lineWidth = 6; g.strokeStyle = '#FF3B30'; g.beginPath(); g.arc(64, 64, 49, 0, Math.PI * 2); g.stroke(); }
-    g.fillStyle = '#FFFFFF';
+    g.fillStyle = rec.bodyColor; g.fill();
+    if (rec.hi) { g.lineWidth = 6; g.strokeStyle = '#FF3B30'; g.beginPath(); g.arc(64, 64, 49, 0, Math.PI * 2); g.stroke(); }
+    var ink = chipInk(rec.bodyColor);
     g.font = '900 64px "Pretendard Variable", Pretendard, sans-serif';
     g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(no), 64, 69);
+    g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = ink.edge;
+    g.strokeText(String(rec.no), 64, 68);
+    g.fillStyle = ink.fill;
+    g.fillText(String(rec.no), 64, 68);
+  }
+  function makeChipTexture(no, bodyColor, hi) {
+    var c = makeCanvas(128, 128), g = c.getContext('2d');
+    var rec = { canvas: c, ctx: g, tex: null, hi: hi, no: no, bodyColor: bodyColor };
+    paintChip(g, rec);
     var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
-    return { canvas: c, ctx: g, tex: t, hi: hi, no: no, bodyColor: bodyColor };
+    rec.tex = t;
+    return rec;
   }
   /* 마번 원형 칩 옆에 붙는 캡슐 이름표 (번호 + 경주마 이름) — PC 주행·결승 리플레이 전용 */
   function makeNamePlateTexture(no, name, bodyColor) {
@@ -588,9 +605,12 @@
       g.beginPath(); g.arc(68, H / 2, 43, 0, Math.PI * 2);
       g.fillStyle = bodyColor || '#1D4ED8'; g.fill();
       g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.stroke();
-      g.fillStyle = '#FFFFFF';
+      var ink = chipInk(bodyColor);
       g.font = '900 50px "Pretendard Variable", Pretendard, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = ink.edge;
+      g.strokeText(String(no), 68, H / 2 + 3);
+      g.fillStyle = ink.fill;
       g.fillText(String(no), 68, H / 2 + 3);
       g.textAlign = 'left';
       g.font = '900 64px "Pretendard Variable", Pretendard, sans-serif';
@@ -607,17 +627,7 @@
   }
 
   function drawChip(rec) {
-    var g = rec.ctx;
-    g.clearRect(0, 0, 128, 128);
-    g.beginPath(); g.arc(64, 64, 53, 0, Math.PI * 2);
-    g.fillStyle = rec.hi ? '#FFD166' : 'rgba(255,255,255,0.96)'; g.fill();
-    g.beginPath(); g.arc(64, 64, 46, 0, Math.PI * 2);
-    g.fillStyle = rec.bodyColor; g.fill();
-    if (rec.hi) { g.lineWidth = 6; g.strokeStyle = '#FF3B30'; g.beginPath(); g.arc(64, 64, 49, 0, Math.PI * 2); g.stroke(); }
-    g.fillStyle = '#FFFFFF';
-    g.font = '900 64px "Pretendard Variable", Pretendard, sans-serif';
-    g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText(String(rec.no), 64, 69);
+    paintChip(rec.ctx, rec);
     rec.tex.needsUpdate = true;
   }
   /* 안장포 — u: 등 위에서 양옆구리로 감기는 방향, v: 꼬리→가슴 방향 */
@@ -2099,17 +2109,19 @@
        · 좌우 반전(flipX) 시에도 숫자는 항상 정방향 · 원본 픽셀 명암/하이라이트를 그대로 먹여 일체화
     ============================================================ */
     var CYBER_COATS = ['black', 'bay', 'white'];
-    var CYBER_H = { walk: 2.62, run: 2.78, corner: 2.78, front: 2.78, frontq: 2.78, rearq: 2.78, rear: 2.78 };          /* 월드 높이 */
-    /* 다각도 질주 클립 — 카메라 정면 기준 각도(도) 구간: 정면 0~26 · 앞 3/4 26~62 · 정측면 62~118 · 뒤 3/4 118~154 · 뒷모습 154~180 */
-    var ANG_KINDS = ['front', 'frontq', 'run', 'rearq', 'rear'];
-    var ANG_BOUNDS = [26, 62, 118, 154];
+    var CYBER_H = { walk: 2.62, run: 2.78, corner: 2.78, front: 2.78, front225: 2.78, frontq: 2.78, side675: 2.78, side1125: 2.78, rearq: 2.78, rear1575: 2.78, rear: 2.78 };   /* 월드 높이 */
+    /* 다각도 질주 클립 9방향 — 카메라 정면 기준 각도(도): 0 · 22.5 · 45 · 67.5 · 90 · 112.5 · 135 · 157.5 · 180
+       구간 경계는 각 클립의 중간(11.25° 간격) → 최대 오차 ±11.25° (v4.5 의 ±28° 에서 축소) */
+    var ANG_KINDS = ['front', 'front225', 'frontq', 'side675', 'run', 'side1125', 'rearq', 'rear1575', 'rear'];
+    var ANG_CENTER = [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5, 180];
+    var ANG_BOUNDS = [11.25, 33.75, 56.25, 78.75, 101.25, 123.75, 146.25, 168.75];
     function pickAngleKind(v, cur) {
       var idx = 0;
       while (idx < ANG_BOUNDS.length && v >= ANG_BOUNDS[idx]) idx++;
       var ci = ANG_KINDS.indexOf(cur);
       if (ci >= 0) {
         var lo = ci === 0 ? 0 : ANG_BOUNDS[ci - 1], hi = ci === ANG_KINDS.length - 1 ? 180 : ANG_BOUNDS[ci];
-        if (v >= lo - 5 && v <= hi + 5) idx = ci;              /* ±5° 히스테리시스 — 경계에서 떨림 방지 */
+        if (v >= lo - 3.5 && v <= hi + 3.5) idx = ci;          /* ±3.5° 히스테리시스 — 경계에서 떨림 방지 */
       }
       return ANG_KINDS[idx];
     }
@@ -2169,7 +2181,15 @@
       return _numCtx;
     }
 
-    /* 안장클로스·헬멧에 마번을 인쇄·발광 합성 — 원본 픽셀 명암(L)을 그대로 먹여 표면에 녹아든다 */
+    /* 안장클로스·등·가슴·헬멧에 마번을 '인쇄' 합성 (v4.6)
+       · 흰 글씨 본체 + 짙은 테두리(어느 모색·배경에서도 또렷) + 표면 명암(L) 반영
+       · 앵커 박스(기울어진 사각형) 안으로 잘라 클로스·상의 밖으로 새지 않는다 */
+    var NUM_STYLE = {
+      saddle: { h: 0.74, w: 0.86, ch: 0.60 },
+      back:   { h: 0.52, w: 0.72, ch: 0.60 },
+      chest:  { h: 0.50, w: 0.70, ch: 0.60 },
+      helmet: { h: 0.46, w: 0.78, ch: 0.60 }
+    };
     function stampCyberNumber(g, W, H, anchor, txt, accent, flip, tier) {
       if (!anchor) return;
       var cx = flip ? (W - anchor[0]) : anchor[0];
@@ -2177,75 +2197,70 @@
       var aw = anchor[2], ah = anchor[3];
       var ang = ((anchor[4] || 0) * Math.PI / 180) * (flip ? -1 : 1);
       var n = txt.length;
-      var size = tier === 'helmet' ? Math.min(ah * 0.56, aw * 0.84 / (0.58 * n)) : Math.min(ah * 0.58, aw * 0.96 / (0.58 * n));
-      size = Math.max(9, Math.round(size));
+      var st = NUM_STYLE[tier] || NUM_STYLE.saddle;
+      var size = Math.min(ah * st.h, aw * st.w / (st.ch * n));
+      size = Math.max(8, Math.round(size));
       var sc = getNumScratch(W, H);
-      function drawGlyph(glow) {
+      function drawGlyph(mode) {
         sc.setTransform(1, 0, 0, 1, 0, 0);
         sc.clearRect(0, 0, W, H);
         sc.save();
         sc.translate(cx, cy);
         sc.rotate(ang);
-        sc.transform(1, 0, -0.16, 1, 0, 0);            /* 레이싱 이탤릭 스큐 */
+        sc.transform(1, 0, -0.14, 1, 0, 0);            /* 레이싱 이탤릭 스큐 */
         sc.textAlign = 'center'; sc.textBaseline = 'middle';
         sc.font = '900 ' + size + 'px "Pretendard Variable", Pretendard, sans-serif';
-        if (glow) {
-          sc.fillStyle = 'rgb(' + accent[0] + ',' + accent[1] + ',' + accent[2] + ')';
-          sc.shadowColor = 'rgba(' + accent[0] + ',' + accent[1] + ',' + accent[2] + ',0.95)';
-          sc.shadowBlur = Math.max(2, size * 0.40);
-          sc.fillText(txt, 0, 0); sc.fillText(txt, 0, 0);
+        if (mode === 'edge') {
+          sc.lineJoin = 'round'; sc.miterLimit = 2;
+          sc.lineWidth = Math.max(1.6, size * 0.075);
+          sc.strokeStyle = '#070a12';
+          sc.strokeText(txt, 0, 0);
         } else {
           sc.fillStyle = '#ffffff';
           sc.fillText(txt, 0, 0);
         }
         sc.restore();
       }
-      var reach = Math.max(aw, ah) * 0.9 + size * 0.8 + 4;
+      var reach = Math.max(aw, ah, size * (0.62 * n + 0.7)) * 0.75 + 6;
       var bx0 = Math.max(0, Math.floor(cx - reach)), by0 = Math.max(0, Math.floor(cy - reach));
       var bx1 = Math.min(W, Math.ceil(cx + reach)), by1 = Math.min(H, Math.ceil(cy + reach));
       var bw = bx1 - bx0, bh = by1 - by0;
       if (bw <= 0 || bh <= 0) return;
-      drawGlyph(true);
-      var glow = sc.getImageData(bx0, by0, bw, bh).data;
-      drawGlyph(false);
+      drawGlyph('edge');
+      var edge = sc.getImageData(bx0, by0, bw, bh).data;
+      drawGlyph('fill');
       var core = sc.getImageData(bx0, by0, bw, bh).data;
       var base = g.getImageData(bx0, by0, bw, bh);
       var bd = base.data;
       var ar = accent[0], ag = accent[1], ab = accent[2];
+      var ca0 = Math.cos(-ang), sa0 = Math.sin(-ang);
+      var hw = aw * 0.5 + 1.0, hh = ah * 0.5 + 1.0;
+      var tr = 255 * 0.94 + ar * 0.06, tg = 255 * 0.94 + ag * 0.06, tb = 255 * 0.94 + ab * 0.06;   /* 흰 본체 + 모색 색조 6% */
       for (var y = 0; y < bh; y++) {
+        var py = by0 + y - cy;
         for (var x = 0; x < bw; x++) {
           var i4 = (y * bw + x) * 4;
-          var ca = core[i4 + 3] / 255;
-          var ga = glow[i4 + 3] / 255;
-          if (ca <= 0.02 && ga <= 0.02) {
-            /* 글리프 그림자(각인 깊이) — 위·왼쪽 글리프가 아래·오른쪽에 살짝 어둡게 */
-            var sa = (x > 0 && y > 0) ? core[((y - 1) * bw + (x - 1)) * 4 + 3] / 255 : 0;
-            if (sa > 0.05 && bd[i4 + 3] > 120) {
-              var dk = Math.min(0.42, sa * 0.42);
-              bd[i4] *= (1 - dk); bd[i4 + 1] *= (1 - dk); bd[i4 + 2] *= (1 - dk);
-            }
-            continue;
-          }
-          if (bd[i4 + 3] < 24) continue;                 /* 말 실루엣 밖으로는 새지 않게 */
+          var ea = edge[i4 + 3] / 255, ca = core[i4 + 3] / 255;
+          if (ea <= 0.02 && ca <= 0.02) continue;
+          if (bd[i4 + 3] < 24) continue;                 /* 말·기수 실루엣 밖으로는 새지 않게 */
+          var px = bx0 + x - cx;
+          var u = px * ca0 - py * sa0, v = px * sa0 + py * ca0;   /* 앵커 박스 좌표 */
+          if (u < -hw || u > hw || v < -hh || v > hh) continue;
           var L = (0.299 * bd[i4] + 0.587 * bd[i4 + 1] + 0.114 * bd[i4 + 2]) / 255;
+          if (ea > 0.02) {
+            /* 짙은 테두리 — 밑그림을 어둡게 눌러 글씨 대비를 보장 */
+            var da = Math.min(0.92, ea);
+            bd[i4]     = bd[i4]     * (1 - da) + 7  * da;
+            bd[i4 + 1] = bd[i4 + 1] * (1 - da) + 10 * da;
+            bd[i4 + 2] = bd[i4 + 2] * (1 - da) + 18 * da;
+          }
           if (ca > 0.02) {
-            /* 본체 — 표면 명암·하이라이트를 따라 밝아지고, 흰빛을 살짝 섞어 네온 발광 */
-            var wmix = 0.20 + 0.40 * L;
-            var sh = 0.78 + 0.50 * L;
-            var nr = (ar * (1 - wmix) + 255 * wmix) * sh;
-            var ng = (ag * (1 - wmix) + 255 * wmix) * sh;
-            var nb = (ab * (1 - wmix) + 255 * wmix) * sh;
-            var aa = Math.min(1, ca * (tier === 'helmet' ? 0.90 : 0.95));
-            bd[i4]     = Math.max(0, Math.min(255, bd[i4]     * (1 - aa) + nr * aa));
-            bd[i4 + 1] = Math.max(0, Math.min(255, bd[i4 + 1] * (1 - aa) + ng * aa));
-            bd[i4 + 2] = Math.max(0, Math.min(255, bd[i4 + 2] * (1 - aa) + nb * aa));
-          } else {
-            /* 헤일로 — 네온 번짐을 아주 옅게 */
-            var ha = Math.min(0.5, ga * 0.42);
-            var hsh = 0.55 + 0.45 * L;
-            bd[i4]     = bd[i4]     * (1 - ha) + ar * hsh * ha;
-            bd[i4 + 1] = bd[i4 + 1] * (1 - ha) + ag * hsh * ha;
-            bd[i4 + 2] = bd[i4 + 2] * (1 - ha) + ab * hsh * ha;
+            var sh = 0.78 + 0.30 * L;
+            var nr = Math.min(255, tr * sh), ng = Math.min(255, tg * sh), nb = Math.min(255, tb * sh);
+            var aa = Math.min(1, ca);
+            bd[i4]     = bd[i4]     * (1 - aa) + nr * aa;
+            bd[i4 + 1] = bd[i4 + 1] * (1 - aa) + ng * aa;
+            bd[i4 + 2] = bd[i4 + 2] * (1 - aa) + nb * aa;
           }
         }
       }
@@ -2290,11 +2305,14 @@
       var accent = CYBER_NUM[coat] || CYBER_NUM.black;
       var txt = String(no);
       if (clip.anchor) {
-        if (clip.anchor.saddle) stampCyberNumber(g, W, H, clip.anchor.saddle[frame], txt, accent, flip, 'saddle');
-        if (clip.anchor.helmet) stampCyberNumber(g, W, H, clip.anchor.helmet[frame], txt, accent, flip, 'helmet');
+        var PART_ORDER = ['saddle', 'back', 'chest', 'helmet'];
+        for (var pi = 0; pi < PART_ORDER.length; pi++) {
+          var pk = PART_ORDER[pi];
+          if (clip.anchor[pk] && clip.anchor[pk][frame]) stampCyberNumber(g, W, H, clip.anchor[pk][frame], txt, accent, flip, pk);
+        }
       }
       view.tex.needsUpdate = true;
-      view.frame = frame; view.flip = flip;
+      view.frame = frame; view.flip = flip; view.no = no;
     }
 
     function makeCyberHorse(hm, e) {
@@ -2320,6 +2338,9 @@
 
     var _cyRight = new THREE.Vector3();
     var _cyFwd = new THREE.Vector3();
+    var _cyMat = new THREE.Matrix4(), _cyX = new THREE.Vector3(), _cyY = new THREE.Vector3(), _cyZ = new THREE.Vector3();
+    var CYBER_TOP_PITCH = 30;      /* 이보다 높게 내려다보는 카메라(전체 조망 ≈54° · 헬기 부감 ≈75°)는 지면 눕힘 모드 */
+    var CYBER_FLAT_ACROSS = 0.52;  /* 눕힘 모드에서 말 몸통 너비(위에서 본 실제 비율에 가깝게) */
     var hdrmPhase = '', hdrmSubj = null, hdrmPadIdx = -1;      /* 헤드룸 가드가 볼 말 — 예시장은 소개 중인 1두만 */
     function updateCyberBillboards(phase, poseDt, dtRaw, rpSpeed, leadP) {
       hdrmPhase = phase; hdrmSubj = null;
@@ -2337,6 +2358,8 @@
       camera.updateMatrixWorld();
       _cyRight.setFromMatrixColumn(camera.matrixWorld, 0);
       _cyFwd.setFromMatrixColumn(camera.matrixWorld, 2); _cyFwd.x = -_cyFwd.x; _cyFwd.y = -_cyFwd.y; _cyFwd.z = -_cyFwd.z;
+      var camPitch = Math.asin(clamp(-_cyFwd.y, -1, 1)) * 180 / Math.PI;      /* 카메라 내려다보기 각도(°) */
+      var topMode = camPitch > CYBER_TOP_PITCH;
       for (var i = 0; i < horses.length; i++) {
         var HH = horses[i], hm = HH.hm, e = HH.e;
         var cy = hm.cyber || makeCyberHorse(hm, e);
@@ -2350,19 +2373,20 @@
         var fAway = hm._cyDx * _cyFwd.x + hm._cyDz * _cyFwd.z;                         /* 카메라에서 멀어지는(+) 성분 */
         var viewDeg = Math.atan2(Math.abs(sLat), -fAway) * 180 / Math.PI;              /* 0=정면 · 90=정측면 · 180=뒷모습 */
         if (mode === 'run') {
-          hm._cyAng = hm._cyAng == null ? viewDeg : hm._cyAng + (viewDeg - hm._cyAng) * (1 - Math.exp(-(dtRaw || 0.016) * 14));
+          hm._cyAng = hm._cyAng == null ? viewDeg : hm._cyAng + (viewDeg - hm._cyAng) * (1 - Math.exp(-(dtRaw || 0.016) * 22));
           hm._cyKind = pickAngleKind(hm._cyAng, hm._cyKind);
         } else {
           hm._cyAng = null; hm._cyKind = null;
         }
-        var kind = mode === 'run' ? (hm._cyKind || 'run') : 'walk';
+        /* 고각도(전체 조망·헬기 부감)에서는 정측면 클립을 지면에 눕혀 접선 방향으로 회전하고, 그 외에는 9방향 각도 클립 */
+        var kind = mode === 'run' ? (topMode ? 'run' : (hm._cyKind || 'run')) : 'walk';
         var view = cyberView(cy, kind);
         if (!view && kind !== 'run') view = cyberView(cy, 'run');            /* 각도 클립 미로드 시 정측면 폴백 */
         if (!view) view = cyberView(cy, 'walk');
         if (!view) { hm.body.visible = true; cy.mesh.visible = false; cy.shadow.visible = false; cy.visible = false; continue; }
         kind = view.kind;
         var m = view.clip;
-        var angKind = (kind === 'front' || kind === 'frontq' || kind === 'rearq' || kind === 'rear');
+        var angKind = (kind !== 'run' && kind !== 'walk');
         /* 프레임 진행 — 예시장 천천히 걷기 / 주행 질주 (선두가 살짝 더 빠르게) / 각도 클립은 클립 fps 로 */
         if (mode === 'run') {
           var f = 1;
@@ -2382,16 +2406,29 @@
         var frame = Math.floor(cy.cyc + (mode === 'run' ? 0 : (e.no * 1.7))) % m.frames;
         if (frame < 0) frame += m.frames;
         /* 좌우 반전 — 말이 화면 오른쪽(+)으로 달리면 원본, 왼쪽(−)이면 UV flipX (숫자는 캔버스에서 정방향 재합성) */
-        var flip = sLat < 0;
-        if (view.frame !== frame || view.flip !== flip) drawCyberView(view, frame, flip, e.no, cy.coat);
+        var flip = topMode ? false : (sLat < 0);
+        if (view.frame !== frame || view.flip !== flip || view.no !== e.no) drawCyberView(view, frame, flip, e.no, cy.coat);
         if (cy.mesh.material !== view.mat) cy.mesh.material = view.mat;
         var hWorld = CYBER_H[kind] || CYBER_H.run;
         var wWorld = hWorld * (m.frameW / m.frameH);
         var rx = hm.root.position.x, rz = hm.root.position.z;
-        cy.mesh.position.set(rx, hWorld * 0.5 + 0.01, rz);
-        cy.mesh.quaternion.copy(camera.quaternion);
-        if (kind === 'corner') cy.mesh.rotateZ((flip ? 1 : -1) * 0.11);   /* 코너 안쪽 뱅크 기울기 */
-        cy.mesh.scale.set(wWorld, hWorld, 1);
+        if (topMode) {
+          /* 고각도 — 스프라이트를 트랙 지면에 눕혀 말의 진행 접선 방향으로 정확히 회전 (옆으로 미끄러짐 0) */
+          _cyX.set(hm._cyDx, 0, hm._cyDz);
+          _cyY.set(hm._cyDz, 0, -hm._cyDx);
+          _cyZ.set(0, 1, 0);
+          _cyMat.makeBasis(_cyX, _cyY, _cyZ);
+          cy.mesh.quaternion.setFromRotationMatrix(_cyMat);
+          cy.mesh.position.set(rx, 0.06, rz);
+          cy.mesh.scale.set(wWorld, hWorld * CYBER_FLAT_ACROSS, 1);
+          if (hm.chip) hm.chip.position.y = 1.25;      /* 머리 위 마번 배지가 말 옆에 뜨지 않게 낮춘다 */
+        } else {
+          if (hm.chip) hm.chip.position.y = 3.06;
+          cy.mesh.position.set(rx, hWorld * 0.5 + 0.01, rz);
+          cy.mesh.quaternion.copy(camera.quaternion);
+          if (kind === 'corner') cy.mesh.rotateZ((flip ? 1 : -1) * 0.11);   /* 코너 안쪽 뱅크 기울기 */
+          cy.mesh.scale.set(wWorld, hWorld, 1);
+        }
         cy.mesh.visible = true;
         /* 지면 타원 그림자 — 진행 방향으로 길게 */
         cy.shadow.position.set(rx, 0.04, rz);
@@ -2399,7 +2436,7 @@
         cy.shadow.scale.set(wWorld * 0.78, wWorld * 0.40, 1);
         cy.shadow.visible = (mode === 'run' || mode === 'walk');
         cy.frame = frame; cy.clip = kind; cy.flip = flip; cy.visible = true;
-        lastCyber.push({ no: e.no, coat: cy.coat, clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
+        lastCyber.push({ no: e.no, coat: cy.coat, clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), sang: Math.round(hm._cyAng != null ? hm._cyAng : viewDeg), top: topMode ? 1 : 0, pitch: Math.round(camPitch * 10) / 10, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
       }
       return true;
     }
@@ -3333,6 +3370,31 @@
       themeIndex: function () { return themeIdx; },
       themeCount: function () { return THEMES.length; },
       cyberInfo: function () { return { ready: cyber.ready, failed: !!cyber.failed, count: cyber.loaded, active: !!(cyber.ready && THEMES[themeIdx] && THEMES[themeIdx].cyber), horses: lastCyber.slice() }; },
+      /* 검증용: 각도 클립별 마번 합성 결과(실제 drawCyberView 경로 그대로) + 머리 위 배지 텍스처를 dataURL 로 반환 */
+      cyberProof: function (opts) {
+        opts = opts || {};
+        if (!cyber.meta) return null;
+        var coat = opts.coat || 'black', no = opts.no || 1, fr = opts.frame || 0;
+        var out = { kinds: {}, chip: {} };
+        var list = ['walk'].concat(ANG_KINDS);
+        for (var ki = 0; ki < list.length; ki++) {
+          var kk = list[ki];
+          var cy2 = { coat: coat, views: {} };
+          var vv = cyberView(cy2, kk);
+          if (!vv) { out.kinds[kk] = null; continue; }
+          drawCyberView(vv, fr % vv.clip.frames, false, no, coat);
+          out.kinds[kk] = { url: vv.cv.toDataURL('image/png'), w: vv.clip.frameW, h: vv.clip.frameH };
+          try { vv.mat.dispose(); vv.tex.dispose(); } catch (e) {}
+        }
+        var bcol = opts.bodyColor || '#1D4ED8';
+        out.chipInk = chipInk(bcol);
+        [false, true].forEach(function (hi) {
+          var rec = makeChipTexture(no, bcol, hi);
+          out.chip[hi ? 'hi' : 'lo'] = rec.canvas.toDataURL('image/png');
+          try { rec.tex.dispose(); } catch (e) {}
+        });
+        return out;
+      },
       setTheme: function (i) { applyTrackTheme(i); },
       renderer: renderer,
       scene: scene,
