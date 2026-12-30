@@ -8066,8 +8066,8 @@ body.sk-lock{overflow:hidden}
           <button type="button" class="lounge-stats-btn is-on" id="loungeStatsBtn" aria-pressed="true" aria-controls="loungeStats" aria-label="통계 예상" title="오늘의 경주 통계 예상 (붙박이 표시)" onclick="toggleLoungeStats(event)"><svg class="lsb-ico" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false"><rect x="1.5" y="8.5" width="3.2" height="6" rx="1" fill="currentColor" opacity=".45"/><rect x="6.4" y="5.5" width="3.2" height="9" rx="1" fill="currentColor" opacity=".72"/><rect x="11.3" y="1.5" width="3.2" height="13" rx="1" fill="currentColor"/></svg><span>통계 예상</span></button>
 <!-- LOUNGE_STATS_BTN_END -->
 <!-- LOUNGE_CUP_BTN_START -->
-          <!-- 레드마컵 경마대회 바로가기 — 통계 예상 알약 바로 오른쪽 (워킹 전용 · ./games/redmacup/) -->
-          <a class="lounge-cup-btn" id="loungeCupBtn" href="./games/redmacup/" aria-label="레드마컵 경마대회 바로 가기" title="레드마컵 경마대회 바로 가기"><span class="lcb-ico" aria-hidden="true">🏆</span><span>레드마컵 경마대회</span></a>
+          <!-- 레드마컵 경마대회 — 통계 예상 알약 바로 오른쪽 (워킹 전용 · 클릭 시 왼쪽 패널만 ./games/redmacup/ iframe 으로 전환 · 오른쪽 채팅은 그대로) -->
+          <button type="button" class="lounge-cup-btn" id="loungeCupBtn" aria-pressed="false" aria-controls="loungeCupStage" aria-label="레드마컵 경마대회" title="왼쪽 패널에서 레드마컵 경마대회 보기" onclick="toggleLoungeCup(event)"><span class="lcb-ico" aria-hidden="true">🏆</span><span>레드마컵 경마대회</span></button>
 <!-- LOUNGE_CUP_BTN_END -->
           <p>회원들이 함께 경주를 읽는 실시간 라운지. 지금 통합 라운지에서 <b>1,284명</b>이 대화 중입니다.</p>
         </div>
@@ -8147,6 +8147,9 @@ body.sk-lock{overflow:hidden}
             </div>
           </div>
 <!-- LOUNGE_STATS_HTML_END -->
+<!-- LOUNGE_CUP_STAGE_START -->
+          <div class="lounge-cup-stage" id="loungeCupStage" role="region" aria-label="레드마컵 경마대회" aria-hidden="true" hidden></div>
+<!-- LOUNGE_CUP_STAGE_END -->
         </aside>
         <div class="lounge-placeholder" id="loungePlaceholder" aria-hidden="true" hidden></div>
         <div class="panel lounge-card" id="loungeCard">
@@ -25580,6 +25583,35 @@ tr.ls-cancel td{opacity:.55}
 .myp-chatai-btn:focus-visible{outline:2px solid #FCD34D;outline-offset:2px}
 </style>
 <!-- MOBILE_MOB_BAR_STYLE_END -->
+<!-- LOUNGE_CUP_STYLE_START -->
+<style id="loungeCupStyle">
+/* ============ 레드마 라운지 · 🏆 레드마컵 경마대회 좌측 패널 전환 (2026-12-30) ============
+   · '통계 예상' 카드가 있던 왼쪽 패널 자리(무대)에만 ./games/redmacup/ iframe 을 같은 카드 테두리 안에 띄운다.
+   · 오른쪽 실시간 채팅(KRA/JRA) 카드는 그대로 유지 — 페이지 이동 없음.
+   · '통계 예상' 을 누르면 원래 통계 예상 표로 복귀하고 iframe 은 숨김 + 소리 정지. */
+#view-talk .talk-layout > .lounge-main-stage > .lounge-cup-stage{
+  position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;min-width:0;overflow:hidden;
+  background:var(--panel);border-radius:inherit;
+}
+.lounge-cup-stage[hidden]{display:none !important}
+.lounge-cup-stage > iframe{display:block;flex:1 1 auto;width:100%;height:100%;min-height:0;border:0;border-radius:0;background:var(--panel)}
+/* 활성 상태 — 통계 예상 알약과 같은 골드 채움 톤이 레드마컵 경마대회 쪽으로 옮겨간다 */
+.lounge-cup-btn.is-on,.lounge-cup-btn[aria-pressed="true"]{background:linear-gradient(180deg,#FCD34D,#F5B942);border-color:#F5B942;color:#1A1205}
+.lounge-cup-btn.is-on:hover,.lounge-cup-btn[aria-pressed="true"]:hover{background:linear-gradient(180deg,#FDE68A,#F5B942);border-color:#F5B942;color:#1A1205}
+[data-theme="light"] .lounge-cup-btn.is-on,[data-theme="light"] .lounge-cup-btn[aria-pressed="true"]{background:#B45309;border-color:#B45309;color:#FFFFFF}
+[data-theme="light"] .lounge-cup-btn.is-on:hover,[data-theme="light"] .lounge-cup-btn[aria-pressed="true"]:hover{background:#92400E;border-color:#92400E;color:#FFFFFF}
+@media (max-width:900px){
+  /* 모바일·태블릿(≤900px): 통계 예상과 같은 단일 패널 자리(상단 좌측 영역)에 깔끔하게 — ▶ 실시간 채팅 전환은 그대로 */
+  #view-talk.lounge-cup-on .talk-layout > .lounge-main-stage.lounge-main-stage{display:block;position:relative;min-height:0;width:100%}
+  #view-talk .talk-layout > .lounge-main-stage > .lounge-cup-stage{position:relative;inset:auto;z-index:1;height:78vh;height:min(78dvh,720px);min-height:440px}
+  /* 모바일에서 레드마컵 패널을 보는 동안은 오른쪽 고정 상담AI 탭이 게임 상단 버튼(소리·테마·닫기)을 가리므로 잠시 숨김 (레드겜 팝업 때와 같은 방식) */
+  html.lounge-cup-open #rcaiRoot{opacity:0 !important;pointer-events:none !important}
+}
+@media (prefers-reduced-motion:reduce){
+  .lounge-cup-btn{transition:none}
+}
+</style>
+<!-- LOUNGE_CUP_STYLE_END -->
 <script id="loungeMaxScript">
 /* ============ 레드마 라운지 · ⛶ 화면 최대화 팝업 (2026-12-26) ============ */
 var loungeMaxScrollY = 0;
@@ -26402,6 +26434,181 @@ function toggleLoungeMax(ev){
 })();
 </script>
 <!-- LOUNGE_STATS_SCRIPT_END -->
+<!-- LOUNGE_CUP_SCRIPT_START -->
+<script id="loungeCupScript">
+/* ============ 레드마 라운지 · 🏆 레드마컵 경마대회 좌측 패널 전환 (2026-12-30) ============
+   · '통계 예상' 과 같은 메커니즘: #loungeCupBtn 을 누르면 왼쪽 패널(무대)에만 ./games/redmacup/ iframe 이 뜨고
+     오른쪽 실시간 채팅(KRA/JRA) 카드는 그대로 유지된다(페이지 이동 없음).
+   · iframe 은 첫 클릭 때 1회만 생성(재클릭 시 재로딩 없음). '통계 예상' 을 누르면 원래 통계 예상 표로 복귀 +
+     iframe 은 숨김 · 소리만 정지(pauseAll)하고 다시 띄울 때 resumeAll 로 이어서 재생한다.
+   · 게임 파일(games/redmacup/)은 무수정 — 같은 출처 iframe 의 공개 오디오 API(window.REDMA_CUP_AUDIO)만 이용. */
+(function(){
+  'use strict';
+  var STAGE = document.getElementById('loungeCupStage');
+  var BTN = document.getElementById('loungeCupBtn');
+  var TALK = document.getElementById('view-talk');
+  if(!STAGE || !BTN || !TALK) return;
+  var frame = null;
+  var cupOn = false;
+
+  function curTheme(){ return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+  function postTheme(){
+    try{ if(frame && frame.contentWindow && frame.dataset.loaded === '1') frame.contentWindow.postMessage({ type: 'rg-theme', theme: curTheme() }, '*'); }catch(e){}
+  }
+  function frameWin(){ try{ return frame ? frame.contentWindow : null; }catch(e){ return null; } }
+  function frameDoc(){ try{ return frame ? frame.contentDocument : null; }catch(e){ return null; } }
+
+  /* iframe 소리 정지 / 재개 — 게임 파일 무수정: 같은 출처 iframe 의 오디오 API + 미디어만 다룬다 */
+  function muteFrame(){
+    if(!frame) return;
+    try{ var w = frameWin(); if(w && w.REDMA_CUP_AUDIO && typeof w.REDMA_CUP_AUDIO.pauseAll === 'function') w.REDMA_CUP_AUDIO.pauseAll(); }catch(e){}
+    try{ var d = frameDoc(); if(d){ var ms = d.querySelectorAll('video,audio'); for(var i = 0; i < ms.length; i++){ try{ ms[i].pause(); }catch(e){} } } }catch(e){}
+  }
+  function unmuteFrame(){
+    if(!frame) return;
+    try{ var w = frameWin(); if(w && w.REDMA_CUP_AUDIO && typeof w.REDMA_CUP_AUDIO.resumeAll === 'function') w.REDMA_CUP_AUDIO.resumeAll(); }catch(e){}
+  }
+
+  function ensureFrame(){
+    if(frame) return frame;
+    frame = document.createElement('iframe');
+    frame.id = 'loungeCupFrame';
+    frame.className = 'lounge-cup-frame';
+    frame.title = '🏆 레드마컵 경마대회';
+    frame.setAttribute('loading', 'lazy');
+    frame.setAttribute('allow', 'fullscreen; autoplay');
+    frame.setAttribute('allowfullscreen', '');
+    frame.dataset.loaded = '0';
+    frame.addEventListener('load', function(){ frame.dataset.loaded = '1'; postTheme(); });
+    frame.src = './games/redmacup/index.html?embed=1&theme=' + curTheme();
+    STAGE.appendChild(frame);
+    return frame;
+  }
+
+  function syncButtons(){
+    BTN.classList.toggle('is-on', cupOn);
+    BTN.setAttribute('aria-pressed', cupOn ? 'true' : 'false');
+    BTN.title = cupOn ? '레드마컵 경마대회 보는 중' : '왼쪽 패널에서 레드마컵 경마대회 보기';
+    document.documentElement.classList.toggle('lounge-cup-open', cupOn);
+    var sb = document.getElementById('loungeStatsBtn');
+    if(sb){
+      sb.classList.toggle('is-on', !cupOn);
+      sb.setAttribute('aria-pressed', cupOn ? 'false' : 'true');
+    }
+  }
+
+  /* 레드마컵 패널 열기 — 왼쪽 패널만 iframe, 오른쪽 실시간 채팅 유지 */
+  function enterCup(ev){
+    if(cupOn) return;
+    try{ if(typeof window.skipLoungeStageIntro === 'function') window.skipLoungeStageIntro(); }catch(e){}
+    /* 모바일에서 ▶ 실시간 채팅을 보고 있었으면 왼쪽 패널(◀) 자리로 전환 */
+    if(TALK.classList.contains('lounge-mob-chat') && typeof window.loungeMobView === 'function'){
+      try{ window.loungeMobView('stats', ev); }catch(e){}
+    }
+    /* 통계 예상 카드는 숨긴다(setOpen(false)) — 같은 왼쪽 패널 자리를 레드마컵 패널이 차지 */
+    try{ if(typeof window.closeLoungeStats === 'function') window.closeLoungeStats(); }catch(e){}
+    cupOn = true;
+    TALK.classList.add('lounge-cup-on');
+    STAGE.hidden = false;
+    STAGE.setAttribute('aria-hidden', 'false');
+    ensureFrame();
+    unmuteFrame();
+    syncButtons();
+  }
+
+  /* 레드마컵 패널 숨김(소리 정지 + 숨김) */
+  function closeCupStage(){
+    if(!cupOn) return;
+    cupOn = false;
+    TALK.classList.remove('lounge-cup-on');
+    STAGE.hidden = true;
+    STAGE.setAttribute('aria-hidden', 'true');
+    muteFrame();
+    syncButtons();
+  }
+
+  /* 통계 예상으로 복귀 */
+  function exitCupToStats(){
+    if(!cupOn) return;
+    closeCupStage();
+    try{ if(typeof window.openLoungeStats === 'function') window.openLoungeStats(); }catch(e){}
+  }
+
+  window.toggleLoungeCup = function(ev){
+    if(ev && ev.stopPropagation) ev.stopPropagation();
+    if(cupOn) return;
+    enterCup(ev);
+  };
+  window.openLoungeCup = function(ev){ if(!cupOn) enterCup(ev); };
+
+  /* '통계 예상' 알약을 누르면 — 레드마컵 패널을 닫고 원래 통계 예상 표로 복귀 */
+  if(typeof window.toggleLoungeStats === 'function'){
+    var _tls = window.toggleLoungeStats;
+    window.toggleLoungeStats = function(ev){
+      if(cupOn){
+        if(ev && ev.stopPropagation) ev.stopPropagation();
+        exitCupToStats();
+        return;
+      }
+      return _tls.apply(this, arguments);
+    };
+  }
+  /* 모바일 ▶ 실시간 채팅 전환 등 closeLoungeStats() 가 불리면 레드마컵 패널도 함께 숨긴다 */
+  if(typeof window.closeLoungeStats === 'function'){
+    var _cls = window.closeLoungeStats;
+    window.closeLoungeStats = function(){
+      var wasCup = cupOn;
+      var r = _cls.apply(this, arguments);
+      /* setOpen(false) 가 통계 예상 알약을 항상 '켜짐'으로 되돌리므로, 원래 호출 뒤에 버튼 상태를 다시 맞춘다 */
+      if(wasCup) closeCupStage();
+      return r;
+    };
+  }
+  /* 다른 메뉴로 나가면 레드마컵 패널 숨김 · 돌아오면 기존처럼 인트로 → 통계 예상 */
+  if(typeof window.goView === 'function'){
+    var _gv = window.goView;
+    window.goView = function(v){
+      var r = _gv.apply(this, arguments);
+      try{ if(v !== 'talk' && cupOn) closeCupStage(); }catch(e){}
+      return r;
+    };
+  }
+  /* 채팅 최대화 팝업을 열면 무대가 잠기므로 레드마컵 패널도 숨김 */
+  if(typeof window.setLoungeMax === 'function'){
+    var _slm = window.setLoungeMax;
+    window.setLoungeMax = function(on){
+      var r = _slm.apply(this, arguments);
+      try{ if(document.documentElement.classList.contains('lounge-max-lock') && cupOn) closeCupStage(); }catch(e){}
+      return r;
+    };
+  }
+
+  /* 게임 iframe ↔ 부모 메시지 — 닫기/뒤로(rg-back) → 통계 예상 복귀 · 테마 전환(rg-toggle-theme) → 사이트 테마 전환 후 되돌림 */
+  window.addEventListener('message', function(ev){
+    var d = ev.data;
+    if(!d || typeof d !== 'object' || !frame) return;
+    if(ev.source !== frame.contentWindow) return;
+    if(d.type === 'rg-back'){ exitCupToStats(); }
+    else if(d.type === 'rg-toggle-theme'){
+      if(typeof window.toggleTheme === 'function') window.toggleTheme();
+      setTimeout(postTheme, 60);
+    }
+  });
+  try{
+    new MutationObserver(function(){ if(cupOn) postTheme(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  }catch(e){}
+
+  /* 탭 전환/페이지 이탈 때도 숨김 상태에서 소리가 새지 않게 */
+  document.addEventListener('visibilitychange', function(){
+    try{
+      if(document.hidden){ if(cupOn) muteFrame(); return; }
+      if(!cupOn){ muteFrame(); setTimeout(function(){ if(!cupOn) muteFrame(); }, 160); }
+    }catch(e){}
+  });
+  window.addEventListener('pagehide', function(){ try{ muteFrame(); }catch(e){} });
+})();
+</script>
+<!-- LOUNGE_CUP_SCRIPT_END -->
 <style id="redmaCamCaptureStyle">
 /* ============ 📷 현장 바로 촬영 모달 — REDMA_CAM_CAPTURE (2026-12-26) ============ */
 .ab-cam-open-btn{font-weight:900}
