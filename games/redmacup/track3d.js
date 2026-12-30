@@ -1285,11 +1285,12 @@
     var gz0 = -53, gx = 78;
     var crowdMesh = null, crowdCount = 0, crowdX, crowdY, crowdZ, crowdPh, crowdSp, crowdSc;
     var flashMat = null;
+    /* 테마별로 색이 바뀌는 관중석 재질 (applyTrackTheme 에서 색 교체) */
+    var standMat = stdMat('#D9CEBB', 0.85, 0.0);
+    var standMatDark = stdMat('#B9AC95', 0.85, 0.0);
+    var roofMat = stdMat('#8A3B22', 0.7, 0.05);
+    var colMat = stdMat('#ECE6D8', 0.7, 0.02);
     (function () {
-      var standMat = stdMat('#D9CEBB', 0.85, 0.0);
-      var standMatDark = stdMat('#B9AC95', 0.85, 0.0);
-      var roofMat = stdMat('#8A3B22', 0.7, 0.05);
-      var colMat = stdMat('#ECE6D8', 0.7, 0.02);
       for (var i = 0; i < 10; i++) {
         var step = new THREE.Mesh(boxGeo(gx * 2, 1.15, 4.0), i % 2 === 0 ? standMat : standMatDark);
         step.position.set(0, 0.75 + i * 1.12, gz0 - 2.2 - i * 3.9);
@@ -1372,8 +1373,7 @@
       scene.add(roof);
       var fascia = new THREE.Mesh(boxGeo(gx * 2 + 10, 1.5, 0.8), stdMat('#F3EFE4', 0.6, 0.0));
       fascia.position.set(0, 19.3, gz0 - 4.8);
-      scene.add(fascia);
-      /* 기둥 */
+      scene.add(fascia);      /* 기둥 */
       for (var cx = -gx; cx <= gx; cx += 26) {
         var colm = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.5, 19, 8), colMat);
         colm.position.set(cx, 9.5, gz0 - 3);
@@ -1435,40 +1435,115 @@
     standLights.visible = false;
     scene.add(standLights);
 
+    /* ============================================================
+       경주장 비주얼 포인트 4벌 (경주 번호별 자동 로테이션 · (raceNo-1) % 4)
+       0 서울 클래식 · 1 부경 오션 브리즈 · 2 제주 에메랄드 · 3 그랑프리 골드
+       — 4개를 색만이 아니라 인필드 연출·깃발·레일·잔디/모래 톤·결승 아치까지 확 다르게
+    ============================================================ */
+    var THEMES = [
+      {
+        name: '서울 클래식', short: '서울', ico: '🏟',
+        banner: 'SEOUL CLASSIC · 서울 클래식', bannerBg: '#141C2B', bannerFg: '#F6F1E4', bannerTrim: '#D9A441',
+        rail: '#F5F2EA', arch: '#F7F3EA', archGold: '#D9A441',
+        standA: '#D9CEBB', standB: '#B9AC95', roof: '#8A3B22', col: '#ECE6D8', fascia: '#F3EFE4',
+        dirtDay: 0xffffff, dirtNight: 0x9c8c7c,
+        groundDay: 0xffffff, groundNight: 0x77806f,
+        infieldDay: 0xc9ead9, infieldNight: 0x86907f,
+        hemiDay: 0xcfe4ff, hemiGroundDay: 0x7a9a66, hemiNight: 0x4a5a92, hemiGroundNight: 0x1b2334,
+        sunDay: 0xfff1d6, sunDisc: 0xfff3cf,
+        fogDay: 0xdde8ee, fogNight: 0x0d1728,
+        skyDay: 0xffffff, skyNight: 0xffffff,
+        scoreLine: 'SEOUL CLASSIC · REDMA CUP'
+      },
+      {
+        name: '부경 오션 브리즈', short: '부경', ico: '🌊',
+        banner: 'OCEAN BREEZE · 부경 오션 브리즈', bannerBg: '#0B3A50', bannerFg: '#EAF8FF', bannerTrim: '#4FC3E8',
+        rail: '#63C7E3', arch: '#EAF7FB', archGold: '#2BA3C4',
+        standA: '#CFE0E8', standB: '#A9C4D2', roof: '#1F6C8E', col: '#E8F4F8', fascia: '#DDF2FA',
+        dirtDay: 0xffd7c4, dirtNight: 0x9c8474,
+        groundDay: 0xd9f2ee, groundNight: 0x5f7d79,
+        infieldDay: 0x9be0e6, infieldNight: 0x6f9488,
+        hemiDay: 0xcdeeff, hemiGroundDay: 0x6fa8a0, hemiNight: 0x46598f, hemiGroundNight: 0x1a2a3a,
+        sunDay: 0xffffff, sunDisc: 0xfff8e0,
+        fogDay: 0xcfe9f3, fogNight: 0x0b1a2c,
+        skyDay: 0xffffff, skyNight: 0xe6f2ff,
+        scoreLine: 'OCEAN BREEZE · REDMA CUP'
+      },
+      {
+        name: '제주 에메랄드', short: '제주', ico: '🌿',
+        banner: 'JEJU EMERALD · 제주 에메랄드', bannerBg: '#123B24', bannerFg: '#F6FFE9', bannerTrim: '#F59E0B',
+        rail: '#F6E8B8', arch: '#FFF7E2', archGold: '#F97316',
+        standA: '#E2E6CF', standB: '#C2CBA8', roof: '#2E7D4F', col: '#F4F6E4', fascia: '#FFF7E0',
+        dirtDay: 0xf5e8cf, dirtNight: 0x928a72,
+        groundDay: 0xd8f0c2, groundNight: 0x62805a,
+        infieldDay: 0x8fdd82, infieldNight: 0x55805c,
+        hemiDay: 0xd8f5e0, hemiGroundDay: 0x6aa05c, hemiNight: 0x3f5a52, hemiGroundNight: 0x15261c,
+        sunDay: 0xfff7dc, sunDisc: 0xfff0b8,
+        fogDay: 0xdff0dc, fogNight: 0x0c1a14,
+        skyDay: 0xffffff, skyNight: 0xffffff,
+        scoreLine: 'JEJU EMERALD · REDMA CUP'
+      },
+      {
+        name: '그랑프리 골드', short: '골드', ico: '🏆',
+        banner: 'GRAND PRIX GOLD · 그랑프리 골드', bannerBg: '#3A0B12', bannerFg: '#FFE7A3', bannerTrim: '#F5B700',
+        rail: '#F1D48A', arch: '#1B1408', archGold: '#F5B700',
+        standA: '#D9C9A8', standB: '#B8A47E', roof: '#6B1420', col: '#F3E3BC', fascia: '#F7DFA0',
+        dirtDay: 0xffe7c2, dirtNight: 0xa48e6a,
+        groundDay: 0xf0e2c4, groundNight: 0x7a6a52,
+        infieldDay: 0xcfe6a8, infieldNight: 0x7d8a64,
+        hemiDay: 0xffe9c4, hemiGroundDay: 0x8a8a5c, hemiNight: 0x5a4a6e, hemiGroundNight: 0x241a2a,
+        sunDay: 0xffd9a0, sunDisc: 0xffd27a,
+        fogDay: 0xf3e2c2, fogNight: 0x1a0f1e,
+        skyDay: 0xffe3bd, skyNight: 0xd9c8ff,
+        scoreLine: 'GRAND PRIX GOLD · REDMA CUP'
+      }
+    ];
+    var themeIdx = 0, themeApplied = false, themeDirty = true, decoGroups = [];
+
     /* ---------- 결승선 아치 + 배너 ---------- */
+    var archMat = stdMat('#F7F3EA', 0.45, 0.08);
+    var archGoldMat = stdMat('#D9A441', 0.55, 0.55);
+    var bannerCanvas = makeCanvas(1024, 128), bannerTex = null, bannerTheme = 0;
+    function drawBannerTheme(ti) {
+      var T = THEMES[ti] || THEMES[0];
+      var g = bannerCanvas.getContext('2d');
+      g.fillStyle = T.bannerBg; g.fillRect(0, 0, 1024, 128);
+      g.strokeStyle = T.bannerTrim; g.lineWidth = 8; g.strokeRect(8, 8, 1008, 112);
+      g.fillStyle = T.bannerFg; g.font = '900 54px "Pretendard Variable", Pretendard, sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(T.banner, 512, 68);
+      if (bannerTex) bannerTex.needsUpdate = true;
+    }
     (function () {
-      var archMat = stdMat('#F7F3EA', 0.45, 0.08);
-      var goldMat = stdMat('#D9A441', 0.35, 0.55);
       var zA = TRACK.R - 11.4, zB = TRACK.R + 11.4, h = 7.8;
       [zA, zB].forEach(function (zz) {
         var pil = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.46, h, 10), archMat);
         pil.position.set(0, h / 2, zz);
         pil.castShadow = true;
         scene.add(pil);
-        var base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.66, 1.1, 10), goldMat);
-        base.position.set(0, 0.55, zz);
+        var base = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.76, 1.25, 10), archGoldMat);
+        base.position.set(0, 0.62, zz);
         scene.add(base);
+        var cap = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.40, 0.5, 10), archGoldMat);
+        cap.position.set(0, h + 0.25, zz);
+        scene.add(cap);
       });
       var beam = new THREE.Mesh(boxGeo(0.7, 1.6, zB - zA + 1.2), archMat);
       beam.position.set(0, h + 0.8, (zA + zB) / 2);
       beam.castShadow = true;
       scene.add(beam);
+      /* 금색 트림띠 (아치 상·하단) */
+      [h + 0.08, h + 1.56].forEach(function (yy) {
+        var trim = new THREE.Mesh(boxGeo(0.80, 0.16, zB - zA + 1.5), archGoldMat);
+        trim.position.set(0, yy, (zA + zB) / 2);
+        scene.add(trim);
+      });
 
-      var bannerCanvas = makeCanvas(1024, 128), bannerTex = null;
-      function drawBanner() {
-        var g = bannerCanvas.getContext('2d');
-        g.fillStyle = '#141C2B'; g.fillRect(0, 0, 1024, 128);
-        g.strokeStyle = '#D9A441'; g.lineWidth = 8; g.strokeRect(8, 8, 1008, 112);
-        g.fillStyle = '#F6F1E4'; g.font = '900 58px "Pretendard Variable", Pretendard, sans-serif';
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('REDMA CUP · 레드마컵 경마', 512, 68);
-        if (bannerTex) bannerTex.needsUpdate = true;
-      }
-      drawBanner();
-      redrawList.push(drawBanner);
+      drawBannerTheme(0);
+      redrawList.push(function () { drawBannerTheme(bannerTheme); });
       bannerTex = new THREE.CanvasTexture(bannerCanvas); bannerTex.encoding = THREE.sRGBEncoding; bannerTex.anisotropy = 8;
       var bMat = new THREE.MeshBasicMaterial({ map: bannerTex });
-      [-0.38, 0.38].forEach(function (dx) {
+      [-0.40, 0.40].forEach(function (dx) {
         var pl = new THREE.Mesh(new THREE.PlaneGeometry(zB - zA - 1, 1.35), bMat);
         pl.position.set(dx, h + 0.8, (zA + zB) / 2);
         pl.rotation.y = dx > 0 ? Math.PI / 2 : -Math.PI / 2;
@@ -1478,6 +1553,7 @@
 
     /* ---------- 전광판 ---------- */
     var scoreCanvas = makeCanvas(1024, 464), scoreTex = null, scoreRaceNo = 0;
+    var scoreThemeLine = 'SEOUL CLASSIC · REDMA CUP';
     var scoreboard = new THREE.Group();
     (function () {
       function drawScore(raceNo) {
@@ -1491,8 +1567,8 @@
         g.fillText('제 ' + raceNo + ' 경주', 512, 218);
         g.fillStyle = '#F3C677'; g.font = '800 56px "Pretendard Variable", Pretendard, sans-serif';
         g.fillText('10두 · 5분 × 10경주 · 1,000,000 레드', 512, 352);
-        g.fillStyle = '#9FB0C8'; g.font = '800 40px "Pretendard Variable", Pretendard, sans-serif';
-        g.fillText('REDMA CUP RACE ' + raceNo + ' / 10', 512, 414);
+        g.fillStyle = '#9FB0C8'; g.font = '800 38px "Pretendard Variable", Pretendard, sans-serif';
+        g.fillText(scoreThemeLine + ' · R' + raceNo + '/10', 512, 416);
         if (scoreTex) scoreTex.needsUpdate = true;
       }
       drawScore(1);
@@ -1513,26 +1589,174 @@
       redrawList.push(function () { drawScore(scoreRaceNo || 1); });
     })();
 
-    /* ---------- 출발 게이트 (베팅 중에만) ---------- */
+    /* ============================================================
+       KRA형 출발 게이트 (한국마사회 시작대 디테일)
+       - 은회색 스틸 트러스 프레임 · 앞뒤 기둥 · 상단/하단 빔 · 대각 보강재
+       - 네이비/블루/그레이 3단 패딩 칸막이 · 뒷문 패널
+       - 양개식 앞문 2짝(힌지 피벗 → 출발 순간 바깥으로 힘차게 열림) · 번호별 KRA 색 스트라이프
+       - 상단 번호판 1~10(흰 바탕 · 번호별 색 테두리) · 상단 중앙 `LET'S RUN · REDMA CUP START` 간판 · 경광등(적→녹)
+       - 하부 바퀴 12개 · 견인 프레임
+    ============================================================ */
     var gates = new THREE.Group();
+    var gateDoors = [], gateLampMat = null, gateAnimT = 0, gateArmed = false;
     (function () {
-      var gm = stdMat('#4A5568', 0.6, 0.35);
-      for (var k = 0; k <= 10; k++) {
-        var z = TRACK.R + (-8.3 - 0.92) + k * 1.84;
-        var post = new THREE.Mesh(boxGeo(0.10, 2.7, 0.10), gm);
-        post.position.set(0, 1.35, z);
-        gates.add(post);
+      var Z0 = TRACK.R + laneOff(1) - 0.92;          /* 24.78 */
+      var STALL = 1.84, NST = 10;
+      var Z1 = Z0 + STALL * NST;                     /* 43.18 */
+      var ZC = (Z0 + Z1) / 2;
+      var XF = 1.50, XR = -1.56;                     /* 앞문 · 뒷문 평면 (말이 게이트 안에 완전히 들어감) */
+      var H = 3.02;
+      var steel = stdMat('#C6CDD7', 0.40, 0.55);
+      var steelMid = stdMat('#9AA3B1', 0.48, 0.45);
+      var steelDark = stdMat('#6C7686', 0.55, 0.35);
+      var rubber = stdMat('#1A1E25', 0.92, 0.03);
+      var padDeep = stdMat('#14213D', 0.94, 0.0);
+      var padBlue = stdMat('#1D4ED8', 0.90, 0.0);
+      var padGrey = stdMat('#5B6675', 0.94, 0.0);
+      var doorMat = stdMat('#E2E8EF', 0.42, 0.30);
+      var KRA_NO_COL = ['#FFFFFF', '#FACC15', '#DC2626', '#111827', '#2563EB', '#16A34A', '#92400E', '#F472B6', '#7C3AED', '#38BDF8'];
+
+      /* 1) 스틸 트러스 프레임 */
+      var frame = [], k, z;
+      for (k = 0; k <= NST; k++) {
+        z = Z0 + k * STALL;
+        frame.push(P(boxGeo(0.13, H, 0.13), XF + 0.04, H / 2, z));
+        frame.push(P(boxGeo(0.13, H, 0.13), XR - 0.04, H / 2, z));
+        frame.push(P(boxGeo(XF - XR + 0.2, 0.12, 0.10), (XF + XR) / 2, H - 0.04, z));
+        if (k < NST) {
+          frame.push(rodP([XF + 0.04, H - 0.14, z], [XF + 0.04, 2.24, z + STALL], 0.030, 0.030, 6));
+          frame.push(rodP([XF + 0.04, 2.24, z], [XF + 0.04, H - 0.14, z + STALL], 0.030, 0.030, 6));
+          frame.push(rodP([XR - 0.04, H - 0.14, z], [XR - 0.04, 0.42, z + STALL], 0.026, 0.026, 6));
+        }
       }
-      for (k = 0; k < 10; k++) {
-        var zc = TRACK.R + (-8.3 + k * 1.84);
-        var bar = new THREE.Mesh(boxGeo(0.09, 0.10, 1.84), gm);
-        bar.position.set(0, 2.7, zc);
-        gates.add(bar);
-        var door = new THREE.Mesh(boxGeo(0.06, 1.7, 1.7), gm);
-        door.position.set(0.55, 0.9, zc);
-        door.material = stdMat('#6B7789', 0.55, 0.3);
-        gates.add(door);
+      [XF + 0.04, XR - 0.04].forEach(function (xx) {
+        frame.push(P(boxGeo(0.14, 0.16, Z1 - Z0 + 0.18), xx, H - 0.04, ZC));
+        frame.push(P(boxGeo(0.12, 0.12, Z1 - Z0 + 0.18), xx, 2.24, ZC));
+        frame.push(P(boxGeo(0.16, 0.18, Z1 - Z0 + 0.18), xx, 0.32, ZC));
+      });
+      mesh(gates, steel, frame, true, false);
+
+      /* 2) 패딩 칸막이 (네이비/블루/그레이 3단) */
+      var wGrey = [], wBlue = [], wDeep = [];
+      var WX = (XF + XR) / 2, WL = (XF - XR) - 0.16;
+      for (k = 0; k <= NST; k++) {
+        z = Z0 + k * STALL;
+        wGrey.push(P(boxGeo(WL, 0.62, 0.10), WX, 0.62, z));
+        wBlue.push(P(boxGeo(WL, 0.60, 0.10), WX, 1.23, z));
+        wDeep.push(P(boxGeo(WL, 0.64, 0.10), WX, 1.85, z));
       }
+      mesh(gates, padGrey, wGrey, false, false);
+      mesh(gates, padBlue, wBlue, false, false);
+      mesh(gates, padDeep, wDeep, false, false);
+
+      /* 3) 뒷문 (고정 패널 + 손잡이 바) */
+      var rear = [], rearBars = [];
+      for (k = 0; k < NST; k++) {
+        var zc0 = Z0 + 0.92 + k * STALL;
+        rear.push(P(boxGeo(0.07, 1.80, 1.70), XR - 0.02, 1.22, zc0));
+        rearBars.push(P(boxGeo(0.05, 0.08, 0.80), XR - 0.08, 1.22, zc0));
+      }
+      mesh(gates, steelMid, rear, true, false);
+      mesh(gates, steelDark, rearBars, false, false);
+
+      /* 4) 앞문 — 양개식 2짝(힌지 피벗) · 번호별 KRA 색 스트라이프 · 상단 번호판 */
+      for (k = 0; k < NST; k++) {
+        var zc = Z0 + 0.92 + k * STALL;
+        var noCol = KRA_NO_COL[k] || '#FFFFFF';
+        var stripeMat = stdMat(noCol, 0.5, 0.1);
+        [-1, 1].forEach(function (sd) {
+          var hz = zc + sd * 0.92;
+          var grp = new THREE.Group();
+          grp.position.set(XF, 0.20, hz);
+          var leafParts = [];
+          leafParts.push(P(boxGeo(0.055, 1.98, 0.88), 0, 1.00, -sd * 0.45));
+          leafParts.push(P(boxGeo(0.075, 0.10, 0.88), 0, 1.95, -sd * 0.45));
+          leafParts.push(P(boxGeo(0.075, 0.12, 0.88), 0, 0.07, -sd * 0.45));
+          var leafMesh = new THREE.Mesh(mergeParts(leafParts), doorMat);
+          leafMesh.castShadow = true;
+          grp.add(leafMesh);
+          var st = new THREE.Mesh(boxGeo(0.065, 0.26, 0.88), stripeMat);
+          st.position.set(0, 1.66, -sd * 0.45);
+          grp.add(st);
+          var hg = new THREE.Mesh(cylGeo(0.045, 0.045, 2.05, 6), steelDark);
+          hg.position.set(0, 1.03, 0);
+          grp.add(hg);
+          gates.add(grp);
+          gateDoors.push({ grp: grp, sd: sd });
+        });
+
+        /* 번호판 (흰 바탕 + KRA 색 띄 + 검정 숫자) */
+        var pc = makeCanvas(256, 168), pg = pc.getContext('2d');
+        pg.fillStyle = '#FFFFFF'; pg.fillRect(0, 0, 256, 168);
+        pg.fillStyle = noCol === '#FFFFFF' ? '#D1D5DB' : noCol;
+        pg.fillRect(0, 0, 256, 46); pg.fillRect(0, 144, 256, 24); pg.fillRect(0, 0, 20, 168); pg.fillRect(236, 0, 20, 168);
+        pg.strokeStyle = '#111827'; pg.lineWidth = 6; pg.strokeRect(3, 3, 250, 162);
+        pg.fillStyle = '#111827'; pg.font = '900 100px "Pretendard Variable", Pretendard, sans-serif';
+        pg.textAlign = 'center'; pg.textBaseline = 'middle';
+        pg.fillText(String(k + 1), 128, 94);
+        var ptex = new THREE.CanvasTexture(pc); ptex.encoding = THREE.sRGBEncoding; ptex.anisotropy = 4;
+        var plate = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.47), new THREE.MeshBasicMaterial({ map: ptex }));
+        plate.position.set(XF + 0.13, 2.60, zc);
+        plate.rotation.y = Math.PI / 2;
+        gates.add(plate);
+        var plateBack = new THREE.Mesh(boxGeo(0.05, 0.50, 0.75), steelDark);
+        plateBack.position.set(XF + 0.09, 2.60, zc);
+        gates.add(plateBack);
+      }
+
+      /* 5) 상단 중앙 간판 `LET'S RUN · REDMA CUP START` + 경광등 */
+      var sc = makeCanvas(1024, 160), sg = sc.getContext('2d');
+      sg.fillStyle = '#0B1B3A'; sg.fillRect(0, 0, 1024, 160);
+      sg.strokeStyle = '#F3C677'; sg.lineWidth = 10; sg.strokeRect(6, 6, 1012, 148);
+      sg.fillStyle = '#FFE7A3'; sg.font = '900 84px "Pretendard Variable", Pretendard, sans-serif';
+      sg.textAlign = 'center'; sg.textBaseline = 'middle';
+      sg.fillText("LET'S RUN", 512, 60);
+      sg.fillStyle = '#FFFFFF'; sg.font = '800 34px "Pretendard Variable", Pretendard, sans-serif';
+      sg.fillText('REDMA CUP · START', 512, 122);
+      var gateSignTex = new THREE.CanvasTexture(sc); gateSignTex.encoding = THREE.sRGBEncoding; gateSignTex.anisotropy = 8;
+      var signMat = new THREE.MeshBasicMaterial({ map: gateSignTex });
+      var signW = 8.6, signH = 1.34;
+      var signBoard = new THREE.Mesh(boxGeo(0.14, signH, signW), stdMat('#101A33', 0.6, 0.2));
+      signBoard.position.set(XF + 0.02, H + 0.86, ZC);
+      gates.add(signBoard);
+      [-1, 1].forEach(function (sd) {
+        var face = new THREE.Mesh(new THREE.PlaneGeometry(signW - 0.08, signH - 0.10), signMat);
+        face.position.set(XF + 0.095, H + 0.86, ZC);
+        face.rotation.y = Math.PI / 2 * sd;
+        gates.add(face);
+      });
+      [-3.2, 3.2].forEach(function (dz) {
+        var leg = new THREE.Mesh(boxGeo(0.10, 0.34, 0.10), steelDark);
+        leg.position.set(XF + 0.02, H + 0.15, ZC + dz);
+        gates.add(leg);
+      });
+      gateLampMat = new THREE.MeshBasicMaterial({ color: 0xE11D48 });
+      var lampHouse = new THREE.Mesh(boxGeo(0.16, 0.30, 1.5), stdMat('#111827', 0.6, 0.2));
+      lampHouse.position.set(XF + 0.12, H + 0.06, ZC);
+      gates.add(lampHouse);
+      [-0.5, 0, 0.5].forEach(function (dz) {
+        var lamp = new THREE.Mesh(new THREE.SphereGeometry(0.105, 10, 8), gateLampMat);
+        lamp.position.set(XF + 0.20, H + 0.06, ZC + dz);
+        gates.add(lamp);
+      });
+
+      /* 6) 하부 바퀴 12개 · 견인 프레임 */
+      var wheels = [], hubs = [];
+      for (k = 0; k < 6; k++) {
+        var wz = Z0 + 0.7 + k * ((Z1 - Z0 - 1.4) / 5);
+        [-1, 1].forEach(function (sd) {
+          wheels.push(P(new THREE.CylinderGeometry(0.245, 0.245, 0.16, 16), sd * 0.98, 0.245, wz, Math.PI / 2, 0, 0));
+          hubs.push(P(new THREE.CylinderGeometry(0.10, 0.10, 0.18, 10), sd * 0.98, 0.245, wz, Math.PI / 2, 0, 0));
+        });
+      }
+      mesh(gates, rubber, wheels, true, false);
+      mesh(gates, steelMid, hubs, false, false);
+      var tow = [];
+      tow.push(rodP([-0.9, 0.34, Z0], [0, 0.30, Z0 - 2.1], 0.05, 0.045, 6));
+      tow.push(rodP([0.9, 0.34, Z0], [0, 0.30, Z0 - 2.1], 0.05, 0.045, 6));
+      tow.push(P(cylGeo(0.09, 0.09, 0.3, 8), 0, 0.30, Z0 - 2.1));
+      mesh(gates, steelDark, tow, true, false);
+
       scene.add(gates);
     })();
 
@@ -1559,6 +1783,120 @@
         f2.position.set(t[0] + 1.4 * t[2], 5.2 * t[2], t[1] + 0.8 * t[2]); f2.castShadow = true;
         scene.add(f2);
       });
+    })();
+
+    /* ============================================================
+       경주장 테마 4벌 — 인필드 연출 · 깃발 · 레일 포인트 (테마별 그룹 하나씩 보임)
+    ============================================================ */
+    (function buildDecoGroups() {
+      var k;
+      function addGroup(idx) { var g = new THREE.Group(); g.visible = false; scene.add(g); decoGroups[idx] = g; return g; }
+      function flagRow(group, colA, colB, off, n, phase) {
+        var mA = new THREE.MeshStandardMaterial({ color: colA, roughness: 0.75, metalness: 0.02, side: THREE.DoubleSide });
+        var mB = new THREE.MeshStandardMaterial({ color: colB, roughness: 0.75, metalness: 0.02, side: THREE.DoubleSide });
+        var poles = [], fa = [], fb = [];
+        for (var i = 0; i < n; i++) {
+          var ss = ((i + (phase || 0)) / n) % 1;
+          var pt = pathPoint(ss, off), dr = pathDir(ss, off);
+          var yy = 4.1;
+          poles.push(P(cylGeo(0.045, 0.06, yy, 6), pt.x, yy / 2, pt.z));
+          poles.push(P(sphGeo(), pt.x, yy + 0.09, pt.z, 0, 0, 0, 0.1, 0.1, 0.1));
+          var part = P(boxGeo(1.34, 0.78, 0.035), pt.x + dr.x * 0.72, yy - 0.52, pt.z + dr.z * 0.72, 0, Math.atan2(-dr.z, dr.x), 0);
+          (i % 2 === 0 ? fa : fb).push(part);
+        }
+        mesh(group, stdMat('#D8DCE3', 0.4, 0.55), poles, true, false);
+        mesh(group, mA, fa, false, false);
+        mesh(group, mB, fb, false, false);
+      }
+      function flatDisc(group, rx, rz, y, color, rough, metal, opacity) {
+        var m = new THREE.Mesh(new THREE.CircleGeometry(1, 44), new THREE.MeshStandardMaterial({ color: color, roughness: rough == null ? 0.5 : rough, metalness: metal == null ? 0.05 : metal, transparent: opacity != null, opacity: opacity == null ? 1 : opacity }));
+        m.rotation.x = -Math.PI / 2; m.scale.set(rx, rz, 1); m.position.set(0, y, 0);
+        group.add(m); return m;
+      }
+      function rndSeed(a) { return function () { a |= 0; a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+      /* ① 서울 클래식 — 네이비/화이트 깃발 · 회양목 헤지 · 흰 꽃 띠 */
+      var g0 = addGroup(0);
+      flagRow(g0, '#1E3A8A', '#F8FAFC', 12.4, 22, 0.02);
+      var hpts = [];
+      for (k = 0; k < 110; k++) { var hp = pathPoint(k / 110, -10.9); hpts.push(new THREE.Vector3(hp.x, 0.55, hp.z)); }
+      var hcurve = new THREE.CatmullRomCurve3(hpts, true, 'catmullrom', 0.5);
+      var hedge = new THREE.Mesh(new THREE.TubeGeometry(hcurve, 220, 0.55, 7, true), new THREE.MeshStandardMaterial({ color: 0x2C6A3A, roughness: 0.95 }));
+      hedge.castShadow = true; g0.add(hedge);
+      var wFl = [];
+      var wrng = rndSeed(101);
+      for (k = 0; k < 90; k++) {
+        var wb = [[-34, 8, 8, 3], [34, -8, 8, 3]][k % 2];
+        var wa = wrng() * Math.PI * 2, wrad = Math.sqrt(wrng());
+        var ws = 0.16 + wrng() * 0.10;
+        wFl.push(P(sphGeo(), wb[0] + Math.cos(wa) * wb[2] * wrad, 0.16, wb[1] + Math.sin(wa) * wb[3] * wrad, 0, 0, 0, ws, ws * 0.8, ws));
+      }
+      mesh(g0, new THREE.MeshStandardMaterial({ color: 0xF8FAFC, roughness: 0.8 }), wFl, false, false);
+
+      /* ② 부경 오션 브리즈 — 청록/스카이 깃발 · 인필드 호수 · 파란 링 */
+      var g1 = addGroup(1);
+      flagRow(g1, '#0E7490', '#7DD3FC', 12.4, 22, 0.02);
+      var pond = flatDisc(g1, 13.5, 9.6, 0.055, 0x1E86C8, 0.18, 0.15); pond.position.set(-36, 0.055, 0);
+      var pond2 = flatDisc(g1, 9.2, 6.4, 0.062, 0x4FB6E8, 0.15, 0.1); pond2.position.set(-38, 0.062, -1);
+      var rim = new THREE.Mesh(new THREE.RingGeometry(0.84, 1.0, 56), new THREE.MeshStandardMaterial({ color: 0xF3EEDD, roughness: 0.9 }));
+      rim.rotation.x = -Math.PI / 2; rim.scale.set(13.5, 9.6, 1); rim.position.set(-36, 0.05, 0); g1.add(rim);
+      [3.6, 1.9, 0.2].forEach(function (wz, q) {
+        var w = flatDisc(g1, 7.5 - q * 1.9, 0.28, 0.066, 0xBFE9FA, 0.2, 0.0, 0.75);
+        w.position.set(-37 + q * 1.2, 0.066, wz + 2.0);
+      });
+      var blueRing = new THREE.Mesh(new THREE.RingGeometry(21.2, 22.8, 72), new THREE.MeshStandardMaterial({ color: 0x38BDF8, roughness: 0.4, metalness: 0.1 }));
+      blueRing.rotation.x = -Math.PI / 2; blueRing.position.set(0, 0.05, 0); g1.add(blueRing);
+
+      /* ③ 제주 에메랄드 — 오렌지/옐로우 깃발 · 현무암 돌담 · 오름 2기 · 꽃밭 */
+      var g2 = addGroup(2);
+      flagRow(g2, '#F97316', '#FACC15', 12.4, 22, 0.02);
+      var rocks = [], rrng = rndSeed(4242);
+      for (k = 0; k < 64; k++) {
+        var rs = k / 64;
+        var rp = pathPoint(rs, 13.0 + rrng() * 0.5);
+        var sc = 0.75 + rrng() * 0.9;
+        rocks.push(P(new THREE.DodecahedronGeometry(1, 0), rp.x, 0.42 * sc, rp.z, rrng() * 3, rrng() * 3, rrng() * 3, sc * 1.15, sc * 0.85, sc * 1.05));
+      }
+      mesh(g2, stdMat('#2B2B31', 0.95, 0.02), rocks, true, false);
+      var hill1 = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 14), new THREE.MeshStandardMaterial({ color: 0x1A5531, roughness: 0.97 }));
+      hill1.scale.set(13, 3.3, 9); hill1.position.set(39, -0.9, -2); hill1.castShadow = true; g2.add(hill1);
+      var hill2 = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), new THREE.MeshStandardMaterial({ color: 0x1E5C37, roughness: 0.97 }));
+      hill2.scale.set(9, 2.6, 6.5); hill2.position.set(-39, -0.7, 5); hill2.castShadow = true; g2.add(hill2);
+      var fl = [[], [], []], fcols = [0xF472B6, 0xFDE047, 0xFFFFFF], frng = rndSeed(777);
+      var beds = [[22, 12, 7.5, 3.2], [-21, -12.5, 7.5, 3.0], [46, 10.5, 5.2, 2.4], [-48, -9.5, 4.8, 2.2]];
+      for (k = 0; k < 260; k++) {
+        var bd = beds[k % beds.length];
+        var fa2 = frng() * Math.PI * 2, frad = Math.sqrt(frng());
+        var fx = bd[0] + Math.cos(fa2) * bd[2] * frad, fz = bd[1] + Math.sin(fa2) * bd[3] * frad;
+        var fsz = 0.20 + frng() * 0.14;
+        fl[k % 3].push(P(sphGeo(), fx, 0.18, fz, 0, 0, 0, fsz, fsz * 0.8, fsz));
+      }
+      [0, 1, 2].forEach(function (ci) { mesh(g2, new THREE.MeshStandardMaterial({ color: fcols[ci], roughness: 0.8 }), fl[ci], false, false); });
+
+      /* ④ 그랑프리 골드 — 레드/골드 깃발 · 결승선 레드카펫 · 금색 기둥 4기 · 골드 링 */
+      var g3 = addGroup(3);
+      flagRow(g3, '#C8102E', '#F5B700', 12.4, 22, 0.02);
+      var carpet = new THREE.Mesh(new THREE.PlaneGeometry(13, 18.5), new THREE.MeshStandardMaterial({ color: 0xB3122A, roughness: 0.86 }));
+      carpet.rotation.x = -Math.PI / 2; carpet.position.set(-4, 0.036, TRACK.R); carpet.receiveShadow = true; g3.add(carpet);
+      var goldTrimMat = new THREE.MeshStandardMaterial({ color: 0xF5B700, roughness: 0.32, metalness: 0.7 });
+      [-9.3, 9.3].forEach(function (dz) {
+        var tr = new THREE.Mesh(new THREE.PlaneGeometry(13, 0.36), goldTrimMat);
+        tr.rotation.x = -Math.PI / 2; tr.position.set(-4, 0.042, TRACK.R + dz); g3.add(tr);
+      });
+      [-10.4, 2.4].forEach(function (dx) {
+        var tr = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 18.6), goldTrimMat);
+        tr.rotation.x = -Math.PI / 2; tr.position.set(dx, 0.042, TRACK.R); g3.add(tr);
+      });
+      [[-11.2, TRACK.R - 10.7], [-11.2, TRACK.R + 10.7], [3.4, TRACK.R - 10.7], [3.4, TRACK.R + 10.7]].forEach(function (pp) {
+        var col = new THREE.Mesh(boxGeo(0.55, 4.6, 0.55), goldTrimMat);
+        col.position.set(pp[0], 2.3, pp[1]); col.castShadow = true; g3.add(col);
+        var ball = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 10), goldTrimMat);
+        ball.position.set(pp[0], 4.85, pp[1]); g3.add(ball);
+        var bn = new THREE.Mesh(boxGeo(0.06, 1.15, 1.75), new THREE.MeshStandardMaterial({ color: 0xC8102E, roughness: 0.8, side: THREE.DoubleSide }));
+        bn.position.set(pp[0], 3.9, pp[1] + (pp[1] > TRACK.R ? -1.15 : 1.15)); g3.add(bn);
+      });
+      var gRing = new THREE.Mesh(new THREE.RingGeometry(21.2, 22.4, 72), goldTrimMat);
+      gRing.rotation.x = -Math.PI / 2; gRing.position.set(0, 0.05, 0); g3.add(gRing);
     })();
 
     /* ---------- 흙먼지 파티클 ---------- */
@@ -1648,6 +1986,7 @@
     function setField(field, raceNo) {
       clearHorses();
       scoreRaceNo = raceNo || 1;
+      applyTrackTheme((scoreRaceNo - 1) % 4);
       if (scoreboard.userData.drawScore) scoreboard.userData.drawScore(scoreRaceNo);
       for (var i = 0; i < field.length; i++) {
         var hm = buildHorse(field[i], redrawList);
@@ -1660,17 +1999,21 @@
     /* ---------- 테마 ---------- */
     var curDark = null;
     function applyTheme(dark) {
-      if (dark === curDark) return;
+      if (dark === curDark && !themeDirty) return;
+      themeDirty = false;
       curDark = dark;
+      var T = THEMES[themeIdx] || THEMES[0];
       skyDome.material.map = dark ? skyNightTex : skyDayTex;
+      skyDome.material.color.set(dark ? T.skyNight : T.skyDay);
       skyDome.material.needsUpdate = true;
       sunDisc.visible = !dark;
       moonDisc.visible = dark;
       stars.visible = dark;
-      hemi.color.set(dark ? 0x4a5a92 : 0xcfe4ff);
-      hemi.groundColor.set(dark ? 0x1b2334 : 0x7a9a66);
+      sunDisc.material.color.set(T.sunDisc);
+      hemi.color.set(dark ? T.hemiNight : T.hemiDay);
+      hemi.groundColor.set(dark ? T.hemiGroundNight : T.hemiGroundDay);
       hemi.intensity = dark ? 0.74 : 0.70;
-      sun.color.set(dark ? 0xa9bcff : 0xfff1d6);
+      sun.color.set(dark ? 0xa9bcff : T.sunDay);
       sun.intensity = dark ? 0.66 : 1.08;
       sun.position.set(dark ? -40 : -58, dark ? 86 : 92, dark ? 50 : 62);
       fillLight.intensity = dark ? 0.12 : 0.18;
@@ -1682,13 +2025,42 @@
       beamGroup.visible = dark;
       standLights.visible = dark;
       renderer.toneMappingExposure = dark ? 1.0 : 0.95;
-      scene.fog.color.set(dark ? 0x0d1728 : 0xdde8ee);
+      scene.fog.color.set(dark ? T.fogNight : T.fogDay);
       scene.fog.near = dark ? 160 : 240;
       scene.fog.far = dark ? 620 : 700;
-      trackMat.color.set(dark ? 0x9c8c7c : 0xffffff);
-      infield.material.color.set(dark ? 0x86907f : 0xffffff);
-      ground.material.color.set(dark ? 0x77806f : 0xffffff);
+      trackMat.color.set(dark ? T.dirtNight : T.dirtDay);
+      infield.material.color.set(dark ? T.infieldNight : T.infieldDay);
+      ground.material.color.set(dark ? T.groundNight : T.groundDay);
+      /* ④ 그랑프리 골드 — 낮에도 황혼 골드 스포트라이트로 화려하게 */
+      if (themeIdx === 3 && !dark) { spotA.intensity = 0.30; spotB.intensity = 0.30; lampMat.emissiveIntensity = 0.9; }
+      else if (!dark) { lampMat.emissiveIntensity = 0; }
     }
+
+    /* 테마 적용 — 색·배너·전광판·인필드 연출·깃발·레일을 한번에 교체 */
+    function applyTrackTheme(ti) {
+      ti = ((ti % 4) + 4) % 4;
+      if (ti === themeIdx && themeApplied) return;
+      themeApplied = true;
+      themeIdx = ti;
+      var T = THEMES[ti];
+      for (var k = 0; k < 4; k++) if (decoGroups[k]) decoGroups[k].visible = (k === ti);
+      railMat.color.set(T.rail);
+      archMat.color.set(T.arch);
+      archGoldMat.color.set(T.archGold);
+      standMat.color.set(T.standA);
+      standMatDark.color.set(T.standB);
+      roofMat.color.set(T.roof);
+      colMat.color.set(T.col);
+      stdMat('#F3EFE4', 0.6, 0.0).color.set(T.fascia);
+      bannerTheme = ti;
+      drawBannerTheme(ti);
+      scoreThemeLine = T.scoreLine;
+      if (scoreboard.userData.drawScore) scoreboard.userData.drawScore(scoreRaceNo || 1);
+      themeDirty = true;
+      applyTheme(curDark === null ? false : curDark);
+    }
+    function themeName() { return (THEMES[themeIdx] || THEMES[0]).name; }
+
 
     /* ============================================================
        카메라 디렉터 v3 — 4벌 세트 · 2바퀴 · 예시장 · 게이트 클로즈업 · 프리즈
@@ -1719,18 +2091,40 @@
       var a2 = Math.sin(time * 0.12) * 0.16;
       return shot([Math.sin(a2) * 64, 16.5, 12 + Math.cos(a2) * 64], [0, 1.2, 18], 43);
     }
-    /* 게이트 클로즈업 — 출발 직전 천천히 밀고 들어가는 로우 앵글 */
+    /* 게이트 클로즈업 — 출발 직전 천천히 밀고 들어가는 로우 앵글 (KRA 게이트 전면 · 간판·번호판까지 보이게) */
     function shotGate(k, time) {
       k = clamp(k, 0, 1);
-      var sway = Math.sin(time * 1.3) * 0.12;
+      var sway = Math.sin(time * 1.3) * 0.10;
       if (narrow) {
-        return shot([lerp(10.5, 6.4, k), lerp(2.5, 1.8, k), lerp(43.5, 40.2, k)],
-          [0.3 + sway, 1.35, TRACK.R + 0.2], lerp(50, 40, k));
+        return shot([lerp(9.2, 5.9, k), lerp(2.6, 1.82, k), lerp(41.2, 37.9, k)],
+          [0.7 + sway, lerp(1.55, 1.78, k), TRACK.R + 0.5], lerp(54, 40, k));
       }
-      return shot([lerp(14.0, 8.4, k), lerp(3.0, 1.95, k), lerp(47.5, 42.4, k)],
-        [0.3 + sway, 1.4, TRACK.R + 0.2], lerp(44, 33, k));
+      return shot([lerp(11.6, 7.7, k), lerp(2.9, 2.1, k), lerp(43.4, 39.7, k)],
+        [0.7 + sway, lerp(1.5, 1.85, k), TRACK.R + 0.6], lerp(46, 36, k));
     }
-    /* 예시장(파독) — 걷는 10두를 3단으로 따라가는 연출 */
+    /* 예시장(파독) v4 — 3초마다 1두씩 단독 클로즈업 추적 (해설 `N번 ○○○, ○○○ 기수` 와 동기) */
+    function shotPaddockSolo(c, el, narrow2) {
+      var s = c.padSubj || c.lead;
+      var f = { x: s.dx, z: s.dz };
+      var o = { x: -s.dz, z: s.dx };                   /* 바깥(+z) 방향 */
+      var k = clamp((((el % 3) + 3) % 3) / 3, 0, 1);   /* 3초 창 안 진행률 */
+      var v = ((s.no || 1) - 1) % 3;
+      var A, B;
+      if (v === 0) { A = [4.4, 3.15, 1.46, 30]; B = [3.7, 2.65, 1.40, 27.5]; }       /* 3/4 정면 로우 푸시인 */
+      else if (v === 1) { A = [2.8, 3.8, 1.68, 31]; B = [2.1, 3.3, 1.60, 28.5]; }   /* 사이드 밀착 트래킹 */
+      else { A = [5.6, 1.75, 1.24, 34]; B = [4.8, 1.40, 1.16, 31.5]; }               /* 정면 로우 돌진 */
+      var sc = narrow2 ? 1.34 : 1.0;
+      var af = lerp(A[0], B[0], k) * sc;
+      var ao = lerp(A[1], B[1], k) * sc + Math.sin(el * 1.1) * 0.10;
+      var yy = lerp(A[2], B[2], k) + (narrow2 ? 0.24 : 0.0);
+      var fov = lerp(A[3], B[3], k) + (narrow2 ? 3.0 : 0.0);
+      var px = s.x + f.x * af + o.x * ao;
+      var pz = s.z + f.z * af + o.z * ao;
+      var tx = s.x + f.x * 0.14, tz = s.z + f.z * 0.14;
+      var ty = narrow2 ? 0.80 : 1.02;                 /* 모바일: 하단 소개 카드 위로 말이 오게 살짝 아래를 본다 */
+      return shot([px, yy, pz], [tx, ty, tz], fov);
+    }
+    /* (v3 예시장 파독 3단 연출 — 참고용 보존) */
     function shotPaddock(c, el, narrow2) {
       var lead = c.padLead || c.lead;
       var pc = c.packAll || c.lead;              /* 10두 무리 중심 */
@@ -1912,10 +2306,16 @@
     function getShot(st, c, time, extra) {
       var phase = st.phase || 'betting';
       var p = extra.p;
+      /* 검증·테마 쇼케이스용 카메라 오버라이드 (state._showcase 가 있을 때만) */
+      if (st._showcase && st._showcase.pos) {
+        var sc = st._showcase;
+        return { s: shot(sc.pos, sc.tgt, sc.fov || 40), name: sc.name || '테마 쇼케이스', key: 'showcase:' + (sc.id || 0), cut: true };
+      }
       if (phase === 'paddock') {
         var el = st.paddockElapsed || 0;
-        var seg = el < 10 ? 0 : el < 20 ? 1 : 2;
-        return { s: shotPaddock(c, el, narrow), name: '예시장 파독', key: 'pad:' + seg, cut: true };
+        var pN = (st.field && st.field.length) || 10;
+        var pidx = Math.floor(el / 3) % pN;
+        return { s: shotPaddockSolo(c, el, narrow), name: '단독 클로즈업 ' + ((c.padSubj && c.padSubj.no) || '') + '번', key: 'pad:' + pidx, cut: true };
       }
       if (phase === 'betting') return { s: shotBetting(time), name: '게이트 대기', key: 'bet', cut: false };
       if (phase === 'gate') {
@@ -1942,6 +2342,8 @@
     var _dummy = new THREE.Object3D();
 
     function update(dt, time, st) {
+      var wantTheme = (((st.raceNo || 1) - 1) % 4 + 4) % 4;
+      if (wantTheme !== themeIdx) applyTrackTheme(wantTheme);
       applyTheme(st.lighting === 'night');
       var phase = st.phase || 'betting';
       var F = st.field || [];
@@ -1956,6 +2358,22 @@
       var vPrev = st._v3dPrev || (st._v3dPrev = {});
       var phaseChanged = prevPhase !== phase;
       if (phaseChanged) { vPrev = {}; st._v3dPrev = vPrev; }
+      /* 0) 출발 게이트 문 열림 애니메이션 — 게이트 카운트 마지막 0.45초에 앞문이 바깥으로 힘차게 벌어지고(출발 신호), 출발 후에도 잠깐 유지 */
+      var gateOpenSec = 0;
+      if (phase === 'gate') {
+        var gRem = ((st.endsAt != null ? st.endsAt : Date.now()) - Date.now()) / 1000;
+        gateAnimT = 0; gateArmed = false;
+        gateOpenSec = (gRem <= 0.45) ? clamp(0.45 - gRem, 0, 0.45) : 0;
+      } else if (phase === 'racing') {
+        if (!gateArmed) { gateArmed = true; gateAnimT = 0; }
+        gateAnimT += dt;
+        gateOpenSec = 0.45 + gateAnimT;
+      } else { gateAnimT = 0; gateArmed = false; gateOpenSec = 0; }
+      var gateOpenK = gateOpenSec > 0 ? clamp(gateOpenSec / 0.40, 0, 1) : 0;
+      var gateAngle = (1 - Math.pow(1 - gateOpenK, 3)) * 1.90;   /* easeOutCubic → 약 109° */
+      for (var gdi = 0; gdi < gateDoors.length; gdi++) gateDoors[gdi].grp.rotation.y = -gateDoors[gdi].sd * gateAngle;
+      if (gateLampMat) gateLampMat.color.set((phase === 'racing' || gateOpenSec > 0) ? 0x22C55E : 0xE11D48);
+      var gateElapsed = (phase === 'racing') ? gateAnimT : -1;
       var tau = phase === 'racing' ? 0.085 : 0.0;   /* 카메라 스무딩 지연 보정 — kk=12(시상수 0.083s)와 짝을 맞춰 선두가 늘 프레임 가운데에 오게 */
       var list = [];
       for (i = 0; i < F.length; i++) {
@@ -2031,10 +2449,18 @@
       /* 1착(포디움 0번) 말 위치 — 프리즈 확정 컷의 구도 기준 */
       var firstP = (st.replay && st.replay.podium && byIdx[st.replay.podium[0]]) || podLead || lead;
       ctx.podFirst = { x: firstP.x, z: firstP.z };
+      /* 예시장 단독 클로즈업 대상 — 한 번에 1두(3초 창, app.js 소개 카드·해설과 같은 순서) */
+      var padSubj = null;
+      if (phase === 'paddock' && list.length) {
+        var pWant = Math.floor(pdkEl / 3) % list.length;
+        for (i = 0; i < list.length; i++) if (list[i].idx === pWant) { padSubj = list[i]; break; }
+        if (!padSubj) padSubj = list[0];
+      }
+      ctx.padSubj = padSubj;
       var raceP = clamp(lead.raceP != null ? lead.raceP : 0, 0, 1.05);
 
       /* 2) 게이트 · 판정 라인 표시 */
-      gates.visible = (phase === 'betting' || phase === 'gate');
+      gates.visible = (phase === 'betting' || phase === 'gate') || (phase === 'racing' && gateElapsed >= 0 && gateElapsed < 1.15);
       finishLineGroup.visible = phase === 'replay';
       if (phase === 'replay') {
         for (i = 0; i < flPulse.length; i++) flPulse[i].opacity = (i < 3 ? 0.78 + 0.2 * Math.sin(time * 9) : 0.22 + 0.08 * Math.sin(time * 6));
@@ -2145,7 +2571,7 @@
         cam.fov = want.fov;
         cam.ready = true;
       } else {
-        var kk = 1 - Math.exp(-dt * (phase === 'betting' ? 1.5 : phase === 'paddock' ? 3.0 : phase === 'replay' ? 5.2 : phase === 'result' ? 2.2 : 12.0));
+        var kk = 1 - Math.exp(-dt * (phase === 'betting' ? 1.5 : phase === 'paddock' ? 14.0 : phase === 'replay' ? 5.2 : phase === 'result' ? 2.2 : 12.0));
         cam.pos.x += (want.pos[0] - cam.pos.x) * kk;
         cam.pos.y += (want.pos[1] - cam.pos.y) * kk;
         cam.pos.z += (want.pos[2] - cam.pos.z) * kk;
@@ -2215,7 +2641,10 @@
         dist: Math.round(Math.hypot(cam.pos.x - lead.x, cam.pos.z - lead.z) * 10) / 10,
         calls: renderer.info.render.calls, tris: renderer.info.render.triangles,
         horses: horses.length, finishLine: finishLineGroup.visible, dark: !!curDark, narrow: narrow,
-        frozen: frozen, flashLevel: Math.round(fl * 100) / 100, crowd: crowdCount, stages: horses.length
+        frozen: frozen, flashLevel: Math.round(fl * 100) / 100, crowd: crowdCount, stages: horses.length,
+        theme: themeIdx, themeName: (THEMES[themeIdx] || THEMES[0]).name,
+        gateVisible: gates.visible, gateOpen: Math.round(gateOpenK * 100) / 100, gateAngle: Math.round(gateAngle * 100) / 100,
+        padSubj: ctx.padSubj ? { idx: ctx.padSubj.idx, no: ctx.padSubj.no } : null
       };
 
       renderer.render(scene, camera);
@@ -2233,6 +2662,7 @@
     }
 
     /* 첫 표시 전에 주간·야간 셰이더·텍스처를 모두 컴파일(주야간 첫 전환 때 멈칫함 방지) */
+    try { applyTrackTheme(0); } catch (e) {}
     try {
       applyTheme(true);
       renderer.render(scene, camera);
@@ -2257,6 +2687,9 @@
       cameraPos: function () { return [cam.pos.x, cam.pos.y, cam.pos.z, cam.fov]; },
       debug: function () { return lastDebug; },
       info: function () { return { renderer: renderer.info.render, narrow: narrow, mobile: mobile, dark: curDark }; },
+      themeName: themeName,
+      themeIndex: function () { return themeIdx; },
+      setTheme: function (i) { applyTrackTheme(i); },
       renderer: renderer,
       scene: scene,
       camera: camera

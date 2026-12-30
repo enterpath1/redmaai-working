@@ -1,12 +1,18 @@
 /* ============================================================
-   🔊 레드마컵 경마 — 방송 중계 사운드 엔진 v2 (Web Audio API)
-   - 로컬 음원: WAV 합성 + gostop 실제 음원(나팔·말 울음·콧김) + 한국어 해설 클립
-   - 예시장(파독): 관중 웅성거림 + 걷는 발굽 + 가끔 말 울음/콧김 + 차분한 멘트
+   🔊 레드마컵 경마 — 방송 중계 사운드 엔진 v4 (Web Audio API)
+   - 로컬 음원: WAV 합성 + gostop 실제 음원(나팔·말 울음·콧김) + 한국어 해설
+   - 예시장(파독): 관중 웅성거림 + 걷는 발굽 + 가끔 말 울음/콧김 + 1두씩 단독 소개
    - 출발 직전: 나팔 + 말 울음·콧김 랜덤 믹스 + `ready` 멘트
    - 질주: 말발굽 갤럽(다층) + 관중 함성/함성 '와아'(2레이어) + 구간별 해설 가속
-   - 해설: HTMLAudioElement + preservesPitch 로 갈수록 빨라지는 중계 톤(1.00→1.28)
-     · 해설이 나오면 현장음(sfxBus) 자동 덕킹 → 목소리 또렷
-   - 오프라인 믹스(renderTimeline): 미리보기 영상용 WAV (ffmpeg atempo 선반영 클립 사용)
+   - v4 모듈형 해설 (남/여 해설자 경주별 교대):
+     · 홀수 경주 = 남자 해설자(ko-kr-podcaster-9) · 짝수 경주 = 여자 해설자(ko-kr-podcaster-4)
+     · audio/commentary/v4/{m|f}/ — 마번 1~10 · 말명 30두 · 기수 30명 · 연결/중계 멘트 14
+     · 해설 토큰: 'n:3'(마번) · 'hn:천리풍'(말명) · 'jy:김도윤'(기수) · 'ph:lead'(연결 멘트)
+     · 클립을 이어 붙여 `선두는 3번 김도윤 기수`, `결승선 통과! 1착은 …` 실시간 호명
+     · HTMLAudioElement + preservesPitch 로 이어 붙이며 구간별 배속(1.05→1.30)으로 급박감
+     · 현재 경주의 성우 팩만 지연 로드(lazy load) → 6초 뒤 반대쪽 팩도 미리 캐시
+   - 해설이 나오면 현장음(sfxBus) 자동 덕킹 → 목소리 또렷
+   - 오프라인 믹스(renderTimeline): 미리보기 영상용 WAV
    ============================================================ */
 window.REDMA_CUP_AUDIO = (function () {
   'use strict';
@@ -31,18 +37,63 @@ window.REDMA_CUP_AUDIO = (function () {
   var HOOVES = ['hoof1', 'hoof2', 'hoof3'];
   var NEIGH_KINDS = ['neigh', 'whinny', 'snort'];
 
-  /* 해설 클립 — 결승선에 가까울수록 짧고 급박하게, 재생 속도도 단계적으로 상승 */
-  var CUE_RATE = { pdk1: 0.96, pdk2: 0.98, pdk3: 1.00, ready: 1.00, start: 1.04, early: 1.08, early2: 1.12, corner: 1.15, corner2: 1.20, stretch: 1.24, stretch2: 1.30, finish: 1.28, result: 1.02 };
-  var CUE_KEYS = ['pdk1', 'pdk2', 'pdk3', 'ready', 'start', 'early', 'early2', 'corner', 'corner2', 'stretch', 'stretch2', 'finish', 'result'];
-  var CUE_NAME = { pdk1: 'paddock1', pdk2: 'paddock2', pdk3: 'paddock3' };
-  function cueSrc(k) { return BASE + 'commentary/' + (CUE_NAME[k] || k) + '.mp3'; }
-  function cueFast(k) { return BASE + 'commentary/' + (CUE_NAME[k] || k) + '_fast.mp3'; }
-  var CUE_AT = { early: 0.16, early2: 0.27, corner: 0.40, corner2: 0.505, stretch: 0.62, stretch2: 0.875 };   /* 진행률(s) 트리거 */
+  /* ---------- v4 모듈형 해설 팩 ---------- */
+  var V4 = BASE + 'commentary/v4/';
+  var DATA = window.REDMA_CUP_DATA || { horses: [], jockeys: [] };
+  var HORSE_IDX = {}, JOCKEY_IDX = {};
+  (DATA.horses || []).forEach(function (h, i) { HORSE_IDX[h.name] = i + 1; });
+  (DATA.jockeys || []).forEach(function (j, i) { JOCKEY_IDX[j.name] = i + 1; });
+  var PACK_INFO = {
+    m: { name: '남', label: '남자 해설', voice: 'ko-kr-podcaster-9' },
+    f: { name: '여', label: '여자 해설', voice: 'ko-kr-podcaster-4' }
+  };
+  var PHRASES = ['p_lead', 'p_hold', 'p_inside', 'p_outside', 'p_back', 'p_duel', 'p_win', 'p_second', 'p_third', 'p_hot', 'p_last', 'p_start', 'p_ready', 'p_result'];
+  var V_KEYS = [];
+  (function () {
+    var i;
+    for (i = 1; i <= 10; i++) V_KEYS.push('n' + pad2(i));
+    for (i = 1; i <= 30; i++) V_KEYS.push('h' + pad2(i));
+    for (i = 1; i <= 30; i++) V_KEYS.push('j' + pad2(i));
+    for (i = 0; i < PHRASES.length; i++) V_KEYS.push(PHRASES[i]);
+  })();
+  function pad2(n) { n = Number(n) || 0; return (n < 10 ? '0' : '') + n; }
+  function tokKey(tok) {
+    if (tok.indexOf('n:') === 0) return 'n' + pad2(Number(tok.slice(2)));
+    if (tok.indexOf('hn:') === 0) return 'h' + pad2(HORSE_IDX[tok.slice(3)] || 1);
+    if (tok.indexOf('jy:') === 0) return 'j' + pad2(JOCKEY_IDX[tok.slice(3)] || 1);
+    if (tok.indexOf('ph:') === 0) return 'p_' + tok.slice(3);
+    return tok;
+  }
+  /* 해설 자막용 문장 텍스트 (모듈 클립 키 → 한글) */
+  var PHRASE_TEXT = {
+    p_lead: '선두는', p_hold: '선두 자리 지키는', p_inside: '안쪽에서 올라오는', p_outside: '바깥쪽에서 치고 오는',
+    p_back: '뒤에서 무섭게 따라오는', p_duel: '나란히 치고 나오는', p_win: '결승선 통과! 1착은', p_second: '2착은', p_third: '3착은',
+    p_hot: '아슬아슬한 접전입니다!', p_last: '마지막 직선입니다!', p_start: '출발!', p_ready: '모두 게이트에 진입했습니다. 출발 준비!', p_result: '경주 결과가 확정되었습니다!'
+  };
+  function keyText(key) {
+    if (key.charAt(0) === 'n') return Number(key.slice(1)) + '번';
+    if (key.charAt(0) === 'h') return ((DATA.horses || [])[Number(key.slice(1)) - 1] || {}).name || '';
+    if (key.charAt(0) === 'j') return (((DATA.jockeys || [])[Number(key.slice(1)) - 1] || {}).name || '') + ' 기수';
+    if (key.indexOf('p_') === 0) return PHRASE_TEXT[key] || '';
+    return '';
+  }
+  function seqText(items) {
+    var out = '';
+    for (var i = 0; i < items.length; i++) {
+      var k = items[i].key, tx = keyText(k);
+      if (k.charAt(0) === 'h') out += tx + ', ';
+      else out += tx + (tx ? ' ' : '');
+    }
+    return out.replace(/\s+/g, ' ').trim();
+  }
+
+  /* 구간별 해설 트리거(진행률) — app.js 가 같은 값을 사용 */
+  var CUE_AT = { early: 0.16, early2: 0.27, corner: 0.40, corner2: 0.505, stretch: 0.62, last: 0.80, stretch2: 0.875 };
 
   var ctx = null, master = null, sfxBus = null, voiceBus = null;
   var buffers = {}, loadedCount = 0, loadErrors = 0, loading = null;
   var enabled = true, unlocked = false;
-  var stats = { plays: {}, hoofHits: 0, strides: 0, crowdStarts: 0, fanfare: 0, gate: 0, shutter: 0, celebrate: 0, ui: 0, bugle: 0, neighs: 0, preStart: 0, paddockStarts: 0, walk: 0, cues: [] };
+  var stats = { plays: {}, hoofHits: 0, strides: 0, crowdStarts: 0, fanfare: 0, gate: 0, shutter: 0, celebrate: 0, ui: 0, bugle: 0, neighs: 0, preStart: 0, paddockStarts: 0, walk: 0, cues: [], voiceParts: 0 };
 
   var live = {
     phase: 'idle', running: false, progress: 0,
@@ -53,6 +104,14 @@ window.REDMA_CUP_AUDIO = (function () {
 
   /* 해설(목소리) 상태 */
   var commentary = { enabled: true, currentKey: null, currentEl: null, curEnd: 0, endTimer: null, pending: null, played: {}, log: [], els: {} };
+
+  /* v4 모듈형 해설 엔진 상태 */
+  var narr = {
+    raceNo: 1, pack: 'm', seqId: 0,
+    cur: null, curI: 0, queue: [], gapTimer: null,
+    els: {}, loaded: {}, errors: {}, loadedOk: {}, loading: {}, packLoaded: { m: false, f: false },
+    played: [], log: [], prefetchT: null
+  };
 
   /* 예시장 상태 */
   var pdk = { timer: null, elapsed: 0, ambAt: 0.8 };
@@ -89,11 +148,10 @@ window.REDMA_CUP_AUDIO = (function () {
     loading = new Promise(function (resolve) {
       var c = getCtx();
       if (!c) { resolve(false); return; }
-      var names = Object.keys(FILES).slice();
-      CUE_KEYS.forEach(function (k) { names.push('f_' + k); });
+      var names = Object.keys(FILES);
       var left = names.length;
       names.forEach(function (n) {
-        var url = n.indexOf('f_') === 0 ? cueFast(n.slice(2)) : FILES[n];
+        var url = FILES[n];
         fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
           .then(function (ab) { return new Promise(function (res, rej) { c.decodeAudioData(ab, res, rej); }); })
           .then(function (buf) { buffers[n] = buf; loadedCount++; })
@@ -104,6 +162,35 @@ window.REDMA_CUP_AUDIO = (function () {
     return loading;
   }
 
+  /* 해설 팩(성우 폴더) 지연 로드 — 현재 경주 성우의 84클립 전수 */
+  function loadPack(pack) {
+    if (narr.packLoaded[pack]) return Promise.resolve({ ok: narr.loaded[pack] || 0, errors: narr.errors[pack] || 0 });
+    if (narr.loading[pack]) return narr.loading[pack];
+    var c = getCtx();
+    narr.loading[pack] = new Promise(function (resolve) {
+      var left = V_KEYS.length, errs = 0, ok = 0;
+      if (!c) {
+        narr.errors[pack] = V_KEYS.length; narr.loaded[pack] = 0; narr.loading[pack] = null;
+        resolve({ ok: 0, errors: V_KEYS.length }); return;
+      }
+      V_KEYS.forEach(function (key) {
+        var url = V4 + pack + '/' + key + '.mp3';
+        fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
+          .then(function (ab) { return new Promise(function (res, rej) { c.decodeAudioData(ab, res, rej); }); })
+          .then(function (buf) { buffers['v_' + pack + '_' + key] = buf; ok++; })
+          .catch(function () { errs++; loadErrors++; })
+          .then(function () {
+            if (--left === 0) {
+              narr.loaded[pack] = ok; narr.errors[pack] = errs; narr.loadedOk[pack] = (errs === 0);
+              narr.packLoaded[pack] = true; narr.loading[pack] = null;
+              resolve({ ok: ok, errors: errs });
+            }
+          });
+      });
+    });
+    return narr.loading[pack];
+  }
+
   function unlock() {
     var c = getCtx(); if (!c) return Promise.resolve(false);
     var p = (c.state === 'suspended') ? c.resume() : Promise.resolve();
@@ -111,11 +198,11 @@ window.REDMA_CUP_AUDIO = (function () {
       unlocked = c.state === 'running';
       if (unlocked && live.phase === 'paddock') {
         if (!live.crowdSrc) { startCrowd(c.currentTime + 0.02); setCrowdLevel(0.12, 0.25); }
-        if (!commentary.currentKey && !commentary.played.pdk1) commentaryCue('pdk1');
       }
       return unlocked;
     }).catch(function () { return false; });
   }
+  function isUnlocked() { return unlocked && !!ctx && ctx.state === 'running'; }
 
   function setEnabled(b) {
     enabled = !!b;
@@ -167,21 +254,23 @@ window.REDMA_CUP_AUDIO = (function () {
   }
 
   /* ============================================================
-     해설(목소리) — HTMLAudioElement · preservesPitch
+     v4 모듈형 해설 — 성우 팩(남/여) · 클립 이어 붙이기 · 덕킹
      ============================================================ */
-  function getCueEl(key) {
-    if (commentary.els[key]) return commentary.els[key];
+  function getEl(pack, key) {
+    var id = pack + '|' + key;
+    if (narr.els[id]) return narr.els[id];
     try {
-      var el = new Audio(cueSrc(key));
+      var el = new Audio(V4 + pack + '/' + key + '.mp3');
       el.preload = 'auto';
       try { el.preservesPitch = true; el.mozPreservesPitch = true; el.webkitPreservesPitch = true; } catch (e) {}
       var rec = { el: el, node: null, routed: false };
       try {
-        if (ctx) { var src = ctx.createMediaElementSource(el); src.connect(voiceBus); rec.node = src; rec.routed = true; }
+        if (ctx && ctx.createMediaElementSource) {
+          var src = ctx.createMediaElementSource(el); src.connect(voiceBus); rec.node = src; rec.routed = true;
+        }
       } catch (e) { rec.routed = false; }
       if (!rec.routed) el.volume = 1;
-      el.addEventListener('ended', function () { endVoice(key); });
-      commentary.els[key] = rec;
+      narr.els[id] = rec;
       return rec;
     } catch (e) { return null; }
   }
@@ -195,90 +284,145 @@ window.REDMA_CUP_AUDIO = (function () {
     } catch (e) { if (sfxBus) sfxBus.gain.value = on ? 0.34 : 1.0; }
   }
 
-  function cueValid(key) {
-    var ph = live.phase;
-    if (key === 'ready') return ph === 'prerace';
-    if (key === 'pdk1' || key === 'pdk2' || key === 'pdk3') return ph === 'paddock';
-    if (ph === 'racing') {
-      var until = { start: 0.30, early: 0.50, early2: 0.60, corner: 0.78, corner2: 0.94, stretch: 0.99, stretch2: 0.995, finish: 1.01 }[key];
-      return until != null && live.progress <= until;
-    }
-    if (ph === 'finished' || ph === 'replay') return key === 'finish';
-    if (ph === 'result') return key === 'result';
-    return false;
+  function setRace(raceNo) {
+    narr.raceNo = raceNo || 1;
+    var p = (narr.raceNo % 2 === 1) ? 'm' : 'f';
+    narr.pack = p;
+    stopSeq(true);
+    narr.played = []; narr.log = [];
+    commentary.played = {}; commentary.log = []; stats.cues = []; stats.voiceParts = 0;
+    loadPack(p);
+    clearTimeout(narr.prefetchT);
+    narr.prefetchT = setTimeout(function () {
+      var o = p === 'm' ? 'f' : 'm';
+      if (!narr.packLoaded[o] && !narr.loading[o]) loadPack(o);   /* 다음 경주 성우 팩 미리 캐시 */
+    }, 6000);
+    return p;
+  }
+  function setVoicePack(p) {
+    if (p !== 'm' && p !== 'f') return narr.pack;
+    narr.pack = p; loadPack(p); return p;
   }
 
-  function playVoice(key) {
-    if (!commentary.enabled || !ctx || commentary.currentKey) return false;
-    var rec = getCueEl(key); if (!rec) return false;
-    var el = rec.el, rate = CUE_RATE[key] || 1;
+  /* tokens: ['ph:lead', 'n:3', 'jy:김도윤'] (또는 {t:'n:3', gap:0.12}) */
+  function narrSay(tokens, opts) {
+    opts = opts || {};
+    if (!commentary.enabled || !enabled) return 'off';
+    if (!ctx) return 'noctx';
+    var items = [], i, dg = opts.gap != null ? opts.gap : 0.055;
+    for (i = 0; i < tokens.length; i++) {
+      var tk = tokens[i];
+      var gap = dg;
+      if (tk && typeof tk === 'object') { gap = tk.gap != null ? tk.gap : dg; tk = tk.t; }
+      items.push({ key: tokKey(String(tk)), gap: gap });
+    }
+    if (!items.length) return 'empty';
+    var req = {
+      id: ++narr.seqId, items: items, rate: opts.rate || 1, tag: opts.tag || null,
+      at: Date.now(), expireAt: opts.expireAt || 0, interrupt: !!opts.interrupt
+    };
+    req.text = opts.text || seqText(items);
+    if (narr.cur) {
+      if (req.interrupt) stopSeq(false);
+      else {
+        if (narr.queue.length >= 3) return 'dropped';
+        narr.queue.push(req); return 'queued';
+      }
+    }
+    return startSeq(req) ? 'now' : 'expired';
+  }
+
+  function startSeq(req) {
+    if (req.expireAt && Date.now() > req.expireAt) {
+      narr.log.push({ dropped: req.tag || '', at: Math.round(Date.now()) });
+      return false;
+    }
+    narr.cur = req; narr.curI = 0;
+    commentary.currentKey = req.tag || ('seq' + req.id);
+    stats.cues.push({
+      tag: req.tag, pack: narr.pack, rate: req.rate,
+      keys: req.items.map(function (x) { return x.key; }),
+      at: Math.round((ctx ? ctx.currentTime : 0) * 100) / 100
+    });
+    if (req.tag) narr.played.push(req.tag);
+    duck(true);
+    playNextPart();
+    return true;
+  }
+
+  function playNextPart() {
+    var req = narr.cur; if (!req) return;
+    if (narr.curI >= req.items.length) { finishSeq(); return; }
+    var it = req.items[narr.curI];
+    var pack = narr.pack;
+    var rec = getEl(pack, it.key);
+    if (!rec) { narr.curI++; return playNextPart(); }
+    var el = rec.el, rate = req.rate || 1;
     try { el.pause(); } catch (e) {}
     try { el.currentTime = 0; } catch (e) {}
     try { el.playbackRate = rate; el.preservesPitch = true; el.mozPreservesPitch = true; el.webkitPreservesPitch = true; } catch (e) {}
     if (!rec.routed) { try { el.volume = enabled ? 1 : 0; } catch (e) {} }
-    var dur = 2.6;
-    var fb = buffers['f_' + key];
-    if (fb && fb.duration) dur = fb.duration;          /* atempo 반영 길이 */
-    else if (el.duration && isFinite(el.duration)) dur = el.duration / rate;
-    commentary.currentKey = key; commentary.currentEl = el;
-    commentary.curEnd = ctx.currentTime + dur;
-    commentary.played[key] = true;
-    commentary.log.push({ key: key, rate: rate, at: Math.round(ctx.currentTime * 100) / 100 });
-    count('cue:' + key);
-    stats.cues.push({ key: key, rate: rate });
-    duck(true);
+    var buf = buffers['v_' + pack + '_' + it.key];
+    var dur = (buf && buf.duration) ? buf.duration / rate : ((el.duration && isFinite(el.duration)) ? el.duration / rate : 1.4);
+    commentary.currentEl = el;
+    commentary.currentKey = req.tag || ('seq' + req.id);
+    commentary.curEnd = (ctx ? ctx.currentTime : 0) + dur;
+    commentary.log.push({ key: pack + ':' + it.key, rate: rate, at: Math.round((ctx ? ctx.currentTime : 0) * 100) / 100 });
+    stats.voiceParts++;
+    count('v:' + it.key);
+    var done = false, wd = null;
+    function advance() {
+      if (done || narr.cur !== req) return;
+      done = true;
+      clearTimeout(wd);
+      narr.curI++;
+      if (narr.curI >= req.items.length) { finishSeq(); return; }
+      var g = it.gap || 0;
+      if (g > 0) { narr.gapTimer = setTimeout(playNextPart, Math.round(g * 1000)); }
+      else playNextPart();
+    }
+    el.onended = advance;
+    el.onerror = advance;
+    wd = setTimeout(advance, Math.max(450, Math.round(dur * 1000) + 800));
     try {
       var p = el.play();
-      if (p && p.catch) p.catch(function () {
-        /* 자동재생 차단(사용자 제스처 전) → 재생 시도 롤백 */
-        if (commentary.currentKey === key) {
-          clearTimeout(commentary.endTimer);
-          commentary.currentKey = null; commentary.currentEl = null; commentary.curEnd = 0;
-          commentary.played[key] = false;
-          commentary.pending = null;
-          duck(false);
-        }
-      });
-    } catch (e) {}
-    clearTimeout(commentary.endTimer);
-    commentary.endTimer = setTimeout(function () { endVoice(key); }, Math.max(500, dur * 1000 + 80));
-    return true;
+      if (p && p.catch) p.catch(function () { advance(); });
+    } catch (e) { advance(); }
   }
 
-  function endVoice(key) {
-    if (commentary.currentKey !== key) return;
-    commentary.currentKey = null; commentary.currentEl = null; commentary.curEnd = 0;
-    duck(false);
-    var pend = commentary.pending; commentary.pending = null;
-    if (pend && commentary.enabled && !commentary.played[pend] && cueValid(pend)) playVoice(pend);
-  }
-
-  function stopVoice(silent) {
-    clearTimeout(commentary.endTimer); commentary.endTimer = null;
-    if (commentary.currentEl) { try { commentary.currentEl.pause(); } catch (e) {} }
-    if (commentary.currentKey) {
-      commentary.currentKey = null; commentary.currentEl = null; commentary.curEnd = 0;
-      if (!silent) duck(false);
+  function drainQueue() {
+    while (narr.queue.length) {
+      var nx = narr.queue.shift();
+      if (nx.expireAt && Date.now() > nx.expireAt) { narr.log.push({ dropped: nx.tag || '', at: Math.round(Date.now()) }); continue; }
+      narr.cur = null;
+      if (startSeq(nx)) return;
     }
-    commentary.pending = null;
+    narr.cur = null; narr.curI = 0;
+    commentary.currentEl = null; commentary.currentKey = null; commentary.curEnd = 0;
+    duck(false);
   }
+  function finishSeq() {
+    if (narr.gapTimer) { clearTimeout(narr.gapTimer); narr.gapTimer = null; }
+    narr.cur = null; narr.curI = 0;
+    drainQueue();
+  }
+  function stopSeq(silent) {
+    if (narr.gapTimer) { clearTimeout(narr.gapTimer); narr.gapTimer = null; }
+    if (narr.cur) {
+      narr.cur = null; narr.curI = 0;
+      commentary.currentEl = null; commentary.currentKey = null; commentary.curEnd = 0;
+      for (var id in narr.els) { try { narr.els[id].el.pause(); } catch (e) {} }
+    }
+    narr.queue.length = 0;
+    if (!silent) duck(false);
+  }
+  function stopVoice(silent) { stopSeq(silent); }
 
   function setCommentary(b) {
     commentary.enabled = !!b;
-    if (!commentary.enabled) { stopVoice(); commentary.pending = null; }
+    if (!commentary.enabled) { stopSeq(false); }
   }
   function isCommentary() { return commentary.enabled; }
-
-  function commentaryCue(key) {
-    if (!commentary.enabled || !ctx) return 'off';
-    if (commentary.played[key]) return 'played';
-    if (commentary.currentKey) {
-      if (cueValid(key)) { commentary.pending = key; return 'queued'; }
-      return 'invalid';
-    }
-    if (!cueValid(key)) return 'invalid';
-    return playVoice(key) ? 'now' : 'fail';
-  }
 
   /* ============================================================
      관중 · 함성 레이어
@@ -339,21 +483,17 @@ window.REDMA_CUP_AUDIO = (function () {
     var c = getCtx(); if (!c) return;
     live.phase = 'paddock'; live.running = false; live.progress = 0;
     pdk.elapsed = 0; pdk.ambAt = 0.9;
-    commentary.played = {}; commentary.log = []; stats.cues = [];
     stopVoice(true);
     startCrowd(c.currentTime + 0.05);
     setCrowdLevel(0.12, 0.25);
     if (pdk.timer) clearInterval(pdk.timer);
     pdk.timer = setInterval(paddockTick, 200);
     stats.paddockStarts++;
-    commentaryCue('pdk1');
   }
 
   function paddockTick() {
     if (live.phase !== 'paddock' || !ctx) return;
     pdk.elapsed += 0.2;
-    if (pdk.elapsed >= 10.5) commentaryCue('pdk2');
-    if (pdk.elapsed >= 20.5) commentaryCue('pdk3');
     if (pdk.elapsed >= pdk.ambAt) {
       pdk.ambAt = pdk.elapsed + 2.4 + Math.random() * 2.8;
       var r = Math.random(), now = ctx.currentTime + 0.03;
@@ -390,14 +530,14 @@ window.REDMA_CUP_AUDIO = (function () {
     var n = 3 + Math.floor(Math.random() * 2);
     for (var i = 0; i < n; i++) {
       var kd = NEIGH_KINDS[Math.floor(Math.random() * 3)];
-      var at = t0 + 0.25 + Math.random() * 3.0;   /* 게이트 대기 5초 동안 랜덤 믹스 */
+      var at = t0 + 0.25 + Math.random() * 3.0;
       play(kd, at, kd === 'snort' ? 0.80 : 0.72, 0.93 + Math.random() * 0.16, (Math.random() - 0.5) * 1.3);
     }
     stats.neighs += n;
     if (!live.crowdSrc) startCrowd(t0 + 0.02);
     setCrowdLevel(0.17, 0.35, t0);
     stats.preStart++;
-    commentaryCue('ready');
+    narrSay(['ph:ready'], { rate: 1.0, tag: 'ready', interrupt: true, expireAt: Date.now() + 3200 });
   }
 
   function scheduleStride(t0, period, inten) {
@@ -449,7 +589,7 @@ window.REDMA_CUP_AUDIO = (function () {
     setCrowdLevel(crowdLevel('racing', 0), 0.15);
     if (!live.timer) live.timer = setInterval(gallopTick, 25);
     gallopTick();
-    commentaryCue('start');
+    narrSay(['ph:start'], { rate: 1.05, tag: 'start', interrupt: true, expireAt: Date.now() + 2500 });
   }
 
   function raceUpdate(progress) {
@@ -460,12 +600,6 @@ window.REDMA_CUP_AUDIO = (function () {
       live.lastCrowdAt = now;
       setCrowdLevel(crowdLevel('racing', live.progress), 0.18);
     }
-    if (live.progress >= CUE_AT.early) commentaryCue('early');
-    if (live.progress >= CUE_AT.early2) commentaryCue('early2');
-    if (live.progress >= CUE_AT.corner) commentaryCue('corner');
-    if (live.progress >= CUE_AT.corner2) commentaryCue('corner2');
-    if (live.progress >= CUE_AT.stretch) commentaryCue('stretch');
-    if (live.progress >= CUE_AT.stretch2) commentaryCue('stretch2');
   }
 
   function firstFinish() {
@@ -474,7 +608,6 @@ window.REDMA_CUP_AUDIO = (function () {
     if (!ctx) return;
     play('shutter', ctx.currentTime + 0.005, 1.0, 1, 0); stats.shutter++; count('shutter');
     setCrowdLevel(crowdLevel('finished', 1), 0.1);
-    commentaryCue('finish');
   }
 
   function replayStart() {
@@ -493,7 +626,7 @@ window.REDMA_CUP_AUDIO = (function () {
     live.phase = 'result'; live.running = false;
     if (!ctx) return;
     setCrowdLevel(crowdLevel('result', 1), 0.5);
-    commentaryCue('result');
+    narrSay(['ph:result'], { rate: 1.0, tag: 'result', expireAt: Date.now() + 4200 });
     if (kind === 'win') { play('celebrate', ctx.currentTime + 0.03, 0.95, 1, 0); stats.celebrate++; count('celebrate'); }
     else if (kind === 'lose') ui('lose');
     else { play('celebrate', ctx.currentTime + 0.03, 0.5, 1, 0); stats.celebrate++; count('celebrate'); }
@@ -506,9 +639,11 @@ window.REDMA_CUP_AUDIO = (function () {
     stopVoice();
     stopCrowd(0.12);
     commentary.played = {}; commentary.pending = null; commentary.log = []; stats.cues = [];
+    narr.played = []; narr.log = [];
   }
 
   function state() {
+    var vkeys = Object.keys(buffers).filter(function (k) { return k.indexOf('v_') === 0; });
     return {
       supported: !!(window.AudioContext || window.webkitAudioContext),
       ctxState: ctx ? ctx.state : null, unlocked: unlocked, enabled: enabled,
@@ -517,23 +652,43 @@ window.REDMA_CUP_AUDIO = (function () {
       plays: JSON.parse(JSON.stringify(stats.plays)), crowdActive: !!live.crowdSrc, roarActive: !!live.roarSrc,
       preStart: stats.preStart, bugle: stats.bugle, neighs: stats.neighs, walk: stats.walk, paddockStarts: stats.paddockStarts,
       commentary: {
-        enabled: commentary.enabled, current: commentary.currentKey, pending: commentary.pending,
+        enabled: commentary.enabled, current: commentary.currentKey, pending: narrationPending(),
         played: Object.keys(commentary.played),
+        playedTags: narr.played.slice(-40),
         viaElement: !!commentary.currentEl,
         preservesPitch: commentary.currentEl ? commentary.currentEl.preservesPitch : null,
         playbackRate: commentary.currentEl ? commentary.currentEl.playbackRate : null
       },
+      voice: {
+        raceNo: narr.raceNo, pack: narr.pack, speaker: PACK_INFO[narr.pack].name, voice: PACK_INFO[narr.pack].voice,
+        packLoaded: { m: !!narr.packLoaded.m, f: !!narr.packLoaded.f },
+        packOk: narr.loaded, packErrors: narr.errors,
+        decodedClips: vkeys.length, partsPlayed: stats.voiceParts,
+        queue: narr.queue.length, current: narr.cur ? (narr.cur.tag || ('seq' + narr.cur.id)) : null,
+        currentTokens: narr.cur ? narr.cur.items.map(function (x) { return x.key; }) : null,
+        log: narr.log.slice(-40), seqLog: stats.cues.slice(-24)
+      },
       cues: stats.cues.slice(), log: commentary.log.slice()
     };
+  }
+  function narrationPending() {
+    if (!narr.queue.length) return null;
+    return narr.queue[0].tag || 'queued';
+  }
+  /* 지금 나오는 해설 자막 텍스트 (app.js 해설 자막 바) */
+  function nowText() {
+    if (!narr.cur || !narr.cur.text) return null;
+    return { speaker: PACK_INFO[narr.pack].name, text: narr.cur.text, tag: narr.cur.tag || null };
   }
 
   /* ============================================================
      오프라인 믹스 (미리보기 영상 오디오 트랙)
      tl = { duration, fps, frames:[{phase, ls}...], paddockEnd, preStartT, startT,
-            finishT, replayT, podiumT:[..], resultT }
+            finishT, replayT, podiumT:[..], resultT, pack:'m', voiceCues:[{t, tokens:[..], rate, gap}] }
      ============================================================ */
   function renderTimeline(tl) {
-    return preload().then(function () {
+    var pack = tl.pack === 'f' ? 'f' : 'm';
+    return Promise.all([preload(), loadPack(pack)]).then(function () {
       var SR = 32000;
       var dur = Math.max(0.5, tl.duration);
       var OC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
@@ -650,40 +805,30 @@ window.REDMA_CUP_AUDIO = (function () {
       (tl.podiumT || []).forEach(function (t, kk) { if (t != null && t < dur) op('shutter', t + 0.005, kk === 0 ? 1.0 : 0.78, 1, 0); });
       if (resultT != null && resultT < dur - 0.4) op('celebrate', resultT + 0.02, 0.92, 1, 0);
 
-      /* ---- 해설 보이스 (atempo 반영 클립 + 구간별 가속, 덕킹) ---- */
-      var cues = [];
-      if (pdkEnd != null && pdkEnd > 0.7) cues.push({ key: 'pdk1', t: 0.15 });
-      if (preT != null) cues.push({ key: 'ready', t: preT + 0.12 });
-      cues.push({ key: 'start', t: startT + 0.04 });
-      ['early', 'early2', 'corner', 'corner2', 'stretch', 'stretch2'].forEach(function (kk) {
-        var ft = firstFrameTime(CUE_AT[kk]);
-        if (ft != null && ft < finishT - 0.05) cues.push({ key: kk, t: ft });
-      });
-      cues.push({ key: 'finish', t: finishT + 0.04 });
-      if (resultT != null && resultT < dur - 0.5) cues.push({ key: 'result', t: resultT + 0.05 });
-      cues.sort(function (a, b) { return a.t - b.t; });
-      var spans = [], prevEnd = 0;
-      for (var ci = 0; ci < cues.length; ci++) {
-        var cue = cues[ci];
-        var buf = buffers['f_' + cue.key]; if (!buf) continue;
-        var nextT = Infinity;
-        for (var nj = ci + 1; nj < cues.length; nj++) { if (cues[nj].t < nextT) nextT = cues[nj].t; }
-        var t0 = Math.max(cue.t, prevEnd + 0.05);
-        var natEnd = Math.min(dur, t0 + buf.duration);
-        var hardEnd = nextT === Infinity ? dur : Math.min(dur, nextT - 0.04);
-        var endT = Math.min(natEnd, hardEnd);
-        if (endT - t0 < 0.28) continue;
-        var vsrc = oc.createBufferSource(); vsrc.buffer = buf;
-        var vg = oc.createGain(); vg.gain.value = 1.0;
-        vg.gain.setValueAtTime(1.0, t0);
-        if (endT < natEnd - 0.01) {
-          vg.gain.setValueAtTime(1.0, Math.max(t0, endT - 0.12));
-          vg.gain.linearRampToValueAtTime(0.0001, endT);
-          vsrc.start(t0); vsrc.stop(endT + 0.02);
-        } else vsrc.start(t0);
-        vsrc.connect(vg); vg.connect(ovoice);
-        spans.push({ key: cue.key, rate: CUE_RATE[cue.key] || 1, t: Math.round(t0 * 1000) / 1000, end: Math.round(endT * 1000) / 1000 });
-        prevEnd = endT;
+      /* ---- v4 모듈형 해설: voiceCues = [{t, tokens, rate, gap}] ---- */
+      var vcues = tl.voiceCues || [];
+      var spans = [];
+      for (var ci = 0; ci < vcues.length; ci++) {
+        var cue = vcues[ci];
+        var tcur = cue.t;
+        var rate = cue.rate || 1, gap = cue.gap != null ? cue.gap : 0.055;
+        for (var pi = 0; pi < cue.tokens.length; pi++) {
+          var tk = cue.tokens[pi];
+          var g2 = gap;
+          if (tk && typeof tk === 'object') { g2 = tk.gap != null ? tk.gap : gap; tk = tk.t; }
+          if (pi > 0) { /* gap added before current part */ }
+          var key = tokKey(String(tk));
+          var buf = buffers['v_' + pack + '_' + key];
+          if (!buf) continue;
+          var d = buf.duration / rate;
+          if (tcur + d > dur) break;
+          var vsrc = oc.createBufferSource(); vsrc.buffer = buf; vsrc.playbackRate.value = rate;
+          var vg = oc.createGain(); vg.gain.value = 1.0;
+          vsrc.connect(vg); vg.connect(ovoice);
+          vsrc.start(tcur);
+          spans.push({ key: key, t: Math.round(tcur * 1000) / 1000, end: Math.round((tcur + d) * 1000) / 1000 });
+          tcur += d + (pi < cue.tokens.length - 1 ? g2 : 0);
+        }
       }
       /* 덕킹 자동화 (순차) */
       osfx.gain.setValueAtTime(1.0, 0);
@@ -724,12 +869,15 @@ window.REDMA_CUP_AUDIO = (function () {
   }
 
   return {
-    preload: preload, unlock: unlock, setEnabled: setEnabled, isEnabled: isEnabled,
+    preload: preload, loadPack: loadPack, setRace: setRace, setVoicePack: setVoicePack,
+    narrSay: narrSay, isUnlocked: isUnlocked, nowText: nowText,
+    unlock: unlock, setEnabled: setEnabled, isEnabled: isEnabled,
     ui: ui,
     paddockStart: paddockStart, paddockStop: paddockStop,
     preStart: preStart, raceStart: raceStart, raceUpdate: raceUpdate, firstFinish: firstFinish,
     replayStart: replayStart, replayFlash: replayFlash, result: result, reset: reset,
     setCommentary: setCommentary, isCommentary: isCommentary,
-    state: state, renderTimeline: renderTimeline, FILES: FILES, CUE_RATE: CUE_RATE, CUE_AT: CUE_AT
+    state: state, renderTimeline: renderTimeline, FILES: FILES, CUE_AT: CUE_AT,
+    PACK_INFO: PACK_INFO, V_KEYS: V_KEYS
   };
 })();

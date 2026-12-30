@@ -751,3 +751,63 @@ html[data-theme="dark"] .sd-chip.sd-commentary.active { color: #B9F5E4; }
   .stage-wait.is-gate { padding-top: 32px; }
   .stage-wait.is-gate .sw-time { font-size: 20px; }
 }
+
+/* ============================================================
+   v4 · 경주장 테마 4벌 배지 · 남/여 해설자 표시
+   ============================================================ */
+.sd-track {
+  display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 9px 0 7px;
+  border-radius: 999px; border: 1px solid var(--border);
+  background: var(--card); color: var(--ink); font-size: 10.5px; font-weight: 900; white-space: nowrap;
+  line-height: 1; flex: 0 0 auto;
+}
+.sd-track .tt-ico { font-style: normal; font-size: 11px; line-height: 1; }
+.sd-track[data-theme="0"] { border-color: rgba(30,58,138,.45); color: #1E3A8A; background: rgba(30,58,138,.08); }
+.sd-track[data-theme="1"] { border-color: rgba(14,116,144,.5); color: #0E7490; background: rgba(56,189,248,.12); }
+.sd-track[data-theme="2"] { border-color: rgba(21,128,61,.5); color: #15803D; background: rgba(249,115,22,.10); }
+.sd-track[data-theme="3"] { border-color: rgba(217,164,65,.7); color: #92400E; background: linear-gradient(180deg, rgba(243,198,119,.30), rgba(200,16,46,.10)); }
+html[data-theme="dark"] .sd-track[data-theme="0"] { color: #C7D7FF; }
+html[data-theme="dark"] .sd-track[data-theme="1"] { color: #9FE7F5; }
+html[data-theme="dark"] .sd-track[data-theme="2"] { color: #A7F3BF; }
+html[data-theme="dark"] .sd-track[data-theme="3"] { color: #FFE7A3; }
+.sd-track .tt-short { display: none; }
+.sd-chip.sd-commentary .cm-short { display: none; }
+
+@media (max-width: 980px) {
+  .stage-director { gap: 3px; padding: 3px 4px; }
+  .sd-track { height: 21px; font-size: 9.5px; padding: 0 7px 0 6px; gap: 3px; }
+  .sd-chip { height: 21px; font-size: 9.5px; padding: 0 6px; }
+  .sd-track .tt-full { display: none; }
+  .sd-track .tt-short { display: inline; }
+  .sd-chip.sd-commentary .cm-full { display: none; }
+  .sd-chip.sd-commentary .cm-short { display: inline; }
+}
+
+/* ============================================================
+   v4 · 해설 자막 바 (남/여 해설자 호명 확인) · 게이트 카운트다운 위치 · 모바일 겹침 정리
+   ============================================================ */
+.cmt-sub {
+  position: absolute; left: 50%; bottom: 9px; transform: translateX(-50%);
+  z-index: 5; display: inline-flex; align-items: center; gap: 6px;
+  max-width: 72%; padding: 5px 12px; border-radius: 999px;
+  background: rgba(10, 10, 18, .82); border: 1.5px solid rgba(243, 198, 119, .65);
+  color: #FFF4D6; font-size: 12.5px; font-weight: 900; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .35);
+}
+.cmt-sub[hidden] { display: none; }
+.cmt-sub i { font-style: normal; font-size: 12px; flex: 0 0 auto; }
+.cmt-sub span { overflow: hidden; text-overflow: ellipsis; }
+.cmt-sub[data-spk="여"] { border-color: rgba(125, 211, 252, .75); color: #E6F6FF; }
+
+/* 게이트 대기 — 카운트다운을 좌하단으로 내려 게이트 간판·번호판을 가리지 않게 */
+.stage-wait.is-gate { justify-content: flex-end; align-items: flex-start; padding: 0 0 9px 12px; }
+.stage-wait.is-gate .sw-label { font-size: 10px; letter-spacing: .12em; text-align: left; }
+.stage-wait.is-gate .sw-time { font-size: 24px; line-height: 1.0; }
+.stage-wait.is-gate .sw-sub { display: none; }
+@media (max-width: 980px) {
+  .cmt-sub { left: auto; right: 6px; transform: none; bottom: 6px; max-width: 60%; font-size: 10.5px; padding: 4px 9px; gap: 4px; }
+  .stage-wait.is-gate { padding: 0 0 7px 8px; }
+  .stage-wait.is-gate .sw-time { font-size: 20px; }
+  .pdk-clock { bottom: 62px; }   /* 모바일: 소개 카드 위로 올려 겹침 0 */
+}
