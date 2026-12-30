@@ -206,6 +206,8 @@ window.REDMA_CUP_AUDIO = (function () {
     }).catch(function () { return false; });
   }
   function isUnlocked() { return unlocked && !!ctx && ctx.state === 'running'; }
+  /* 음성 재생 시도 가능 여부 — AudioContext 가 running 이면 (제스처 없이도) 요소 재생을 시도하고, 막히면 onFail 로 되돌린다 */
+  function isReady() { return !!ctx && ctx.state === 'running'; }
 
   function setEnabled(b) {
     enabled = !!b;
@@ -460,7 +462,7 @@ window.REDMA_CUP_AUDIO = (function () {
     if (!items.length) return 'empty';
     var req = {
       id: ++narr.seqId, items: items, rate: opts.rate || 1, tag: opts.tag || null,
-      at: Date.now(), expireAt: opts.expireAt || 0, interrupt: !!opts.interrupt
+      at: Date.now(), expireAt: opts.expireAt || 0, interrupt: !!opts.interrupt, onDone: opts.onDone || null, onFail: opts.onFail || null
     };
     req.text = opts.text || seqText(items);
     if (narr.cur) {
@@ -512,6 +514,26 @@ window.REDMA_CUP_AUDIO = (function () {
     stats.voiceParts++;
     count('v:' + it.key);
     var done = false, wd = null;
+    var firstPart = narr.curI === 0;
+    /* 재생이 브라우저 정책(사용자 제스처 전) 등으로 막혔을 때 — 첫 클립이면 시퀀스를 무효 처리하고 onFail 로 알린다 */
+    function failPart() {
+      if (done || narr.cur !== req) return;
+      done = true;
+      clearTimeout(wd);
+      if (firstPart && req.onFail) {
+        var cb = req.onFail; req.onFail = null; req.onDone = null;
+        narr.cur = null; narr.curI = 0;
+        commentary.currentEl = null; commentary.currentKey = null; commentary.curEnd = 0;
+        duck(false);
+        try { cb({ blocked: true, tag: req.tag }); } catch (e) {}
+        return;
+      }
+      narr.curI++;
+      if (narr.curI >= req.items.length) { finishSeq(); return; }
+      var g0 = it.gap || 0;
+      if (g0 > 0) { narr.gapTimer = setTimeout(playNextPart, Math.round(g0 * 1000)); }
+      else playNextPart();
+    }
     function advance() {
       if (done || narr.cur !== req) return;
       done = true;
@@ -527,8 +549,8 @@ window.REDMA_CUP_AUDIO = (function () {
     wd = setTimeout(advance, Math.max(450, Math.round(dur * 1000) + 800));
     try {
       var p = el.play();
-      if (p && p.catch) p.catch(function () { advance(); });
-    } catch (e) { advance(); }
+      if (p && p.catch) p.catch(function () { failPart(); });
+    } catch (e) { failPart(); }
   }
 
   function drainQueue() {
@@ -545,19 +567,38 @@ window.REDMA_CUP_AUDIO = (function () {
   }
   function finishSeq() {
     if (narr.gapTimer) { clearTimeout(narr.gapTimer); narr.gapTimer = null; }
+    var doneReq = narr.cur;
     narr.cur = null; narr.curI = 0;
+    if (doneReq && doneReq.onDone) { var cb = doneReq.onDone; doneReq.onDone = null; doneReq.onFail = null; try { cb({ interrupted: false, tag: doneReq.tag }); } catch (e) {} }
     drainQueue();
     if (!narr.cur) maybeEndAfterResult();
   }
   function stopSeq(silent) {
     if (narr.gapTimer) { clearTimeout(narr.gapTimer); narr.gapTimer = null; }
     if (narr.cur) {
+      var stopReq = narr.cur;
       narr.cur = null; narr.curI = 0;
       commentary.currentEl = null; commentary.currentKey = null; commentary.curEnd = 0;
       for (var id in narr.els) { try { narr.els[id].el.pause(); } catch (e) {} }
+      if (stopReq.onDone) { var cb2 = stopReq.onDone; stopReq.onDone = null; try { cb2({ interrupted: true, tag: stopReq.tag }); } catch (e) {} }
+      stopReq.onFail = null;
     }
     narr.queue.length = 0;
     if (!silent) { duck(false); maybeEndAfterResult(); }
+  }
+  /* 해설 시퀀스 예상 재생 길이(초) — 예시장 소개 창 길이 계산용 */
+  function narrEstimate(tokens, opts) {
+    opts = opts || {};
+    var rate = opts.rate || 1, dg = opts.gap != null ? opts.gap : 0.055, tot = 0, i;
+    for (i = 0; i < tokens.length; i++) {
+      var tk = tokens[i], gap = dg;
+      if (tk && typeof tk === 'object') { gap = tk.gap != null ? tk.gap : dg; tk = tk.t; }
+      var key = tokKey(String(tk));
+      var buf = buffers['v_' + narr.pack + '_' + key];
+      var d = (buf && buf.duration) ? buf.duration : (key.charAt(0) === 'n' ? 0.85 : key.charAt(0) === 'j' ? 1.15 : 1.0);
+      tot += d / rate + (i < tokens.length - 1 ? gap : 0);
+    }
+    return tot;
   }
   function stopVoice(silent) { stopSeq(silent); }
 
@@ -1039,7 +1080,7 @@ window.REDMA_CUP_AUDIO = (function () {
 
   return {
     preload: preload, loadPack: loadPack, setRace: setRace, setVoicePack: setVoicePack,
-    narrSay: narrSay, isUnlocked: isUnlocked, nowText: nowText,
+    narrSay: narrSay, narrEstimate: narrEstimate, isUnlocked: isUnlocked, isReady: isReady, nowText: nowText,
     unlock: unlock, setEnabled: setEnabled, isEnabled: isEnabled,
     ui: ui,
     paddockStart: paddockStart, paddockStop: paddockStop,

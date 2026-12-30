@@ -2099,7 +2099,20 @@
        · 좌우 반전(flipX) 시에도 숫자는 항상 정방향 · 원본 픽셀 명암/하이라이트를 그대로 먹여 일체화
     ============================================================ */
     var CYBER_COATS = ['black', 'bay', 'white'];
-    var CYBER_H = { walk: 2.62, run: 2.78, corner: 2.78 };          /* 월드 높이 */
+    var CYBER_H = { walk: 2.62, run: 2.78, corner: 2.78, front: 2.78, frontq: 2.78, rearq: 2.78, rear: 2.78 };          /* 월드 높이 */
+    /* 다각도 질주 클립 — 카메라 정면 기준 각도(도) 구간: 정면 0~26 · 앞 3/4 26~62 · 정측면 62~118 · 뒤 3/4 118~154 · 뒷모습 154~180 */
+    var ANG_KINDS = ['front', 'frontq', 'run', 'rearq', 'rear'];
+    var ANG_BOUNDS = [26, 62, 118, 154];
+    function pickAngleKind(v, cur) {
+      var idx = 0;
+      while (idx < ANG_BOUNDS.length && v >= ANG_BOUNDS[idx]) idx++;
+      var ci = ANG_KINDS.indexOf(cur);
+      if (ci >= 0) {
+        var lo = ci === 0 ? 0 : ANG_BOUNDS[ci - 1], hi = ci === ANG_KINDS.length - 1 ? 180 : ANG_BOUNDS[ci];
+        if (v >= lo - 5 && v <= hi + 5) idx = ci;              /* ±5° 히스테리시스 — 경계에서 떨림 방지 */
+      }
+      return ANG_KINDS[idx];
+    }
     var CYBER_NUM = {
       black: [255, 72, 88],     /* 흑마 — 크림슨 레드 네온 */
       bay:   [255, 202, 78],    /* 갈색마 — 앰버 골드 */
@@ -2306,7 +2319,10 @@
     }
 
     var _cyRight = new THREE.Vector3();
+    var _cyFwd = new THREE.Vector3();
+    var hdrmPhase = '', hdrmSubj = null, hdrmPadIdx = -1;      /* 헤드룸 가드가 볼 말 — 예시장은 소개 중인 1두만 */
     function updateCyberBillboards(phase, poseDt, dtRaw, rpSpeed, leadP) {
+      hdrmPhase = phase; hdrmSubj = null;
       var active = cyber.ready && !!(THEMES[themeIdx] && THEMES[themeIdx].cyber);
       lastCyber = [];
       if (!active) {
@@ -2320,6 +2336,7 @@
       }
       camera.updateMatrixWorld();
       _cyRight.setFromMatrixColumn(camera.matrixWorld, 0);
+      _cyFwd.setFromMatrixColumn(camera.matrixWorld, 2); _cyFwd.x = -_cyFwd.x; _cyFwd.y = -_cyFwd.y; _cyFwd.z = -_cyFwd.z;
       for (var i = 0; i < horses.length; i++) {
         var HH = horses[i], hm = HH.hm, e = HH.e;
         var cy = hm.cyber || makeCyberHorse(hm, e);
@@ -2327,14 +2344,26 @@
         hm.body.visible = false;
         if (hm.reins) { hm.reins[0].visible = false; hm.reins[1].visible = false; }
         var mode = hm._cyMode || 'walk';
-        /* 코너 구간(트랙 2개 커브)에서는 3/4 대각선 코너 질주 스프라이트로 자동 전환 */
-        var kind = mode === 'run' ? (hm._cyCorner ? 'corner' : 'run') : 'walk';
+        if (phase === 'paddock' && e.idx === hdrmPadIdx) hdrmSubj = hm;
+        /* 주행 중에는 말 진행 접선과 카메라 시선의 실제 각도(정면 0° · 정측면 90° · 뒷모습 180°)에 맞는 각도 스프라이트를 고른다 */
+        var sLat = hm._cyDx * _cyRight.x + hm._cyDz * _cyRight.z;                     /* 화면 오른쪽(+) 진행 성분 */
+        var fAway = hm._cyDx * _cyFwd.x + hm._cyDz * _cyFwd.z;                         /* 카메라에서 멀어지는(+) 성분 */
+        var viewDeg = Math.atan2(Math.abs(sLat), -fAway) * 180 / Math.PI;              /* 0=정면 · 90=정측면 · 180=뒷모습 */
+        if (mode === 'run') {
+          hm._cyAng = hm._cyAng == null ? viewDeg : hm._cyAng + (viewDeg - hm._cyAng) * (1 - Math.exp(-(dtRaw || 0.016) * 14));
+          hm._cyKind = pickAngleKind(hm._cyAng, hm._cyKind);
+        } else {
+          hm._cyAng = null; hm._cyKind = null;
+        }
+        var kind = mode === 'run' ? (hm._cyKind || 'run') : 'walk';
         var view = cyberView(cy, kind);
-        if (!view && kind !== 'run') view = cyberView(cy, 'run');
+        if (!view && kind !== 'run') view = cyberView(cy, 'run');            /* 각도 클립 미로드 시 정측면 폴백 */
         if (!view) view = cyberView(cy, 'walk');
         if (!view) { hm.body.visible = true; cy.mesh.visible = false; cy.shadow.visible = false; cy.visible = false; continue; }
         kind = view.kind;
-        /* 프레임 진행 — 예시장 천천히 걷기 / 주행 2.0× 질주 (선두가 살짝 더 빠르게) / 코너는 주기 14f에 맞춰 보정 */
+        var m = view.clip;
+        var angKind = (kind === 'front' || kind === 'frontq' || kind === 'rearq' || kind === 'rear');
+        /* 프레임 진행 — 예시장 천천히 걷기 / 주행 질주 (선두가 살짝 더 빠르게) / 각도 클립은 클립 fps 로 */
         if (mode === 'run') {
           var f = 1;
           if (phase === 'racing') {
@@ -2343,19 +2372,17 @@
             if (e.sim && e.sim.finished) f = 0.38;
           } else if (phase === 'replay') f = (rpSpeed != null ? rpSpeed : 0.25) / 1;
           else if (phase === 'result') f = 0.34;
-          cy.cyc += poseDt * 24 * f * (kind === 'corner' ? 1.18 : 1);
+          cy.cyc += poseDt * (angKind ? (m.fps || 24) : 24) * f * (kind === 'corner' ? 1.18 : 1);
         } else if (mode === 'walk') {
           cy.cyc += poseDt * 9.5;
         } else {
           cy.cyc += poseDt * 2.4;
         }
         if (cy.cyc > 1e6) cy.cyc = cy.cyc % 24;
-        var m = view.clip;
         var frame = Math.floor(cy.cyc + (mode === 'run' ? 0 : (e.no * 1.7))) % m.frames;
         if (frame < 0) frame += m.frames;
         /* 좌우 반전 — 말이 화면 오른쪽(+)으로 달리면 원본, 왼쪽(−)이면 UV flipX (숫자는 캔버스에서 정방향 재합성) */
-        var dot = hm._cyDx * _cyRight.x + hm._cyDz * _cyRight.z;
-        var flip = dot < 0;
+        var flip = sLat < 0;
         if (view.frame !== frame || view.flip !== flip) drawCyberView(view, frame, flip, e.no, cy.coat);
         if (cy.mesh.material !== view.mat) cy.mesh.material = view.mat;
         var hWorld = CYBER_H[kind] || CYBER_H.run;
@@ -2372,7 +2399,7 @@
         cy.shadow.scale.set(wWorld * 0.78, wWorld * 0.40, 1);
         cy.shadow.visible = (mode === 'run' || mode === 'walk');
         cy.frame = frame; cy.clip = kind; cy.flip = flip; cy.visible = true;
-        lastCyber.push({ no: e.no, coat: cy.coat, clip: kind, frame: frame, flip: flip, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
+        lastCyber.push({ no: e.no, coat: cy.coat, clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
       }
       return true;
     }
@@ -2544,22 +2571,22 @@
         [0.7 + sway, lerp(1.5, 1.85, k), TRACK.R + 0.6], lerp(46, 36, k));
     }
     /* 예시장(파독) v4 — 3초마다 1두씩 단독 클로즈업 추적 (해설 `N번 ○○○, ○○○ 기수` 와 동기) */
-    function shotPaddockSolo(c, el, narrow2) {
+    function shotPaddockSolo(c, el, narrow2, kw) {
       /* 정측면(트랙 접선과 정확히 90°) — 카메라를 말의 진행 접선에 수직인 바깥 방향에만 둔다.
          레일이 화면 가로와 평행해지고 말의 걸음이 트랙 방향과 100% 일치한다. */
       var s = c.padSubj || c.lead;
       var o = { x: -s.dz, z: s.dx };                   /* 바깥(+z) 방향 = 접선에 수직 */
-      var k = clamp((((el % 3) + 3) % 3) / 3, 0, 1);   /* 3초 창 안 진행률 */
+      var k = clamp(kw != null ? kw : ((((el % 3) + 3) % 3) / 3), 0, 1);   /* 현재 소개 창 안 진행률 (창 길이 가변) */
       var v = ((s.no || 1) - 1) % 3;
       /* [FOV 시작, FOV 끝, 카메라 높이 시작, 높이 끝] — 3가지 거리/렌즈 변주 모두 정측면 */
       var fovA = [27.0, 32.0, 23.0][v], fovB = [24.5, 29.0, 21.0][v];
       var yyA = [1.95, 1.55, 2.35][v], yyB = [1.80, 1.42, 2.20][v];
       var fov = lerp(fovA, fovB, k) + (narrow2 ? 1.0 : 0.0);
-      /* 말(헬멧 위 2.63m)이 상단 12% 이상 여유를 두고 프레임에 들어오는 세로 반높이 */
-      var hh = 1.64 * (narrow2 ? 1.10 : 1.0);
+      /* 말(헬멧 2.63m) + 머리 위 원형 마번 배지 꼭대기(3.06+0.37=3.43m)까지 상단 12% 여유로 들어오는 세로 반높이 */
+      var hh = 2.06 * (narrow2 ? 1.10 : 1.0);
       var ao = hh / Math.tan(fov * Math.PI / 360);
       var yy = lerp(yyA, yyB, k);
-      var ty = 2.63 - 0.76 * hh;
+      var ty = 3.43 - 0.76 * hh;
       var px = s.x + o.x * ao, pz = s.z + o.z * ao;
       return shot([px, yy, pz], [s.x, ty, s.z], fov);
     }
@@ -2746,8 +2773,9 @@
       if (phase === 'paddock') {
         var el = st.paddockElapsed || 0;
         var pN = (st.field && st.field.length) || 10;
-        var pidx = Math.floor(el / 3) % pN;
-        return { s: shotPaddockSolo(c, el, narrow), name: '단독 클로즈업 ' + ((c.padSubj && c.padSubj.no) || '') + '번', key: 'pad:' + pidx, cut: true };
+        var pidx = (st.padIdx != null) ? st.padIdx : (Math.floor(el / 3) % pN);
+        var kw = (st.padK != null) ? st.padK : (((el % 3) + 3) % 3) / 3;
+        return { s: shotPaddockSolo(c, el, narrow, kw), name: '단독 클로즈업 ' + ((c.padSubj && c.padSubj.no) || '') + '번', key: 'pad:' + pidx, cut: true };
       }
       if (phase === 'betting') return { s: shotBetting(time), name: '게이트 대기', key: 'bet', cut: false };
       if (phase === 'gate') {
@@ -2871,9 +2899,9 @@
       return shown;
     }
 
-    /* ---------- 기수 헬멧 상단 여유 가드 ----------
-       화면 안에 보이는 사이버 말의 기수 헬멧 꼭대기가 캔버스 상단에서 11.5% 미만으로 붙으면
-       카메라 FOV를 필요한 만큼만 넓혀(줌아웃) 헬멧 위 여유를 100% 보장한다. */
+    /* ---------- 기수 헬멧 + 머리 위 원형 마번 배지 상단 여유 가드 ----------
+       화면 안에 보이는 사이버 말의 헬멧 꼭대기와 머리 위 원형 마번 배지(칩)·이름표·착순 배지 꼭대기가
+       캔버스 상단에서 11.5% 미만으로 붙으면 카메라 FOV를 필요한 만큼만 넓혀(줌아웃) 상단 여유를 100% 보장한다. */
     var CYBER_HEADROOM = 0.115;
     var lastHeadroom = null;
     var _hrV = new THREE.Vector3();
@@ -2886,15 +2914,27 @@
       for (var i = 0; i < horses.length; i++) {
         var hm = horses[i].hm, cy = hm.cyber;
         if (!cy || !cy.mesh.visible) continue;
-        var topY = cy.mesh.position.y + cy.mesh.scale.y * 0.5;
-        _hrV.set(hm.root.position.x, topY, hm.root.position.z);
-        _hrV.applyMatrix4(camera.matrixWorldInverse);
-        var d = -_hrV.z;
-        if (d < 0.4) continue;
-        var nx = (_hrV.x / d) / (tanV * aspect);
-        if (nx < -1.02 || nx > 1.02) continue;         /* 화면 가로 밖 말은 제외 */
-        var ny = (_hrV.y / d) / tanV;
-        if (ny > worst) { worst = ny; worstNo = horses[i].e.no; }
+        if (hdrmPhase === 'paddock' && hdrmSubj && hm !== hdrmSubj) continue;   /* 예시장 단독 클로즈업 — 소개 중인 말만 기준 */
+        /* 빌보드(스프라이트)는 카메라 평면에 정렬돼 있으므로 꼭대기 NDC = 중심 NDC + 반높이/(깊이·tanV) 로 정확히 계산한다 */
+        var items = [
+          [cy.mesh.position.y, cy.mesh.scale.y * 0.5],           /* 말+기수 스프라이트(헬멧 꼭대기) */
+          [hm.chip.position.y, hm.chip.scale.y * 0.5]            /* 머리 위 원형 마번 배지 */
+        ];
+        if (!(hdrmPhase === 'paddock')) {
+          items.length = 1;                                      /* 주행·리플레이·결과는 헬멧 꼭대기 기준(기존 구도 유지) */
+        }
+        if (hm.plate && hm.plate.visible) items.push([hm.plate.position.y, hm.plate.scale.y * 0.5]);
+        if (hm.badge && hm.badge.visible) items.push([hm.badge.position.y, hm.badge.scale.y * 0.5]);
+        for (var it = 0; it < items.length; it++) {
+          _hrV.set(hm.root.position.x, items[it][0], hm.root.position.z);
+          _hrV.applyMatrix4(camera.matrixWorldInverse);
+          var d = -_hrV.z;
+          if (d < 0.4) continue;
+          var nx = (_hrV.x / d) / (tanV * aspect);
+          if (nx < -1.02 || nx > 1.02) continue;         /* 화면 가로 밖 말은 제외 */
+          var ny = (_hrV.y / d) / tanV + items[it][1] / (d * tanV);
+          if (ny > worst) { worst = ny; worstNo = horses[i].e.no; }
+        }
       }
       var limit = 1 - 2 * CYBER_HEADROOM;
       var fovBefore = camera.fov;
@@ -2928,7 +2968,7 @@
       var frozen = phase === 'replay' && !!st.replayFrozen;
       var poseDt = frozen ? 0 : dt;
       var pdkEl = st.paddockElapsed || 0;
-      var walkBase = PADDOCK_S + clamp(pdkEl / 30, 0, 1) * PADDOCK_SPAN;
+      var walkBase = PADDOCK_S + clamp(pdkEl / (st.paddockTotal || 30), 0, 1) * PADDOCK_SPAN;
 
       /* 1) 말 월드 좌표 · 카메라용 목록 */
       var vPrev = st._v3dPrev || (st._v3dPrev = {});
@@ -3028,7 +3068,7 @@
       /* 예시장 단독 클로즈업 대상 — 한 번에 1두(3초 창, app.js 소개 카드·해설과 같은 순서) */
       var padSubj = null;
       if (phase === 'paddock' && list.length) {
-        var pWant = Math.floor(pdkEl / 3) % list.length;
+        var pWant = (st.padIdx != null) ? (st.padIdx % list.length) : (Math.floor(pdkEl / 3) % list.length);
         for (i = 0; i < list.length; i++) if (list[i].idx === pWant) { padSubj = list[i]; break; }
         if (!padSubj) padSubj = list[0];
       }
@@ -3176,6 +3216,7 @@
       }
 
       /* 4-b) ⚡ 사이버 스타디움 — 말·기수 스프라이트 빌보드 갱신 (카메라 확정 후) */
+      hdrmPadIdx = (phase === 'paddock' && st.padIdx != null) ? st.padIdx : -1;
       cyberVehicle = updateCyberBillboards(phase, poseDt, dt, rp ? rp.speed : 0.25, raceP);
       if (cyberVehicle) applyCyberHeadroom();
 

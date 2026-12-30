@@ -18,7 +18,10 @@
   var START_RED = META.startRed;
   var RACE_DUR = 27;              /* 질주 본 경주(선두 골인 목표) ≈ 27~29초 — 결승 직선 완급 포함 */
   var COUNTDOWN_MS = ROUND_MS - 35000;   /* 라운드 시작(예시장 포함)+265초 → 남는 35초는 질주≈29s + 프리즈 리플레이≈6.6s */
-  var PADDOCK_MS = 30000;         /* 예시장(파독) 30초 — 건너뛰기 가능 */
+  var PADDOCK_MS = 30000;         /* 예시장(파독) 기본 30초 — 이제 말마다 소개 음성 끝까지(최소 3초 + 호흡 간격) 재생 후 다음 말로 (건너뛰기 가능) */
+  var PADDOCK_WIN_MIN = 3000;     /* 말 1두 소개 카드 최소 노출(3초) */
+  var PADDOCK_BREATH_MS = 380;    /* 소개 음성 종료 후 다음 말 단독 클로즈업으로 넘어가기 전 호흡 간격 */
+  var PADDOCK_WIN_MAX = 9000;     /* 음성이 재생되지 않는 경우(해설 꺼짐 등)에도 다음 말로 넘어가는 상한 */
   var GATE_MS = 5000;             /* 게이트 진입/대기 5초 — 클로즈업 + 말울음·콧김 + 나팔 */
   /* 방송 오프닝 시퀀스 v2 — 예시장 진입 직전: 로고 글로우 인트로(3.0s) → 타이틀 카드(2.5s) → 예시장 페이드 */
   var OPENING_INTRO_MS = 3000;
@@ -118,6 +121,9 @@
     paddockEnds: 0,
     paddockElapsed: 0,
     paddockIdx: -1,
+    padIdx: -1,                 /* 현재 단독 소개 중인 말 idx (3D 카메라·소개 카드와 동기) */
+    padK: 0,                    /* 현재 소개 창 진행률 0..1 */
+    paddockTotal: 30,           /* 예시장 전체 예상 길이(초) — 말별 소개 음성 길이 합 */
     /* 결승 드라마 3벌 순환 (raceNo%3): chase=추격 역전 / solo=독주 / pack=떼 골인 */
     finishDrama: 'chase',
     dramaArmed: false,
@@ -289,7 +295,12 @@
   function unlockAudio() {
     if (audioUnlocked || !AUDIO) return;
     audioUnlocked = true;
-    try { AUDIO.preload(); AUDIO.unlock(); } catch (e) {}
+    try {
+      AUDIO.preload();
+      var pu = AUDIO.unlock();
+      /* 잠금 해제 직후 예시장이면 대기하던 소개 음성을 바로 깨운다 (3초 tick 기다리지 않음) */
+      if (pu && pu.then) pu.then(function () { if (state.phase === 'paddock') { try { updatePaddockUI(Math.max(0, Date.now() - state.paddockStart)); } catch (e) {} } });
+    } catch (e) {}
     /* 자동재생 차단으로 무음 폴백된 오프닝은 첫 터치·클릭에서 소리를 켠다 */
     try { openingTouchSound(); } catch (e) {}
   }
@@ -350,6 +361,10 @@
     state.paddockEnds = 0;
     state.paddockElapsed = 0;
     state.paddockIdx = -1;
+    state.padIdx = -1;
+    state.padK = 0;
+    state._padDoneAt = 0;
+    state._padWinStart = 0;
     state.dramaArmed = false;
     state.drama = { hero: -1, pace: -1, g0: 0 };
     state.replayFrozen = false; state.freezeT = 0; state.freezeStep = 0;
@@ -1006,9 +1021,9 @@
     if (state.phase === 'paddock') {
       var el = Math.max(0, nowN - state.paddockStart);
       state.paddockElapsed = el / 1000;
-      updatePaddockUI(el);
+      updatePaddockUI(el);                 /* 소개 음성 끝 + 호흡 간격 → 다음 말, 마지막 말 끝나면 enterBettingFromPaddock() */
+      if (state.phase !== 'paddock') return;
       renderCountdown(Math.max(0, state.endsAt - nowN));
-      if (el >= PADDOCK_MS) enterBettingFromPaddock();
       return;
     }
     if (state.phase !== 'betting') return;
@@ -1040,33 +1055,97 @@
       '</span>' +
       '<span class="pdk-dots" aria-hidden="true">' + dots + '</span>';
   }
-  /* 예시장 1두 단독 소개 해설 — `N번 ○○○, ○○○ 기수` */
-  function maybePaddockNarr(e, idx) {
-    if (!e || !AUDIO || !AUDIO.narrSay || !state.commentary) return;
-    if (state.phase !== 'paddock') return;
-    if (!state._pdkIntro) state._pdkIntro = {};
-    if (state._pdkIntro[idx]) return;
-    if (AUDIO.isUnlocked && !AUDIO.isUnlocked()) return;   /* 첫 사용자 제스처 전에는 대기 */
-    state._pdkIntro[idx] = true;
-    AUDIO.narrSay([
+  /* 예시장 1두 소개 해설 토큰 — `N번 ○○○, ○○○ 기수` */
+  function paddockTokens(e) {
+    return [
       { t: 'n:' + e.no, gap: 0.07 },
       { t: 'hn:' + e.horse.name, gap: 0.11 },
       { t: 'jy:' + e.jockey.name }
-    ], { rate: 1.12, tag: 'paddock:' + idx + ':' + e.no, interrupt: true, expireAt: Date.now() + 2500 });
+    ];
   }
-  function updatePaddockUI(el) {
+  /* 소개 멘트 예상 재생 길이(초) — 실제 클립 길이 합 ÷ 배속 + 토큰 간 간격 */
+  function paddockIntroSec(e) {
+    if (AUDIO && AUDIO.narrEstimate) { try { return AUDIO.narrEstimate(paddockTokens(e), { rate: 1.12 }); } catch (err) {} }
+    return 2.6;
+  }
+  function paddockWinEstMs(e) {
+    return Math.max(PADDOCK_WIN_MIN, Math.round(paddockIntroSec(e) * 1000 + PADDOCK_BREATH_MS + 140));
+  }
+  function paddockTotalSec() {
+    var F = state.field || [], tot = 0;
+    for (var i = 0; i < F.length; i++) tot += paddockWinEstMs(F[i]) / 1000;
+    return Math.max(3, tot);
+  }
+  /* 예시장 1두 소개 해설 — 음성이 끝까지 재생(onDone)되면 _padDoneAt 기록.
+     오디오가 아직 잠겨 있으면 시도하지 않고(첫 터치 후 다음 tick 에 재시도),
+     브라우저 정책으로 재생이 막히면 onFail 로 표시를 되돌려 다시 시도한다. */
+  function maybePaddockNarr(e, idx) {
+    if (!e || !AUDIO || !AUDIO.narrSay || !state.commentary) return false;
+    if (state.phase !== 'paddock' || state.padIdx !== idx) return false;
+    if (!state._pdkIntro) state._pdkIntro = {};
+    if (!state._pdkTries) state._pdkTries = {};
+    if (state._pdkIntro[idx]) return true;
+    if (AUDIO.isReady && !AUDIO.isReady()) return false;   /* AudioContext 가 아직 잠겨 있으면(첫 제스처 전) 대기 — 다음 tick 에 재시도 */
+    var tries = state._pdkTries[idx] || 0;
+    if (tries >= 3) { state._pdkIntro[idx] = 'gaveup'; state._padDoneAt = state._padDoneAt || Date.now(); return true; }
+    var ret = AUDIO.narrSay(paddockTokens(e), {
+      rate: 1.12, tag: 'paddock:' + idx + ':' + e.no, interrupt: true, expireAt: Date.now() + 5000,
+      onDone: function (res) {
+        if (state.phase !== 'paddock' || state.padIdx !== idx) return;
+        if (res && res.interrupted) return;
+        state._padDoneAt = Date.now();
+      },
+      onFail: function () {
+        state._pdkTries[idx] = (state._pdkTries[idx] || 0) + 1;
+        delete state._pdkIntro[idx];
+      }
+    });
+    if (ret === 'now' || ret === 'queued') { state._pdkIntro[idx] = true; return true; }
+    return false;
+  }
+  function startPaddockWindow(idx, nowN) {
+    var F = state.field;
+    state.padIdx = idx;
+    state.paddockIdx = idx;
+    state._padWinStart = nowN;
+    state._padDoneAt = 0;
+    state._padWinEst = paddockWinEstMs(F[idx]);
+    state.padK = 0;
+    if ($pdkCard) $pdkCard.innerHTML = paddockCardHtml(F[idx], idx, F.length);
+    maybePaddockNarr(F[idx], idx);
+  }  function updatePaddockUI(el) {
+    var F = state.field;
+    var nowN = Date.now();
+    if (!F.length || !$pdkCard) return;
+    if (state.padIdx < 0) {
+      startPaddockWindow(0, nowN);
+    } else {
+      var idx = state.padIdx;
+      maybePaddockNarr(F[idx], idx);
+      var wdt = Math.max(0, nowN - state._padWinStart);
+      state.padK = clamp(wdt / Math.max(1, state._padWinEst), 0, 1);
+      var started = !!(state._pdkIntro && state._pdkIntro[idx]);
+      var minOver = wdt >= PADDOCK_WIN_MIN;
+      var done = !!state._padDoneAt && (nowN - state._padDoneAt) >= PADDOCK_BREATH_MS;
+      var unl = !AUDIO || !AUDIO.isReady || AUDIO.isReady();
+      var noVoice = !started && wdt >= (unl ? PADDOCK_WIN_MIN : 4500);   /* 해설 꺼짐·오디오 잠김(터치 전) → 잠시 기다렸다 다음 말 */
+      var maxOver = wdt >= PADDOCK_WIN_MAX;           /* 음성이 중간에 멈췄 경우의 상한 */
+      if (started && done || noVoice || maxOver) {
+        if (idx + 1 < F.length) startPaddockWindow(idx + 1, nowN);
+        else { enterBettingFromPaddock(); return; }
+      }
+    }
+    /* 남은 시간·전체 길이 예상 — 현재 말 소개창 종료 예상 + 남은 말들의 소개 길이 합 */
+    var remainMs = 0;
+    if (state.padIdx >= 0) {
+      remainMs = Math.max(0, state._padWinStart + state._padWinEst - nowN);
+      for (var i = state.padIdx + 1; i < F.length; i++) remainMs += paddockWinEstMs(F[i]);
+    }
+    state.paddockTotal = Math.max(1, el / 1000 + remainMs / 1000);
     if ($pdkTime) {
-      var rem = Math.max(0, Math.ceil((PADDOCK_MS - el) / 1000));
+      var rem = Math.max(0, Math.ceil(remainMs / 1000));
       $pdkTime.textContent = pad2(Math.floor(rem / 60)) + ':' + pad2(rem % 60);
     }
-    var F = state.field;
-    if (!F.length || !$pdkCard) return;
-    var idx = Math.floor(el / 3000) % F.length;
-    if (idx !== state.paddockIdx) {
-      state.paddockIdx = idx;
-      $pdkCard.innerHTML = paddockCardHtml(F[idx], idx, F.length);
-    }
-    maybePaddockNarr(F[idx], idx);
   }
   function enterGateEntry() {
     if (state.phase !== 'betting') return;
@@ -1084,6 +1163,8 @@
     if (AUDIO) { try { AUDIO.paddockStop(); } catch (e) {} }
     state.phase = 'betting';
     state.preStart = false;
+    state.padIdx = -1;
+    state.padK = 0;
     if ($pdkUi) $pdkUi.hidden = true;
     renderHeadPhase();
     updatePhaseControls();
@@ -1252,9 +1333,16 @@
     if (state.phase !== 'opening') return;
     state.phase = 'paddock';
     state.paddockStart = Date.now();
-    state.paddockEnds = state.paddockStart + PADDOCK_MS;
+    state.paddockTotal = paddockTotalSec();
+    state.paddockEnds = state.paddockStart + Math.round(state.paddockTotal * 1000);
     state.paddockElapsed = 0;
     state.paddockIdx = -1;
+    state.padIdx = -1;
+    state.padK = 0;
+    state._padWinStart = state.paddockStart;
+    state._padDoneAt = 0;
+    state._padWinEst = 3000;
+    state._pdkIntro = {};
     if (AUDIO) { try { AUDIO.paddockStart(); } catch (e) {} }
     if ($pdkUi) $pdkUi.hidden = false;
     renderHeadPhase();
