@@ -85,18 +85,111 @@
      사운드 (Web Audio 합성 — 외부 파일 0)
      ============================================================ */
   var AC = null, noiseBuf = null;
+  var audioRecoverCount = 0, audioRecoverLast = '', audioRecovering = false;
+  var audioWatchdog = null;
+  function attachACWatch(c) {
+    if (!c || !c.addEventListener) return;
+    var onState = function () {
+      try {
+        if (c !== AC) return;
+        if (c.state === 'interrupted' || c.state === 'closed') recoverAudioContext('statechange:' + c.state);
+      } catch (e) {}
+    };
+    try { c.__redmaSlotWatch = onState; c.addEventListener('statechange', onState); } catch (e) {}
+  }
+  function makeAC() {
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return null;
+    var c;
+    try { c = new Ctx(); } catch (e) { return null; }
+    AC = c;
+    noiseBuf = null;                        /* 새 컨텍스트에서 다시 생성 */
+    sfxBusNode = null; sfxBusCtx = null;    /* 효과음 버스도 새 컨텍스트에 다시 연결 */
+    attachACWatch(c);
+    return c;
+  }
+  /* OS·브라우저가 컨텍스트를 interrupted/closed로 끊었을 때 — 죽은 컨텍스트는 버리고
+     새로 만들어 BGM 스트립·마스터 게인과 효과음 버스를 다시 연결해 소리를 이어 살린다 */
+  function recoverAudioContext(reason) {
+    if (!state.sound) return null;
+    if (audioRecovering) return AC;
+    audioRecovering = true;
+    try {
+      var dead = AC;
+      AC = null;
+      noiseBuf = null;
+      sfxBusNode = null; sfxBusCtx = null;
+      if (dead) {
+        try { if (dead.__redmaSlotWatch) dead.removeEventListener('statechange', dead.__redmaSlotWatch); } catch (e) {}
+        try { dead.__redmaSlotWatch = null; } catch (e) {}
+        try {
+          if (dead.state !== 'closed' && dead.close) {
+            var cp = dead.close();
+            if (cp && cp.catch) cp.catch(function () {});
+          }
+        } catch (e) {}
+      }
+      var c = makeAC();
+      if (!c) return null;
+      audioRecoverCount++; audioRecoverLast = String(reason || 'manual');
+      try { Bgm.rebind(c); } catch (e) {}
+      if (c.state !== 'running') {
+        try {
+          var pr = c.resume();
+          if (pr && pr.catch) pr.catch(function (err) {
+            if (err && err.name === 'InvalidStateError' && c === AC && (c.state === 'closed' || c.state === 'interrupted')) {
+              setTimeout(function () { if (state.sound && AC === c) recoverAudioContext('resume-invalid'); }, 60);
+            }
+          });
+        } catch (e) {
+          if (e && e.name === 'InvalidStateError' && c === AC) {
+            setTimeout(function () { if (state.sound && AC === c) recoverAudioContext('resume-throw'); }, 60);
+          }
+        }
+      }
+      return c;
+    } finally {
+      setTimeout(function () { audioRecovering = false; }, 80);
+    }
+  }
   function ac() {
     if (!state.sound) return null;
-    if (!AC) {
-      var Ctx = window.AudioContext || window.webkitAudioContext;
-      if (!Ctx) return null;
-      try { AC = new Ctx(); } catch (e) { return null; }
-    }
+    if (!AC) makeAC();
+    else if (AC.state === 'interrupted' || AC.state === 'closed') recoverAudioContext('ac-' + AC.state);
+    if (!AC) return null;
     /* 모바일 브라우저가 백그라운드·통화·절전 후 컨텍스트를 멈춰도 모든 제스처에서 즉시 재개 */
     if (AC.state !== 'running') {
-      try { var pr = AC.resume(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {}
+      try {
+        var pr = AC.resume();
+        if (pr && pr.catch) pr.catch(function (err) {
+          if (err && err.name === 'InvalidStateError') recoverAudioContext('resume-invalid');
+        });
+      } catch (e) {
+        if (e && e.name === 'InvalidStateError') recoverAudioContext('resume-throw');
+      }
     }
     return AC;
+  }
+  /* 소리 ON 상태에서만 2.5초마다 가볍게 확인 — 컨텍스트가 죽었으면 조용히 복구, 멈춰 있으면 재개 */
+  function ensureAudioWatchdog() {
+    if (audioWatchdog) return;
+    audioWatchdog = setInterval(function () {
+      if (!state.sound || !AC) return;
+      if (AC.state === 'interrupted' || AC.state === 'closed') {
+        recoverAudioContext('watchdog:' + AC.state);
+        return;
+      }
+      if (AC.state !== 'running' && !document.hidden) {
+        try {
+          var p = AC.resume();
+          if (p && p.catch) p.catch(function (err) {
+            if (err && err.name === 'InvalidStateError') recoverAudioContext('watchdog-resume-invalid');
+          });
+        } catch (e) {
+          if (e && e.name === 'InvalidStateError') recoverAudioContext('watchdog-resume-throw');
+        }
+      }
+    }, 2500);
   }
   /* 이미 소리가 나고 있는 상태에서는 같은 제스처가 여러 번 들어와도 Bgm.start()를 다시 부르지 않는다 */
   function wakeAudio() {
@@ -364,8 +457,8 @@
      · 첫 클릭/터치 시작 · 소리 OFF 완전 정지 · 탭 숨김 일시정지/복귀 재개 · 리치 롱스핀 duck() 유지
      ============================================================ */
   var Bgm = (function () {
-    var VOL = 0.17;                /* BGM 마스터 — 효과음·샘플과 겹쳐도 깨지지 않는 여유 (기존 0.20) */
-    var DUCK_MUL = 0.32;          /* 리치 롱 스핀 중 BGM 덕킹 감쇠율 */
+    var VOL = 0.20;                /* BGM 마스터 — 선형 헤드룸 유지 (v10: 0.17 → 0.20) */
+    var DUCK_MUL = 0.60;          /* 리치 롱 스핀 중 BGM 덕킹 감쇠율 — 0.32는 뚝 끊긴 느낌이라 0.60으로 완화 */
     var XFADE = 0.9;              /* 단계 전환 크로스페이드(초) */
     var SPS = 16;                 /* 마디당 16스텝(16분음표) */
 
@@ -1108,6 +1201,24 @@
     }
     document.addEventListener('visibilitychange', onHide);
 
+    /* 새 AudioContext로 갈아끼운 뒤 — BGM 스트립·마스터 게인을 새 컨텍스트에 다시 연결 */
+    function rebind(c) {
+      if (timer) { clearInterval(timer); timer = null; }
+      if (cur) { try { cur.out.gain.value = 0; } catch (e) {} disconnectStrip(cur); cur = null; }
+      master = null; anl = null; irBuf = null;
+      if (!active) return;             /* 정지·일시정지 중이면 다음 start() 때 새로 build */
+      if (!c || c.state === 'closed') { active = false; return; }
+      build(c);
+      cur = createStrip(c, curStage, master, irBuf);
+      var target = ducked ? VOL * DUCK_MUL : VOL;
+      master.gain.cancelScheduledValues(c.currentTime);
+      master.gain.setValueAtTime(0.0001, c.currentTime);
+      master.gain.linearRampToValueAtTime(Math.max(0.0001, target), c.currentTime + 0.6);
+      n16 = 0; nextT = c.currentTime + 0.06;
+      timer = setInterval(schedule, 60);
+      try { schedule(); } catch (e) {}
+    }
+
     function status() {
       var rms = 0, peak = 0;
       if (master && anl) {
@@ -1166,7 +1277,7 @@
       }, function (err) { noiseBuf = savedNoise; throw err; });
     }
 
-    return { start: start, pause: pause, stop: stop, duck: duck, status: status, setStage: setStage, stage: function () { return curStage; }, renderOffline: renderOffline };
+    return { start: start, pause: pause, stop: stop, duck: duck, status: status, setStage: setStage, stage: function () { return curStage; }, renderOffline: renderOffline, rebind: rebind };
   })();
 
   /* --- SPIN 회전음 루프: 평소 말발굽 우다다다 · 3단계 이상은 빨라지며 사이버 펄스 + 심장 박동 --- */
@@ -2264,8 +2375,8 @@
       bigShake();
     } else if (tier === 4) {
       sfx.jackpot();
-      playSample('neigh', 0.95);
-      playSample('bugle', 0.85, 0.05);
+      playSample('neigh', 0.55);      /* v10: HTMLAudio 피크 완화 — WebAudio 합산과 겹쳐도 < 0.90 */
+      playSample('bugle', 0.50, 0.05);
       var lv4 = winLinesViewport(res);
       for (var j = 0; j < lv4.length; j++) FX.laser(lv4[j], 'gold', j * 150);
       FX.fireworks(5);
@@ -2317,11 +2428,12 @@
     lastReel.classList.add('reach-spot', 'reach-rolling');
     app.setAttribute('data-reach', '1');
     setWinbar('reach', '⚡', '가로 3개 리치!', '마지막 1열에 집중!');
-    stopHoof();
     stopStageSfx();
     if (state.sound) {
       sfx.reachHit();
-      Bgm.duck(true);          /* 기존 BGM 살짝 덕킹 → 긴장감 UP */
+      Bgm.duck(true);          /* 기존 BGM은 0.60으로 살짝만 덕킹 → 소리가 뚝 끊기지 않게 */
+    } else {
+      stopHoof();              /* 소리 꺼짐 상태에서만 말발굽 정지 — 리치 중에도 말발굽은 계속 */
     }
     startReachTension();
   }
@@ -2768,6 +2880,7 @@
     updateActions();
     layout();
     renderDemoBadge(demoStep);
+    ensureAudioWatchdog();
     Mood.start();
     /* 초기 레이아웃 확정 후 한 번 더 측정 (폰트 로드 영향) */
     setTimeout(layout, 250);
@@ -2786,6 +2899,8 @@
     fireWinFx: fireWinFx,
     sfx: sfx,
     audioState: function () { return AC ? AC.state : 'none'; },
+    audioRecoverInfo: function () { return { count: audioRecoverCount, last: audioRecoverLast, state: AC ? AC.state : 'none', watchdog: !!audioWatchdog, sfxMaster: SFX_MASTER_GAIN }; },
+    recoverAudioContext: recoverAudioContext,
     bgm: Bgm,
     mood: Mood,
     detectReach: detectReach,

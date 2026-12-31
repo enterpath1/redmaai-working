@@ -30549,7 +30549,7 @@ function opsOnOpen(){
     mario: { src: 'games/mario/index.html', title: '🏇 레드마리오', opener: 'redgamePlayBtn04', fn: 'openRedgameMario' },
     jigsaw: { src: 'games/jigsaw/index.html', title: '🧩 경마 질주조각', opener: 'redgamePlayBtn05', fn: 'openRedgameJigsaw' },
     gostop: { src: 'games/gostop/index.html', title: '🃏 레드마 고스톱', opener: 'redgamePlayBtn06', fn: 'openRedgameGostop' },
-    redmaslot: { src: 'games/redmaslot/index.html', title: '🎰 레드마 슬롯', opener: 'redgamePlayBtn07', fn: 'openRedgameSlot' }
+    redmaslot: { src: 'games/redmaslot/index.html?v=10', title: '🎰 레드마 슬롯', opener: 'redgamePlayBtn07', fn: 'openRedgameSlot' }
   };
   var openerId = 'redgamePlayBtn';
   var viewRedgame = document.getElementById('view-redgame');
@@ -30565,6 +30565,14 @@ function opsOnOpen(){
   }
 
   function curTheme() { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
+  /* 게임 src의 기존 쿼리(?v= 등)를 보존한 채 embed·theme 파라미터를 안전하게 합친다 */
+  function redgameIframeUrl(src, extra) {
+    var s = String(src || '');
+    var hash = '', hi = s.indexOf('#');
+    if (hi >= 0) { hash = s.slice(hi); s = s.slice(0, hi); }
+    var sep = s.indexOf('?') >= 0 ? '&' : '?';
+    return s + sep + 'embed=1&theme=' + curTheme() + (extra || '') + hash;
+  }
   function postTheme() { try { if (frame.contentWindow && frame.dataset.loaded === '1') frame.contentWindow.postMessage({ type: 'rg-theme', theme: curTheme() }, '*'); } catch (e) {} }
   function isMobileFs() { try { return !!(window.matchMedia && window.matchMedia('(max-width: 900px)').matches); } catch (e) { return false; } }
 
@@ -30621,10 +30629,11 @@ function opsOnOpen(){
     stage.classList.toggle('is-gostop', key === 'gostop');
     openerId = g.opener;
     frame.title = g.title;
-    if (frame.dataset.game !== key) {
+    if (frame.dataset.game !== key || frame.dataset.src !== g.src) {
       frame.dataset.game = key;
+      frame.dataset.src = g.src;
       frame.dataset.loaded = '1';
-      var nextSrc = g.src + (g.src.indexOf('?') >= 0 ? '&' : '?') + 'embed=1&theme=' + curTheme();
+      var nextSrc = redgameIframeUrl(g.src);
       var navSeq = ++redgameNavSeq;
       var doNav = function (extra) {
         if (navSeq !== redgameNavSeq || frame.dataset.game !== key) return;
@@ -30667,6 +30676,8 @@ function opsOnOpen(){
   Object.keys(GAMES).forEach(function (k) { window[GAMES[k].fn] = function () { openRedgameGame(k); }; });
   function closeRedgameGame(skipHistory) {
     var wasOpen = !stage.hidden;
+    frame.dataset.game = '';     /* 닫을 때 비워 다음에 열 때 항상 새로 불러오게(허브 캐시 재사용 방지) */
+    frame.dataset.src = '';
     stage.hidden = true; stage.style.display = 'none';
     stage.classList.remove('is-ladder');
     stage.classList.remove('is-blind');
@@ -30701,6 +30712,7 @@ function opsOnOpen(){
      다음에 같은 게임을 열 때 반드시 새로 로드하도록 dataset.game 을 비운다. */
   window.addEventListener('popstate', function () {
     frame.dataset.game = '';
+    frame.dataset.src = '';
     if (histPopping) { histPopping = false; finishRestore(); return; }
     histPushed = false;
     if (!stage.hidden) closeRedgameGame(true);
