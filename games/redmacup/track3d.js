@@ -2275,7 +2275,16 @@
 
     /* 스프라이트 자산 버전 — 클립 세트가 바뀌면 함께 올린다. URL 에 붙여 구버전(5방향) 아틀라스 캐시를 무효화한다(v4.7) */
     var CYBER_SPRITE_VER = 'v48';
-    var CLASSIC_SPRITE_VER = 'c3';   /* c3 — 기수 상의(실크)까지 마스크 확장(v54) · c2 = 헬멧·안장포 마스크 아틀라스 */
+    var CLASSIC_SPRITE_VER = 'c4';   /* c4 — 클립별 footPad(발굽 아래 투명 여백 px) 메타 추가 · c3 = 기수 상의(실크) 마스크 확장(v54) · c2 = 헬멧·안장포 */
+    /* 🐛 발굽 착지 보정 — 아틀라스 프레임은 말 그림 아래에 투명 여백이 남아 있어(서울 클래식 전 클립 16px, 사이버 방향 클립 11px),
+       빌보드 바닥을 지면에 그대로 두면 그 여백만큼 말 전체가 공중에 뜬다(낮은 인필드 카메라에서 발굽이 외곽 레일·잔디 위로 보임).
+       클립의 footPad(px)만큼 빌보드를 내려 발굽 최하단이 모래 트랙(y=0)에 닿게 한다. */
+    var CYBER_FOOT_PAD = { walk: 1, run: 0, front: 11, front225: 11, frontq: 11, side675: 11, side1125: 11, rearq: 11, rear1575: 11, rear: 11 };
+    function clipFootPad(set, clip) {
+      if (clip && typeof clip.footPad === 'number') return clip.footPad;
+      if (set === cyber) return CYBER_FOOT_PAD[clip && clip.kind] || 0;
+      return 0;
+    }
     function loadSpriteSet(set, dir, ver) {
       if (set.loading || set.ready || set.failed) return;
       set.loading = true;
@@ -2620,6 +2629,7 @@
         if (isClassic) { if (curDark) view.mat.color.setRGB(0.74, 0.78, 0.88); else view.mat.color.setRGB(1, 1, 1); }
         var hWorld = CYBER_H[kind] || CYBER_H.run;
         var wWorld = hWorld * (m.frameW / m.frameH);
+        var footWorld = hWorld * (clipFootPad(SET, m) / (m.frameH || 1));   /* 발굽 아래 투명 여백 → 월드 높이 보정 */
         var rx = hm.root.position.x, rz = hm.root.position.z;
         if (topMode) {
           /* 고각도 — 스프라이트를 트랙 지면에 눕혀 말의 진행 접선 방향으로 정확히 회전 (옆으로 미끄러짐 0)
@@ -2636,7 +2646,7 @@
           if (hm.chip) hm.chip.position.y = 1.25;      /* 머리 위 마번 배지가 말 옆에 뜨지 않게 낮춘다 */
         } else {
           if (hm.chip) hm.chip.position.y = 3.06;
-          cy.mesh.position.set(rx, hWorld * 0.5 + 0.01, rz);
+          cy.mesh.position.set(rx, hWorld * 0.5 + 0.01 - footWorld, rz);   /* 발굽 최하단이 지면(y=0)에 닿도록 footPad 만큼 내린다 */
           cy.mesh.quaternion.copy(camera.quaternion);
           if (kind === 'corner') cy.mesh.rotateZ((flip ? 1 : -1) * 0.11);   /* 코너 안쪽 뱅크 기울기 */
           cy.mesh.scale.set(wWorld, hWorld, 1);
@@ -2650,7 +2660,7 @@
         else cy.shadow.scale.set(wWorld * 0.78, wWorld * 0.40, 1);
         cy.shadow.visible = (mode === 'run' || mode === 'walk');
         cy.frame = frame; cy.clip = kind; cy.flip = flip; cy.visible = true;
-        lastCyber.push({ no: e.no, coat: cy.coat, silk: (e.horse && e.horse.silk) ? e.horse.silk.body : '', clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), sang: Math.round(hm._cyAng != null ? hm._cyAng : viewDeg), top: topMode ? 1 : 0, pitch: Math.round(camPitch * 10) / 10, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
+        lastCyber.push({ no: e.no, coat: cy.coat, silk: (e.horse && e.horse.silk) ? e.horse.silk.body : '', clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), sang: Math.round(hm._cyAng != null ? hm._cyAng : viewDeg), top: topMode ? 1 : 0, pitch: Math.round(camPitch * 10) / 10, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, footY: topMode ? 0.06 : Math.round((hWorld * 0.5 + 0.01 - footWorld - hWorld * 0.5) * 1000) / 1000, footPad: clipFootPad(SET, m), bodyHidden: !hm.body.visible });
       }
       return true;
     }
