@@ -1237,19 +1237,24 @@
     var F = state.field || [], n = F.length;
     if (!n) return [];
     var hints = {};
-    F.forEach(function (e) { hints[e.idx] = horseHintKeys(e); });
+    var maxHints = 0;
+    F.forEach(function (e) { hints[e.idx] = horseHintKeys(e); if (hints[e.idx].length > maxHints) maxHints = hints[e.idx].length; });
     var remainToGate = Math.max(10000, (state.endsAt || (Date.now() + 150000)) - Date.now() - GATE_MS - PADDOCK_END_BUFFER_MS);
-    var plan = [], est = 0, round = 0, guard = 0;
-    while (est < remainToGate + 8000 && guard++ < 14) {
+    var plan = [], est = 0, round = 0;
+    while (round < maxHints && est < remainToGate + 8000) {
       for (var i = 0; i < n; i++) {
         var e = F[i], hs = hints[e.idx];
-        var hk = hs[round % hs.length];
+        if (round >= hs.length) continue;              /* 이 말의 남은 힌트가 없으면 다시 부르지 않는다(같은 힌트 반복 금지) */
+        var hk = hs[round];
         var seg = { kind: 'horse', idx: e.idx, hint: hk, round: round, tag: 'pad:r' + round + ':h' + e.no + ':' + hk.slice(3) };
         seg.est = paddockSegEstMs(seg);
         plan.push(seg); est += seg.est;
       }
-      var sums = summarySegments(round);
-      for (var s = 0; s < sums.length; s++) { sums[s].est = paddockSegEstMs(sums[s]); plan.push(sums[s]); est += sums[s].est; }
+      if (round === 0) {
+        /* 관전 포인트 요약은 경주당 딱 한 번 — 라운드 0 소개 직후 */
+        var sums = summarySegments(0);
+        for (var s = 0; s < sums.length; s++) { sums[s].est = paddockSegEstMs(sums[s]); plan.push(sums[s]); est += sums[s].est; }
+      }
       round++;
     }
     return plan;
@@ -1577,7 +1582,7 @@
     if (state.phase !== 'opening') return;
     state.phase = 'paddock';
     state.paddockStart = Date.now();
-    state.padPlan = buildPaddockPlan();           /* v5: 전 두수 소개 + 7종 힌트 드립 + 관전 포인트 요약(시간 맞춤 반복) */
+    state.padPlan = buildPaddockPlan();           /* v5: 전 두수 소개 + 7종 힌트 드립(중복 0) + 관전 포인트 요약 1회 */
     state.padSegI = -1;
     state.paddockTotal = paddockTotalSec();
     state.paddockEnds = state.paddockStart + Math.round(state.paddockTotal * 1000);

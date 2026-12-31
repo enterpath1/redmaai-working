@@ -26681,7 +26681,7 @@ function toggleLoungeMax(ev){
     frame.setAttribute('allowfullscreen', '');
     frame.dataset.loaded = '0';
     frame.addEventListener('load', function(){ frame.dataset.loaded = '1'; postTheme(); });
-    frame.src = './games/redmacup/index.html?embed=1&ver=v56&theme=' + curTheme();
+    frame.src = './games/redmacup/index.html?embed=1&ver=v57&theme=' + curTheme();
     STAGE.appendChild(frame);
     return frame;
   }
@@ -30543,7 +30543,7 @@ function opsOnOpen(){
   var frame = document.getElementById('redgameFrame');
   if (!hub || !stage || !frame) return;
   var GAMES = {
-    'blind-race': { src: 'games/redmacup/index.html?ver=v56', title: '🏆 레드마컵 경마', opener: 'redgamePlayBtn', fn: 'openRedgameBlindRace' },
+    'blind-race': { src: 'games/redmacup/index.html?ver=v57', title: '🏆 레드마컵 경마', opener: 'redgamePlayBtn', fn: 'openRedgameBlindRace' },
     crossword: { src: 'games/crossword/index.html', title: '경마 가로세로 낱말퍼즐', opener: 'redgamePlayBtn02', fn: 'openRedgameCrossword' },
     ladder: { src: 'games/ladder/index.html', title: '레드마 사다리', opener: 'redgamePlayBtn03', fn: 'openRedgameLadder' },
     mario: { src: 'games/mario/index.html', title: '🏇 레드마리오', opener: 'redgamePlayBtn04', fn: 'openRedgameMario' },
