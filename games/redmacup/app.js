@@ -1398,8 +1398,8 @@
     var seq = state.gateSeq;
     if (!seq || seq.launched || state.phase !== 'gate') return;
     var left = seq.tLaunchPerf - performance.now();
-    if (left <= 5) { launchRaceNow(); return; }
-    seq.launchTimer = setTimeout(armLaunchPoll, left > 90 ? Math.min(90, left - 50) : Math.max(2, left - 5));
+    if (left <= 0) { launchRaceNow(); return; }   /* v53: 탕! 예약 시각(tLaunchPerf) 이후에만 발사 — 문이 닫힌 채 말이 먼저 나가지 않게 */
+    seq.launchTimer = setTimeout(armLaunchPoll, left > 90 ? Math.min(90, left - 50) : Math.max(1, left - 3));
   }
   function enterBettingFromPaddock() {
     if (state.phase !== 'paddock') return;
@@ -3527,12 +3527,15 @@
     state.frameMs = state.frameMs ? (state.frameMs * 0.8 + Math.min(elapsed * 1000, 200) * 0.2) : 16.7;
     state.lastFrame = now;
     state.raf = requestAnimationFrame(loop);
-    /* v5 출발 시나리오 — 정확히 t = LAUNCH 순간(가장 가까운 프레임)에 탕!·게이트 열림·주행 시작·"경기 시작되었습니다!" 동시 발동 */
-    if (state.phase === 'gate' && state.gateSeq && state.gateSeq.armed && !state.gateSeq.launched && now + Math.min(60, state.frameMs * 0.75) >= state.gateSeq.tLaunchPerf) launchRaceNow();
+    /* v5 출발 시나리오 — t = LAUNCH 순간에 탕!·게이트 열림·주행 시작·"경기 시작되었습니다!" 동시 발동
+       v53: 앞당겨 발사하지 않고 예약 시각(tLaunchPerf)에 도달한 첫 프레임에서 발사한다
+            (탕! 소리·게이트 양개 + 말 출발이 ±50ms 안에서 같은 순간에 시작되도록) */
+    if (state.phase === 'gate' && state.gateSeq && state.gateSeq.armed && !state.gateSeq.launched && now >= state.gateSeq.tLaunchPerf) launchRaceNow();
     if (state.phase === 'paddock') state.paddockElapsed = Math.max(0, (Date.now() - state.paddockStart) / 1000);
     if (state.phase === 'racing') stepSimulation(dt);
     else if (state.phase === 'replay') stepReplay(Math.min(0.6, elapsed));
     if (T3D) {
+      state._manual = false;
       try { T3D.update(dt, now / 1000, state); state._t3derr = null; } catch (e) { state._t3derr = String(e && e.stack || e); }
       updateCamTag();
       updateCmtSub();
@@ -4007,7 +4010,7 @@
       state.lastFrame = performance.now();
       if (state.phase === 'racing') stepSimulation(dt);
       else if (state.phase === 'replay') stepReplay(dt);
-      if (T3D) { try { T3D.update(dt, performance.now() / 1000, state); state._t3derr = null; } catch (e) { state._t3derr = String(e && e.stack || e); } updateCamTag(); updateCmtSub(); return; }
+      if (T3D) { try { state._manual = true; T3D.update(dt, performance.now() / 1000, state); state._t3derr = null; } catch (e) { state._t3derr = String(e && e.stack || e); } updateCamTag(); updateCmtSub(); return; }
       updateCam(dt, false);
       drawCanvas(performance.now() / 1000);
       updateCmtSub();

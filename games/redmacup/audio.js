@@ -130,7 +130,7 @@ window.REDMA_CUP_AUDIO = (function () {
   var ctx = null, master = null, sfxBus = null, voiceBus = null;
   var buffers = {}, loadedCount = 0, loadErrors = 0, loading = null;
   var enabled = true, unlocked = false;
-  var stats = { plays: {}, hoofHits: 0, strides: 0, crowdStarts: 0, fanfare: 0, gate: 0, shutter: 0, celebrate: 0, ui: 0, bugle: 0, neighs: 0, preStart: 0, paddockStarts: 0, walk: 0, cues: [], voiceParts: 0 };
+  var stats = { plays: {}, hoofHits: 0, strides: 0, crowdStarts: 0, fanfare: 0, gate: 0, gateBang: 0, shutter: 0, celebrate: 0, ui: 0, bugle: 0, neighs: 0, preStart: 0, paddockStarts: 0, walk: 0, cues: [], voiceParts: 0 };
 
   var live = {
     phase: 'idle', running: false, progress: 0,
@@ -820,6 +820,80 @@ window.REDMA_CUP_AUDIO = (function () {
   }
 
   /* ============================================================
+     v53 `탕!` — 금속 걸쇠 풀림 + 묵직하고 선명한 출발 게이트 개방 충격음
+     기존 `gate` 샘플(gate.wav) 위에 Web Audio 합성 레이어를 겹친다:
+     ① 서브 베이스 펀치(120→42Hz) ② 날카로운 충격 크랙(대역 통과 노이즈)
+     ③ 금속 걸쇠 클랭크 3연타 ④ 철문이 열리며 멈춤쇠에 부딪히는 금속 래틀
+     ============================================================ */
+  var noiseBuf = null;
+  function getNoiseBuf(c) {
+    if (noiseBuf && noiseBuf.sampleRate === c.sampleRate) return noiseBuf;
+    var n = Math.floor(c.sampleRate * 1.0);
+    var b = c.createBuffer(1, n, c.sampleRate);
+    var d = b.getChannelData(0);
+    var seed = 1234567;
+    for (var i = 0; i < n; i++) { seed = (seed * 1664525 + 1013904223) >>> 0; d[i] = (seed / 2147483648) - 1; }
+    noiseBuf = b;
+    return b;
+  }
+  function noiseBurst(c, dest, t0, filterType, freq, q, gain, dur, attack, pan) {
+    var src = c.createBufferSource(); src.buffer = getNoiseBuf(c); src.loop = true;
+    var flt = c.createBiquadFilter(); flt.type = filterType; flt.frequency.value = freq; flt.Q.value = q || 0.7;
+    var gn = c.createGain();
+    gn.gain.setValueAtTime(0.0001, t0);
+    gn.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + (attack || 0.002));
+    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    src.connect(flt); flt.connect(gn);
+    var tail = gn;
+    if (c.createStereoPanner && pan != null) { var pn = c.createStereoPanner(); pn.pan.value = clamp(pan, -1, 1); gn.connect(pn); pn.connect(dest); tail = pn; }
+    else gn.connect(dest);
+    src.start(t0); src.stop(t0 + dur + 0.04);
+    src.onended = function () { try { src.disconnect(); flt.disconnect(); gn.disconnect(); if (tail !== gn) tail.disconnect(); } catch (e) {} };
+  }
+  function subPunch(c, dest, t0, f0, f1, gain, dur, type) {
+    var o = c.createOscillator(), gn = c.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(f0, t0);
+    o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t0 + dur * 0.7);
+    gn.gain.setValueAtTime(0.0001, t0);
+    gn.gain.exponentialRampToValueAtTime(gain, t0 + 0.006);
+    gn.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(gn); gn.connect(dest);
+    o.start(t0); o.stop(t0 + dur + 0.03);
+    o.onended = function () { try { o.disconnect(); gn.disconnect(); } catch (e) {} };
+  }
+  function gateBangLayers(c, dest, t) {
+    /* ① 묵직한 서브 베이스 펀치 */
+    subPunch(c, dest, t, 125, 40, 0.95, 0.46, 'sine');
+    subPunch(c, dest, t, 190, 62, 0.42, 0.20, 'triangle');
+    /* ② 선명한 충격 크랙 + 저역 바디 */
+    noiseBurst(c, dest, t, 'bandpass', 2600, 0.65, 1.0, 0.055, 0.0015, -0.05);
+    noiseBurst(c, dest, t, 'bandpass', 980, 0.8, 0.72, 0.12, 0.002, -0.05);
+    noiseBurst(c, dest, t, 'lowpass', 420, 0.7, 0.85, 0.24, 0.004, -0.05);
+    /* ③ 금속 걸쇠 풀림 — 쇠가 걸쇠에서 튀어나오는 고음 클랭크 3연타 */
+    noiseBurst(c, dest, t + 0.001, 'bandpass', 3300, 6.5, 0.52, 0.075, 0.001, 0.18);
+    noiseBurst(c, dest, t + 0.014, 'bandpass', 2150, 5.0, 0.44, 0.095, 0.001, -0.16);
+    noiseBurst(c, dest, t + 0.030, 'bandpass', 5200, 8.0, 0.32, 0.055, 0.001, 0.10);
+    /* ④ 철문이 활짝 열리며 멈춤쇠에 부딪히는 금속 래틀 (문 열림 0.42초와 같은 리듬) */
+    noiseBurst(c, dest, t + 0.105, 'bandpass', 1750, 2.6, 0.26, 0.07, 0.002, 0.22);
+    noiseBurst(c, dest, t + 0.215, 'bandpass', 2350, 3.0, 0.22, 0.06, 0.002, -0.20);
+    noiseBurst(c, dest, t + 0.335, 'bandpass', 1500, 2.4, 0.24, 0.08, 0.002, 0.14);
+    noiseBurst(c, dest, t + 0.405, 'bandpass', 3100, 4.0, 0.30, 0.11, 0.001, -0.08);
+    subPunch(c, dest, t + 0.405, 150, 58, 0.30, 0.16, 'triangle');
+  }
+  function gateBang(t) {
+    if (!ctx || !enabled) return false;
+    try {
+      wakeMaster();
+      var t0 = Math.max(t, ctx.currentTime);
+      gateBangLayers(ctx, sfxBus, t0);
+      stats.gateBang++; count('gateBang');
+      live.gateBangAt = t0; live.gateBangPerf = performance.now() + (t0 - ctx.currentTime) * 1000;
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ============================================================
      출발 직전 · 질주 · 결승
      ============================================================ */
   /* v5 출발 시나리오 — 게이트 닫힘·대기(씬 시작) → waitSec(3.0s) → 나팔(bugle) →
@@ -865,8 +939,10 @@ window.REDMA_CUP_AUDIO = (function () {
       var prevEnd = fsrc.onended;
       fsrc.onended = function () { tl.fanfareEndedAt = Date.now(); if (prevEnd) { try { prevEnd(); } catch (e) {} } };
     }
-    /* ④ 탕! — 정확히 tLaunch 에 (게이트 열림·주행 시작·"경기 시작되었습니다!" 와 같은 순간) */
+    /* ④ 탕! — 정확히 tLaunch 에 (게이트 열림·주행 시작·"경기 시작되었습니다!" 와 같은 순간)
+       v53: gate 샘플 + 금속 걸쇠 풀림·게이트 개방 충격음 합성 레이어를 같은 시각에 겹쳐 재생 */
     play('gate', tLaunch, 1.0, 1, -0.05); stats.gate++; count('gate');
+    gateBang(tLaunch);
     /* 게이트 대기 멘트 — 나팔 시작 전에 끝나도록 배속 보정 */
     var rb = buffers['v_' + narr.pack + '_p_ready'];
     var rDur = (rb && rb.duration) ? rb.duration : 2.7;
@@ -987,6 +1063,7 @@ window.REDMA_CUP_AUDIO = (function () {
   function reset() {
     clearResultEnd();
     live.running = false; live.phase = 'idle'; live.progress = 0;
+    live.gateBangAt = null; live.gateBangPerf = null;
     if (live.timer) { clearInterval(live.timer); live.timer = null; }
     if (pdk.timer) { clearInterval(pdk.timer); pdk.timer = null; }
     stopVoice();
@@ -1005,6 +1082,7 @@ window.REDMA_CUP_AUDIO = (function () {
       phase: live.phase, running: live.running, strides: stats.strides, hoofHits: stats.hoofHits,
       plays: JSON.parse(JSON.stringify(stats.plays)), crowdActive: !!live.crowdSrc, roarActive: !!live.roarSrc,
       preStart: stats.preStart, bugle: stats.bugle, neighs: stats.neighs, walk: stats.walk, paddockStarts: stats.paddockStarts,
+      gateBang: stats.gateBang, gateBangAt: live.gateBangAt != null ? Math.round(live.gateBangAt * 1000) / 1000 : null, gateBangPerf: live.gateBangPerf != null ? Math.round(live.gateBangPerf * 10) / 10 : null,
       silent: live.silent, ducked: live.ducked, paused: live.paused,
       masterGain: master ? Math.round(master.gain.value * 10000) / 10000 : null,
       sfxGain: sfxBus ? Math.round(sfxBus.gain.value * 10000) / 10000 : null,
@@ -1105,6 +1183,7 @@ window.REDMA_CUP_AUDIO = (function () {
       if (preT != null) op('fanfare', startT + 0.02, 0.80, 1, 0);
       else op('bugle', startT + 0.02, 0.95, 1, 0);
       op('gate', startT + 0.09, 0.9, 1, -0.05);
+      try { gateBangLayers(oc, osfx, startT + 0.09); } catch (eGB) {}   /* v53: 오프라인 믹스에도 탕! 합성 레이어 */
 
       /* ---- 관중: crowd_loop + crowd_roar 2레이어 자동화 ---- */
       var loopStart = (pdkEnd != null && pdkEnd > 0.25) ? 0.05 : startT + 0.1;

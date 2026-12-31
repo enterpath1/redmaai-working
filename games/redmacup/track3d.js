@@ -1678,19 +1678,26 @@
     })();
 
     /* ============================================================
-       KRA형 출발 게이트 (한국마사회 시작대 디테일)
-       - 은회색 스틸 트러스 프레임 · 앞뒤 기둥 · 상단/하단 빔 · 대각 보강재
-       - 네이비/블루/그레이 3단 패딩 칸막이 · 뒷문 패널
-       - 양개식 앞문 2짝(힌지 피벗 → 출발 순간 바깥으로 힘차게 열림) · 번호별 KRA 색 스트라이프
-       - 상단 번호판 1~10(흰 바탕 · 번호별 색 테두리) · 상단 중앙 `LET'S RUN · REDMA CUP START` 간판 · 경광등(적→녹)
-       - 하부 바퀴 12개 · 견인 프레임
-    ============================================================ */
+       🚪 출발 게이트 v53 — 실제 한국마사회(KRA) 스타트 게이트 구조
+       - 1마리씩 개별 스톨: 스틸 포스트 + 3단 패딩 칸막이 + 뒷문 패널
+       - 스톨 위 마번 번호판(KRA 번호 색) · 상단 중앙 간판 · 경광등(적→녹)
+       - 앞문 = 좌·우 힌지 양개형 2짝 철문(문틀 + 철제 격자 + 하단 패널 + 걸쇠·힌지 배럴)
+         → 탕! 순간 모든 스톨의 좌·우 문이 바깥(+x)으로 동시에 활짝 열린다
+       - 테마별 외형(구조·개방 애니메이션은 동일):
+           🏟 서울 클래식   = 스틸/화이트 철제 격자 + 흰 바탕 KRA 번호판
+           ⚡ 사이버 스타디움 = 다크 카본/티타늄 + 시안·레드 네온 라인
+       ============================================================ */
     var gates = new THREE.Group();
-    var gateDoors = [], gateLampMat = null, gateAnimT = 0, gateArmed = false, gateBuiltN = 0;
+    var gateDoors = [], gateLampMat = null, gateAnimT = 0, gateArmed = false, gateBuiltN = 0, gateBuiltCyber = null;
+    var GATE_DOOR_OPEN_SEC = 0.42;      /* 탕! → 문이 활짝 열릴 때까지 */
+    var GATE_DOOR_ANGLE = 1.92;         /* 열림 각도 ≈ 110° (활짝) */
+    var gateFirstOpenPerf = 0;          /* 문이 처음 움직인 프레임의 performance.now() (ms) */
     /* 출전 두수(7~12)에 맞춰 칸 수가 바뀐다 — 게이트가 레일 밖으로 나가지 않게 12레인 폭(±8.3) 안에 맞춤 */
-    function buildGates(NST) {
-      if (gateBuiltN === NST) return;
-      gateBuiltN = NST;
+    function buildGates(NST, force) {
+      NST = Math.max(2, NST || fieldN);
+      var isCyberG = !!(THEMES[themeIdx] && THEMES[themeIdx].cyber);
+      if (!force && gateBuiltN === NST && gateBuiltCyber === isCyberG) return;
+      gateBuiltN = NST; gateBuiltCyber = isCyberG;
       gateDoors.length = 0;
       while (gates.children.length) gates.remove(gates.children[0]);
       var STALL = laneStep(NST);                     /* 12두 1.509 · 10두 1.844 · 7두 2.767 */
@@ -1700,39 +1707,64 @@
       var ZC = (Z0 + Z1) / 2;
       var XF = 1.50, XR = -1.56;                     /* 앞문 · 뒷문 평면 (말이 게이트 안에 완전히 들어감) */
       var H = 3.02;
-      var steel = stdMat('#C6CDD7', 0.40, 0.55);
-      var steelMid = stdMat('#9AA3B1', 0.48, 0.45);
-      var steelDark = stdMat('#6C7686', 0.55, 0.35);
+
+      /* ---------- 테마별 재질 ---------- */
+      var steel, steelMid, steelDark, doorFrameMat, doorBarMat, doorPanelMat, latchMat;
+      var padDeep, padBlue, padGrey;
+      var neonCyan = null, neonRed = null;
+      if (isCyberG) {
+        /* ⚡ 사이버 스타디움 — 다크 카본/티타늄 + 시안·레드 네온 */
+        steel = stdMat('#4B5D80', 0.34, 0.72);
+        steelMid = stdMat('#354764', 0.40, 0.66);
+        steelDark = stdMat('#18233A', 0.46, 0.55);
+        doorFrameMat = stdMat('#2D3F60', 0.32, 0.72);
+        doorBarMat = stdMat('#7189B4', 0.28, 0.78);
+        doorPanelMat = stdMat('#0C1424', 0.50, 0.42);
+        latchMat = stdMat('#93A5C4', 0.28, 0.82);
+        padDeep = stdMat('#0B1528', 0.86, 0.15);
+        padBlue = stdMat('#12293F', 0.80, 0.25);
+        padGrey = stdMat('#1D2D47', 0.84, 0.20);
+        neonCyan = new THREE.MeshBasicMaterial({ color: 0x7FF3FF });
+        neonRed = new THREE.MeshBasicMaterial({ color: 0xFF5C7A });
+      } else {
+        /* 🏟 서울 클래식 — 스틸/화이트 철제 격자 */
+        steel = stdMat('#D9E0E9', 0.34, 0.60);
+        steelMid = stdMat('#AEB8C6', 0.42, 0.50);
+        steelDark = stdMat('#6C7686', 0.50, 0.42);
+        doorFrameMat = stdMat('#F5F7FA', 0.36, 0.32);
+        doorBarMat = stdMat('#BCC5D3', 0.30, 0.72);
+        doorPanelMat = stdMat('#E6EBF2', 0.42, 0.24);
+        latchMat = stdMat('#525E70', 0.36, 0.76);
+        padDeep = stdMat('#14213D', 0.94, 0.0);
+        padBlue = stdMat('#1D4ED8', 0.90, 0.0);
+        padGrey = stdMat('#5B6675', 0.94, 0.0);
+      }
       var rubber = stdMat('#1A1E25', 0.92, 0.03);
-      var padDeep = stdMat('#14213D', 0.94, 0.0);
-      var padBlue = stdMat('#1D4ED8', 0.90, 0.0);
-      var padGrey = stdMat('#5B6675', 0.94, 0.0);
-      var doorMat = stdMat('#E2E8EF', 0.42, 0.30);
       var KRA_NO_COL = ['#FFFFFF', '#FACC15', '#DC2626', '#111827', '#2563EB', '#16A34A', '#92400E', '#F472B6', '#7C3AED', '#38BDF8', '#F97316', '#14B8A6'];
 
-      /* 1) 스틸 트러스 프레임 */
+      /* 1) 스틸 트러스 프레임 — 스톨 경계마다 앞·뒤 기둥 + 상단 크로스 빔 + 대각 보강재(X) */
       var frame = [], k, z;
       for (k = 0; k <= NST; k++) {
         z = Z0 + k * STALL;
-        frame.push(P(boxGeo(0.13, H, 0.13), XF + 0.04, H / 2, z));
+        frame.push(P(boxGeo(0.15, H, 0.15), XF + 0.05, H / 2, z));
         frame.push(P(boxGeo(0.13, H, 0.13), XR - 0.04, H / 2, z));
-        frame.push(P(boxGeo(XF - XR + 0.2, 0.12, 0.10), (XF + XR) / 2, H - 0.04, z));
+        frame.push(P(boxGeo(XF - XR + 0.2, 0.12, 0.11), (XF + XR) / 2, H - 0.04, z));
         if (k < NST) {
-          frame.push(rodP([XF + 0.04, H - 0.14, z], [XF + 0.04, 2.24, z + STALL], 0.030, 0.030, 6));
-          frame.push(rodP([XF + 0.04, 2.24, z], [XF + 0.04, H - 0.14, z + STALL], 0.030, 0.030, 6));
+          frame.push(rodP([XF + 0.05, H - 0.14, z], [XF + 0.05, 2.24, z + STALL], 0.030, 0.030, 6));
+          frame.push(rodP([XF + 0.05, 2.24, z], [XF + 0.05, H - 0.14, z + STALL], 0.030, 0.030, 6));
           frame.push(rodP([XR - 0.04, H - 0.14, z], [XR - 0.04, 0.42, z + STALL], 0.026, 0.026, 6));
         }
       }
-      [XF + 0.04, XR - 0.04].forEach(function (xx) {
-        frame.push(P(boxGeo(0.14, 0.16, Z1 - Z0 + 0.18), xx, H - 0.04, ZC));
-        frame.push(P(boxGeo(0.12, 0.12, Z1 - Z0 + 0.18), xx, 2.24, ZC));
-        frame.push(P(boxGeo(0.16, 0.18, Z1 - Z0 + 0.18), xx, 0.32, ZC));
+      [XF + 0.05, XR - 0.04].forEach(function (xx) {
+        frame.push(P(boxGeo(0.15, 0.16, Z1 - Z0 + 0.18), xx, 2.24, ZC));   /* 문 위 가로 레일 */
+        frame.push(P(boxGeo(0.16, 0.18, Z1 - Z0 + 0.18), xx, 0.30, ZC));   /* 하단 레일 */
+        frame.push(P(boxGeo(0.14, 0.15, Z1 - Z0 + 0.18), xx, H - 0.04, ZC));
       });
       mesh(gates, steel, frame, true, false);
 
-      /* 2) 패딩 칸막이 (네이비/블루/그레이 3단) */
+      /* 2) 스톨 칸막이 패딩 (아래 그레이 → 가운데 블루 → 위 네이비 3단) — 스톨 경계마다 1마리씩 분리 */
       var wGrey = [], wBlue = [], wDeep = [];
-      var WX = (XF + XR) / 2, WL = (XF - XR) - 0.16;
+      var WX = (XF + XR) / 2, WL = (XF - XR) - 0.20;
       for (k = 0; k <= NST; k++) {
         z = Z0 + k * STALL;
         wGrey.push(P(boxGeo(WL, 0.62, 0.10), WX, 0.62, z));
@@ -1747,71 +1779,133 @@
       var rear = [], rearBars = [];
       for (k = 0; k < NST; k++) {
         var zc0 = Z0 + HS + k * STALL;
-        rear.push(P(boxGeo(0.07, 1.80, STALL - 0.12), XR - 0.02, 1.22, zc0));
+        rear.push(P(boxGeo(0.07, 1.80, STALL - 0.16), XR - 0.02, 1.22, zc0));
         rearBars.push(P(boxGeo(0.05, 0.08, Math.min(0.80, STALL - 0.5)), XR - 0.08, 1.22, zc0));
       }
       mesh(gates, steelMid, rear, true, false);
       mesh(gates, steelDark, rearBars, false, false);
 
-      /* 4) 앞문 — 양개식 2짝(힌지 피벗) · 번호별 KRA 색 스트라이프 · 상단 번호판 */
-      var LW = HS - 0.03, LOFF = -(LW / 2 + 0.015);
+      /* 4) 앞문 — 스톨마다 좌·우 힌지 양개형 2짝 철문 (문틀 + 하단 패널 + 철제 격자 + 걸쇠·힌지 배럴)
+            + 스톨 위 마번 번호판 */
+      var LW = HS - 0.05;                          /* 문짝 1개 폭 — 가운데 5cm 틈으로 좌·우 문이 갈라진다 */
+      var DOOR_H = 1.94, DOOR_Y = 0.15;
+      var PANEL_H = 0.74;
       for (k = 0; k < NST; k++) {
         var zc = Z0 + HS + k * STALL;
         var noCol = KRA_NO_COL[k] || '#FFFFFF';
-        var stripeMat = stdMat(noCol, 0.5, 0.1);
+        var stripeMat = stdMat(noCol, 0.5, 0.08);
         [-1, 1].forEach(function (sd) {
           var hz = zc + sd * HS;
           var grp = new THREE.Group();
-          grp.position.set(XF, 0.20, hz);
-          var leafParts = [];
-          leafParts.push(P(boxGeo(0.055, 1.98, LW), 0, 1.00, sd * LOFF));
-          leafParts.push(P(boxGeo(0.075, 0.10, LW), 0, 1.95, sd * LOFF));
-          leafParts.push(P(boxGeo(0.075, 0.12, LW), 0, 0.07, sd * LOFF));
-          var leafMesh = new THREE.Mesh(mergeParts(leafParts), doorMat);
-          leafMesh.castShadow = true;
-          grp.add(leafMesh);
-          var st = new THREE.Mesh(boxGeo(0.065, 0.26, LW), stripeMat);
-          st.position.set(0, 1.66, sd * LOFF);
-          grp.add(st);
-          var hg = new THREE.Mesh(cylGeo(0.045, 0.045, 2.05, 6), steelDark);
-          hg.position.set(0, 1.03, 0);
-          grp.add(hg);
+          grp.position.set(XF, DOOR_Y, hz);
+          var lz = -sd;                            /* 잎이 뻗는 방향(스톨 중앙 쪽) */
+          var zcL = lz * LW / 2;
+          /* 문틀: 힌지 쪽 세로대 · 걸쇠 쪽 세로대 · 상/중/하 가로대 */
+          var fr = [];
+          fr.push(P(boxGeo(0.065, DOOR_H, 0.07), 0, DOOR_H / 2, lz * 0.035));
+          fr.push(P(boxGeo(0.065, DOOR_H, 0.07), 0, DOOR_H / 2, lz * (LW - 0.035)));
+          fr.push(P(boxGeo(0.065, 0.08, LW), 0, DOOR_H - 0.04, zcL));
+          fr.push(P(boxGeo(0.06, 0.06, LW), 0, PANEL_H + 0.06, zcL));
+          fr.push(P(boxGeo(0.065, 0.08, LW), 0, 0.04, zcL));
+          /* 철제 격자 — 세로살 4개 · 가로살 2개 (위쪽 절반) */
+          var gi;
+          for (gi = 1; gi <= 4; gi++) fr.push(P(boxGeo(0.036, DOOR_H - PANEL_H - 0.16, 0.036), 0, (DOOR_H + PANEL_H + 0.09) / 2, lz * LW * gi / 5));
+          fr.push(P(boxGeo(0.04, 0.04, LW - 0.08), 0, PANEL_H + 0.44, zcL));
+          fr.push(P(boxGeo(0.04, 0.04, LW - 0.08), 0, PANEL_H + 0.78, zcL));
+          var frMesh = new THREE.Mesh(mergeParts(fr), doorFrameMat);
+          frMesh.castShadow = true;
+          grp.add(frMesh);
+          /* 하단 철판 패널 */
+          var pnMesh = new THREE.Mesh(mergeParts([P(boxGeo(0.036, PANEL_H, LW - 0.06), 0, 0.08 + PANEL_H / 2, zcL)]), doorPanelMat);
+          pnMesh.castShadow = true;
+          grp.add(pnMesh);
+          /* 걸쇠(중앙) · 걸쇠 볼트 · 힌지 배럴(바깥 기둥 쪽) */
+          var lh = [];
+          lh.push(P(boxGeo(0.09, 0.24, 0.08), 0, 1.02, lz * (LW - 0.05)));
+          lh.push(P(boxGeo(0.045, 0.05, 0.22), 0, 1.02, lz * (LW - 0.16)));
+          lh.push(P(cylGeo(0.05, 0.05, 0.16, 8), 0, 0.30, -lz * 0.03));
+          lh.push(P(cylGeo(0.05, 0.05, 0.16, 8), 0, 1.02, -lz * 0.03));
+          lh.push(P(cylGeo(0.05, 0.05, 0.16, 8), 0, 1.74, -lz * 0.03));
+          var lhMesh = new THREE.Mesh(mergeParts(lh), latchMat);
+          lhMesh.castShadow = true;
+          grp.add(lhMesh);
+          if (isCyberG) {
+            /* ⚡ 사이버 네온 라인 — 힌지 쪽 시안 · 걸쇠 쪽 레드 · 가로대 시안 */
+            var nC = [];
+            nC.push(P(boxGeo(0.08, DOOR_H - 0.16, 0.026), 0, DOOR_H / 2, lz * 0.035));
+            nC.push(P(boxGeo(0.076, 0.03, LW - 0.10), 0, PANEL_H + 0.06, zcL));
+            nC.push(P(boxGeo(0.074, 0.03, LW - 0.08), 0, DOOR_H - 0.04, zcL));
+            nC.push(P(boxGeo(0.052, 0.032, LW - 0.16), 0, 0.66, zcL));
+            var ncMesh = new THREE.Mesh(mergeParts(nC), neonCyan);
+            grp.add(ncMesh);
+            var nR = [];
+            nR.push(P(boxGeo(0.08, DOOR_H - 0.16, 0.026), 0, DOOR_H / 2, lz * (LW - 0.035)));
+            var nrMesh = new THREE.Mesh(mergeParts(nR), neonRed);
+            grp.add(nrMesh);
+          } else {
+            /* 🏟 서울 클래식 — 번호별 KRA 색 스트라이프 (하단 패널 위) */
+            var stMesh = new THREE.Mesh(mergeParts([P(boxGeo(0.05, 0.11, LW - 0.08), 0, 0.69, zcL)]), stripeMat);
+            grp.add(stMesh);
+          }
           gates.add(grp);
-          gateDoors.push({ grp: grp, sd: sd });
+          gateDoors.push({ grp: grp, sd: sd, k: k });
         });
 
-        /* 번호판 (흰 바탕 + KRA 색 띄 + 검정 숫자) */
-        var pc = makeCanvas(256, 168), pg = pc.getContext('2d');
-        pg.fillStyle = '#FFFFFF'; pg.fillRect(0, 0, 256, 168);
-        pg.fillStyle = noCol === '#FFFFFF' ? '#D1D5DB' : noCol;
-        pg.fillRect(0, 0, 256, 46); pg.fillRect(0, 144, 256, 24); pg.fillRect(0, 0, 20, 168); pg.fillRect(236, 0, 20, 168);
-        pg.strokeStyle = '#111827'; pg.lineWidth = 6; pg.strokeRect(3, 3, 250, 162);
-        pg.fillStyle = '#111827'; pg.font = '900 100px "Pretendard Variable", Pretendard, sans-serif';
-        pg.textAlign = 'center'; pg.textBaseline = 'middle';
-        pg.fillText(String(k + 1), 128, 94);
-        var ptex = new THREE.CanvasTexture(pc); ptex.encoding = THREE.sRGBEncoding; ptex.anisotropy = 4;
-        var plate = new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.47), new THREE.MeshBasicMaterial({ map: ptex }));
-        plate.position.set(XF + 0.13, 2.60, zc);
+        /* 스톨 위 마번 번호판 — 클래식: 흰 바탕 + KRA 번호 색 테두리 / 사이버: 다크 + 시안 네온 */
+        var pcv = makeCanvas(256, 180), pg = pcv.getContext('2d');
+        if (isCyberG) {
+          pg.fillStyle = '#050B18'; pg.fillRect(0, 0, 256, 180);
+          pg.fillStyle = '#F43F5E'; pg.fillRect(0, 0, 256, 14); pg.fillRect(0, 166, 256, 14);
+          pg.shadowColor = '#22D3EE'; pg.shadowBlur = 20;
+          pg.strokeStyle = '#3BD9F2'; pg.lineWidth = 9; pg.strokeRect(6, 6, 244, 168);
+          pg.fillStyle = '#E9FBFF'; pg.font = '900 108px "Pretendard Variable", Pretendard, sans-serif';
+          pg.textAlign = 'center'; pg.textBaseline = 'middle';
+          pg.shadowBlur = 22;
+          pg.fillText(String(k + 1), 128, 96);
+        } else {
+          pg.fillStyle = '#FFFFFF'; pg.fillRect(0, 0, 256, 180);
+          pg.fillStyle = noCol === '#FFFFFF' ? '#D1D5DB' : noCol;
+          pg.fillRect(0, 0, 256, 46); pg.fillRect(0, 148, 256, 32); pg.fillRect(0, 0, 20, 180); pg.fillRect(236, 0, 20, 180);
+          pg.strokeStyle = '#111827'; pg.lineWidth = 6; pg.strokeRect(3, 3, 250, 174);
+          pg.fillStyle = '#111827'; pg.font = '900 108px "Pretendard Variable", Pretendard, sans-serif';
+          pg.textAlign = 'center'; pg.textBaseline = 'middle';
+          pg.fillText(String(k + 1), 128, 98);
+        }
+        var ptex = new THREE.CanvasTexture(pcv); ptex.encoding = THREE.sRGBEncoding; ptex.anisotropy = 4;
+        var plate = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.60), new THREE.MeshBasicMaterial({ map: ptex }));
+        plate.position.set(XF + 0.16, 2.62, zc);
         plate.rotation.y = Math.PI / 2;
         gates.add(plate);
-        var plateBack = new THREE.Mesh(boxGeo(0.05, 0.50, 0.75), steelDark);
-        plateBack.position.set(XF + 0.09, 2.60, zc);
+        var plateBack = new THREE.Mesh(boxGeo(0.06, 0.66, 0.92), steelDark);
+        plateBack.position.set(XF + 0.10, 2.62, zc);
         gates.add(plateBack);
       }
 
-      /* 5) 상단 중앙 간판 `LET'S RUN · REDMA CUP START` + 경광등 */
+      /* 5) 상단 중앙 간판 `레드마컵 경주 · REDMA CUP START` + 경광등 (v53: LET'S RUN → 레드마컵 경주) */
       var sc = makeCanvas(1024, 160), sg = sc.getContext('2d');
-      sg.fillStyle = '#0B1B3A'; sg.fillRect(0, 0, 1024, 160);
-      sg.strokeStyle = '#F3C677'; sg.lineWidth = 10; sg.strokeRect(6, 6, 1012, 148);
-      sg.fillStyle = '#FFE7A3'; sg.font = '900 84px "Pretendard Variable", Pretendard, sans-serif';
-      sg.textAlign = 'center'; sg.textBaseline = 'middle';
-      sg.fillText("LET'S RUN", 512, 60);
-      sg.fillStyle = '#FFFFFF'; sg.font = '800 34px "Pretendard Variable", Pretendard, sans-serif';
-      sg.fillText('REDMA CUP · START', 512, 122);
+      if (isCyberG) {
+        sg.fillStyle = '#04070F'; sg.fillRect(0, 0, 1024, 160);
+        sg.shadowColor = '#22D3EE'; sg.shadowBlur = 22;
+        sg.strokeStyle = '#36D7F0'; sg.lineWidth = 10; sg.strokeRect(6, 6, 1012, 148);
+        sg.fillStyle = '#E9FBFF'; sg.font = '900 86px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
+        sg.textAlign = 'center'; sg.textBaseline = 'middle';
+        sg.fillText('레드마컵 경주', 512, 62);
+        sg.shadowBlur = 0;
+        sg.fillStyle = '#FF5C7A'; sg.font = '800 30px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
+        sg.fillText('REDMA CUP · START', 512, 126);
+      } else {
+        sg.fillStyle = '#0B1B3A'; sg.fillRect(0, 0, 1024, 160);
+        sg.strokeStyle = '#F3C677'; sg.lineWidth = 10; sg.strokeRect(6, 6, 1012, 148);
+        sg.fillStyle = '#FFE7A3'; sg.font = '900 86px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
+        sg.textAlign = 'center'; sg.textBaseline = 'middle';
+        sg.fillText('레드마컵 경주', 512, 62);
+        sg.fillStyle = '#FFFFFF'; sg.font = '800 30px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
+        sg.fillText('REDMA CUP · START', 512, 126);
+      }
       var gateSignTex = new THREE.CanvasTexture(sc); gateSignTex.encoding = THREE.sRGBEncoding; gateSignTex.anisotropy = 8;
       var signMat = new THREE.MeshBasicMaterial({ map: gateSignTex });
       var signW = 8.6, signH = 1.34;
-      var signBoard = new THREE.Mesh(boxGeo(0.14, signH, signW), stdMat('#101A33', 0.6, 0.2));
+      var signBoard = new THREE.Mesh(boxGeo(0.14, signH, signW), stdMat(isCyberG ? '#050A16' : '#101A33', 0.6, 0.2));
       signBoard.position.set(XF + 0.02, H + 0.86, ZC);
       gates.add(signBoard);
       [-1, 1].forEach(function (sd) {
@@ -2647,6 +2741,8 @@
       themeIdx = ti;
       var T = THEMES[ti];
       var isCyber = !!T.cyber;
+      /* 🚪 출발 게이트 v53 — 테마(서울 클래식/사이버 스타디움)에 맞춰 게이트 외형 교체 */
+      try { if (gateBuiltN) buildGates(gateBuiltN, true); } catch (eG) {}
       /* 테마별 지연 로딩 — 고른 테마의 스프라이트 묶음만 불러온다 (초기 셰이더 예열 호출은 skipSpriteLoad) */
       if (!skipSpriteLoad) {
         if (T.cyber) { try { loadCyberSprites(); } catch (e0) {} }
@@ -2718,16 +2814,47 @@
       var a2 = Math.sin(time * 0.12) * 0.16;
       return shot([Math.sin(a2) * 64, 16.5, 12 + Math.cos(a2) * 64], [0, 1.2, 18], 43);
     }
+    /* v53 게이트 전용 FOV 보정 — 최대화(16:9)·좁은 가로 화면에서도 기본 무대(가로 2.45:1)와 같은
+       가로 시야가 나오게 세로 FOV 를 넓힌다 (기본 무대·모바일은 변화 0 — 모바일은 뒤의 1.5:1 보정을 그대로 씀) */
+    function gateFovFit(f) {
+      if (narrow) return f;
+      var asp = (camera && camera.aspect) ? camera.aspect : 2.45;
+      if (asp >= 2.45) return f;
+      var k = Math.min(1.6, 2.45 / asp);
+      return 2 * Math.atan(Math.tan(f * Math.PI / 360) * k) * 180 / Math.PI;
+    }
     /* 게이트 클로즈업 — 출발 직전 천천히 밀고 들어가는 로우 앵글 (KRA 게이트 전면 · 간판·번호판까지 보이게) */
     function shotGate(k, time) {
       k = clamp(k, 0, 1);
       var sway = Math.sin(time * 1.3) * 0.10;
       if (narrow) {
         return shot([lerp(9.2, 5.9, k), lerp(2.6, 1.82, k), lerp(41.2, 37.9, k)],
-          [0.7 + sway, lerp(1.55, 1.78, k), TRACK.R + 0.5], lerp(54, 40, k));
+          [0.7 + sway, lerp(1.55, 1.78, k), TRACK.R + 0.5], gateFovFit(lerp(54, 40, k)));
       }
       return shot([lerp(11.6, 7.7, k), lerp(2.9, 2.1, k), lerp(43.4, 39.7, k)],
-        [0.7 + sway, lerp(1.5, 1.85, k), TRACK.R + 0.6], lerp(46, 36, k));
+        [0.7 + sway, lerp(1.5, 1.85, k), TRACK.R + 0.6], gateFovFit(lerp(46, 36, k)));
+    }
+    /* v53 출발 게이트 개방 + 폭발적 출발 — 탕! 직후 문이 열리며 말들이 뛰쳐나오는 장면을
+       게이트 클로즈업의 마지막 구도에서 이어받아, 선두보다 8~12m 앞에서 뒤로 물러나며 정면 추적으로 잡는다 */
+    var GATE_BURST_SEC = 1.18;
+    function shotGateBurst(c, t, time) {
+      var k = clamp(t / GATE_BURST_SEC, 0, 1);
+      var s = k * k * (3 - 2 * k);                 /* 카메라 확대 */
+      var sG = smoothstep(0, 0.30, k);             /* 선두와의 간격은 앞부분에서 빠르게 확보 */
+      var sZ = smoothstep(0, 0.28, k);             /* 게이트 대각 → 트랙 중앙 정면으로 이동 */
+      var s2 = smoothstep(0, 0.32, k);             /* 시선도 앞부분에서 빠르게 선두 무리로 */
+      var sF = smoothstep(0, 0.40, k);             /* 망원 → 와이드 */
+      var lead = c.lead || { x: 0, z: TRACK.R };
+      var pc = c.packAll || { x: 0, z: TRACK.R };
+      var lx = Math.max(0, lead.x);
+      var packX = Math.max(0, pc.x * 0.7 + lx * 0.3);
+      var sway = Math.sin(time * 1.3) * 0.10;
+      if (narrow) {
+        return shot([lx + lerp(5.9, 10.5, sG), lerp(1.82, 2.45, s), lerp(37.9, 35.2, sZ)],
+          [lerp(0.7 + sway, packX, s2), lerp(1.78, 1.30, s), TRACK.R + 0.2], gateFovFit(lerp(40, 48, sF)));
+      }
+      return shot([lx + lerp(7.7, 12.5, sG), lerp(2.1, 2.65, s), lerp(39.7, 35.2, sZ)],
+        [lerp(0.7 + sway, packX, s2), lerp(1.85, 1.3, s), lerp(TRACK.R + 0.6, TRACK.R + 0.2, s)], gateFovFit(lerp(36, 46, sF)));
     }
     /* 예시장(파독) v4 — 3초마다 1두씩 단독 클로즈업 추적 (해설 `N번 ○○○, ○○○ 기수` 와 동기) */
     function shotPaddockSolo(c, el, narrow2, kw) {
@@ -2939,6 +3066,10 @@
         var gk = st.gateK != null ? st.gateK : clamp(1 - (st.endsAt - Date.now()) / 5000, 0, 1);
         return { s: shotGate(gk, time), name: '게이트 클로즈업', key: 'gate', cut: false };
       }
+      /* v53: 탕! 직후 — 좌·우 문이 동시에 활짝 열리며 말들이 뛰쳐나오는 장면을 게이트 앞에서 추적 */
+      if (phase === 'racing' && gateAnimT >= 0 && gateAnimT < GATE_BURST_SEC) {
+        return { s: shotGateBurst(c, gateAnimT, time), name: '출발 게이트 개방', key: 'gate-burst', cut: true };
+      }
       if (phase === 'replay') {
         var rp = st.replay;
         var u = rp ? clamp((st.replaySimT - rp.tStart) / Math.max(0.001, rp.tEnd - rp.tStart), 0, 1) : 0;
@@ -3138,15 +3269,25 @@
             'racing' 진입(출발과 정확히 같은 순간)부터 0.40초에 걸쳐 열린다 (상태값 연동만 변경 · 렌더 로직 그대로) */
       var gateOpenSec = 0;
       if (phase === 'gate') {
-        gateAnimT = 0; gateArmed = false;
+        gateAnimT = 0; gateArmed = false; gateFirstOpenPerf = 0;
         gateOpenSec = (st._gateOpenSec != null) ? Math.max(0, st._gateOpenSec) : 0;
       } else if (phase === 'racing') {
-        if (!gateArmed) { gateArmed = true; gateAnimT = 0; }
-        gateAnimT += dt;
+        var gs0 = st.gateSeq;
+        if (!gateArmed) {
+          gateArmed = true; gateAnimT = 0; gateFirstOpenPerf = 0;
+          /* v53: 문 열림 시작을 '탕!' 예약 시각(tLaunchPerf)에 맞춘다 — 첫 프레임이 그 뒤에 그려지면 그만큼 보정 */
+          if (gs0 && gs0.tLaunchPerf != null) gateAnimT = Math.max(0, (time * 1000 - gs0.tLaunchPerf) / 1000);
+        } else {
+          gateAnimT += dt;
+          /* v53: 실시간 루프([st._manual] 이 아닐 때)에서는 벽시계로 보정 — 프레임이 느려 dt 가 잘려도
+                 문은 탕! 소리와 같은 시각 기준으로 열린다 (검증용 수동 stepFrame 은 dt 누적만) */
+          if (!st._manual && gs0 && gs0.tLaunchPerf != null) gateAnimT = Math.max(gateAnimT, (time * 1000 - gs0.tLaunchPerf) / 1000);
+        }
         gateOpenSec = gateAnimT;
-      } else { gateAnimT = 0; gateArmed = false; gateOpenSec = 0; }
-      var gateOpenK = gateOpenSec > 0 ? clamp(gateOpenSec / 0.40, 0, 1) : 0;
-      var gateAngle = (1 - Math.pow(1 - gateOpenK, 3)) * 1.90;   /* easeOutCubic → 약 109° */
+        if (gateAnimT > 0 && !gateFirstOpenPerf) gateFirstOpenPerf = time * 1000;
+      } else { gateAnimT = 0; gateArmed = false; gateFirstOpenPerf = 0; gateOpenSec = 0; }
+      var gateOpenK = gateOpenSec > 0 ? clamp(gateOpenSec / GATE_DOOR_OPEN_SEC, 0, 1) : 0;
+      var gateAngle = (1 - Math.pow(1 - gateOpenK, 3)) * GATE_DOOR_ANGLE;   /* easeOutCubic → 약 110° */
       for (var gdi = 0; gdi < gateDoors.length; gdi++) gateDoors[gdi].grp.rotation.y = -gateDoors[gdi].sd * gateAngle;
       if (gateLampMat) gateLampMat.color.set((phase === 'racing' || gateOpenSec > 0) ? 0x22C55E : 0xE11D48);
       var gateElapsed = (phase === 'racing') ? gateAnimT : -1;
@@ -3236,7 +3377,7 @@
       var raceP = clamp(lead.raceP != null ? lead.raceP : 0, 0, 1.05);
 
       /* 2) 게이트 · 판정 라인 표시 */
-      gates.visible = (phase === 'betting' || phase === 'gate') || (phase === 'racing' && gateElapsed >= 0 && gateElapsed < 1.15);
+      gates.visible = (phase === 'betting' || phase === 'gate') || (phase === 'racing' && gateElapsed >= 0 && gateElapsed < 1.85);
       finishLineGroup.visible = phase === 'replay';
       if (phase === 'replay') {
         for (i = 0; i < flPulse.length; i++) flPulse[i].opacity = (i < 3 ? 0.78 + 0.2 * Math.sin(time * 9) : 0.22 + 0.08 * Math.sin(time * 6));
@@ -3443,6 +3584,9 @@
         frozen: frozen, flashLevel: Math.round(fl * 100) / 100, crowd: crowdCount, stages: horses.length,
         theme: themeIdx, themeName: (THEMES[themeIdx] || THEMES[0]).name,
         gateVisible: gates.visible, gateOpen: Math.round(gateOpenK * 100) / 100, gateAngle: Math.round(gateAngle * 100) / 100,
+        gateOpenSec: Math.round(gateOpenSec * 1000) / 1000, gateOpenAtPerf: gateFirstOpenPerf ? Math.round(gateFirstOpenPerf * 10) / 10 : 0,
+        gateLaunchPerf: (st.gateSeq && st.gateSeq.tLaunchPerf) ? Math.round(st.gateSeq.tLaunchPerf * 10) / 10 : 0,
+        gateLeaves: gateDoors.length, gateTheme: gateBuiltCyber ? 'cyber' : 'classic',
         padSubj: ctx.padSubj ? { idx: ctx.padSubj.idx, no: ctx.padSubj.no } : null,
         fieldN: fieldN, plates: lastPlates.slice(), gateN: gateBuiltN, plateChips: lastChips.slice(),
         themeCount: THEMES.length, cyberTheme: !!(THEMES[themeIdx] && THEMES[themeIdx].cyber),
@@ -3481,6 +3625,8 @@
       try {
         document.fonts.ready.then(function () {
           for (var i = 0; i < redrawList.length; i++) { try { redrawList[i](); } catch (e) {} }
+          /* v53: 웹폰트 로드 후 게이트 간판(`레드마컵 경주`)·번호판 텍스처를 다시 그린다 */
+          try { if (gateBuiltN) buildGates(gateBuiltN, true); } catch (e2) {}
         });
       } catch (e) {}
     }
