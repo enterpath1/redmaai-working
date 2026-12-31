@@ -692,22 +692,46 @@
     updateRankChips(state.rankOrder, state.phase === 'result' ? 'final' : 'predict');
   }
 
+  /* 🏟🔒 경주장 테마 선택 잠금 — 예시장(출발 5분 전 마감)이 시작되면 경기(예시장·예측 마감·게이트·주행·판정 리플레이)가
+     끝날 때까지 테마를 바꿀 수 없다. 경주가 끝난 결과 화면과 다음 경주 준비(opening)·대회 시간 대기 안내 중에는 다시 열린다. */
+  var TRACK_THEME_LOCK_PHASES = { paddock: 1, betting: 1, gate: 1, racing: 1, replay: 1 };
+  function trackThemeLocked() {
+    if (sched.overlayVisible) return false;      /* 대회 시간 대기 안내 중 — 아직 경주가 시작되지 않았다 */
+    return !!TRACK_THEME_LOCK_PHASES[state.phase];
+  }
   function applyTrackThemeUI() {
     if (!$trackBadge) return;
+    var locked = trackThemeLocked();
     var idx = state.trackTheme == null ? 0 : state.trackTheme;
     var T = TRACK_THEMES[idx] || TRACK_THEMES[0];
-    var html = '<i class="tt-ico" aria-hidden="true">' + T.ico + '</i>' +
-      '<span class="tt-full">' + T.name + '</span>' +
-      '<span class="tt-short">' + T.short + '</span>';
-    if ($trackBadge.dataset.theme !== String(idx) || $trackBadge.dataset.built !== '1') {
-      $trackBadge.dataset.theme = String(idx);
+    var html = locked
+      ? '<i class="tt-ico" aria-hidden="true">⏳</i><span class="tt-full">경기 중</span><span class="tt-short">경기 중</span>'
+      : '<i class="tt-ico" aria-hidden="true">' + T.ico + '</i>' +
+        '<span class="tt-full">' + T.name + '</span>' +
+        '<span class="tt-short">' + T.short + '</span>';
+    var sig = String(idx) + (locked ? 'L' : 'O');
+    $trackBadge.dataset.sig = sig;
+    if ($trackBadge.dataset.theme !== String(idx)) $trackBadge.dataset.theme = String(idx);
+    if ($trackBadge.dataset.built !== '1' || $trackBadge.dataset.shownSig !== sig) {
       $trackBadge.dataset.built = '1';
+      $trackBadge.dataset.shownSig = sig;
       $trackBadge.innerHTML = html;
     }
-    $trackBadge.title = '경주장 테마 전환 · ' + T.name;
-    $trackBadge.setAttribute('aria-label', '경주장 테마 전환 — 현재 ' + T.name);
+    $trackBadge.classList.toggle('is-locked', locked);
+    if (locked) {
+      $trackBadge.disabled = true;
+      $trackBadge.setAttribute('aria-disabled', 'true');
+      $trackBadge.title = '경기 중 — 주 경주장 테마 선택 잠김 (다음 경주 준비 화면에서 선택)';
+      $trackBadge.setAttribute('aria-label', '주 경주장 테마 — 경기 중 잠김');
+    } else {
+      $trackBadge.disabled = false;
+      $trackBadge.removeAttribute('aria-disabled');
+      $trackBadge.title = '주 경주장 테마 전환 · ' + T.name;
+      $trackBadge.setAttribute('aria-label', '주 경주장 테마 전환 — 현재 ' + T.name);
+    }
   }
   function setTrackTheme(i) {
+    if (trackThemeLocked()) { applyTrackThemeUI(); return state.trackTheme; }
     var n = TRACK_THEMES.length;
     state.trackTheme = ((i % n) + n) % n;
     if (T3D && T3D.setTheme) { try { T3D.setTheme(state.trackTheme); } catch (e) {} }
@@ -907,6 +931,7 @@
   function renderHeadPhase() {
     $app.dataset.phase = state.phase;
     _lastPhaseTxt = '';
+    applyTrackThemeUI();
     updateStagePill();
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
@@ -3390,6 +3415,7 @@
   });
   if ($commentaryBtn) $commentaryBtn.addEventListener('click', function () { toggleCommentary(); });
   if ($trackBadge) $trackBadge.addEventListener('click', function () {
+    if (trackThemeLocked()) { applyTrackThemeUI(); return; }
     SFX.click();
     setTrackTheme(state.trackTheme + 1);
   });

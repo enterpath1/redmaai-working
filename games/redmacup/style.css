@@ -806,6 +806,14 @@ button.sd-track:hover { filter: brightness(1.08); }
 button.sd-track:active { transform: translateY(1px) scale(.98); }
 button.sd-track:focus-visible { outline: 2px solid #22D3EE; outline-offset: 1px; }
 .sd-track .tt-short { display: none; }
+/* 🔒 경기 중(예시장 시작 ~ 경주 종료) — 테마 선택 잠금 배지 */
+button.sd-track.is-locked, button.sd-track:disabled {
+  cursor: default; opacity: .82; filter: saturate(.55);
+  border-color: var(--border) !important; color: var(--ink-3, #8A96AB) !important;
+  background: var(--card, #F4F5F8) !important;
+}
+button.sd-track.is-locked:hover, button.sd-track:disabled:hover { filter: saturate(.55); }
+button.sd-track.is-locked:active, button.sd-track:disabled:active { transform: none; }
 .sd-chip.sd-commentary .cm-short { display: none; }
 
 @media (max-width: 980px) {

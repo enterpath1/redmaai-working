@@ -1515,7 +1515,7 @@
     ============================================================ */
     var THEMES = [
       {
-        name: '서울 클래식', short: '서울', ico: '🏟',
+        name: '서울 클래식', short: '서울', ico: '🏟', classic: true,
         banner: 'SEOUL CLASSIC · 서울 클래식', bannerBg: '#141C2B', bannerFg: '#F6F1E4', bannerTrim: '#D9A441',
         rail: '#F5F2EA', arch: '#F7F3EA', archGold: '#D9A441',
         standA: '#D9CEBB', standB: '#B9AC95', roof: '#8A3B22', col: '#ECE6D8', fascia: '#F3EFE4',
@@ -2128,13 +2128,13 @@
     }
     /* 로드된 스프라이트 세트에 그 방향 클립이 없으면(구버전 캐시 5방향 아틀라스 등) 가장 가까운 '있는' 방향으로 대체.
        기존에는 무조건 정측면(run 90°)으로 떨어져 후미 추격 등에서 말이 옆으로 뛰는 것처럼 보였다. */
-    function nearestCyberKind(cy, ang, skip) {
+    function nearestCyberKind(set, cy, ang, skip) {
       var best = null, bestD = 1e9, bestC = -1;
       for (var i = 0; i < ANG_KINDS.length; i++) {
         var k = ANG_KINDS[i];
         if (k === skip) continue;
         var key = cy.coat + '_' + k;
-        if (!cyber.meta || !cyber.meta.clips[key] || !cyber.tex[key]) continue;
+        if (!set.meta || !set.meta.clips[key] || !set.tex[key]) continue;
         var d = Math.abs(ANG_CENTER[i] - ang);
         if (d < bestD - 0.01 || (Math.abs(d - bestD) <= 0.01 && ANG_CENTER[i] > bestC)) { bestD = d; bestC = ANG_CENTER[i]; best = k; }
       }
@@ -2150,6 +2150,8 @@
     var cyberPlaneGeo = new THREE.PlaneGeometry(1, 1);
     var cyberDummyMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0 });
     var cyber = { ready: false, loading: false, failed: false, meta: null, tex: {}, loaded: 0 };
+    /* 🏟 서울 클래식 — 실사 경주마·기수 스프라이트 세트. 지연 로딩: 서울 클래식 테마를 골랐을 때만 불러온다 */
+    var classicSet = { ready: false, loading: false, failed: false, meta: null, tex: {}, loaded: 0 };
     var cyberShadowTex = (function () {
       var cv = makeCanvas(128, 128), g = cv.getContext('2d');
       var gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
@@ -2158,35 +2160,40 @@
       return new THREE.CanvasTexture(cv);
     })();
     var cyberShadowMat = new THREE.MeshBasicMaterial({ map: cyberShadowTex, transparent: true, depthWrite: false, color: 0x02060F, opacity: 0.88, fog: false });
+    /* 🏟 서울 클래식 — 낮 자연광용 부드러운 발밑 그림자(네온 청록 대신 따뜻한 흙빛 반투명) */
+    var classicShadowMat = new THREE.MeshBasicMaterial({ map: cyberShadowTex, transparent: true, depthWrite: false, color: 0x1B150E, opacity: 0.42, fog: false });
 
     /* 스프라이트 자산 버전 — 클립 세트가 바뀌면 함께 올린다. URL 에 붙여 구버전(5방향) 아틀라스 캐시를 무효화한다(v4.7) */
     var CYBER_SPRITE_VER = 'v48';
-    function loadCyberSprites() {
-      if (cyber.loading || cyber.ready || cyber.failed) return;
-      cyber.loading = true;
+    var CLASSIC_SPRITE_VER = 'c1';
+    function loadSpriteSet(set, dir, ver) {
+      if (set.loading || set.ready || set.failed) return;
+      set.loading = true;
       try {
-        fetch('sprites/sprites.json?ver=' + CYBER_SPRITE_VER, { cache: 'force-cache' }).then(function (r) {
+        fetch(dir + 'sprites.json?ver=' + ver, { cache: 'force-cache' }).then(function (r) {
           if (!r.ok) throw new Error('sprites.json ' + r.status);
           return r.json();
         }).then(function (meta) {
           var clips = (meta && meta.clips) || {};
           var keys = Object.keys(clips);
           if (!keys.length) throw new Error('empty sprites.json');
-          cyber.meta = meta;
+          set.meta = meta;
           var loader = new THREE.TextureLoader();
           keys.forEach(function (k) {
-            loader.load('sprites/' + clips[k].file + '?ver=' + CYBER_SPRITE_VER, function (t) {
+            loader.load(dir + clips[k].file + '?ver=' + ver, function (t) {
               t.encoding = THREE.sRGBEncoding;
               t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
               t.generateMipmaps = false;
               t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
-              cyber.tex[k] = t; cyber.loaded++;
-              if (cyber.loaded === keys.length) cyber.ready = true;
-            }, undefined, function () { cyber.failed = true; });
+              set.tex[k] = t; set.loaded++;
+              if (set.loaded === keys.length) set.ready = true;
+            }, undefined, function () { set.failed = true; });
           });
-        }).catch(function () { cyber.failed = true; });
-      } catch (e) { cyber.failed = true; }
+        }).catch(function () { set.failed = true; });
+      } catch (e) { set.failed = true; }
     }
+    function loadCyberSprites() { loadSpriteSet(cyber, 'sprites/', CYBER_SPRITE_VER); }
+    function loadClassicSprites() { loadSpriteSet(classicSet, 'sprites/classic/', CLASSIC_SPRITE_VER); }
     loadCyberSprites();
 
     /* ---------- 마번 각인용 스크래치 캔버스 ---------- */
@@ -2284,11 +2291,12 @@
       g.putImageData(base, bx0, by0);
     }
 
-    function cyberView(cy, kind) {
-      if (cy.views[kind]) return cy.views[kind];
+    function cyberView(set, cy, kind) {
+      var vk = (set === classicSet ? 'c:' : 'x:') + kind;
+      if (cy.views[vk]) return cy.views[vk];
       var key = cy.coat + '_' + kind;
-      var clip = cyber.meta && cyber.meta.clips[key];
-      var src = cyber.tex[key];
+      var clip = set.meta && set.meta.clips[key];
+      var src = set.tex[key];
       if (!clip || !src) return null;
       var cv = document.createElement('canvas');
       cv.width = clip.frameW; cv.height = clip.frameH;
@@ -2299,14 +2307,14 @@
       tex.generateMipmaps = false;
       tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
       var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: 0.015, side: THREE.DoubleSide, fog: false });
-      var view = { kind: kind, clip: clip, cv: cv, g: g, tex: tex, mat: mat, frame: -1, flip: null };
-      cy.views[kind] = view;
+      var view = { kind: kind, clip: clip, cv: cv, g: g, tex: tex, mat: mat, frame: -1, flip: null, set: set };
+      cy.views[vk] = view;
       return view;
     }
 
     function drawCyberView(view, frame, flip, no, coat) {
       var clip = view.clip, g = view.g, W = clip.frameW, H = clip.frameH;
-      var src = cyber.tex[clip.coat + '_' + clip.kind];
+      var src = view.set.tex[clip.coat + '_' + clip.kind];
       var img = src && src.image;
       g.setTransform(1, 0, 0, 1, 0, 0);
       g.clearRect(0, 0, W, H);
@@ -2324,16 +2332,18 @@
       view.frame = frame; view.flip = flip; view.no = no;
     }
 
-    function makeCyberHorse(hm, e) {
+    function makeCyberHorse(hm, e, set) {
+      set = set || cyber;
       var coat = CYBER_COATS[(e.no - 1) % CYBER_COATS.length];
-      if (!cyber.meta || !cyber.meta.clips[coat + '_walk'] || !cyber.tex[coat + '_walk']) { hm.cyber = null; return null; }
+      if (!set.meta || !set.meta.clips[coat + '_walk'] || !set.tex[coat + '_walk']) { hm.cyber = null; return null; }
       var mesh = new THREE.Mesh(cyberPlaneGeo, cyberDummyMat);
       mesh.renderOrder = 6; mesh.frustumCulled = false; mesh.visible = false;
       cyberGroup.add(mesh);
-      var shadow = new THREE.Mesh(cyberPlaneGeo, cyberShadowMat);
+      var shadow = new THREE.Mesh(cyberPlaneGeo, set === classicSet ? classicShadowMat : cyberShadowMat);
       shadow.rotation.order = 'YXZ'; shadow.renderOrder = 2; shadow.visible = false;
       cyberShadowGroup.add(shadow);
       var cy = {
+        set: set,
         coat: coat, views: {}, mesh: mesh, shadow: shadow,
         cyc: (e.no * 7.3) % 24, frame: 0, clip: 'walk', flip: false, visible: false, side: 1, kind: 'walk'
       };
@@ -2354,7 +2364,11 @@
     var hdrmPhase = '', hdrmSubj = null, hdrmPadIdx = -1;      /* 헤드룸 가드가 볼 말 — 예시장은 소개 중인 1두만 */
     function updateCyberBillboards(phase, poseDt, dtRaw, rpSpeed, leadP, snapAngles) {
       hdrmPhase = phase; hdrmSubj = null;
-      var active = cyber.ready && !!(THEMES[themeIdx] && THEMES[themeIdx].cyber);
+      /* 테마별 스프라이트 세트 — ⚡ 사이버 스타디움=cyber, 🏟 서울 클래식=classicSet (고른 테마의 묶음만 사용) */
+      var _TT = THEMES[themeIdx] || {};
+      var SET = _TT.cyber ? cyber : (_TT.classic ? classicSet : null);
+      var isClassic = (SET === classicSet);
+      var active = !!(SET && SET.ready);
       lastCyber = [];
       if (!active) {
         for (var q = 0; q < horses.length; q++) {
@@ -2373,7 +2387,8 @@
       var topMode = camPitch > CYBER_TOP_PITCH;
       for (var i = 0; i < horses.length; i++) {
         var HH = horses[i], hm = HH.hm, e = HH.e;
-        var cy = hm.cyber || makeCyberHorse(hm, e);
+        if (hm.cyber && hm.cyber.set !== SET) { try { hm.disposeCyber(); } catch (e0) {} hm.cyber = null; }
+        var cy = hm.cyber || makeCyberHorse(hm, e, SET);
         if (!cy) { hm.body.visible = true; continue; }
         hm.body.visible = false;
         if (hm.reins) { hm.reins[0].visible = false; hm.reins[1].visible = false; }
@@ -2401,13 +2416,13 @@
         }
         /* 고각도(전체 조망·헬기 부감)에서는 정측면 클립을 지면에 눕혀 접선 방향으로 회전하고, 그 외에는 9방향 각도 클립 */
         var kind = mode === 'run' ? (topMode ? 'run' : (hm._cyKind || 'run')) : 'walk';
-        var view = cyberView(cy, kind);
+        var view = cyberView(SET, cy, kind);
         if (!view && kind !== 'run' && kind !== 'walk') {
-          var altKind = nearestCyberKind(cy, hm._cyAng == null ? 90 : hm._cyAng, kind);   /* 미로드 방향 클립 → 가장 가까운 방향으로 대체 */
-          if (altKind) view = cyberView(cy, altKind);
+          var altKind = nearestCyberKind(SET, cy, hm._cyAng == null ? 90 : hm._cyAng, kind);   /* 미로드 방향 클립 → 가장 가까운 방향으로 대체 */
+          if (altKind) view = cyberView(SET, cy, altKind);
         }
-        if (!view && kind !== 'run') view = cyberView(cy, 'run');
-        if (!view) view = cyberView(cy, 'walk');
+        if (!view && kind !== 'run') view = cyberView(SET, cy, 'run');
+        if (!view) view = cyberView(SET, cy, 'walk');
         if (!view) { hm.body.visible = true; cy.mesh.visible = false; cy.shadow.visible = false; cy.visible = false; continue; }
         kind = view.kind;
         var m = view.clip;
@@ -2434,6 +2449,8 @@
         var flip = topMode ? false : (sLat < 0);
         if (view.frame !== frame || view.flip !== flip || view.no !== e.no) drawCyberView(view, frame, flip, e.no, cy.coat);
         if (cy.mesh.material !== view.mat) cy.mesh.material = view.mat;
+        /* 🏟 서울 클래식 — 야간 경주에서는 조명 아래처럼 살짝 어둡고 서늘하게(낮 경주는 원색 그대로) */
+        if (isClassic) { if (curDark) view.mat.color.setRGB(0.74, 0.78, 0.88); else view.mat.color.setRGB(1, 1, 1); }
         var hWorld = CYBER_H[kind] || CYBER_H.run;
         var wWorld = hWorld * (m.frameW / m.frameH);
         var rx = hm.root.position.x, rz = hm.root.position.z;
@@ -2462,7 +2479,8 @@
         /* 지면 타원 그림자 — 진행 방향으로 길게 */
         cy.shadow.position.set(rx, 0.04, rz);
         cy.shadow.rotation.set(-Math.PI / 2, Math.atan2(-hm._cyDz, hm._cyDx), 0);
-        cy.shadow.scale.set(wWorld * 0.78, wWorld * 0.40, 1);
+        if (isClassic) cy.shadow.scale.set(wWorld * 0.88, wWorld * 0.34, 1);
+        else cy.shadow.scale.set(wWorld * 0.78, wWorld * 0.40, 1);
         cy.shadow.visible = (mode === 'run' || mode === 'walk');
         cy.frame = frame; cy.clip = kind; cy.flip = flip; cy.visible = true;
         lastCyber.push({ no: e.no, coat: cy.coat, clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), sang: Math.round(hm._cyAng != null ? hm._cyAng : viewDeg), top: topMode ? 1 : 0, pitch: Math.round(camPitch * 10) / 10, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
@@ -2551,7 +2569,7 @@
     }
 
     /* 테마 적용 — 색·배너·전광판·인필드 연출·깃발·레일을 한번에 교체 */
-    function applyTrackTheme(ti) {
+    function applyTrackTheme(ti, skipSpriteLoad) {
       var NT = THEMES.length;
       ti = ((ti % NT) + NT) % NT;
       if (ti === themeIdx && themeApplied) return;
@@ -2559,6 +2577,11 @@
       themeIdx = ti;
       var T = THEMES[ti];
       var isCyber = !!T.cyber;
+      /* 테마별 지연 로딩 — 고른 테마의 스프라이트 묶음만 불러온다 (초기 셰이더 예열 호출은 skipSpriteLoad) */
+      if (!skipSpriteLoad) {
+        if (T.cyber) { try { loadCyberSprites(); } catch (e0) {} }
+        else if (T.classic) { try { loadClassicSprites(); } catch (e1) {} }
+      }
       for (var k = 0; k < decoGroups.length; k++) if (decoGroups[k]) decoGroups[k].visible = (k === ti);
       railMat.color.set(T.rail);
       railMat.emissive.set(isCyber ? '#0B7E8F' : '#000000'); railMat.emissiveIntensity = isCyber ? 0.5 : 1;
@@ -3026,7 +3049,8 @@
       else wantTheme = ((((st.raceNo || 1) - 1) % THEMES.length) + THEMES.length) % THEMES.length;
       if (wantTheme !== themeIdx) applyTrackTheme(wantTheme);
       applyTheme(st.lighting === 'night');
-      var cyberVehicle = cyber.ready && !!(THEMES[themeIdx] && THEMES[themeIdx].cyber);
+      var _VT = THEMES[themeIdx] || {};
+      var cyberVehicle = (cyber.ready && !!_VT.cyber) || (classicSet.ready && !!_VT.classic);
       var phase = st.phase || 'betting';
       var F = st.field || [];
       var i, e, sim;
@@ -3352,8 +3376,10 @@
         padSubj: ctx.padSubj ? { idx: ctx.padSubj.idx, no: ctx.padSubj.no } : null,
         fieldN: fieldN, plates: lastPlates.slice(), gateN: gateBuiltN, plateChips: lastChips.slice(),
         themeCount: THEMES.length, cyberTheme: !!(THEMES[themeIdx] && THEMES[themeIdx].cyber),
+        classicTheme: !!(THEMES[themeIdx] && THEMES[themeIdx].classic),
         headroom: lastHeadroom,
-        cyberSprite: { loaded: cyber.ready, count: cyber.loaded, failed: !!cyber.failed, active: !!cyberVehicle, horses: lastCyber }
+        cyberSprite: { loaded: cyber.ready, count: cyber.loaded, failed: !!cyber.failed, active: !!(cyberVehicle && THEMES[themeIdx] && THEMES[themeIdx].cyber), horses: lastCyber },
+        classicSprite: { loaded: classicSet.ready, count: classicSet.loaded, failed: !!classicSet.failed, active: !!(classicSet.ready && THEMES[themeIdx] && THEMES[themeIdx].classic) }
       };
 
       renderer.render(scene, camera);
@@ -3370,8 +3396,9 @@
       mobile = window.innerWidth <= 768;
     }
 
-    /* 첫 표시 전에 주간·야간 셰이더·텍스처를 모두 컴파일(주야간 첫 전환 때 멈칫함 방지) */
-    try { applyTrackTheme(0); } catch (e) {}
+    /* 첫 표시 전에 주간·야간 셰이더·텍스처를 모두 컴파일(주야간 첫 전환 때 멈칫함 방지)
+       — 이 예열 호출은 스프라이트를 불러오지 않는다(지연 로딩: 고른 테마의 묶음만) */
+    try { applyTrackTheme(0, true); } catch (e) {}
     try {
       applyTheme(true);
       renderer.render(scene, camera);
@@ -3400,6 +3427,7 @@
       themeIndex: function () { return themeIdx; },
       themeCount: function () { return THEMES.length; },
       cyberInfo: function () { return { ready: cyber.ready, failed: !!cyber.failed, count: cyber.loaded, active: !!(cyber.ready && THEMES[themeIdx] && THEMES[themeIdx].cyber), horses: lastCyber.slice() }; },
+      classicInfo: function () { return { ready: classicSet.ready, loading: !!classicSet.loading, failed: !!classicSet.failed, count: classicSet.loaded, active: !!(classicSet.ready && THEMES[themeIdx] && THEMES[themeIdx].classic), horses: lastCyber.slice() }; },
       /* 검증용: 각도 클립별 마번 합성 결과(실제 drawCyberView 경로 그대로) + 머리 위 배지 텍스처를 dataURL 로 반환 */
       cyberProof: function (opts) {
         opts = opts || {};
@@ -3410,7 +3438,7 @@
         for (var ki = 0; ki < list.length; ki++) {
           var kk = list[ki];
           var cy2 = { coat: coat, views: {} };
-          var vv = cyberView(cy2, kk);
+          var vv = cyberView(cyber, cy2, kk);
           if (!vv) { out.kinds[kk] = null; continue; }
           drawCyberView(vv, fr % vv.clip.frames, false, no, coat);
           out.kinds[kk] = { url: vv.cv.toDataURL('image/png'), w: vv.clip.frameW, h: vv.clip.frameH };
