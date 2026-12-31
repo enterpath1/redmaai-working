@@ -1191,12 +1191,12 @@
     if (seg.kind === 'horse') {
       var e = F[seg.idx];
       if (!e) return [];
-      return [
-        { t: 'n:' + e.no, gap: 0.07 },
-        { t: 'hn:' + e.horse.name, gap: 0.11 },
-        { t: 'jy:' + e.jockey.name, gap: 0.085 },
-        { t: 'dh:' + seg.hint.slice(3) }
-      ];
+      var nn = numNameTokens(e), jt = jockeyTok(e);
+      if (!nn) return [];
+      var toks = [{ t: nn[0], gap: 0.07 }, { t: nn[1], gap: 0.11 }];
+      if (jt) toks.push({ t: jt, gap: 0.085 });
+      toks.push({ t: 'dh:' + seg.hint.slice(3) });
+      return toks;
     }
     return (seg.tokens || []).slice();
   }
@@ -1208,7 +1208,7 @@
     var byKick = fieldSortedIdx(function (x) { return x.horse.stats.kick; });
     if (ai && F[ai.idx]) {
       var e1 = F[ai.idx];
-      segs.push({ kind: 'summary', type: 'ai', focusIdx: ai.idx, tag: 'pad:s' + round + ':ai', tokens: ['sh:point', 'sh:ai', 'n:' + e1.no, 'hn:' + e1.horse.name, 'sh:top'] });
+      segs.push({ kind: 'summary', type: 'ai', focusIdx: ai.idx, tag: 'pad:s' + round + ':ai', tokens: toks(['sh:point', 'sh:ai', 'n:' + e1.no, hTok(e1), 'sh:top']) });
     }
     if (byEarly.length >= 2) {
       var a = F[byEarly[0]], b = F[byEarly[1]];
@@ -1220,7 +1220,7 @@
     }
     if (form && F[form.idx]) {
       var f = F[form.idx];
-      segs.push({ kind: 'summary', type: 'form', focusIdx: form.idx, tag: 'pad:s' + round + ':form', tokens: ['sh:form', 'n:' + f.no, 'hn:' + f.horse.name, 'sh:formend'] });
+      segs.push({ kind: 'summary', type: 'form', focusIdx: form.idx, tag: 'pad:s' + round + ':form', tokens: toks(['sh:form', 'n:' + f.no, hTok(f), 'sh:formend']) });
     }
     return segs;
   }
@@ -1684,6 +1684,7 @@
     $$('.an-item', $analysisList).forEach(function (el) { el.classList.add('locked'); });
     renderBetPreview();
     SFX.start();
+    scheduleOpeningLine();   /* v56: 출발 직후 첫 구간(early) 대본 — '경기 시작되었습니다!' 뒤에 실시간 선두로 이어짐 */
     if (state.gateSeq) state.gateSeq.narrationAtMs = Date.now();
 
     var F = state.field;
@@ -1815,14 +1816,14 @@
      · 막바지(0.79~)는 긴박 번호 클립(x*) + 빠른 playbackRate(1.24~1.34) + 좁은 간격(0.028~0.03)
   ============================================================ */
   var RACE_CALL_CUES = [
-    { p: 0.14, key: 'lead1', kind: 'leader', rate: 1.06 },
-    { p: 0.25, key: 'climb1', kind: 'climber', rate: 1.10 },
-    { p: 0.36, key: 'lead2', kind: 'leader', rate: 1.13 },
-    { p: 0.46, key: 'climb2', kind: 'climber', rate: 1.16 },
-    { p: 0.56, key: 'lead3', kind: 'leader', rate: 1.19 },
-    { p: 0.66, key: 'climb3', kind: 'climber', rate: 1.22 },
-    { p: 0.745, key: 'lead4', kind: 'leaderShort', rate: 1.24 },
-    { p: 0.795, key: 'last', kind: 'last', rate: 1.30 },
+    { p: 0.14, key: 'lead1', kind: 'leader', rate: 1.08 },
+    { p: 0.25, key: 'climb1', kind: 'climber', stage: 'mid', rate: 1.16 },
+    { p: 0.36, key: 'lead2', kind: 'leader', rate: 1.17, jockey: false },
+    { p: 0.46, key: 'climb2', kind: 'climber', stage: 'corner', rate: 1.21 },
+    { p: 0.56, key: 'lead3', kind: 'leader', rate: 1.22, jockey: false },
+    { p: 0.66, key: 'climb3', kind: 'climber', stage: 'stretch', rate: 1.26 },
+    { p: 0.745, key: 'lead4', kind: 'leaderShort', rate: 1.26 },
+    { p: 0.795, key: 'last', kind: 'last', stage: 'finish', rate: 1.32 },
     { p: 0.822, key: 'hot_close', kind: 'hot3', rate: 1.28 },
     { p: 0.850, key: 'hot_roll', kind: 'hotRoll', rate: 1.32 },
     { p: 0.878, key: 'hot_name', kind: 'hotName', rate: 1.32 },
@@ -1840,6 +1841,7 @@
     state.racHist = [];
     state.cmtLog = [];
     state.cmtSeq = 0;
+    state.stageSpoke = {};   /* v56: 이번 경주 구간 대본(early·mid·corner·stretch·finish) 발화 여부 */
     state.ev = {
       prevLeaderIdx: -1, pendingLeaderIdx: -1, pendingLeaderCount: 0,
       lastEventAt: 0, lastLeadEventAt: 0, lastOvertakeAt: 0, eventCount: 0, noCooldownUntil: {}
@@ -1913,14 +1915,40 @@
   var H_NAME_IDX = {}, J_NAME_IDX = {};
   (DATA.horses || []).forEach(function (h, i) { H_NAME_IDX[h.name] = i + 1; });
   (DATA.jockeys || []).forEach(function (j, i) { J_NAME_IDX[j.name] = i + 1; });
+  /* ===== v56 정확도 가드 — 한 entry 객체에서 마번(n)과 마명(h)을 원자적으로 조립 ===== */
+  function hTok(e) {
+    if (!e) return null;
+    var nm = e.name || (e.horse && e.horse.name) || '';
+    var hi = H_NAME_IDX[nm] || 0;
+    return hi ? ('h' + pad2(hi)) : null;
+  }
+  function jockeyTok(e) {
+    var nm = (e && e.jockey && e.jockey.name) || '';
+    var ji = J_NAME_IDX[nm] || 0;
+    return ji ? ('j' + pad2(ji)) : null;
+  }
+  /* entry 하나에서 n{entry.no} + h{HORSE_IDX[entry.name]} 를 동시에 — 번호↔이름 불일치 0 · 없는 번호(no>fieldSize) 0 */
+  function numNameTokens(e) {
+    if (!e) return null;
+    var h = hTok(e), no = Number(e.no);
+    if (!h || !(no >= 1 && no <= (state.field ? state.field.length : 0))) return null;
+    return ['n:' + no, h];
+  }
+  function toks(arr) { var o = []; for (var i = 0; i < arr.length; i++) if (arr[i]) o.push(arr[i]); return o; }
+  /* 구간 대본 한 클립(이번 경주 미사용·최근 2경주 회피) — audio.js pickLine */
+  function stageLineTok(stage, prefKey) {
+    if (!AUDIO || !AUDIO.pickLine) return null;
+    var k = AUDIO.pickLine(stage, prefKey || null);
+    return k || null;
+  }
   function tokKeyOf(tok) {
     if (tok.indexOf('xn:') === 0) return 'x' + pad2(Number(tok.slice(3)));
     if (tok.indexOf('xh:') === 0) return 'x_' + tok.slice(3);
     if (tok.indexOf('dh:') === 0) return 'd_' + tok.slice(3);
     if (tok.indexOf('sh:') === 0) return 's_' + tok.slice(3);
     if (tok.indexOf('n:') === 0) return 'n' + pad2(Number(tok.slice(2)));
-    if (tok.indexOf('hn:') === 0) return 'h' + pad2(H_NAME_IDX[tok.slice(3)] || 1);
-    if (tok.indexOf('jy:') === 0) return 'j' + pad2(J_NAME_IDX[tok.slice(3)] || 1);
+    if (tok.indexOf('hn:') === 0) { var hi0 = H_NAME_IDX[tok.slice(3)]; return hi0 ? ('h' + pad2(hi0)) : ''; }
+    if (tok.indexOf('jy:') === 0) { var ji0 = J_NAME_IDX[tok.slice(3)]; return ji0 ? ('j' + pad2(ji0)) : ''; }
     if (tok.indexOf('ph:') === 0) return 'p_' + tok.slice(3);
     return tok;
   }
@@ -1978,61 +2006,103 @@
     if (inside) return p === 1 ? 'break' : 'inside';
     return p === 0 ? 'chase' : (p === 2 ? 'pass' : 'chase');
   }
-  /* 예약 큐가 실제 발화 시작될 때 호출되는 builder — 이 순간의 실시간 순위로 토큰 결정 */
+  /* 예약 큐가 실제 발화 시작될 때 호출되는 builder — 이 순간의 실시간 순위로 토큰 결정
+     v56 정확도: 마번·마명은 언제나 한 entry 객체에서 원자적으로 조립(n{no} + h{HORSE_IDX[name]})
+       · 없는 번호(no>fieldSize)·미등록 이름은 아예 토큰을 만들지 않는다
+       · 접전(1·2위 간격 0.010 미만)은 화면 순서 그대로 1위·2위 번호를 둘 다 호명
+     v56 대본: cue.stage(early·mid·corner·stretch·finish)는 audio.js pickLine 으로
+       이번 경주 미사용 + 최근 2경주 회피 클립을 골라 붙인다 */
   function buildCue(cue) {
     var info = liveRaceInfo(true);
     if (!info.leader) return null;
-    var kind = cue.kind, rate = cue.rate || 1.1, gap = 0.05, tokens, tag = cue.key, targetNo = null, extra = null;
+    var kind = cue.kind, rate = cue.rate || 1.1, gap = 0.05, tokens = null, tag = cue.key, targetNo = null;
+    var stg = cue.stage || null;
     if (kind === 'leader') {
       var L = info.leader, S = info.second;
       var gapNow = S ? (info.posNow[L.idx] - info.posNow[S.idx]) : 1;
       var wasLeader = info.s8 ? (info.s8.order[0] === L.idx) : false;
-      var ph = (S && gapNow < 0.010) ? 'duel' : (wasLeader ? 'hold' : 'lead');
-      tokens = ['ph:' + ph, 'n:' + L.no, 'jy:' + L.jockey.name];
+      var duel = !!(S && gapNow < 0.010);
+      var ph = duel ? 'duel' : (wasLeader ? 'hold' : 'lead');
+      var nnL = numNameTokens(L);
+      if (!nnL) return null;
+      if (duel) {
+        var nnS = numNameTokens(S);
+        tokens = nnS ? ['ph:duel', nnL[0], nnS[0]] : ['ph:' + ph, nnL[0], nnL[1]];
+      } else {
+        tokens = ['ph:' + ph, nnL[0]];
+        if (cue.jockey !== false) { var jtL = jockeyTok(L); if (jtL) tokens.push(jtL); }
+      }
+      if (stg) { var s1 = stageLineTok(stg); if (s1) { tokens.push(s1); markStage(stg); } }
       tag = cue.key + ':' + L.no; targetNo = L.no;
       if (state.ev) state.ev.noCooldownUntil[L.no] = performance.now() + 2600;
-      logCmt('leader', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: ph, gapToSecond: Math.round(gapNow * 10000) / 10000, wasLeader: wasLeader });
+      logCmt('leader', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: ph, gapToSecond: Math.round(gapNow * 10000) / 10000, wasLeader: wasLeader, duel: duel });
     } else if (kind === 'leaderShort') {
       var Ls = info.leader, Ss = info.second;
       var gs = Ss ? (info.posNow[Ls.idx] - info.posNow[Ss.idx]) : 1;
       var wasLs = info.s8 ? (info.s8.order[0] === Ls.idx) : false;
-      var phs = (Ss && gs < 0.010) ? 'duel' : (wasLs ? 'hold' : 'lead');
-      tokens = ['ph:' + phs, 'n:' + Ls.no]; gap = 0.045;
+      var duelS = !!(Ss && gs < 0.010);
+      var phs = duelS ? 'duel' : (wasLs ? 'hold' : 'lead');
+      var nnLs = numNameTokens(Ls);
+      if (!nnLs) return null;
+      if (duelS) {
+        var nnSs = numNameTokens(Ss);
+        tokens = nnSs ? ['ph:duel', nnLs[0], nnSs[0]] : ['ph:' + phs, nnLs[0]];
+      } else tokens = ['ph:' + phs, nnLs[0]];
+      gap = 0.045;
       tag = cue.key + ':' + Ls.no; targetNo = Ls.no;
       if (state.ev) state.ev.noCooldownUntil[Ls.no] = performance.now() + 2600;
-      logCmt('leader-short', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: phs, wasLeader: wasLs });
+      logCmt('leader-short', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: phs, wasLeader: wasLs, duel: duelS });
     } else if (kind === 'climber') {
       var cl = info.climber;   /* liveRaceInfo(true) 가 쿨다운 중인 말을 제외하고 고른 추격자 */
-      if (cl) {
-        var cno = cl.no;
-        var cph = climberPhrase(cno, info, Math.max(1, cl.deltaRank || 1), false);
-        if (cl.deltaRank < 1) cph = (cph === 'inside' || cph === 'break') ? 'pass' : cph;   /* 순위 변화 없이 격차만 좁히면 '치고 올라옵니다/무섭게 추격합니다' */
-        tokens = ['n:' + cno, 'hn:' + cl.name, 'xh:' + cph];
+      var nnC = cl ? numNameTokens(cl) : null;
+      if (nnC) {
+        var cs = stg ? stageLineTok(stg) : null;
+        if (cs) markStage(stg);
+        var cph = cs || ('xh:' + climberPhrase(cl.no, info, Math.max(1, cl.deltaRank || 1), false));
+        if (!cs && cl.deltaRank < 1) cph = (cph === 'xh:inside' || cph === 'xh:break') ? 'xh:pass' : cph;
+        tokens = [nnC[0], nnC[1], cph];
         gap = 0.045; rate = Math.max(rate, 1.18);
-        tag = cue.key + ':' + cno; targetNo = cno;
-        if (state.ev) state.ev.noCooldownUntil[cno] = performance.now() + 2600;
-        logCmt('climber', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: cph, deltaRank: cl.deltaRank, gapGain: Math.round(cl.gapGain * 10000) / 10000 });
+        tag = cue.key + ':' + cl.no; targetNo = cl.no;
+        if (state.ev) state.ev.noCooldownUntil[cl.no] = performance.now() + 2600;
+        logCmt('climber', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: cph, stage: cs ? stg : null, deltaRank: cl.deltaRank, gapGain: Math.round(cl.gapGain * 10000) / 10000, climberRank: cl.rankNow });
       } else {
         var L2 = info.leader, S2 = info.second;
-        var g2 = S2 ? (info.posNow[L2.idx] - info.posNow[S2.idx]) : 1;
-        var wasL2 = info.s8 ? (info.s8.order[0] === L2.idx) : false;
-        var ph2 = (S2 && g2 < 0.010 && !wasL2) ? 'duel' : (wasL2 ? 'hold' : 'lead');
-        tokens = ['ph:' + ph2, 'n:' + L2.no, 'jy:' + L2.jockey.name];
-        tag = cue.key + ':' + L2.no; targetNo = L2.no;
-        if (state.ev) state.ev.noCooldownUntil[L2.no] = performance.now() + 2600;
-        logCmt('leader-fallback', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: ph2, cooldownSkip: !!info.climber });
+        var nn2 = numNameTokens(L2);
+        if (!nn2) return null;
+        var s3 = stg ? stageLineTok(stg) : null;
+        if (s3) {
+          /* 추격마를 못 찾은 순간 — 선두에 붙여 엉뚱한 주어로 말하지 않고 구간 대본만 단독 호명 */
+          markStage(stg);
+          tokens = [s3];
+          tag = cue.key + ':stage'; targetNo = null;
+          logCmt('stage-climber', tokens, info, rate, gap, cue.key, { targetNo: null, tag: tag, stage: stg, line: s3, cooldownSkip: !!info.climber });
+        } else {
+          var g2 = S2 ? (info.posNow[L2.idx] - info.posNow[S2.idx]) : 1;
+          var wasL2 = info.s8 ? (info.s8.order[0] === L2.idx) : false;
+          var ph2 = (S2 && g2 < 0.010) ? 'duel' : (wasL2 ? 'hold' : 'lead');
+          tokens = ['ph:' + ph2, nn2[0], nn2[1]];
+          if (ph2 === 'duel') { var nnS2 = numNameTokens(S2); if (nnS2) tokens = ['ph:duel', nn2[0], nnS2[0]]; }
+          tag = cue.key + ':' + L2.no; targetNo = L2.no;
+          if (state.ev) state.ev.noCooldownUntil[L2.no] = performance.now() + 2600;
+          logCmt('leader-fallback', tokens, info, rate, gap, cue.key, { targetNo: targetNo, tag: tag, phrase: ph2, cooldownSkip: !!info.climber });
+        }
       }
     } else if (kind === 'last') {
       tokens = ['ph:last'];
-      logCmt('last', tokens, info, rate, gap, cue.key, { targetNo: null, tag: tag });
+      if (stg) { var s2 = stageLineTok(stg); if (s2) { tokens.push(s2); markStage(stg); } }
+      logCmt('last', tokens, info, rate, gap, cue.key, { targetNo: null, tag: tag, stage: stg || null });
     } else if (kind === 'hot3') {
       var t3 = top3Nos(info);
-      tokens = ['xh:close', 'xn:' + t3[0], 'xn:' + t3[1]]; gap = 0.03;
+      var hcl = stageLineTok('finish', 'x_close'); if (hcl) markStage('finish');
+      tokens = [hcl || 'xh:close', 'xn:' + t3[0], 'xn:' + t3[1]]; gap = 0.03;
       tag = cue.key + ':' + t3[0] + '-' + t3[1];
       logCmt('hotTop2', tokens, info, rate, gap, cue.key, { targetNo: t3[0], tag: tag, hotTop3: t3 });
     } else if (kind === 'hotName') {
       var h1 = info.leader;
-      tokens = ['xn:' + h1.no, 'hn:' + h1.horse.name, 'xh:go']; gap = 0.035;
+      var nn1 = numNameTokens(h1);
+      if (!nn1) return null;
+      var hnL = stageLineTok('finish', 'x_go'); if (hnL) markStage('finish');
+      tokens = ['xn:' + Number(h1.no), nn1[1], hnL || 'xh:go']; gap = 0.035;
       tag = cue.key + ':' + h1.no;
       logCmt('hotName', tokens, info, rate, gap, cue.key, { targetNo: h1.no, tag: tag, hotTop3: top3Nos(info) });
     } else if (kind === 'hotRoll') {
@@ -2042,17 +2112,91 @@
       logCmt('hotRoll', tokens, info, rate, gap, cue.key, { targetNo: r3[0], tag: tag, hotTop3: r3 });
     } else if (kind === 'hotGo') {
       var g3 = top3Nos(info);
-      tokens = ['xn:' + g3[0], 'xn:' + g3[1], 'xh:go']; gap = 0.03;
+      var hgL = stageLineTok('finish', 'x_go'); if (hgL) markStage('finish');
+      tokens = ['xn:' + g3[0], 'xn:' + g3[1], hgL || 'xh:go']; gap = 0.03;
       tag = cue.key + ':' + g3.join('-');
       logCmt('hotGo', tokens, info, rate, gap, cue.key, { targetNo: g3[0], tag: tag, hotTop3: g3 });
     } else if (kind === 'hotFinal') {
       var f1 = info.leader;
-      tokens = ['xh:last', 'xn:' + f1.no, 'hn:' + f1.horse.name]; gap = 0.03;
+      var nnF = numNameTokens(f1);
+      if (!nnF) return null;
+      var hfL = stageLineTok('finish', 'x_last'); if (hfL) markStage('finish');
+      tokens = [hfL || 'xh:last', 'xn:' + Number(f1.no), nnF[1]]; gap = 0.03;
       tag = cue.key + ':' + f1.no;
       logCmt('hotFinal', tokens, info, rate, gap, cue.key, { targetNo: f1.no, tag: tag, hotTop3: top3Nos(info) });
     }
     if (!tokens) return null;
     return { tokens: tokens, rate: rate, gap: gap, tag: tag };
+  }
+  /* v56: 출발 직후 첫 구간(early) 대본 — '경기 시작되었습니다!' 가 끝나는 순간의 실시간 선두 entry 로 조립 */
+  function scheduleOpeningLine() {
+    if (!AUDIO || !AUDIO.narrSay || !state.commentary) return;
+    var rate = 1.14;
+    AUDIO.narrSay(function () {
+      if (state.phase !== 'racing' || state.firstFinish !== null) return null;
+      var ord = raceOrder();
+      var L = ord[0]; if (!L) return null;
+      var nn = numNameTokens(L); if (!nn) return null;
+      var lineK = stageLineTok('early'); if (!lineK) return null;
+      markStage('early');
+      var tokens = [nn[0], nn[1], lineK];
+      var info = liveRaceInfo(false);
+      logCmt('openline', tokens, info, rate, 0.05, 'openline', { targetNo: L.no, tag: 'openline', stage: 'early', line: lineK });
+      return { tokens: tokens, rate: rate, gap: 0.05, tag: 'openline' };
+    }, {
+      rate: rate, gap: 0.05, tag: 'openline', queueMax: 1, expireAt: Date.now() + 5000,
+      valid: function () { return state.phase === 'racing' && state.firstFinish === null; }
+    });
+  }
+  /* v56: 구간 대본 발화 표시 + 진행률별 구간 + 미발화 구간 커버리지 */
+  function markStage(stage) { if (!stage) return; if (!state.stageSpoke) state.stageSpoke = {}; state.stageSpoke[stage] = true; }
+  function stageSpoke(stage) { return !!(state.stageSpoke && state.stageSpoke[stage]); }
+  function stageAtProgress(ls) {
+    if (ls < 0.13) return 'early';
+    if (ls < 0.42) return 'mid';
+    if (ls < 0.60) return 'corner';
+    if (ls < 0.86) return 'stretch';
+    return 'finish';
+  }
+  var STAGE_WINDOWS = [
+    { stage: 'early', start: 0.02, end: 0.28 },
+    { stage: 'mid', start: 0.20, end: 0.46 },
+    { stage: 'corner', start: 0.40, end: 0.64 },
+    { stage: 'stretch', start: 0.58, end: 0.84 },
+    { stage: 'finish', start: 0.76, end: 0.965 }
+  ];
+  function fireStageOnly(stage, urgent) {
+    if (!AUDIO || !AUDIO.narrSay) return false;
+    var rate = 1.2, tag = 'stage:' + stage;
+    AUDIO.narrSay(function () {
+      if (state.phase !== 'racing' || state.firstFinish !== null) return null;
+      if (stageSpoke(stage)) return null;
+      var lineK = stageLineTok(stage); if (!lineK) return null;
+      markStage(stage);
+      var info = liveRaceInfo(false);
+      var tokens = [lineK];
+      logCmt('stage', tokens, info, rate, 0.05, tag, { targetNo: null, tag: tag, stage: stage, line: lineK });
+      return { tokens: tokens, rate: rate, gap: 0.05, tag: tag };
+    }, {
+      rate: rate, gap: 0.05, tag: tag, interrupt: !!urgent, replace: 'stale', queueMax: 1,
+      expireAt: Date.now() + 2600,
+      valid: function () { return state.phase === 'racing' && state.firstFinish === null; }
+    });
+    return true;
+  }
+  /* 예약 큐가 이벤트에 밀려 못 나온 구간 대본을 — 한가할 때(또는 창이 닫히기 직전 선점) 한 번씩 채운다 */
+  function driveStageCoverage(ls) {
+    if (!AUDIO || !AUDIO.narrSay || !state.commentary) return;
+    for (var i = 0; i < STAGE_WINDOWS.length; i++) {
+      var w = STAGE_WINDOWS[i];
+      if (ls < w.start) return;
+      if (stageSpoke(w.stage)) continue;
+      if (ls > w.end) { if (!state.stageSpoke) state.stageSpoke = {}; state.stageSpoke[w.stage] = 'skip'; continue; }
+      var urgent = ls >= w.end - 0.03;
+      if (!urgent && AUDIO.isBusy && AUDIO.isBusy()) return;
+      fireStageOnly(w.stage, urgent);
+      return;
+    }
   }
   function driveRaceCalls(nowH) {
     if (!AUDIO || !AUDIO.narrSay) return;
@@ -2077,6 +2221,8 @@
       }
       if (pick) { state.calls[pick.key] = true; scheduleLiveCue(pick); }
     }
+    /* v56: 이벤트에 밀려 못 나온 구간 대본(early·mid·corner·stretch·finish) 커버리지 */
+    driveStageCoverage(ls);
   }
   function scheduleLiveCue(cue) {
     var hot = cue.kind.indexOf('hot') === 0;
@@ -2087,7 +2233,7 @@
       valid: function () {
         if (state.phase !== 'racing') return false;
         if (hot) return true;
-        return (state.leaderS || 0) < cue.p + 0.075;   /* 다음 구간으로 넘어간 낡은 대기 멘트 폐기 */
+        return (state.leaderS || 0) < cue.p + (cue.stage ? 0.105 : 0.075);   /* 다음 구간으로 넘어간 낡은 대기 멘트 폐기(구간 대본 큐는 여유 0.03) */
       },
       expireAt: Date.now() + (hot ? 4000 : 3200)
     });
@@ -2119,7 +2265,14 @@
     AUDIO.narrSay(function () {
       var info = liveRaceInfo(true);
       var e2 = state.field[newLeaderE.idx] || newLeaderE;
-      var tokens = [late ? 'xh:overtake' : 'xh:leadchg', 'n:' + e2.no, 'hn:' + e2.horse.name, 'xh:go'];
+      var nn = numNameTokens(e2);
+      if (!nn) return null;
+      /* v56: 선두 교체 멘트도 finish 풀에서 이번 경주 미사용 클립만 — x_overtake/x_leadchg → 없으면 다음 신선한 대본 */
+      var pre = stageLineTok('finish', late ? 'x_overtake' : 'x_leadchg') || (late ? 'x_overtake' : 'x_leadchg');
+      markStage('finish');
+      var goT = stageLineTok('finish', 'x_go');
+      var tokens = [pre, nn[0], nn[1]];
+      if (goT) tokens.push(goT);
       logCmt(late ? 'leadchange-late' : 'leadchange', tokens, info, rate, 0.045, 'event:leadchange', ex);
       return { tokens: tokens, rate: rate, gap: 0.045, tag: 'leadchange:' + e2.no };
     }, { rate: rate, gap: 0.045, tag: 'leadchange:' + newLeaderE.no, interrupt: canInterrupt !== false,
@@ -2129,6 +2282,8 @@
   }
   function fireOvertakeEvent(nowH, ls) {
     var ev = state.ev; if (!ev) return;
+    /* v56: 막바지(0.78~)에는 긴박 번호 콜·구간 대본이 우선 — 추월 이벤트는 해설이 한가할 때만 */
+    if (ls >= 0.78 && AUDIO && AUDIO.isBusy && AUDIO.isBusy()) return;
     var info = liveRaceInfo(true);
     var cl = info.climber;
     if (!cl || cl.deltaRank < 1) return;
@@ -2146,10 +2301,17 @@
     AUDIO.narrSay(function () {
       var info = liveRaceInfo(true);
       var e2 = state.field[e.idx] || e;
-      var ph = climberPhrase(e2.no, info, variant, true);
+      var nn = numNameTokens(e2);
+      if (!nn) return null;
+      /* v56: 추격·추월 멘트는 진행률 구간 풀(early·mid·corner·stretch·finish)에서 이번 경주 미사용 클립 — 풀 소진 전 중복 0 */
+      var oStg = stageAtProgress(state.leaderS || 0);
+      var lineK = stageLineTok(oStg); if (lineK) markStage(oStg);
+      var oStg2 = stageAtProgress(ls);
+      if (!lineK && oStg2 !== oStg) { lineK = stageLineTok(oStg2); if (lineK) markStage(oStg2); }
+      var ph = lineK || ('xh:' + climberPhrase(e2.no, info, variant, true));
       var tokens;
-      if (ph === 'attack') tokens = ['xh:attack', 'n:' + e2.no, 'hn:' + e2.horse.name];
-      else tokens = ['n:' + e2.no, 'hn:' + e2.horse.name, 'xh:' + ph];
+      if (ph === 'x_attack' || ph === 'xh:attack') tokens = [ph, nn[0], nn[1]];
+      else tokens = [nn[0], nn[1], ph];
       logCmt('overtake', tokens, info, rate, 0.045, 'event:overtake', ex);
       return { tokens: tokens, rate: rate, gap: 0.045, tag: 'overtake:' + e2.no };
     }, { rate: rate, gap: 0.045, tag: 'overtake:' + e.no, interrupt: canInterrupt !== false,
@@ -2220,7 +2382,10 @@
             /* 1착 통과 순간 — 대기 중인 주행 큐는 폐기하고 결승 호명으로 넘어간다 */
             if (fplace === 1 && AUDIO.clearPending) { try { AUDIO.clearPending('finish'); } catch (e) {} }
             var fph = fplace === 1 ? 'ph:win' : fplace === 2 ? 'ph:second' : 'ph:third';
-            AUDIO.narrSay([fph, 'n:' + e.no, 'jy:' + e.jockey.name], {
+            var ftoks = [fph, 'n:' + e.no];
+            var fjt = jockeyTok(e);
+            if (fjt) ftoks.push(fjt);
+            AUDIO.narrSay(ftoks, {
               rate: fplace === 1 ? 1.20 : fplace === 2 ? 1.10 : 1.05,
               tag: 'finish' + fplace + ':' + e.no, gap: 0.05
             });

@@ -6,8 +6,9 @@
    - 질주: 말발굽 갤럽(다층) + 관중 함성/함성 '와아'(2레이어) + 구간별 해설 가속
    - v4 모듈형 해설 (남/여 해설자 경주별 교대):
      · 홀수 경주 = 남자 해설자(ko-kr-podcaster-9) · 짝수 경주 = 여자 해설자(ko-kr-podcaster-4)
-     · audio/commentary/v4/{m|f}/ — 마번 1~10 · 말명 30두 · 기수 30명 · 연결/중계 멘트 14
-     · 해설 토큰: 'n:3'(마번) · 'hn:천리풍'(말명) · 'jy:김도윤'(기수) · 'ph:lead'(연결 멘트)
+     · audio/commentary/v4/{m|f}/ — 마번 1~12 · 말명 30두 · 기수 30명 · 연결/중계 멘트 15 · 긴박/구간 대본 45 (v56 신규 32종 포함)
+     · v56: 구간별 대본 풀(초반·중반·코너·직선·막판) — 한 경주 같은 클립 0회, 최근 2경주 사용 클립은 후순위
+     · 해설 토큰: 'n:3'(마번) · 'h07'(말명 클립) · 'hn:천리풍'(말명, 이름→번호) · 'jy:김도윤'(기수) · 'ph:lead'(연결 멘트)
      · 클립을 이어 붙여 `선두는 3번 김도윤 기수`, `결승선 통과! 1착은 …` 실시간 호명
      · HTMLAudioElement + preservesPitch 로 이어 붙이며 구간별 배속(1.05→1.30)으로 급박감
      · 현재 경주의 성우 팩만 지연 로드(lazy load) → 6초 뒤 반대쪽 팩도 미리 캐시
@@ -50,7 +51,13 @@ window.REDMA_CUP_AUDIO = (function () {
   };
   var PHRASES = ['p_lead', 'p_hold', 'p_inside', 'p_outside', 'p_back', 'p_duel', 'p_win', 'p_second', 'p_third', 'p_hot', 'p_last', 'p_start', 'p_ready', 'p_result', 'p_go'];
   /* v5 긴박(하이텐션) 전용 클립 — 번호 x01~x12 + 짧은 외침 멘트 */
-  var X_PHRASES = ['x_close', 'x_go', 'x_last', 'x_leadchg', 'x_overtake', 'x_pass', 'x_chase', 'x_inside', 'x_outside', 'x_attack', 'x_notyet', 'x_break', 'x_rush'];
+  var X_PHRASES = ['x_close', 'x_go', 'x_last', 'x_leadchg', 'x_overtake', 'x_pass', 'x_chase', 'x_inside', 'x_outside', 'x_attack', 'x_notyet', 'x_break', 'x_rush',
+    /* v56 신규 — 구간별 해설 대본 32종 × 2성우 */
+    'x_start_dash', 'x_inside_claim', 'x_wide_start', 'x_front_pack', 'x_calm_open', 'x_lead_scrap',
+    'x_pace_control', 'x_waist_battle', 'x_press_wide', 'x_gap_slot', 'x_narrow_gap', 'x_lurk',
+    'x_corner_angle', 'x_corner_inside', 'x_corner_wide', 'x_corner_tension', 'x_corner_outside', 'x_corner_grid',
+    'x_rocket', 'x_gap_burst', 'x_tear_outside', 'x_spurt_alive', 'x_charge_front', 'x_engine_fire', 'x_wind_slice', 'x_unstoppable',
+    'x_finish_nose', 'x_finish_200', 'x_finish_whip', 'x_finish_drama', 'x_finish_sweat', 'x_finish_photo'];
   /* v5 예시장 힌트 드립(d_*) · 관전 포인트 요약(s_*) 클립 */
   var D_KEYS = ['d_fav', 'd_form', 'd_press', 'd_combo', 'd_dark', 'd_quant', 'd_gate', 'd_strong', 'd_pop', 'd_odds', 'd_front', 'd_stalker', 'd_closer', 'd_speed', 'd_kick', 'd_stay', 'd_cond'];
   var S_KEYS = ['s_point', 's_ai', 's_top', 's_lead', 's_close', 's_form', 's_formend', 's_drive'];
@@ -73,8 +80,9 @@ window.REDMA_CUP_AUDIO = (function () {
     if (tok.indexOf('dh:') === 0) return 'd_' + tok.slice(3);
     if (tok.indexOf('sh:') === 0) return 's_' + tok.slice(3);
     if (tok.indexOf('n:') === 0) return 'n' + pad2(Number(tok.slice(2)));
-    if (tok.indexOf('hn:') === 0) return 'h' + pad2(HORSE_IDX[tok.slice(3)] || 1);
-    if (tok.indexOf('jy:') === 0) return 'j' + pad2(JOCKEY_IDX[tok.slice(3)] || 1);
+    /* v56 정확도: 이름→번호를 찾지 못하면 엉뚱한 1번(h01)으로 대신 부르지 않는다 — 빈 키로 두고 재생에서 건너뜀 */
+    if (tok.indexOf('hn:') === 0) { var hi = HORSE_IDX[tok.slice(3)]; return hi ? 'h' + pad2(hi) : ''; }
+    if (tok.indexOf('jy:') === 0) { var ji = JOCKEY_IDX[tok.slice(3)]; return ji ? 'j' + pad2(ji) : ''; }
     if (tok.indexOf('ph:') === 0) return 'p_' + tok.slice(3);
     return tok;
   }
@@ -88,8 +96,82 @@ window.REDMA_CUP_AUDIO = (function () {
   var X_TEXT = {
     x_close: '막판 접전!', x_go: '치고 나갑니다!', x_last: '결승선 직전!', x_leadchg: '선두가 바뀝니다!', x_overtake: '역전입니다!',
     x_pass: '치고 올라옵니다!', x_chase: '무섭게 추격합니다!', x_inside: '안쪽을 파고듭니다!', x_outside: '외곽에서 치고 나옵니다!',
-    x_attack: '외곽 강습입니다!', x_notyet: '아직 끝이 아닙니다!', x_break: '내측 돌파!', x_rush: '무섭게 치고 들어옵니다!'
+    x_attack: '외곽 강습입니다!', x_notyet: '아직 끝이 아닙니다!', x_break: '내측 돌파!', x_rush: '무섭게 치고 들어옵니다!',
+    /* v56 신규 구간별 대본 */
+    x_start_dash: '스타트가 아주 날카롭습니다!', x_inside_claim: '안쪽 자리를 먼저 선점합니다!', x_wide_start: '바깥쪽에서 힘차게 출발합니다!',
+    x_front_pack: '순식간에 선두권이 형성됐습니다!', x_calm_open: '차분하게 흘러가는 초반 탐색전입니다!', x_lead_scrap: '출발 직후부터 치열한 순위 다툼입니다!',
+    x_pace_control: '중간 페이스를 절묘하게 조절합니다!', x_waist_battle: '허리 싸움이 치열합니다!', x_press_wide: '바깥쪽에서 슬금슬금 압박합니다!',
+    x_gap_slot: '틈새를 노리는 절묘한 진로 선택!', x_narrow_gap: '간격을 조금씩 좁혀 갑니다!', x_lurk: '뒤에서 웅크리고 있던 복병이 움직입니다!',
+    x_corner_angle: '코너에서 각도 싸움이 팽팽합니다!', x_corner_inside: '안쪽 코너링으로 거리를 아낍니다!', x_corner_wide: '크게 돌면서 오히려 가속도를 붙입니다!',
+    x_corner_tension: '선두 교체 직전입니다, 긴장감이 흐릅니다!', x_corner_outside: '외곽에서 대세 상승을 노립니다!', x_corner_grid: '코너를 돌며 대열이 팽팽하게 붙었습니다!',
+    x_rocket: '총알처럼 튀어나갑니다!', x_gap_burst: '순식간에 격차를 벌립니다!', x_tear_outside: '외곽을 단숨에 찢고 올라옵니다!', x_spurt_alive: '발걸음이 살아났습니다, 대단한 스퍼트!',
+    x_charge_front: '거침없이 선두권을 파고듭니다!', x_engine_fire: '엔진에 불이 붙었습니다, 맹렬한 추격!', x_wind_slice: '바람을 가르며 치고 올라갑니다!', x_unstoppable: '이 탄력, 아무도 못 막습니다!',
+    x_finish_nose: '머리 하나 차이입니다!', x_finish_200: '마지막 200미터, 총력전입니다!', x_finish_whip: '채찍질이 작렬합니다!', x_finish_drama: '대역전 드라마가 펼쳐집니다!',
+    x_finish_sweat: '손에 땀을 쥐는 결승선입니다!', x_finish_photo: '숨 막히는 포토 피니시!'
   };
+
+  /* ===== v56 구간별 해설 대본 풀 — 한 경주 내 같은 클립 0회 · 최근 2경주 사용 클립은 후순위 ===== */
+  var STAGE_POOLS = {
+    early: ['x_start_dash', 'x_inside_claim', 'x_wide_start', 'x_front_pack', 'x_calm_open', 'x_lead_scrap'],
+    mid: ['x_pace_control', 'x_waist_battle', 'x_press_wide', 'x_gap_slot', 'x_narrow_gap', 'x_lurk'],
+    corner: ['x_corner_angle', 'x_corner_inside', 'x_corner_wide', 'x_corner_tension', 'x_corner_outside', 'x_corner_grid'],
+    stretch: ['x_rocket', 'x_gap_burst', 'x_tear_outside', 'x_spurt_alive', 'x_charge_front', 'x_engine_fire', 'x_wind_slice', 'x_unstoppable',
+              'x_pass', 'x_chase', 'x_inside', 'x_outside', 'x_attack', 'x_break', 'x_rush', 'x_notyet'],
+    finish: ['x_finish_nose', 'x_finish_200', 'x_finish_whip', 'x_finish_drama', 'x_finish_sweat', 'x_finish_photo',
+             'x_close', 'x_overtake', 'x_leadchg', 'x_last', 'x_go']
+  };
+  var STAGE_OF = {};
+  (function () { for (var st in STAGE_POOLS) for (var si = 0; si < STAGE_POOLS[st].length; si++) STAGE_OF[STAGE_POOLS[st][si]] = st; })();
+  var lines = {
+    usedThisRace: {},        /* 이번 경주 사용한 대본 클립 key — 한 경주 1회(풀 소진 전 중복 0) */
+    raceLines: [],           /* 이번 경주 사용 순서 */
+    recentRaces: [],         /* 직전 경주(최대 2경주)별 사용 목록 */
+    recentUsedLines: [],     /* 최근 2경주 사용 클립 큐 — 후순위(최대 30개) */
+    pickSeq: {}              /* 구간별 회전 인덱스 */
+  };
+  function lineResetForRace(sameRace) {
+    if (!sameRace && lines.raceLines.length) {
+      lines.recentRaces.unshift(lines.raceLines.slice());
+      lines.recentRaces = lines.recentRaces.slice(0, 2);
+    }
+    lines.raceLines = [];
+    lines.usedThisRace = {};
+    var out = [], r, i;
+    for (r = 0; r < lines.recentRaces.length; r++) {
+      var arr = lines.recentRaces[r] || [];
+      for (i = 0; i < arr.length; i++) if (out.indexOf(arr[i]) < 0) out.push(arr[i]);
+    }
+    if (out.length > 30) out = out.slice(out.length - 30);
+    lines.recentUsedLines = out;
+  }
+  function markLine(key) { if (!lines.usedThisRace[key]) { lines.usedThisRace[key] = true; lines.raceLines.push(key); } return key; }
+  /* 구간 대본 한 클립 고르기 — 1) 이번 경주 미사용 + 최근 2경주 미사용(신선) 최우선 2) preferred(예: x_go)도 신선할 때만 우선
+     3) 신선한 게 없으면 이번 경주 미사용 중에서 4) 풀 소진(비상) 시 가장 오래전 클립 재사용 */
+  function pickLine(stage, preferredKey) {
+    var pool = STAGE_POOLS[stage];
+    if (!pool || !pool.length) return null;
+    var i, fresh = [], unused = [];
+    for (i = 0; i < pool.length; i++) {
+      if (lines.usedThisRace[pool[i]]) continue;
+      unused.push(pool[i]);
+      if (lines.recentUsedLines.indexOf(pool[i]) < 0) fresh.push(pool[i]);
+    }
+    var cand;
+    if (preferredKey && fresh.indexOf(preferredKey) >= 0) return markLine(preferredKey);
+    if (fresh.length) cand = fresh;
+    else if (unused.length) {
+      if (preferredKey && unused.indexOf(preferredKey) >= 0) return markLine(preferredKey);
+      cand = unused;
+    } else {
+      /* 풀 소진(비상) — 최근 목록에서 가장 오래전에 쓴 클립부터 재사용 */
+      var old = pool.slice();
+      old.sort(function (a, b) { return lines.recentUsedLines.indexOf(a) - lines.recentUsedLines.indexOf(b); });
+      cand = old.slice(0, Math.max(1, Math.ceil(pool.length / 2)));
+    }
+    var n = lines.pickSeq[stage] || 0;
+    lines.pickSeq[stage] = n + 1;
+    return markLine(cand[n % cand.length]);
+  }
   var D_TEXT = {
     d_fav: '오늘 가장 큰 기대를 모으는 우승 후보입니다!', d_form: '최근 기세가 무섭습니다, 급상승세입니다!',
     d_press: '예상지가 꼽은 컨센서스 1순위입니다!', d_combo: '기수와의 호흡이 아주 돋보입니다!',
@@ -466,7 +548,9 @@ window.REDMA_CUP_AUDIO = (function () {
   }
 
   function setRace(raceNo) {
-    narr.raceNo = raceNo || 1;
+    raceNo = raceNo || 1;
+    lineResetForRace(raceNo === narr.raceNo);   /* 새 경주 → 직전 경주 사용 대본을 최근 2경주 큐로 넘기고 이번 경주 사용표 초기화 */
+    narr.raceNo = raceNo;
     var p = (narr.raceNo % 2 === 1) ? 'm' : 'f';
     narr.pack = p;
     stopSeq(true);
@@ -494,7 +578,8 @@ window.REDMA_CUP_AUDIO = (function () {
       var tk = tokens[i];
       var gap = dg;
       if (tk && typeof tk === 'object') { gap = tk.gap != null ? tk.gap : dg; tk = tk.t; }
-      items.push({ key: tokKey(String(tk)), gap: gap });
+      var kk = tokKey(String(tk));
+      if (kk) items.push({ key: kk, gap: gap });
     }
     return items;
   }
@@ -1320,5 +1405,7 @@ window.REDMA_CUP_AUDIO = (function () {
     setCommentary: setCommentary, isCommentary: isCommentary,
     state: state, renderTimeline: renderTimeline, FILES: FILES, CUE_AT: CUE_AT,
     PACK_INFO: PACK_INFO, V_KEYS: V_KEYS, clearPending: clearPending, pendingTag: pendingTag, isBusy: isBusy, textOfKeys: textOfKeys, launchSync: launchSync,
+    pickLine: pickLine, STAGE_POOLS: STAGE_POOLS,
+    lineState: function () { return { usedThisRace: Object.keys(lines.usedThisRace), raceLines: lines.raceLines.slice(), recentUsedLines: lines.recentUsedLines.slice(), recentRaces: lines.recentRaces.map(function (a) { return a.slice(); }) }; },
   };
 })();
