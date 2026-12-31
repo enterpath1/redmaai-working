@@ -23,8 +23,23 @@
   var LS_THEME = 'redma_slot_theme_v1';
   var SYMS = Engine.SYMBOLS;
 
+  /* ★ 테스트 체험 모드 (스위치 한 줄) — true: 30스핀 순환으로 1→5단계 잭팟 전 단계 체험 / false: 기존 순수 확률(RTP 95.01%) 그대로 */
+  var TEST_DEMO_CYCLE = true;
+  var DEMO_CYCLE_LEN = 30;
+  /* 1단계(빨강) 예고 문턱 — 4×4·10라인 시뮬레이션 60만 스핀 실측: total ≥ 2,400 & < 3,500 = 6.30% (약 15.9스핀에 1번 · 10~20스핀 구간). RTP·배당은 0줄 변경 */
+  var STAGE_1_MIN = 2400;
+  /* 30스핀 대본 — 6·12·18·24·30번째 스핀에 각 단계에 정확히 대응하는 결과를 보장 (그 사이 스핀은 자연 추첨) */
+  var DEMO_MILESTONES = {
+    6:  { stage: 1, grid: [6,3,2,1, 4,0,7,3, 2,2,2,2, 1,7,4,5] }, /* 1단계 · 안장 4매치 3,400 + 세로 3매치 60 = 3,460 */
+    12: { stage: 2, grid: [6,3,2,1, 4,0,7,3, 2,5,0,6, 3,3,3,3] }, /* 2단계 · 당근 4매치 3,600 */
+    18: { stage: 3, grid: [6,3,2,1, 4,0,7,3, 2,5,0,6, 5,5,5,5] }, /* 3단계 · 골드 실크 4매치 18,400 */
+    24: { stage: 4, grid: [6,6,6,6, 4,0,7,3, 2,5,0,6, 1,7,4,5] }, /* 4단계 · 챔피언 백마 4매치 90,000 */
+    30: { stage: 5, grid: [7,7,7,7, 1,2,4,5, 2,0,1,1, 3,0,0,3] }  /* 5단계 · 레드마 WILD ×4 잭팟 600,000 */
+  };
+
   /* ---------------- DOM ---------------- */
-  var app = $('app'), reelsEl = $('reels'), monitorEl = $('monitor');
+  var app = $('app'), reelsEl = $('reels'), monitorEl = $('monitor'), moodCv = $('moodLight');
+  var demoBadge = $('demoBadge'), demoStepEl = $('demoStep');
   var linesSvg = $('linesSvg'), balanceEl = $('balance'), winbarEl = $('winbar'), wbIco = $('wbIco'), wbMain = $('wbMain'), wbSub = $('wbSub');
   var spinBtn = $('btnSpin'), spinLabel = $('spinLabel');
   var btnAuto10 = $('btnAuto10'), btnAuto50 = $('btnAuto50'), btnRecharge = $('btnRecharge');
@@ -54,7 +69,7 @@
 
   var rng = Engine.makeRng();
   var reelEls = [], stripEls = [], pitch = 0;
-  var lastResult = null, forcedGrid = null;
+  var lastResult = null, forcedGrid = null, demoStep = 1;   /* 테스트 체험 모드: 다음 스핀 번호 1~30 */
   var running = false;
   var autoTimer = null, celebrateTimer = null, toastTimer = null;
   var tickTimer = null;
@@ -208,6 +223,28 @@
       sfx.heart(1.52, 1.0);
       sfx.heart(1.86, 0.9);
       noiseHit(0.9, 0.07, 1.46, 'highpass', 3500, 9000, 0.6);
+    },
+    /* 가로 3개 리치 발동 순간 — 짧은 경고 차임 + 히트 */
+    reachHit: function () {
+      tone(1318.5, 0.10, 'square', 0.075, 0);
+      tone(1760, 0.10, 'square', 0.06, 0.055);
+      tone(1975.5, 0.26, 'triangle', 0.08, 0.085);
+      tone(2637, 0.34, 'sine', 0.06, 0.085);
+      noiseHit(0.08, 0.085, 0, 'highpass', 4200, 9500, 0.8);
+      noiseHit(0.05, 0.07, 0.085, 'highpass', 5200, 10500, 0.8);
+      tone(84, 0.30, 'sine', 0.26, 0, { to: 44, attack: 0.004 });
+      tone(164.8, 0.20, 'sawtooth', 0.045, 0, { to: 104, attack: 0.01 });
+    },
+    /* 리치 롱 스핀 → 마지막 1열 슬로모션 착지 임팩트 (hit=4매치 완성 여부) */
+    reachLand: function (hit) {
+      tone(64, 0.5, 'sine', 0.34, 0, { to: 32, attack: 0.004 });
+      noiseHit(0.34, 0.095, 0, 'highpass', 5200, 1300, 0.7);
+      tone(1318.5, 0.16, 'triangle', 0.075, 0.02);
+      if (hit) {
+        tone(1046.5, 0.3, 'triangle', 0.10, 0.08);
+        tone(1568, 0.34, 'triangle', 0.095, 0.15);
+        tone(2093, 0.42, 'triangle', 0.085, 0.22);
+      }
     }
   };
 
@@ -269,6 +306,7 @@
     }
 
     var nodes = null, timer = null, nextT = 0, n16 = 0, active = false, pausedByHide = false;
+    var ducked = false, DUCK_MUL = 0.32;   /* 리치 롱 스핀 중 BGM 덕킹 감쇠율 */
     var plans = {};
 
     /* 신비로운 잔향 — 노이즈 감쇠 임펄스로 만든 3초 리버브 */
@@ -412,15 +450,25 @@
       if (!state.sound) return;
       var c = ac(); if (!c) return;
       if (!nodes) build(c);
-      if (active) { fade(nodes.master.gain, c, VOL, 0.4); return; }
+      var target = ducked ? VOL * DUCK_MUL : VOL;
+      if (active) { fade(nodes.master.gain, c, target, 0.4); return; }
       active = true;
       nodes.master.gain.cancelScheduledValues(c.currentTime);
       nodes.master.gain.setValueAtTime(0.0001, c.currentTime);
-      nodes.master.gain.linearRampToValueAtTime(VOL, c.currentTime + 1.3);
+      nodes.master.gain.linearRampToValueAtTime(target, c.currentTime + 1.3);
       nextT = c.currentTime + 0.12;
       if (timer) clearInterval(timer);
       timer = setInterval(schedule, 60);
       schedule();
+    }
+    /* 리치 롱 스핀 동안 BGM 살짝 덕킹 → 끝나면 원음량 복귀 */
+    function duck(on) {
+      on = !!on;
+      if (ducked === on) return;
+      ducked = on;
+      if (!active) return;
+      var c = AC; if (!c || !nodes) return;
+      fade(nodes.master.gain, c, ducked ? VOL * DUCK_MUL : VOL, ducked ? 0.22 : 0.5);
     }
     /* 탭 숨김 — 잠시 페이드 후 스케줄 중지 */
     function pause() {
@@ -432,7 +480,7 @@
     }
     /* 소리 OFF — 완전 정지 */
     function stop() {
-      active = false; pausedByHide = false;
+      active = false; pausedByHide = false; ducked = false;
       if (timer) { clearInterval(timer); timer = null; }
       n16 = 0;
       var c = AC; if (!c || !nodes) return;
@@ -453,10 +501,10 @@
         for (var i = 0; i < arr.length; i++) { var x = arr[i]; s += x * x; if (Math.abs(x) > peak) peak = Math.abs(x); }
         rms = Math.sqrt(s / arr.length);
       }
-      return { active: active, vol: VOL, master: nodes ? nodes.master.gain.value : 0, rms: rms, peak: peak, n16: n16, hidden: document.hidden };
+      return { active: active, vol: VOL, master: nodes ? nodes.master.gain.value : 0, rms: rms, peak: peak, n16: n16, hidden: document.hidden, ducked: ducked };
     }
 
-    return { start: start, pause: pause, stop: stop, status: status };
+    return { start: start, pause: pause, stop: stop, duck: duck, status: status };
   })();
 
   /* --- SPIN 회전음 루프: 평소 말발굽 우다다다 · 3단계 이상은 빨라지며 사이버 펄스 + 심장 박동 --- */
@@ -492,6 +540,289 @@
     hoof.on = false;
     if (hoof.timer) { clearTimeout(hoof.timer); hoof.timer = null; }
   }
+
+  /* --- 가로 3개 리치 전용 사운드: 가속 말발굽·드럼롤 + 심장 박동 + 상승 신스 텐션 --- */
+  var REACH_ROLL = 2450;   /* 마지막 1열 롱 스핀(ms) — 2.3~2.6초 */
+  var REACH_LAND = 1100;   /* 슬로모션 감속 착지(ms) */
+  var reachState = { on: false, rows: [], timer: null, loopTimer: null, t0: 0, tick: 0 };
+  function reachTensionTick() {
+    if (!reachState.on) return;
+    var el = (performance.now() - reachState.t0) / 1000;
+    var p = clamp(el / (REACH_ROLL / 1000), 0, 1);
+    var per = Math.round(240 - 130 * p);                 /* 말발굽 주기 240ms → 110ms 점점 빨라짐 */
+    var c = ac();
+    if (c) {
+      sfx.gallop(per, 1.0 + p * 0.32, 0);                /* 가속되는 말발굽 우다다다 */
+      noiseHit(0.055, 0.03 + 0.035 * p, 0, 'bandpass', 850 + p * 1100, 380, 1.15); /* 드럼롤 */
+      if (reachState.tick % 2 === 0) sfx.heart(0.015, 0.8 + p * 0.4);              /* 심장 박동 점점 세게 */
+      var base = 164.8 * Math.pow(2, p * 1.15);          /* 상승 신스 텐션 E3 → ~E4+ */
+      tone(base, per / 1000 * 1.05, 'sawtooth', 0.034 + 0.03 * p, 0, { attack: 0.02 });
+      tone(base * 1.5, per / 1000 * 0.9, 'triangle', 0.028 + 0.022 * p, 0.012);
+      tone(base * 2, per / 1000 * 0.55, 'square', 0.016 + 0.012 * p, 0.02);
+      if (reachState.tick % 4 === 0) sfx.riser(per / 1000 * 2.2, 0);
+    }
+    reachState.tick++;
+    reachState.timer = setTimeout(reachTensionTick, per);
+  }
+  function startReachTension() {
+    stopReachTension();
+    reachState.t0 = performance.now(); reachState.tick = 0;
+    /* 마지막 1열 회전 가속: 62ms → 38ms */
+    var strip = stripEls[3];
+    if (strip) strip.style.setProperty('--reach-loop', '62ms');
+    reachState.loopTimer = setInterval(function () {
+      if (!reachState.on) return;
+      var p = clamp((performance.now() - reachState.t0) / REACH_ROLL, 0, 1);
+      if (strip) strip.style.setProperty('--reach-loop', Math.round(62 - 24 * p) + 'ms');
+    }, 110);
+    if (state.sound) reachTensionTick();
+  }
+  function stopReachTension() {
+    if (reachState.timer) { clearTimeout(reachState.timer); reachState.timer = null; }
+    if (reachState.loopTimer) { clearInterval(reachState.loopTimer); reachState.loopTimer = null; }
+  }
+
+  /* ============================================================
+     무드 글로우 캔버스 — 모니터 바깥 외곽으로 번지는 후광·확산 파동
+     · d0511cb 원본의 외곽 글로우(정지 베이스 링 · 단계별 시안/바이올렛/크림슨/골드
+       후광 · 3단계+ 이중 림 맥동 · 1단계 시안 1회 맥동)를 그대로 복원
+     · 단, 빙글빙글 도는 동그란 광점(머리)·회전 꼬리(orbiting dot/trail)는 OFF
+     · 릴이 세로로 쿵 떨어질 때마다 landPulse(): 테두리 밖·착지 칸 주변으로
+       빛 파동이 쫙 퍼지는 충격파 글로우
+     ============================================================ */
+  var Mood = (function () {
+    var cv = moodCv, ctx = cv.getContext('2d');
+    var BLEED = 46;
+    var cssW = 100, cssH = 100, dpr = 1;
+    var geo = null, geoOuter = null;
+    var lastT = 0, rafId = 0;
+    var halo = 1, tHalo = 1, dual = 0, tDual = 1e-9, palette = 'default', tPal = 'default';
+    var pulse = null, lands = [];
+
+    /* 1~5단계 색 — 무지개 순서: 빨 · 주 · 노 · 초 · 파 (단색 계열 팔레트) */
+    var PALS = {
+      dark: {
+        'default': ['#22D3EE', '#38BDF8', '#8B5CF6', '#EC4899', '#F43F5E', '#F43F5E'],
+        red:    ['#FECACA', '#FCA5A5', '#F87171', '#EF4444', '#DC2626', '#B91C1C'],
+        orange: ['#FED7AA', '#FDBA74', '#FB923C', '#F97316', '#EA580C', '#C2410C'],
+        yellow: ['#FEF9C3', '#FDE68A', '#FACC15', '#EAB308', '#CA8A04', '#A16207'],
+        green:  ['#BBF7D0', '#86EFAC', '#4ADE80', '#22C55E', '#16A34A', '#15803D'],
+        blue:   ['#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8']
+      },
+      light: {
+        'default': ['#0EA5A5', '#14B8A6', '#FB8A8A', '#FB7185', '#F43F5E', '#F43F5E'],
+        red:    ['#FCA5A5', '#F87171', '#EF4444', '#DC2626', '#B91C1C', '#991B1B'],
+        orange: ['#FDBA74', '#FB923C', '#F97316', '#EA580C', '#C2410C', '#9A3412'],
+        yellow: ['#FDE047', '#FACC15', '#EAB308', '#CA8A04', '#A16207', '#854D0E'],
+        green:  ['#86EFAC', '#4ADE80', '#22C55E', '#16A34A', '#15803D', '#166534'],
+        blue:   ['#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8', '#1E40AF']
+      }
+    };
+    var palCache = {}, stopsNow = null;   /* stopsNow: 현재 표시 중인 RGB 스톱(단계 전환 시 서서히 크로스페이드) */
+    function rgbOf(hex) {
+      return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
+    }
+    function palStops() {
+      var th = curTheme(), key = th + ':' + palette;
+      if (!palCache[key]) {
+        var src = (PALS[th] && PALS[th][palette]) || PALS[th]['default'];
+        palCache[key] = src.map(rgbOf);
+      }
+      return palCache[key];
+    }
+    function colorAt(stops, u) {
+      var n = stops.length, x = clamp(u, 0, 1) * (n - 1);
+      var i = Math.min(n - 2, Math.floor(x)), f = x - i;
+      var a = stops[i], b = stops[i + 1];
+      return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)];
+    }
+
+    function buildGeo(cx, cy, hw, hh, r) {
+      var segs = [];
+      segs.push({ t: 'L', x0: cx - hw + r, y0: cy - hh, x1: cx + hw - r, y1: cy - hh });
+      segs.push({ t: 'A', cx: cx + hw - r, cy: cy - hh + r, r: r, a0: -Math.PI / 2, a1: 0 });
+      segs.push({ t: 'L', x0: cx + hw, y0: cy - hh + r, x1: cx + hw, y1: cy + hh - r });
+      segs.push({ t: 'A', cx: cx + hw - r, cy: cy + hh - r, r: r, a0: 0, a1: Math.PI / 2 });
+      segs.push({ t: 'L', x0: cx + hw - r, y0: cy + hh, x1: cx - hw + r, y1: cy + hh });
+      segs.push({ t: 'A', cx: cx - hw + r, cy: cy + hh - r, r: r, a0: Math.PI / 2, a1: Math.PI });
+      segs.push({ t: 'L', x0: cx - hw, y0: cy + hh - r, x1: cx - hw, y1: cy - hh + r });
+      segs.push({ t: 'A', cx: cx - hw + r, cy: cy - hh + r, r: r, a0: Math.PI, a1: 1.5 * Math.PI });
+      var total = 0, i;
+      for (i = 0; i < segs.length; i++) {
+        var s = segs[i];
+        s.len = s.t === 'L' ? Math.hypot(s.x1 - s.x0, s.y1 - s.y0) : Math.abs(s.a1 - s.a0) * s.r;
+        total += s.len;
+      }
+      var M = Math.max(140, Math.round(total / 2.4));
+      var step = total / M;
+      var pts = new Float32Array(M * 2);
+      var acc = 0, si = 0;
+      for (i = 0; i < M; i++) {
+        var sv = i * step;
+        while (si < segs.length - 1 && sv > acc + segs[si].len) { acc += segs[si].len; si++; }
+        var sg = segs[si], local = Math.min(sg.len, Math.max(0, sv - acc));
+        var px, py;
+        if (sg.t === 'L') {
+          var u = sg.len ? local / sg.len : 0;
+          px = sg.x0 + (sg.x1 - sg.x0) * u; py = sg.y0 + (sg.y1 - sg.y0) * u;
+        } else {
+          var ang = sg.a0 + local / sg.r;
+          px = sg.cx + sg.r * Math.cos(ang); py = sg.cy + sg.r * Math.sin(ang);
+        }
+        pts[i * 2] = px; pts[i * 2 + 1] = py;
+      }
+      return { pts: pts, M: M, step: step, P: total };
+    }
+
+    function resize() {
+      var mw = monitorEl.clientWidth, mh = monitorEl.clientHeight;
+      if (!mw || !mh) return;
+      cssW = mw + BLEED * 2; cssH = mh + BLEED * 2;
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+      var cs = getComputedStyle(monitorEl);
+      var rad = parseFloat(cs.borderTopLeftRadius) || 30;
+      var cx = cssW / 2, cy = cssH / 2;
+      geo = buildGeo(cx, cy, mw / 2 + 9, mh / 2 + 9, rad + 9);
+      geoOuter = buildGeo(cx, cy, mw / 2 + 20, mh / 2 + 20, rad + 20);
+    }
+
+    function strokeFullRing(g, lw, color, alpha) {
+      ctx.globalAlpha = alpha; ctx.lineWidth = lw; ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(g.pts[0], g.pts[1]);
+      for (var i = 1; i < g.M; i++) ctx.lineTo(g.pts[i * 2], g.pts[i * 2 + 1]);
+      ctx.closePath(); ctx.stroke();
+    }
+    function strokeRoundRect(x, y, w, h, r, lw, color, alpha) {
+      r = Math.min(r, w / 2, h / 2);
+      ctx.globalAlpha = alpha; ctx.lineWidth = lw; ctx.strokeStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath(); ctx.stroke();
+    }
+
+    function draw(now) {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cssW, cssH);
+      if (!geo) return;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      var dark = curTheme() === 'dark';
+      var stops = stopsNow || palStops();
+      var c0 = colorAt(stops, 0), c2 = colorAt(stops, 0.55);
+      var pul = 0.55 + 0.45 * Math.sin(now / 190);   /* 단계별 외곽 후광 맥동 (원본 이중 림과 동일 주기) */
+      var breath = 0.62 + 0.38 * pul;
+
+      /* 정지 베이스 링 (d0511cb 원본 값) */
+      strokeFullRing(geo, 1.4, dark ? '#6FB6E8' : '#8AA0BF', dark ? 0.36 : 0.42);
+      strokeFullRing(geo, 5, dark ? '#6FB6E8' : '#8AA0BF', dark ? 0.07 : 0.10);
+
+      /* 단계별 외곽 후광 — 모니터 테두리 밖으로 번지는 글로우 (회전 없음 · halo 세기에 따라 확산) */
+      var gap = 5 + halo * 2;
+      var gA = buildGeo(cssW / 2, cssH / 2, monitorEl.clientWidth / 2 + 9 + gap, monitorEl.clientHeight / 2 + 9 + gap, 39 + gap);
+      strokeFullRing(gA, 12 + halo * 6, 'rgb(' + c0[0] + ',' + c0[1] + ',' + c0[2] + ')', (0.060 + 0.034 * (halo - 1)) * breath);
+      strokeFullRing(gA, 26 + halo * 9, 'rgb(' + c0[0] + ',' + c0[1] + ',' + c0[2] + ')', (0.034 + 0.022 * (halo - 1)) * breath);
+      strokeFullRing(gA, 8 + halo * 3, 'rgb(' + c2[0] + ',' + c2[1] + ',' + c2[2] + ')', 0.030 * breath * halo);
+
+      /* 이중 림 글로우 (3단계+) — d0511cb 원본 */
+      if (dual > 0.02) {
+        var oc = colorAt(stops, 0.25);
+        strokeFullRing(geoOuter, 1.6, 'rgb(' + oc[0] + ',' + oc[1] + ',' + oc[2] + ')', 0.55 * dual * (0.55 + 0.45 * pul));
+        strokeFullRing(geoOuter, 12 + halo * 3, 'rgb(' + oc[0] + ',' + oc[1] + ',' + oc[2] + ')', 0.11 * dual * pul);
+        strokeFullRing(geoOuter, 26, 'rgb(' + c0[0] + ',' + c0[1] + ',' + c0[2] + ')', 0.06 * dual * pul);
+      }
+      /* 1단계 시안 1회 맥동 — d0511cb 원본 */
+      if (pulse) {
+        var pt = (now - pulse.t0) / 700;
+        if (pt >= 1) pulse = null;
+        else {
+          var pr = 10 + pt * 26;
+          var g2 = buildGeo(cssW / 2, cssH / 2, monitorEl.clientWidth / 2 + 9 + pr, monitorEl.clientHeight / 2 + 9 + pr, 39 + pr);
+          var pc = colorAt(stops, 0.62), pl = colorAt(stops, 0.16);
+          strokeFullRing(g2, 2.2, 'rgb(' + pl[0] + ',' + pl[1] + ',' + pl[2] + ')', (1 - pt) * 0.8);
+          strokeFullRing(g2, 14, 'rgb(' + pc[0] + ',' + pc[1] + ',' + pc[2] + ')', (1 - pt) * 0.22);
+        }
+      }
+      /* 릴 착지 충격파 — 착지한 열마다 테두리 밖·착지 칸 주변으로 빛 파동이 쫙 퍼짐 */
+      if (lands.length) {
+        var cvr = cv.getBoundingClientRect();
+        for (var li = lands.length - 1; li >= 0; li--) {
+          var lp = lands[li];
+          var lt = (now - lp.t0) / 560;
+          if (lt >= 1) { lands.splice(li, 1); continue; }
+          if (lt < 0) continue;
+          var la = Math.pow(1 - lt, 1.35) * lp.strength;
+          var lr = 2 + lt * 26;
+          var gl = buildGeo(cssW / 2, cssH / 2, monitorEl.clientWidth / 2 + 9 + lr, monitorEl.clientHeight / 2 + 9 + lr, 39 + lr);
+          strokeFullRing(gl, 2.4, lp.color, la * 0.62);
+          strokeFullRing(gl, 13, lp.color, la * 0.22);
+          strokeFullRing(gl, 30, lp.color, la * 0.09);
+          /* 착지한 열(칸) 주변으로 퍼지는 빛 링 */
+          var rr = reelEls[lp.col] ? reelEls[lp.col].getBoundingClientRect() : null;
+          if (rr) {
+            var rx = rr.left - cvr.left, ry = rr.top - cvr.top, rw = rr.width, rh = rr.height;
+            var cp = 1 + lt * 15;
+            strokeRoundRect(rx - cp, ry - cp, rw + cp * 2, rh + cp * 2, 13 + cp, 2, lp.color, la * 0.62);
+            strokeRoundRect(rx - cp, ry - cp, rw + cp * 2, rh + cp * 2, 13 + cp, 10, lp.color, la * 0.20);
+          }
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function frame(now) {
+      var dt = lastT ? Math.min(64, now - lastT) : 16;
+      lastT = now;
+      /* 단계 색·후광 세기는 뚝 끊기지 않고 ~1.2초에 걸쳐 서서히 스며들어 완전한 단색으로 */
+      var e1 = Math.min(1, dt / 420);
+      halo += (tHalo - halo) * e1;
+      dual += (tDual - dual) * e1;
+      var target = palStops();
+      if (!stopsNow || stopsNow.length !== target.length) stopsNow = target.map(function (c) { return c.slice(); });
+      else {
+        var k = 1 - Math.exp(-dt / 260);   /* 지수 크로스페이드: 약 1.2초에 99% 목표 색 도달 */
+        for (var i = 0; i < target.length; i++) for (var j = 0; j < 3; j++) stopsNow[i][j] += (target[i][j] - stopsNow[i][j]) * k;
+      }
+      draw(now);
+      rafId = requestAnimationFrame(frame);
+    }
+
+    function start() {
+      if (rafId) return;
+      lastT = 0;
+      rafId = requestAnimationFrame(frame);
+    }
+    function set(o) {
+      o = o || {};
+      if (o.halo != null) tHalo = o.halo;
+      if (o.dual != null) tDual = o.dual;
+      if (o.palette) { palette = o.palette; tPal = o.palette; }
+    }
+    function reset() { tHalo = 1; tDual = 0; palette = 'default'; tPal = 'default'; pulse = null; }
+    function pulseCyan() { pulse = { t0: performance.now() }; }
+    function landPulse(col, strength) {
+      var st = Number(app.getAttribute('data-stage')) || 0;
+      var th = curTheme();
+      /* 단계 색과 같은 무지개 순서: 1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑 (대기/일반 착지는 시안) */
+      var color = st === 5 ? '#3B82F6' : st === 4 ? '#22C55E' : st === 3 ? '#FACC15' : st === 2 ? '#F97316' : st === 1 ? '#EF4444' : (th === 'light' ? '#0891B2' : '#67E8F9');
+      lands.push({ t0: performance.now(), col: col, color: color, strength: strength == null ? 1 : strength });
+    }
+
+    if (window.ResizeObserver) {
+      try { new ResizeObserver(function () { resize(); }).observe(monitorEl); } catch (e) {}
+    }
+    window.addEventListener('resize', function () { resize(); });
+
+    return {
+      start: start, resize: resize, set: set, reset: reset, pulseCyan: pulseCyan, landPulse: landPulse,
+      refresh: function () {},
+      status: function () { return { halo: halo, dual: dual, palette: palette, lands: lands.length }; }
+    };
+  })();
 
   /* ============================================================
      FX 캔버스 — 사이버 폭죽 · 스파크 · 골드 샤워 · 레이저 빔
@@ -719,6 +1050,7 @@
     var cellH = firstCell ? firstCell.offsetHeight : w;
     pitch = cellH + gap;
     reelsEl.style.setProperty('--pitch', pitch + 'px');
+    Mood.resize();
     if (lastResult && lastResult.lines && lastResult.lines.length && linesSvg.childNodes.length) drawWinLines(lastResult);
   }
   window.addEventListener('resize', function () { layout(); });
@@ -750,8 +1082,12 @@
     stageStep.textContent = n + '단계';
     stageName.textContent = STAGE_NAMES[n];
     stageChip.classList.remove('pop'); void stageChip.offsetWidth; stageChip.classList.add('pop');
-    if (n === 4) finalBadge.hidden = false;
-    else if (n === 5) finalBadge.hidden = true;
+    /* 1~5단계 색상 = 빨 · 주 · 노 · 초 · 파 (서서히 스며들듯 1.2초 크로스페이드) */
+    if (n === 1) { Mood.set({ palette: 'red', halo: 1.25, dual: 0 }); Mood.pulseCyan(); }
+    else if (n === 2) { Mood.set({ palette: 'orange', halo: 1.55, dual: 0 }); }
+    else if (n === 3) { Mood.set({ palette: 'yellow', halo: 1.95, dual: 1 }); }
+    else if (n === 4) { Mood.set({ palette: 'green', halo: 2.35, dual: 1 }); finalBadge.hidden = false; }
+    else if (n === 5) { Mood.set({ palette: 'blue', halo: 2.75, dual: 1 }); finalBadge.hidden = true; }
     setHoofStage(n);
     stageSfx(n);
   }
@@ -776,10 +1112,17 @@
   }
   function resetStage() {
     app.removeAttribute('data-stage');
+    app.removeAttribute('data-reach');
     stageChip.hidden = true; finalBadge.hidden = true;
-    stopStageSfx();
+    stopStageSfx(); stopReachTension(); Bgm.duck(false);
+    reachState.on = false; reachState.rows = [];
     setHoofStage(0);
-    for (var c = 0; c < 4; c++) reelEls[c].classList.remove('spot');
+    for (var c = 0; c < 4; c++) reelEls[c].classList.remove('spot', 'reach-spot', 'reach-rolling');
+    var rl = reelsEl.querySelectorAll('.cell.reach-lit');
+    for (var i = 0; i < rl.length; i++) rl[i].classList.remove('reach-lit');
+    reelsEl.classList.remove('has-reach');
+    for (var j = 0; j < 4; j++) if (stripEls[j]) stripEls[j].style.removeProperty('--reach-loop');
+    Mood.reset();
   }
   function spotlightExpect(colFinals) {
     /* 3단계: 아직 돌고 있는 3·4열 중 백마(챔피언)·WILD가 기대되는 열 강조 */
@@ -816,7 +1159,7 @@
     var m = opt.m || 3, dur = opt.dur || 300, mode = opt.mode || 'normal';
     return new Promise(function (resolve) {
       var reel = reelEls[c], strip = stripEls[c];
-      reel.classList.remove('spinning', 'landed');
+      reel.classList.remove('spinning', 'landed', 'reach-rolling');
       reel.classList.add('landing');
       var html = '';
       for (var r = 0; r < 4; r++) html += cellHTML(finals[r]);
@@ -833,6 +1176,15 @@
           { transform: 'translate3d(0,' + (-m * p) + 'px,0)', offset: 0, easing: 'cubic-bezier(.16,.72,.28,1)' },
           { transform: 'translate3d(0,' + (-4 * p) + 'px,0)', offset: 0.46, easing: 'linear' },
           { transform: 'translate3d(0,' + (-4 * p) + 'px,0)', offset: 0.70, easing: 'cubic-bezier(.22,.64,.3,1)' },
+          { transform: 'translate3d(0,0,0)', offset: 1 }
+        ];
+        timing = { duration: dur, fill: 'forwards' };
+      } else if (mode === 'reach') {
+        /* 리치 롱 스핀 → 슬로모션 감속 착지: 빠르게 구르다 단계적으로 느려지며 스르륵 정지 */
+        frames = [
+          { transform: 'translate3d(0,' + (-m * p) + 'px,0)', offset: 0, easing: 'cubic-bezier(.2,.66,.32,1)' },
+          { transform: 'translate3d(0,' + (-4 * p) + 'px,0)', offset: 0.42, easing: 'cubic-bezier(.28,.12,.4,1)' },
+          { transform: 'translate3d(0,' + (-1 * p) + 'px,0)', offset: 0.74, easing: 'cubic-bezier(.34,.06,.46,1)' },
           { transform: 'translate3d(0,0,0)', offset: 1 }
         ];
         timing = { duration: dur, fill: 'forwards' };
@@ -854,16 +1206,28 @@
         for (var r2 = 0; r2 < 4; r2++) frag += cellHTML(finals[r2]);
         strip.innerHTML = frag;
         reel.classList.remove('landing', 'tremor');
+        if (mode === 'reach') reel.classList.remove('reach-spot', 'spot', 'reach-rolling');
         reel.classList.add('landed');
         setTimeout(function () { reel.classList.remove('landed'); }, 440);
-        if (mode === 'superslow') { reel.classList.remove('spot'); }
-        sfx.stop(c, mode === 'superslow' ? 1.25 : (mode === 'slow' ? 1.0 : 0.9));
+        if (mode === 'superslow' || mode === 'reach') { reel.classList.remove('spot'); }
+        /* 릴 착지 충격파 — 모니터 테두리 밖·착지 칸 주변으로 빛 파동이 쫙 퍼짐 (원본 무드등 글로우 복원) */
+        Mood.landPulse(c, mode === 'reach' ? 1.35 : (mode === 'superslow' ? 1.25 : (mode === 'slow' ? 1.05 : 1)));
+        if (mode === 'reach') {
+          stopReachTension(); Bgm.duck(false); reachState.on = false;
+          app.removeAttribute('data-reach');
+          sfx.stop(c, 1.35);
+          sfx.reachLand(!!(lastResult && lastResult.lines && lastResult.lines.some(function (l) { return l.kind === '4'; })));
+        } else {
+          sfx.stop(c, mode === 'superslow' ? 1.25 : (mode === 'slow' ? 1.0 : 0.9));
+        }
         resolve();
       }
       if (anim) anim.onfinish = finish;
       setTimeout(finish, dur + 140);
       if (mode === 'superslow') {
         tremorTimer = setTimeout(function () { reel.classList.add('tremor'); }, dur * 0.44);
+      } else if (mode === 'reach') {
+        tremorTimer = setTimeout(function () { reel.classList.add('tremor'); }, dur * 0.42);
       }
       if (c === 3) { /* 마지막 열 착지 시작 → 말발굽 비트 종료는 finish 뒤 아님, 여기서는 유지 */ }
     });
@@ -876,10 +1240,14 @@
 
   function clearWinVisuals() {
     linesSvg.innerHTML = '';
-    reelsEl.classList.remove('has-win');
+    reelsEl.classList.remove('has-win', 'has-reach');
     var cells = reelsEl.querySelectorAll('.cell.win');
     for (var i = 0; i < cells.length; i++) cells[i].classList.remove('win');
-    for (var c = 0; c < 4; c++) reelEls[c].classList.remove('spot');
+    var rl = reelsEl.querySelectorAll('.cell.reach-lit');
+    for (var k = 0; k < rl.length; k++) rl[k].classList.remove('reach-lit');
+    for (var c = 0; c < 4; c++) reelEls[c].classList.remove('spot', 'reach-spot', 'reach-rolling');
+    stopReachTension(); Bgm.duck(false); reachState.on = false; reachState.rows = [];
+    app.removeAttribute('data-reach');
     hideCelebrate();
   }
 
@@ -944,13 +1312,14 @@
     }
     return tier;
   }
-  /* 단계 ↔ 보상 매칭 (헛티저 0%): 추첨 결과 등급이 그대로 예고 단계 */
+  /* 단계 ↔ 보상 매칭 (헛티저 0%): 추첨 결과 등급이 그대로 예고 단계
+     — 1단계 문턱은 1,800(저배당 4매치급) 이상. 40~1,799 소당첨은 stage 0(예고 없이 깔끔한 축하만) */
   function planTeaser(res) {
     if (res.hasJackpot) return 5;
     if (res.total >= 90000) return 4;
     if (res.total >= 9000) return 3;
     if (res.total >= 3500) return 2;
-    if (res.total > 0) return 1;
+    if (res.total >= STAGE_1_MIN) return 1;
     return 0;
   }
 
@@ -1061,6 +1430,87 @@
     }
   }
 
+  /* ============================================================
+     가로 3개 리치(텐파이) 판정 · 연출
+     · 앞 3열(col 0,1,2) 착지 시 어느 가로줄이든 3매치(또는 WILD 만능 대체 포함) 형성 → 발동
+     · 이미 맞은 가로 3칸은 은은하게 점등 유지 · 안 맞은 마지막 1열만 밝은 스포트라이트 + 롱 스핀
+     ============================================================ */
+  function sym3Match(a, b, c) {
+    var E = Engine, W = E.WILD;
+    for (var s = 0; s < E.N; s++) {
+      var nat = false, ok = true, arr = [a, b, c];
+      for (var i = 0; i < 3; i++) {
+        var v = arr[i];
+        if (v === s) { if (s !== W) nat = true; }
+        else if (v !== W) { ok = false; break; }
+      }
+      if (!ok) continue;
+      if (s === W) return W;
+      if (nat) return s;
+    }
+    return -1;
+  }
+  function detectReach(colFinals) {
+    var rows = [];
+    for (var r = 0; r < 4; r++) {
+      var s = sym3Match(colFinals[0][r], colFinals[1][r], colFinals[2][r]);
+      if (s >= 0) rows.push({ row: r, sym: s, cells: [r * 4, r * 4 + 1, r * 4 + 2] });
+    }
+    return rows;
+  }
+  function triggerReach(rows, plan) {
+    reachState.on = true; reachState.rows = rows; reachState.plan = plan;
+    reelsEl.classList.add('has-reach');
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i].row;
+      for (var c = 0; c < 3; c++) { var cl = cellAt(r, c); if (cl) cl.classList.add('reach-lit'); }
+    }
+    /* 안 맞은 마지막 1열만 밝은 스포트라이트 테두리로 집중 → 롱 스핀 */
+    var lastReel = reelEls[3];
+    lastReel.classList.remove('spinning', 'spot');
+    lastReel.classList.add('reach-spot', 'reach-rolling');
+    app.setAttribute('data-reach', '1');
+    setWinbar('reach', '⚡', '가로 3개 리치!', '마지막 1열에 집중!');
+    stopHoof();
+    stopStageSfx();
+    if (state.sound) {
+      sfx.reachHit();
+      Bgm.duck(true);          /* 기존 BGM 살짝 덕킹 → 긴장감 UP */
+    }
+    startReachTension();
+  }
+
+  /* ============================================================
+     테스트 체험 모드 — 30스핀 순환 (6·12·18·24·30 대본 + 그 사이 자연 추첨)
+     ============================================================ */
+  function demoAllowedPlan(step) {
+    if (step <= 11) return 1;   /* 1~11번째: 일반·소당첨만 (12번째 2단계 전까지) */
+    if (step <= 17) return 2;   /* 13~17번째: 2단계까지 자연 허용 */
+    return 3;                   /* 19~29번째: 3단계까지 자연 허용 — 4·5단계는 24·30 대본 */
+  }
+  function demoSpinResult(step) {
+    var ms = DEMO_MILESTONES[step];
+    if (ms) {
+      var ev = Engine.evaluate(ms.grid); ev.grid = ms.grid.slice();
+      return ev;
+    }
+    var cap = demoAllowedPlan(step);
+    for (var i = 0; i < 140; i++) {
+      var r = Engine.spin(rng);
+      if (planTeaser(r) <= cap) return r;
+    }
+    return Engine.spin(rng);
+  }
+  function renderDemoBadge(step) {
+    if (!demoBadge) return;
+    if (!TEST_DEMO_CYCLE) { demoBadge.hidden = true; return; }
+    demoBadge.hidden = false;
+    if (demoStepEl) demoStepEl.textContent = String(step);
+  }
+
+  var SPIN_SLOW = 1.5;   /* 릴 낙하 감속 배율 — 착지 간격·낙하 시간 모두 ×1.5 (1.45~1.6 요청) */
+  function T(ms) { return Math.round(ms * SPIN_SLOW); }
+
   async function runSpin() {
     if (state.busy) { return; }
     if (state.balance < BET) {
@@ -1078,11 +1528,17 @@
     balanceEl.textContent = fmt(state.balance);
     updateActions();
 
+    var demoOn = TEST_DEMO_CYCLE;
+    var demoIdx = 0;
+    if (demoOn) { demoIdx = demoStep; renderDemoBadge(demoIdx); }
+
     await wait(40);
     var res;
     if (forcedGrid) {
       var g = forcedGrid; forcedGrid = null;
       res = Engine.evaluate(g); res.grid = g;
+    } else if (demoOn) {
+      res = demoSpinResult(demoIdx);
     } else {
       res = Engine.spin(rng);
     }
@@ -1090,53 +1546,70 @@
     var plan = planTeaser(res);
     var colFinals = [];
     for (var c = 0; c < 4; c++) colFinals.push([res.grid[c], res.grid[4 + c], res.grid[8 + c], res.grid[12 + c]]);
+    var reachRows = detectReach(colFinals);
 
     startReelSpin();
     startHoof();
     var t0 = performance.now();
     var waitTo = function (ms) { var d = ms - (performance.now() - t0); return d > 0 ? wait(d) : Promise.resolve(); };
     var jobs = [];
-    var land = function (c, opt) { jobs.push(landColumn(c, colFinals[c], opt)); };
+    var land = function (c, opt) { var pr = landColumn(c, colFinals[c], opt); jobs.push(pr); return pr; };
+    var p2 = null;
 
+    /* ── 1~3열: 계획 단계(plan)에 맞춘 순차 착지 — 간격·낙하 모두 ×1.5 감속 ── */
     if (plan === 0) {
-      await waitTo(460); land(0, { m: 3, dur: 280 });
-      await waitTo(620); land(1, { m: 3, dur: 280 });
-      await waitTo(780); land(2, { m: 3, dur: 280 });
-      await waitTo(940); land(3, { m: 3, dur: 280 });
+      await waitTo(T(460)); land(0, { m: 3, dur: T(280) });
+      await waitTo(T(620)); land(1, { m: 3, dur: T(280) });
+      await waitTo(T(780)); p2 = land(2, { m: 3, dur: T(280) });
     } else if (plan === 1) {
-      await waitTo(340); enterStage(1);
-      await waitTo(720); land(0, { m: 3, dur: 300 });
-      await waitTo(880); land(1, { m: 3, dur: 300 });
-      await waitTo(1040); land(2, { m: 3, dur: 300 });
-      await waitTo(1200); land(3, { m: 3, dur: 300 });
+      await waitTo(T(340)); enterStage(1);
+      await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
+      await waitTo(T(880)); land(1, { m: 3, dur: T(300) });
+      await waitTo(T(1040)); p2 = land(2, { m: 3, dur: T(300) });
     } else if (plan === 2) {
-      await waitTo(340); enterStage(1);
-      await waitTo(720); land(0, { m: 3, dur: 300 });
-      await waitTo(860); enterStage(2);
-      await waitTo(1020); land(1, { m: 3, dur: 320 });
-      await waitTo(1480); land(2, { m: 6, dur: 640, mode: 'slow' });
-      await waitTo(2040); land(3, { m: 6, dur: 640, mode: 'slow' });
+      await waitTo(T(340)); enterStage(1);
+      await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
+      await waitTo(T(860)); enterStage(2);
+      await waitTo(T(1020)); land(1, { m: 3, dur: T(320) });
+      await waitTo(T(1480)); p2 = land(2, { m: 6, dur: T(640), mode: 'slow' });
     } else if (plan === 3) {
-      await waitTo(340); enterStage(1);
-      await waitTo(720); land(0, { m: 3, dur: 300 });
-      await waitTo(860); enterStage(2);
-      await waitTo(1020); land(1, { m: 3, dur: 320 });
-      await waitTo(1240); enterStage(3); spotlightExpect(colFinals);
-      await waitTo(1840); land(2, { m: 7, dur: 700, mode: 'slow' });
-      await waitTo(2420); land(3, { m: 7, dur: 700, mode: 'slow' });
+      await waitTo(T(340)); enterStage(1);
+      await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
+      await waitTo(T(860)); enterStage(2);
+      await waitTo(T(1020)); land(1, { m: 3, dur: T(320) });
+      await waitTo(T(1240)); enterStage(3); spotlightExpect(colFinals);
+      await waitTo(T(1840)); p2 = land(2, { m: 7, dur: T(700), mode: 'slow' });
     } else { /* plan 4 · 5 */
-      await waitTo(340); enterStage(1);
-      await waitTo(720); land(0, { m: 3, dur: 300 });
-      await waitTo(860); enterStage(2);
-      await waitTo(1020); land(1, { m: 3, dur: 320 });
-      await waitTo(1240); enterStage(3); spotlightExpect(colFinals);
-      await waitTo(1840); land(2, { m: 7, dur: 700, mode: 'slow' });
-      await waitTo(1960); enterStage(4);
-      await waitTo(2180); land(3, { m: 10, dur: 1720, mode: 'superslow' });
+      await waitTo(T(340)); enterStage(1);
+      await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
+      await waitTo(T(860)); enterStage(2);
+      await waitTo(T(1020)); land(1, { m: 3, dur: T(320) });
+      await waitTo(T(1240)); enterStage(3); spotlightExpect(colFinals);
+      await waitTo(T(1840)); p2 = land(2, { m: 7, dur: T(700), mode: 'slow' });
+      await waitTo(T(1960)); enterStage(4);
+    }
+
+    /* ── 마지막 1열(3열): 가로 3개 리치면 롱 스핀 + 슬로모션 착지 / 아니면 기존 순차 착지 ── */
+    if (reachRows.length) {
+      await p2;                                  /* 앞 3열 착지 완료 → 리치 발동 */
+      triggerReach(reachRows, plan);
+      await wait(REACH_ROLL);
+      land(3, { m: 8, dur: REACH_LAND, mode: 'reach' });
+    } else if (plan === 0) {
+      await waitTo(T(940)); land(3, { m: 3, dur: T(280) });
+    } else if (plan === 1) {
+      await waitTo(T(1200)); land(3, { m: 3, dur: T(300) });
+    } else if (plan === 2) {
+      await waitTo(T(2040)); land(3, { m: 6, dur: T(640), mode: 'slow' });
+    } else if (plan === 3) {
+      await waitTo(T(2420)); land(3, { m: 7, dur: T(700), mode: 'slow' });
+    } else {
+      await waitTo(T(2180)); land(3, { m: 10, dur: T(1720), mode: 'superslow' });
     }
     await Promise.all(jobs);
     stopHoof();
     stopStageSfx();
+    stopReachTension(); Bgm.duck(false);
     await wait(70);
 
     /* ---------- 결과 공개 ---------- */
@@ -1167,6 +1640,7 @@
       await wait(plan >= 1 ? 480 : 220);
       resetStage();
     }
+    if (demoOn) demoStep = (demoIdx % DEMO_CYCLE_LEN) + 1;
     state.busy = false; state.spinning = false;
     updateActions();
 
@@ -1258,8 +1732,11 @@
     state.sound = !state.sound;
     try { localStorage.setItem(LS_SOUND, state.sound ? '1' : '0'); } catch (e) {}
     renderSound();
-    if (state.sound) { ac(); Bgm.start(); sfx.click(); if (hoof.on) setHoofStage(Number(app.getAttribute('data-stage')) || 0); }
-    else { stopStageSfx(); stopSamples(); Bgm.stop(); }
+    if (state.sound) {
+      ac(); Bgm.start(); sfx.click();
+      if (hoof.on) setHoofStage(Number(app.getAttribute('data-stage')) || 0);
+      if (reachState.on) { Bgm.duck(true); startReachTension(); }
+    } else { stopStageSfx(); stopSamples(); stopReachTension(); Bgm.stop(); }
   });
   function renderSound() {
     sndIco.textContent = state.sound ? '🔊' : '🔇';
@@ -1276,6 +1753,7 @@
     themeIco.textContent = isDark ? '☀' : '🌙';
     themeTxt.textContent = isDark ? '라이트' : '다크';
     if (metaTheme) metaTheme.setAttribute('content', isDark ? '#05080F' : '#F4F6FA');
+    Mood.refresh && Mood.refresh();
   }
   btnTheme.addEventListener('click', function () {
     sfx.click();
@@ -1316,12 +1794,14 @@
       '<div class="ps-item"><span>잭팟</span><strong>' + fmt(E.PAY4[7]) + '<i>레드</i></strong><em>WILD×4 · 4,167스핀마다</em></div>' +
       '</div>';
     html += '<h3 class="pay-h">심볼별 배당 · 가중치 (100칸 가중 스트립)</h3>';
-    html += '<div class="pay-table-wrap"><table class="pay-table"><thead><tr>' +
+    html += '<div class="pay-table-wrap"><table class="pay-table">' +
+      '<colgroup><col class="c-sym"><col class="c-grade"><col class="c-wt"><col class="c-p4"><col class="c-pr4"><col class="c-p3"><col class="c-pr3"></colgroup>' +
+      '<thead><tr>' +
       '<th>심볼</th><th>등급</th><th>가중치</th><th>4매치 배당</th><th>4매치 확률</th><th>3매치 배당</th><th>3매치 확률</th>' +
       '</tr></thead><tbody>';
     for (var s = 0; s < 8; s++) {
       html += '<tr data-sym="' + E.SYMBOLS[s] + '">' +
-        '<td class="pt-sym"><img src="icons/' + E.SYMBOLS[s] + '.webp" alt="" width="30" height="30"><span><b>' + E.NAMES[s] + '</b><em>' + E.EN[s] + '</em></span></td>' +
+        '<td class="pt-sym"><span class="pt-sym-in"><img src="icons/' + E.SYMBOLS[s] + '.webp" alt="" width="26" height="26"><span class="pt-nm"><b>' + E.NAMES[s] + '</b><em>' + E.EN[s] + '</em></span></span></td>' +
         '<td>' + gradeTxt[s] + '</td>' +
         '<td>' + E.WEIGHTS[s] + '칸</td>' +
         '<td class="pt-pay">' + fmt(E.PAY4[s]) + (s === 7 ? '<i>잭팟</i>' : '') + '</td>' +
@@ -1348,7 +1828,27 @@
       '<li><b>지급</b> — 한 라인에서는 가장 높은 배당 1개만 지급하고, 여러 라인이 동시에 맞으면 모두 합산합니다.</li>' +
       '<li><b>RTP ' + rtpPct + '%</b> · 하우스 엣지 ' + (100 - Number(rtpPct)).toFixed(2) + '% · 당첨 빈도 71.4% · 4매치 5.5스핀마다 · 백마 4매치 806스핀마다</li>' +
       '</ul>';
-    html += '<p class="pay-fair">⭐ <b>예고(예시) 연출 안내</b> — 1~5단계 예고 연출은 이미 정해진 당첨 결과를 더 짜릿하게 보여 주는 연출일 뿐이며, 당첨 확률·RTP ' + rtpPct + '%에 영향을 주지 않습니다. 단계는 실제 당첨 등급에 따라 열립니다(1단계 소당첨·저배당 4매치 → 2단계 3,500~8,999 → 3단계 9,000~ → 4단계 90,000~ → 5단계 레드마 WILD×4 잭팟).</p>';
+
+    /* 예시 단계 비주얼 가이드 — 그림·색상·한 줄 타이틀만 (금액·확률 스포일러 없음) */
+    var GUIDE = [
+      { n: 1, pal: 'red',    step: '1단계 · 빨강', title: '미세 맥동',    sub: '두근거림 시작',            on: [5, 10] },
+      { n: 2, pal: 'orange', step: '2단계 · 주황', title: '이중 후광',    sub: '분위기 고조',              on: [5, 6, 9] },
+      { n: 3, pal: 'yellow', step: '3단계 · 노랑', title: '🐴 히이잉~',   sub: '스포트라이트 · 고급 예고!', on: [4, 5, 6] },
+      { n: 4, pal: 'green',  step: '4단계 · 초록', title: 'FINAL CHANCE', sub: '초긴장 돌파!',             on: [4, 5, 6, 7] },
+      { n: 5, pal: 'blue',   step: '5단계 · 파랑', title: '대박 잭팟!',   sub: '팡파레 + 폭죽',            on: [0, 1, 2, 3] }
+    ];
+    html += '<h3 class="pay-h">예시 단계 — 이렇게 터집니다</h3><div class="stage-guide" role="list">';
+    for (var gi = 0; gi < GUIDE.length; gi++) {
+      var gd = GUIDE[gi];
+      html += '<div class="sg-card sg-' + gd.n + ' pal-' + gd.pal + '" role="listitem">' +
+        '<div class="sg-frame" aria-hidden="true"><span class="sg-reels">';
+      for (var ci = 0; ci < 16; ci++) html += '<i class="' + (gd.on.indexOf(ci) >= 0 ? 'on' : '') + '"></i>';
+      html += '</span></div>' +
+        '<span class="sg-step">' + gd.step + '</span>' +
+        '<strong class="sg-title">' + gd.title + '</strong>' +
+        '<em class="sg-sub">' + gd.sub + '</em></div>';
+    }
+    html += '</div>';
     html += '<p class="pay-legal">본 게임은 <b>가상 레드(게임 내 포인트) 전용 오락 콘텐츠</b>입니다. 레드는 현금·상품으로 환전·양도·판매할 수 없으며, 유료로 구매할 수 없습니다. 실제 경마·베팅·적중 보상과 무관합니다.</p>';
     payBody.innerHTML = html;
   }
@@ -1377,6 +1877,8 @@
     setWinbar('', '🎰', 'SPIN을 눌러 4×4 · 10라인에 도전하세요', '');
     updateActions();
     layout();
+    renderDemoBadge(demoStep);
+    Mood.start();
     /* 초기 레이아웃 확정 후 한 번 더 측정 (폰트 로드 영향) */
     setTimeout(layout, 250);
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { layout(); }).catch(function () {}); }
@@ -1393,6 +1895,15 @@
     forceNextGrid: function (g) { forcedGrid = g; },
     fireWinFx: fireWinFx,
     bgm: Bgm,
+    mood: Mood,
+    detectReach: detectReach,
+    REACH: { roll: REACH_ROLL, land: REACH_LAND },
+    demo: {
+      enabled: TEST_DEMO_CYCLE, len: DEMO_CYCLE_LEN, milestones: DEMO_MILESTONES,
+      get step() { return demoStep; },
+      setStep: function (n) { demoStep = clamp(parseInt(n, 10) || 1, 1, DEMO_CYCLE_LEN); renderDemoBadge(demoStep); },
+      get on() { return reachState.on; }
+    },
     get busy() { return state.busy; }
   };
 })();
