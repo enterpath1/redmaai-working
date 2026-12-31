@@ -39,6 +39,7 @@ window.REDMA_CUP_AUDIO = (function () {
 
   /* ---------- v4 모듈형 해설 팩 ---------- */
   var V4 = BASE + 'commentary/v4/';
+  var V4_VER = '?ver=v56';   /* v56 — 마명 30두(h01~h30) 재녹음 캐시버스터 */
   var DATA = window.REDMA_CUP_DATA || { horses: [], jockeys: [] };
   var HORSE_IDX = {}, JOCKEY_IDX = {};
   (DATA.horses || []).forEach(function (h, i) { HORSE_IDX[h.name] = i + 1; });
@@ -214,7 +215,7 @@ window.REDMA_CUP_AUDIO = (function () {
         resolve({ ok: 0, errors: V_KEYS.length }); return;
       }
       V_KEYS.forEach(function (key) {
-        var url = V4 + pack + '/' + key + '.mp3';
+        var url = V4 + pack + '/' + key + '.mp3' + V4_VER;
         fetch(url).then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); })
           .then(function (ab) { return new Promise(function (res, rej) { c.decodeAudioData(ab, res, rej); }); })
           .then(function (buf) { buffers['v_' + pack + '_' + key] = buf; ok++; })
@@ -439,7 +440,7 @@ window.REDMA_CUP_AUDIO = (function () {
     var id = pack + '|' + key;
     if (narr.els[id]) return narr.els[id];
     try {
-      var el = new Audio(V4 + pack + '/' + key + '.mp3');
+      var el = new Audio(V4 + pack + '/' + key + '.mp3' + V4_VER);
       el.preload = 'auto';
       try { el.preservesPitch = true; el.mozPreservesPitch = true; el.webkitPreservesPitch = true; } catch (e) {}
       var rec = { el: el, node: null, routed: false };
