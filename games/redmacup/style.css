@@ -163,6 +163,11 @@ html[data-theme="dark"] .rh-bal b { color: #FF8A9A; }
 .start-now-btn:hover { background: var(--accent); color: var(--on-accent); }
 .start-now-btn em { font-style: normal; font-size: 9px; font-weight: 900; padding: 1px 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--accent-border); color: var(--accent-strong); }
 .start-now-btn:hover em { background: var(--on-accent); color: var(--accent-strong); }
+/* ⚡ 테스트 출발 — 대회 시간 고정 대기 오버레이 카드 안에 놓일 때 */
+.start-now-btn.in-overlay { height: 42px; padding: 0 18px; font-size: 13.5px; border-style: solid; background: var(--accent); color: var(--on-accent); }
+.start-now-btn.in-overlay:hover { background: var(--accent); color: var(--on-accent); filter: brightness(1.06); }
+/* 오프닝(전체 화면 z-index 12000) 진행 중에도 ⚡ 테스트 출발 버튼을 누를 수 있게 위로 */
+.start-now-btn.above-opening { position: relative; z-index: 13000; }
 
 /* ============ 3D 트랙 스테이지 ============ */
 .stage-card { padding: 7px 8px 8px; }

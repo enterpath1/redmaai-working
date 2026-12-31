@@ -50,7 +50,7 @@
   var SCHED_LEAD_MS = 45000;
   var SCHED_GATE_DRIFT_MS = 2190;   /* 기존 게이트 시나리오(나팔+정적)로 출발이 endsAt 보다 늦어지는 보정 */
   var SCHED_CUTOFF_MS = 15000;      /* 출발 15초 전부터는 중간 입장 대기 */
-  var sched = { active: false, cfg: null, sig: 'off', ranRace: 0, timer: null, pollTimer: null, overlay: null, overlayVisible: false, overlayMode: '', lastInfo: null };
+  var sched = { active: false, cfg: null, sig: 'off', ranRace: 0, timer: null, pollTimer: null, overlay: null, overlayVisible: false, overlayMode: '', lastInfo: null, testBypass: false, testBypassRace: 0 };
   var schedOrigChrome = null;
 
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
@@ -212,6 +212,17 @@
   var $stageResult = $('#stageResult');
   var $stageFlash = $('#stageFlash');
   var $startNowBtn = $('#startNowBtn');
+  /* ⚡ 테스트 출발 버튼 노출 규칙 — 카운트다운·오프닝·예시장 대기 중 + 대회 시간 고정 대기 오버레이 위 */
+  function testStartAllowed() {
+    if (sched.overlayVisible) return true;
+    return state.phase === 'opening' || state.phase === 'paddock' || state.phase === 'betting';
+  }
+  function updateStartBtn() {
+    if (!$startNowBtn) return;
+    $startNowBtn.hidden = !testStartAllowed();
+    /* 오프닝은 전체 화면(z-index 12000) — 진행 중에도 테스트 출발 버튼을 누를 수 있게 위로 올린다 */
+    $startNowBtn.classList.toggle('above-opening', state.phase === 'opening' && !sched.overlayVisible);
+  }
   var $toast = $('#toast');
   var canvas = $('#trackCanvas');
   var $photoFlash = $('#photoFlash');
@@ -657,7 +668,7 @@
     $balance.textContent = fmt(state.balance);
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
-    $startNowBtn.hidden = state.phase !== 'betting' || sched.active;
+    updateStartBtn();
     $stageWait.hidden = !(state.phase === 'betting' || state.phase === 'gate');
     $stageWait.classList.toggle('is-gate', state.phase === 'gate');
     $stageResult.hidden = true;
@@ -899,7 +910,7 @@
     updateStagePill();
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
-    $startNowBtn.hidden = state.phase !== 'betting' || sched.active;
+    updateStartBtn();
     $stageWait.hidden = !(state.phase === 'betting' || state.phase === 'gate');
     $stageWait.classList.toggle('is-gate', state.phase === 'gate');
     if (state.phase === 'opening' || state.phase === 'betting' || state.phase === 'paddock' || state.phase === 'gate') {
@@ -1569,9 +1580,34 @@
     return early * kick * stam * form;
   }
 
-  /* startRace(공개 훅·즉시 출발 버튼) → 게이트 시나리오 시작(게이트 닫힘 → 3.0s → 나팔 → 1.0s → 탕!·출발) */
+  /* startRace(공개 훅) → 게이트 시나리오 시작(게이트 닫힘 → 3.0s → 나팔 → 1.0s → 탕!·출발) */
   function startRace() {
     if (state.phase === 'betting' || state.phase === 'paddock' || state.phase === 'gate') beginGateScene('hook');
+  }
+
+  /* ⚡ 테스트 출발 — 진행 중인 오프닝·예시장 음성을 정리하고 현재 경주의 v5 출발 4박자 시나리오를 즉시 시작.
+     · 대회 시간 고정 대기 오버레이(#rcSchedOverlay)가 떠 있으면 테스트용으로 잠시 우회(설정값·DB 무변경, 다음 라운드 pre 창에서 일정으로 자동 복귀)
+     · 출발 시나리오는 기존 정상 경로(beginGateScene)를 그대로 호출 — 타이머·동기화만 정리 */
+  function testStartNow() {
+    if (state.phase === 'gate' || state.phase === 'racing' || state.phase === 'replay' || state.phase === 'result') return;
+    SFX.click();
+    if (sched.active && sched.overlayVisible) {
+      var info = schedInfo(Date.now());
+      var rn = (info && info.kind !== 'ended' && info.raceNo) ? info.raceNo : 1;
+      sched.testBypass = true;
+      sched.testBypassRace = rn;
+      schedHideOverlay();
+      if (!state.raf) { state.lastFrame = performance.now(); state.raf = requestAnimationFrame(loop); }
+      setupRace(rn);
+    }
+    if (state.phase === 'opening') {
+      stopOpening();             /* 오프닝 영상·타이틀 음성·타이머 정리 */
+      state.phase = 'betting';   /* beginGateScene 진입 가능 상태로 */
+      state.preStart = false;
+    }
+    if (state.phase !== 'betting' && state.phase !== 'paddock') return;
+    beginGateScene('test');      /* 게이트 닫힘 → 3.0s → 나팔 → 1.0s 정적 → 탕!·게이트 열림·주행 시작 */
+    updateStartBtn();
   }
 
   /* 정확히 t = LAUNCH 순간에 실행 — 탕!(예약됨) + 게이트 열림 + 주행 시작(progress 0) + "경기 시작되었습니다!" */
@@ -3509,11 +3545,7 @@
     renderBetPreview();
   });
   $registerBtn.addEventListener('click', registerBet);
-  $startNowBtn.addEventListener('click', function () {
-    if (sched.active) { toast('대회 시간 고정 운영 중에는 정해진 시각에 출발합니다.', true); return; }
-    SFX.click();
-    if (state.phase === 'betting' || state.phase === 'paddock') { startRace(); }
-  });
+  $startNowBtn.addEventListener('click', function () { testStartNow(); });
   if ($pdkSkipBtn) $pdkSkipBtn.addEventListener('click', function () { SFX.click(); enterBettingFromPaddock(); });
   if ($replaySkipBtn) $replaySkipBtn.addEventListener('click', function () { SFX.click(); finishReplay(); });
   if ($opSkipBtn) $opSkipBtn.addEventListener('click', function () { skipOpening(); });
@@ -3643,6 +3675,7 @@
         '<div id="rcSovTime" style="margin-top:2px;font-size:clamp(38px,12vw,52px);font-weight:900;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--accent-strong,#F3C677);"></div>' +
       '</div>' +
       '<div id="rcSovSub" style="margin-top:12px;font-size:clamp(12.5px,3.4vw,14px);font-weight:700;color:var(--ink-3,#8A96AB);line-height:1.55;word-break:keep-all;"></div>' +
+      '<div id="rcSovTestWrap" style="margin-top:16px;display:flex;justify-content:center;"></div>' +
     '</div>';
     document.body.appendChild(el);
     sched.overlay = el;
@@ -3661,6 +3694,13 @@
       el.style.display = 'flex'; sched.overlayVisible = true;
       /* 대기 안내 중에는 뒤의 3D 렌더 루프를 멈춰 둔다 (경주 시작 시 다시 켜짐) */
       if (state.raf) { try { cancelAnimationFrame(state.raf); } catch (e) {} state.raf = null; }
+    }
+    /* ⚡ 테스트 출발 버튼은 대기 오버레이 위에서도 누를 수 있게 카드 안으로 옮겨 둔다 */
+    var testWrap = document.getElementById('rcSovTestWrap');
+    if (testWrap && $startNowBtn) {
+      if ($startNowBtn.parentNode !== testWrap) testWrap.appendChild($startNowBtn);
+      $startNowBtn.classList.add('in-overlay');
+      $startNowBtn.hidden = false;
     }
     sched.overlayMode = o.mode;
     schedPositionOverlay();
@@ -3701,6 +3741,13 @@
     if (!sched.overlayVisible) return;
     if (sched.overlay) sched.overlay.style.display = 'none';
     sched.overlayVisible = false; sched.overlayMode = '';
+    /* 카드 안으로 옮겨 두었던 ⚡ 테스트 출발 버튼을 경주 머리(race-head)로 되돌린다 */
+    if ($startNowBtn) {
+      var head = document.querySelector('.race-head');
+      if (head && $startNowBtn.parentNode !== head) head.appendChild($startNowBtn);
+      $startNowBtn.classList.remove('in-overlay');
+      updateStartBtn();
+    }
   }
 
   /* ---------- 화면 문구(경주 수·일정 띠) — 고정 운영 중에만 바꾸고 종료 시 원복 ---------- */
@@ -3759,6 +3806,7 @@
     sched.sig = schedSig(cfg);
     sched.active = true;
     sched.ranRace = 0;
+    sched.testBypass = false; sched.testBypassRace = 0;
     TOTAL_RACES = cfg.raceCount;
     schedApplyChrome(cfg);
     sched.timer = setInterval(schedTick, 250);
@@ -3770,6 +3818,7 @@
     schedTearDown();
     schedHideOverlay();
     sched.active = false; sched.cfg = null; sched.sig = 'off'; sched.ranRace = 0;
+    sched.testBypass = false; sched.testBypassRace = 0;
     TOTAL_RACES = (META && META.totalRaces) || 10;
     schedRestoreChrome();
     if (!state.raf) { state.lastFrame = performance.now(); state.raf = requestAnimationFrame(loop); }
@@ -3796,6 +3845,12 @@
     var info = schedInfo(now);
     if (!info) return;
     sched.lastInfo = info;
+    if (sched.testBypass) {
+      /* ⚡ 테스트 출발로 우회 중 — 테스트 경주가 끝난 뒤 다음 라운드 준비 창(pre)이 열리면 정상 일정으로 복귀 */
+      var backToSched = (state.phase === 'result' || state.phase === 'betting') && info.kind === 'pre' && info.raceNo >= (sched.testBypassRace || 1);
+      if (!backToSched) return;
+      sched.testBypass = false; sched.testBypassRace = 0;
+    }
     if (info.kind === 'before') {
       if (sched.ranRace) { schedTearDown(); sched.ranRace = 0; }
       schedShowOverlay({ mode: 'before', msLeft: info.msLeft });
@@ -3859,13 +3914,14 @@
     schedule: function () {
       var c = sched.cfg;
       return {
-        active: sched.active, sig: sched.sig, ranRace: sched.ranRace, totalRaces: TOTAL_RACES,
+        active: sched.active, sig: sched.sig, ranRace: sched.ranRace, totalRaces: TOTAL_RACES, testBypass: sched.testBypass, testBypassRace: sched.testBypassRace,
         cfg: c ? { enabled: c.enabled, date: c.date, startTime: c.startTime, raceCount: c.raceCount, intervalMin: c.intervalMin, startMs: c.startMs, intervalMs: c.intervalMs, leadMs: c.leadMs } : null,
         info: schedInfo(Date.now()), overlay: sched.overlayVisible, overlayMode: sched.overlayMode
       };
     },
     overlayText: function () { return (sched.overlay && sched.overlayVisible) ? sched.overlay.innerText.replace(/\s+/g, ' ').trim() : ''; },
     startRace: startRace,
+    testStart: testStartNow,
     nextRace: nextRace,
     setBetType: setBetType,
     toggleHorse: toggleHorse,
