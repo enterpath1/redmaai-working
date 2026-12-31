@@ -98,70 +98,83 @@
     }
     return AC;
   }
-  function wakeAudio() { if (!state.sound) return; ac(); Bgm.start(); }
+  /* 이미 소리가 나고 있는 상태에서는 같은 제스처가 여러 번 들어와도 Bgm.start()를 다시 부르지 않는다 */
+  function wakeAudio() {
+    if (!state.sound) return;
+    var wasRunning = AC && AC.state === 'running';
+    ac();
+    var bs = Bgm.status();
+    if (wasRunning && bs && bs.active && bs.playing >= 0) return;
+    Bgm.start();
+  }
   window.addEventListener('pointerdown', wakeAudio, { passive: true });
   window.addEventListener('touchstart', wakeAudio, { passive: true });
   window.addEventListener('click', wakeAudio, true);
   window.addEventListener('keydown', wakeAudio, true);
 
-  /* 효과음 출력 가드 — 겹겹이 쌓이는 효과음(낙하 쿵 + 말울음 + 하트비트)이 합쳐도 출력이 찌그러지지 않게
-     압축기로 크게 터지는 피크만 고르게 누르고, 부드러운 소프트 리미터로 천장(0.78)을 보장한다. 작은 소리는 그대로 통과 */
+  /* 효과음 합산 마스터 버스 — 왜곡(WaveShaper)·압축(DynamicsCompressor) 없이 깨끗한 선형 게인만 사용.
+     0.42 게인으로 여유를 두어 BGM·말발굽·말울음·착지음이 겹쳐도 피크가 0.9를 넘지 않는다. */
   var sfxBusNode = null, sfxBusCtx = null;
-  function makeSoftClip(c, ceil) {
-    var n = 1025, curve = new Float32Array(n), lin = ceil * 0.6;
-    for (var i = 0; i < n; i++) {
-      var x = (i / (n - 1)) * 2 - 1, ax = Math.abs(x), y;
-      if (ax <= lin) y = x;
-      else y = (x < 0 ? -1 : 1) * (lin + (ceil - lin) * Math.tanh((ax - lin) / (ceil - lin)));
-      curve[i] = y;
-    }
-    var ws = c.createWaveShaper(); ws.curve = curve; ws.oversample = '2x';
-    return ws;
-  }
+  var SFX_MASTER_GAIN = 0.42;
   function sfxOut(c) {
     if (sfxBusCtx === c && sfxBusNode) return sfxBusNode;
-    var node = c.destination;
+    var bus = c.createGain();
+    bus.gain.value = SFX_MASTER_GAIN;
+    bus.connect(c.destination);
+    sfxBusCtx = c; sfxBusNode = bus;
+    return bus;
+  }
+
+  /* exponentialRamp 안전 가드 — 0 이하·NaN 값, 과거 시각, 잘못된 노드는 조용히 무시한다 */
+  function eRamp(param, value, time, ctx) {
     try {
-      var comp = c.createDynamicsCompressor();
-      comp.threshold.value = -5; comp.knee.value = 6; comp.ratio.value = 12;
-      comp.attack.value = 0.001; comp.release.value = 0.09;
-      var lim = makeSoftClip(c, 0.78);
-      comp.connect(lim); lim.connect(c.destination);
-      node = comp;
-    } catch (e) { node = c.destination; }
-    sfxBusCtx = c; sfxBusNode = node;
-    return node;
+      var v = Number(value);
+      if (!isFinite(v) || v <= 0) v = 0.0001;
+      var t = Number(time);
+      if (!isFinite(t)) return;
+      var now = ctx && isFinite(ctx.currentTime) ? ctx.currentTime : 0;
+      if (t < now) t = now;
+      param.exponentialRampToValueAtTime(v, t);
+    } catch (e) {}
+  }
+  function safeT0(c, when) {
+    var t = c.currentTime + (Number(when) || 0);
+    if (!isFinite(t) || t < c.currentTime) t = c.currentTime;
+    return t;
   }
 
   function tone(freq, dur, type, vol, when, opt) {
     var c = ac(); if (!c) return;
     opt = opt || {};
-    var t0 = c.currentTime + (when || 0);
+    var t0 = safeT0(c, when);
+    if (!isFinite(freq) || freq <= 0) return;
+    if (!isFinite(dur) || dur <= 0) return;
     var o = c.createOscillator(); o.type = type || 'sine';
     o.frequency.setValueAtTime(Math.max(20, freq), t0);
-    if (opt.to) o.frequency.exponentialRampToValueAtTime(Math.max(20, opt.to), t0 + dur);
+    if (opt.to) eRamp(o.frequency, Math.max(20, opt.to), t0 + dur, c);
     var g = c.createGain();
     var v = Math.max(0.0002, vol == null ? 0.12 : vol);
     g.gain.setValueAtTime(0.0002, t0);
-    g.gain.exponentialRampToValueAtTime(v, t0 + (opt.attack || 0.008));
-    g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+    eRamp(g.gain, v, t0 + (opt.attack || 0.008), c);
+    eRamp(g.gain, 0.0002, t0 + dur, c);
     o.connect(g); g.connect(sfxOut(c));
     o.start(t0); o.stop(t0 + dur + 0.04);
   }
   /* 대역 여과된 짧은 기계식 스냅 — 래치 '탁' 소리 */
   function oscSnap(freq, dur, type, vol, when, f0, f1) {
     var c = ac(); if (!c) return;
-    var t0 = c.currentTime + (when || 0);
+    var t0 = safeT0(c, when);
+    if (!isFinite(freq) || freq <= 0 || !isFinite(dur) || dur <= 0) return;
     var o = c.createOscillator(); o.type = type || 'triangle';
     o.frequency.setValueAtTime(freq, t0);
-    o.frequency.exponentialRampToValueAtTime(Math.max(20, freq * 0.62), t0 + dur);
+    eRamp(o.frequency, Math.max(20, freq * 0.62), t0 + dur, c);
     var f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 1.3;
     f.frequency.setValueAtTime(f0 || 1700, t0);
-    if (f1) f.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+    if (f1) eRamp(f.frequency, f1, t0 + dur, c);
     var g = c.createGain();
     g.gain.setValueAtTime(0.0002, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t0 + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+    eRamp(g.gain, Math.max(0.0002, vol), t0 + 0.004, c);
+    eRamp(g.gain, 0.0002, t0 + dur, c);
     o.connect(f); f.connect(g); g.connect(sfxOut(c));
     o.start(t0); o.stop(t0 + dur + 0.03);
   }
@@ -175,16 +188,17 @@
   }
   function noiseHit(dur, vol, when, ftype, f0, f1, q) {
     var c = ac(); if (!c) return;
-    var t0 = c.currentTime + (when || 0);
+    var t0 = safeT0(c, when);
+    if (!isFinite(dur) || dur <= 0) return;
     var src = c.createBufferSource(); src.buffer = getNoise(c); src.loop = true;
     var f = c.createBiquadFilter(); f.type = ftype || 'bandpass';
     f.frequency.setValueAtTime(f0 || 1400, t0);
-    if (f1) f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t0 + dur);
+    if (f1) eRamp(f.frequency, Math.max(40, f1), t0 + dur, c);
     f.Q.value = q == null ? 0.8 : q;
     var g = c.createGain();
     g.gain.setValueAtTime(0.0002, t0);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol || 0.08), t0 + 0.004);
-    g.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+    eRamp(g.gain, Math.max(0.0002, vol || 0.08), t0 + 0.004, c);
+    eRamp(g.gain, 0.0002, t0 + dur, c);
     src.connect(f); f.connect(g); g.connect(sfxOut(c));
     src.start(t0); src.stop(t0 + dur + 0.03);
   }
@@ -214,15 +228,15 @@
       var idx = clamp(col || 0, 0, 3);
       /* ① 묵직한 저음 쿵 — 140→52Hz 펀치 (열이 올수록 아주 살짝 상승) */
       var thud = 140 * Math.pow(1.035, idx);
-      tone(thud, 0.16, 'sine', 0.52 * b, 0, { to: 52, attack: 0.004 });
-      tone(thud, 0.11, 'triangle', 0.14 * b, 0, { to: 58, attack: 0.004 });
+      tone(thud, 0.16, 'sine', 0.26 * b, 0, { to: 52, attack: 0.004 });
+      tone(thud, 0.11, 'triangle', 0.08 * b, 0, { to: 58, attack: 0.004 });
       /* ② 또렷한 기계식 래치 '탁' — 1200~2400Hz 여과 트라이앵글/사각 버스트 48ms */
-      oscSnap(1250 + idx * 140, 0.048, 'triangle', 0.24 * b, 0, 1250 + idx * 240, 2200 + idx * 120);
-      oscSnap(1900 + idx * 180, 0.036, 'square', 0.07 * b, 0, 1900 + idx * 220, 2400);
-      /* ③ 밴드패스 클릭 — 열별 1900 + c*350Hz, Q 1.2 */
-      noiseHit(0.052, 0.26 * b, 0, 'bandpass', 1900 + idx * 350, 950 + idx * 120, 1.2);
+      oscSnap(1250 + idx * 140, 0.048, 'triangle', 0.13 * b, 0, 1250 + idx * 240, 2200 + idx * 120);
+      oscSnap(1900 + idx * 180, 0.036, 'square', 0.04 * b, 0, 1900 + idx * 220, 2400);
+      /* ③ 밴드패스 클릭 — 열별 1900 + c*300Hz, Q 1.1 */
+      noiseHit(0.052, 0.14 * b, 0, 'bandpass', 1900 + idx * 300, 950 + idx * 120, 1.1);
       /* ④ 짧은 고역 스파크 */
-      noiseHit(0.03, 0.07 * b, 0, 'highpass', 4800, 0, 0.7);
+      noiseHit(0.03, 0.04 * b, 0, 'highpass', 4800, 0, 0.7);
     },
     /* 심장 박동: 두근(2박) */
     heart: function (when, strength) {
@@ -350,7 +364,7 @@
      · 첫 클릭/터치 시작 · 소리 OFF 완전 정지 · 탭 숨김 일시정지/복귀 재개 · 리치 롱스핀 duck() 유지
      ============================================================ */
   var Bgm = (function () {
-    var VOL = 0.20;
+    var VOL = 0.17;                /* BGM 마스터 — 효과음·샘플과 겹쳐도 깨지지 않는 여유 (기존 0.20) */
     var DUCK_MUL = 0.32;          /* 리치 롱 스핀 중 BGM 덕킹 감쇠율 */
     var XFADE = 0.9;              /* 단계 전환 크로스페이드(초) */
     var SPS = 16;                 /* 마디당 16스텝(16분음표) */
@@ -426,7 +440,7 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(0.155, t + 1.25);
       g.gain.setValueAtTime(0.155, t + M_BAR - 0.35);
-      g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+      eRamp(g.gain, 0.0005, t + dur, c);
       f.connect(g); g.connect(st.dry); g.connect(st.wetIn);
       for (var i = 0; i < ch.notes.length; i++) {
         var fr = mtof(ch.notes[i]);
@@ -443,7 +457,7 @@
       bg.gain.setValueAtTime(0.0001, t);
       bg.gain.linearRampToValueAtTime(0.26, t + 0.5);
       bg.gain.setValueAtTime(0.26, t + M_BAR - 0.25);
-      bg.gain.exponentialRampToValueAtTime(0.0005, t + M_BAR + 0.9);
+      eRamp(bg.gain, 0.0005, t + M_BAR + 0.9, c);
       bg.connect(st.dry); bg.connect(st.wetIn);
       var b1 = c.createOscillator(); b1.type = 'sine'; b1.frequency.value = bf;
       var b2 = c.createOscillator(); b2.type = 'triangle'; b2.frequency.value = bf * 2;
@@ -457,14 +471,14 @@
       var o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = fr * 2.01;
       var o3 = c.createOscillator(); o3.type = 'triangle'; o3.frequency.value = fr * 3.0;
       var g1 = c.createGain(); g1.gain.setValueAtTime(0.0001, t);
-      g1.gain.exponentialRampToValueAtTime(v, t + 0.012);
-      g1.gain.exponentialRampToValueAtTime(0.0003, t + 2.0);
+      eRamp(g1.gain, v, t + 0.012, c);
+      eRamp(g1.gain, 0.0003, t + 2.0, c);
       var g2 = c.createGain(); g2.gain.setValueAtTime(0.0001, t);
-      g2.gain.exponentialRampToValueAtTime(v * 0.30, t + 0.01);
-      g2.gain.exponentialRampToValueAtTime(0.0003, t + 0.85);
+      eRamp(g2.gain, v * 0.30, t + 0.01, c);
+      eRamp(g2.gain, 0.0003, t + 0.85, c);
       var g3 = c.createGain(); g3.gain.setValueAtTime(0.0001, t);
-      g3.gain.exponentialRampToValueAtTime(v * 0.11, t + 0.008);
-      g3.gain.exponentialRampToValueAtTime(0.0003, t + 0.38);
+      eRamp(g3.gain, v * 0.11, t + 0.008, c);
+      eRamp(g3.gain, 0.0003, t + 0.38, c);
       o1.connect(g1); o2.connect(g2); o3.connect(g3);
       g1.connect(st.bellBus); g2.connect(st.bellBus); g3.connect(st.bellBus);
       o1.start(t); o2.start(t); o3.start(t);
@@ -490,7 +504,7 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(o.level, t + o.attack);
       g.gain.setValueAtTime(o.level, t + Math.max(o.attack + 0.05, dur - o.rel));
-      g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+      eRamp(g.gain, 0.0005, t + dur, c);
       f.connect(g); g.connect(st.dry); g.connect(st.wetIn);
       for (var i = 0; i < ch.notes.length; i++) {
         var fr = mtof(ch.notes[i] + (o.oct || 0));
@@ -507,7 +521,7 @@
         bg.gain.setValueAtTime(0.0001, t);
         bg.gain.linearRampToValueAtTime(o.bass, t + 0.35);
         bg.gain.setValueAtTime(o.bass, t + Math.max(0.4, dur - 0.45));
-        bg.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+        eRamp(bg.gain, 0.0005, t + dur, c);
         bg.connect(st.dry); bg.connect(st.wetIn);
         var b1 = c.createOscillator(); b1.type = 'sine'; b1.frequency.value = bf;
         var b2 = c.createOscillator(); b2.type = 'triangle'; b2.frequency.value = bf * 2;
@@ -530,7 +544,7 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(v, t + atk);
       g.gain.setValueAtTime(v, t + Math.max(atk + 0.05, dur - 0.3));
-      g.gain.exponentialRampToValueAtTime(0.0004, t + dur + 0.25);
+      eRamp(g.gain, 0.0004, t + dur + 0.25, c);
       f.connect(g); g.connect(st.dry); g.connect(st.wetIn);
       var specs = [-8, 0, 7];
       for (var i = 0; i < 3; i++) {
@@ -547,13 +561,13 @@
       var v = (o.level || 0.08) * vel;
       var f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1.0;
       f.frequency.setValueAtTime(o.c0 || 420, t);
-      f.frequency.exponentialRampToValueAtTime(Math.max(500, o.c1 || 2000), t + 0.08);
-      f.frequency.exponentialRampToValueAtTime(Math.max(300, o.c2 || 850), t + Math.max(0.16, dur));
+      eRamp(f.frequency, Math.max(500, o.c1 || 2000), t + 0.08, c);
+      eRamp(f.frequency, Math.max(300, o.c2 || 850), t + Math.max(0.16, dur), c);
       var g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(v, t + 0.055);
       g.gain.linearRampToValueAtTime(v * 0.72, t + Math.max(0.1, dur * 0.55));
-      g.gain.exponentialRampToValueAtTime(0.0004, t + dur + 0.2);
+      eRamp(g.gain, 0.0004, t + dur + 0.2, c);
       f.connect(g); g.connect(st.dry); g.connect(st.wetIn);
       var types = ['sawtooth', 'sawtooth', 'triangle'], dets = [-6, 7, 0], gs = [0.5, 0.5, 0.42];
       for (var i = 0; i < 3; i++) {
@@ -581,7 +595,7 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(v, t + atk);
       g.gain.setValueAtTime(v, t + Math.max(atk + 0.02, dur * 0.62));
-      g.gain.exponentialRampToValueAtTime(0.0004, t + dur);
+      eRamp(g.gain, 0.0004, t + dur, c);
       g.connect(st.dry); g.connect(st.wetIn);
       var o1 = c.createOscillator(); o1.type = 'sine'; o1.frequency.value = fr;
       var o2 = c.createOscillator(); o2.type = 'triangle'; o2.frequency.value = fr * 2;
@@ -593,11 +607,11 @@
     function thump(c, st, t, f0, f1, dur, vol) {
       var o = c.createOscillator(); o.type = 'sine';
       o.frequency.setValueAtTime(f0, t);
-      o.frequency.exponentialRampToValueAtTime(f1, t + dur * 0.85);
+      eRamp(o.frequency, f1, t + dur * 0.85, c);
       var g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.0005, vol), t + 0.009);
-      g.gain.exponentialRampToValueAtTime(0.0003, t + dur);
+      eRamp(g.gain, Math.max(0.0005, vol), t + 0.009, c);
+      eRamp(g.gain, 0.0003, t + dur, c);
       o.connect(g); g.connect(st.dry);
       o.start(t); o.stop(t + dur + 0.03);
     }
@@ -612,8 +626,8 @@
       f.frequency.value = freq || 6000; f.Q.value = q == null ? 0.7 : q;
       var g = c.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.0004, vol), t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.0003, t + dur);
+      eRamp(g.gain, Math.max(0.0004, vol), t + 0.004, c);
+      eRamp(g.gain, 0.0003, t + dur, c);
       src.connect(f); f.connect(g); g.connect(st.dry);
       if (wet) { var gw = c.createGain(); gw.gain.value = 0.28; g.connect(gw); gw.connect(st.wetIn); }
       src.start(t, Math.random() * 0.4); src.stop(t + dur + 0.03);
@@ -627,11 +641,11 @@
       o = o || {};
       var fr = mtof(midi + (o.oct || 0)), v = (o.gain || 0.15) * vel, dur = o.dur || 1.8;
       var g1 = c.createGain(); g1.gain.setValueAtTime(0.0001, t);
-      g1.gain.exponentialRampToValueAtTime(Math.max(0.0003, v), t + 0.014); g1.gain.exponentialRampToValueAtTime(0.0003, t + dur);
+      eRamp(g1.gain, Math.max(0.0003, v), t + 0.014, c); eRamp(g1.gain, 0.0003, t + dur, c);
       var g2 = c.createGain(); g2.gain.setValueAtTime(0.0001, t);
-      g2.gain.exponentialRampToValueAtTime(Math.max(0.0003, v * 0.26), t + 0.012); g2.gain.exponentialRampToValueAtTime(0.0003, t + dur * 0.45);
+      eRamp(g2.gain, Math.max(0.0003, v * 0.26), t + 0.012, c); eRamp(g2.gain, 0.0003, t + dur * 0.45, c);
       var g3 = c.createGain(); g3.gain.setValueAtTime(0.0001, t);
-      g3.gain.exponentialRampToValueAtTime(Math.max(0.0003, v * 0.09), t + 0.008); g3.gain.exponentialRampToValueAtTime(0.0003, t + dur * 0.22);
+      eRamp(g3.gain, Math.max(0.0003, v * 0.09), t + 0.008, c); eRamp(g3.gain, 0.0003, t + dur * 0.22, c);
       var o1 = c.createOscillator(); o1.type = o.type || 'sine'; o1.frequency.value = fr;
       var o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = fr * 2.005;
       var o3 = c.createOscillator(); o3.type = 'triangle'; o3.frequency.value = fr * 3.01;
@@ -653,7 +667,7 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.linearRampToValueAtTime(v, t + 0.05);
       g.gain.linearRampToValueAtTime(v * 0.8, t + Math.max(0.08, dur - 0.12));
-      g.gain.exponentialRampToValueAtTime(0.0004, t + dur + 0.26);
+      eRamp(g.gain, 0.0004, t + dur + 0.26, c);
       f.connect(g); g.connect(st.dry); g.connect(st.wetIn);
       var lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.value = o.rate || 5.4;
       var lg = c.createGain(); lg.gain.value = o.vib == null ? 9 : o.vib;
@@ -986,10 +1000,18 @@
     }
     function fade(g, c, to, sec) {
       try {
+        var cur = isFinite(g.value) ? g.value : 0.0001;
+        var dst = isFinite(to) ? to : 0.0001;
         g.cancelScheduledValues(c.currentTime);
-        g.setValueAtTime(Math.max(0.0001, g.value), c.currentTime);
-        g.linearRampToValueAtTime(Math.max(0.0001, to), c.currentTime + sec);
+        g.setValueAtTime(Math.max(0.0001, cur), c.currentTime);
+        g.linearRampToValueAtTime(Math.max(0.0001, dst), c.currentTime + Math.max(0.01, sec || 0.01));
       } catch (e) {}
+    }
+    function disconnectStrip(st) {
+      if (!st || st.dead) return;
+      st.dead = true;
+      var nodes = [st.out, st.dry, st.wetIn, st.conv, st.wet, st.bellBus, st.dly, st.dlyLp, st.dlyFb, st.dlyOut];
+      for (var i = 0; i < nodes.length; i++) { try { if (nodes[i]) nodes[i].disconnect(); } catch (e) {} }
     }
     function retireStrip(st, sec, immediate) {
       if (!st || st.retiring) return;
@@ -998,20 +1020,24 @@
         if (!immediate && AC) fade(st.out.gain, AC, 0.0001, sec);
         else st.out.gain.value = 0;
       } catch (e) {}
-      setTimeout(function () { try { st.out.disconnect(); } catch (e) {} }, immediate ? 0 : Math.round(sec * 1000) + 160);
+      /* 페이드가 끝난 뒤 스트립 내부 노드까지 전부 끊어 누수·잔향 꼬리를 막는다 */
+      setTimeout(function () { disconnectStrip(st); }, immediate ? 0 : Math.round(sec * 1000) + 160);
     }
 
     function schedule() {
       var c = AC; if (!c || !active || !cur) return;
       var st = cur, def = st.def;
       var now = c.currentTime;
-      if (nextT < now - 0.08) nextT = now + 0.06;
+      if (!isFinite(n16) || n16 < 0 || n16 > 1e9) n16 = 0;
+      if (!isFinite(nextT) || nextT < now - 0.08) nextT = now + 0.06;
       var horizon = now + 0.32;
-      while (nextT < horizon) {
+      var guard = 0;
+      while (nextT < horizon && guard++ < 64) {
         var bar = Math.floor(n16 / SPS) % def.bars;
         var s = n16 % SPS;
-        def.emit(c, st, def, bar, s, nextT);
+        try { def.emit(c, st, def, bar, s, nextT); } catch (e) {}
         n16++; nextT += def.s16;
+        if (!isFinite(nextT)) { nextT = now + 0.06; n16 = 0; }
       }
     }
 
@@ -1027,7 +1053,7 @@
       if (!cur) { cur = createStrip(c, curStage, master, irBuf); n16 = 0; }
       master.gain.cancelScheduledValues(c.currentTime);
       master.gain.setValueAtTime(0.0001, c.currentTime);
-      master.gain.linearRampToValueAtTime(target, c.currentTime + 1.3);
+      master.gain.linearRampToValueAtTime(Math.max(0.0001, target), c.currentTime + 1.3);
       nextT = c.currentTime + 0.12;
       if (timer) clearInterval(timer);
       timer = setInterval(schedule, 60);
@@ -1046,7 +1072,7 @@
       cur.out.gain.setValueAtTime(0.0001, c.currentTime);
       cur.out.gain.linearRampToValueAtTime(1, c.currentTime + XFADE);
       n16 = 0; nextT = c.currentTime + 0.05;
-      schedule();
+      try { schedule(); } catch (e) {}
     }
 
     /* 리치 롱 스핀 동안 BGM 살짝 덕킹 → 끝나면 원음량 복귀 */
