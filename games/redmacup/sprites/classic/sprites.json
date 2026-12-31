@@ -1,5 +1,5 @@
 {
- "version": 1,
+ "version": 2,
  "sheetUnit": "frame",
  "set": "classic",
  "clips": {
@@ -18,7 +18,8 @@
    "frames": 16,
    "fps": 9.37,
    "loopSec": 1.708,
-   "bytes": 260776
+   "bytes": 260776,
+   "mask": "masks/mask_walk.webp"
   },
   "bay_walk": {
    "key": "bay_walk",
@@ -35,7 +36,8 @@
    "frames": 16,
    "fps": 9.37,
    "loopSec": 1.708,
-   "bytes": 282028
+   "bytes": 282028,
+   "mask": "masks/mask_walk.webp"
   },
   "white_walk": {
    "key": "white_walk",
@@ -52,7 +54,8 @@
    "frames": 16,
    "fps": 9.37,
    "loopSec": 1.708,
-   "bytes": 281142
+   "bytes": 281142,
+   "mask": "masks/mask_walk.webp"
   },
   "black_front": {
    "key": "black_front",
@@ -69,7 +72,8 @@
    "frames": 18,
    "fps": 10.54,
    "loopSec": 1.708,
-   "bytes": 132666
+   "bytes": 132666,
+   "mask": "masks/mask_front.webp"
   },
   "bay_front": {
    "key": "bay_front",
@@ -86,7 +90,8 @@
    "frames": 18,
    "fps": 10.54,
    "loopSec": 1.708,
-   "bytes": 143652
+   "bytes": 143652,
+   "mask": "masks/mask_front.webp"
   },
   "white_front": {
    "key": "white_front",
@@ -103,7 +108,8 @@
    "frames": 18,
    "fps": 10.54,
    "loopSec": 1.708,
-   "bytes": 147058
+   "bytes": 147058,
+   "mask": "masks/mask_front.webp"
   },
   "black_front225": {
    "key": "black_front225",
@@ -120,7 +126,8 @@
    "frames": 18,
    "fps": 14.9,
    "loopSec": 1.208,
-   "bytes": 203368
+   "bytes": 203368,
+   "mask": "masks/mask_front225.webp"
   },
   "bay_front225": {
    "key": "bay_front225",
@@ -137,7 +144,8 @@
    "frames": 18,
    "fps": 14.9,
    "loopSec": 1.208,
-   "bytes": 216322
+   "bytes": 216322,
+   "mask": "masks/mask_front225.webp"
   },
   "white_front225": {
    "key": "white_front225",
@@ -154,7 +162,8 @@
    "frames": 18,
    "fps": 14.9,
    "loopSec": 1.208,
-   "bytes": 230988
+   "bytes": 230988,
+   "mask": "masks/mask_front225.webp"
   },
   "black_frontq": {
    "key": "black_frontq",
@@ -171,7 +180,8 @@
    "frames": 18,
    "fps": 10.05,
    "loopSec": 1.792,
-   "bytes": 262468
+   "bytes": 262468,
+   "mask": "masks/mask_frontq.webp"
   },
   "bay_frontq": {
    "key": "bay_frontq",
@@ -188,7 +198,8 @@
    "frames": 18,
    "fps": 10.05,
    "loopSec": 1.792,
-   "bytes": 283828
+   "bytes": 283828,
+   "mask": "masks/mask_frontq.webp"
   },
   "white_frontq": {
    "key": "white_frontq",
@@ -205,7 +216,8 @@
    "frames": 18,
    "fps": 10.05,
    "loopSec": 1.792,
-   "bytes": 284722
+   "bytes": 284722,
+   "mask": "masks/mask_frontq.webp"
   },
   "black_side675": {
    "key": "black_side675",
@@ -222,7 +234,8 @@
    "frames": 18,
    "fps": 9.82,
    "loopSec": 1.833,
-   "bytes": 272882
+   "bytes": 272882,
+   "mask": "masks/mask_side675.webp"
   },
   "bay_side675": {
    "key": "bay_side675",
@@ -239,7 +252,8 @@
    "frames": 18,
    "fps": 9.82,
    "loopSec": 1.833,
-   "bytes": 295380
+   "bytes": 295380,
+   "mask": "masks/mask_side675.webp"
   },
   "white_side675": {
    "key": "white_side675",
@@ -256,7 +270,8 @@
    "frames": 18,
    "fps": 9.82,
    "loopSec": 1.833,
-   "bytes": 296056
+   "bytes": 296056,
+   "mask": "masks/mask_side675.webp"
   },
   "black_run": {
    "key": "black_run",
@@ -273,7 +288,8 @@
    "frames": 24,
    "fps": 17.45,
    "loopSec": 1.375,
-   "bytes": 451060
+   "bytes": 451060,
+   "mask": "masks/mask_run.webp"
   },
   "bay_run": {
    "key": "bay_run",
@@ -290,7 +306,8 @@
    "frames": 24,
    "fps": 17.45,
    "loopSec": 1.375,
-   "bytes": 486502
+   "bytes": 486502,
+   "mask": "masks/mask_run.webp"
   },
   "white_run": {
    "key": "white_run",
@@ -307,7 +324,8 @@
    "frames": 24,
    "fps": 17.45,
    "loopSec": 1.375,
-   "bytes": 488140
+   "bytes": 488140,
+   "mask": "masks/mask_run.webp"
   },
   "black_side1125": {
    "key": "black_side1125",
@@ -324,7 +342,8 @@
    "frames": 18,
    "fps": 14.9,
    "loopSec": 1.208,
-   "bytes": 302822
+   "bytes": 302822,
+   "mask": "masks/mask_side1125.webp"
   },
   "bay_side1125": {
    "key": "bay_side1125",
@@ -341,7 +360,8 @@
    "frames": 18,
    "fps": 14.9,
    "loopSec": 1.208,
-   "bytes": 322854
+   "bytes": 322854,
+   "mask": "masks/mask_side1125.webp"
   },
   "white_side1125": {
    "key": "white_side1125",
@@ -358,7 +378,8 @@
    "frames": 18,
    "fps": 14.9,
    "loopSec": 1.208,
-   "bytes": 326402
+   "bytes": 326402,
+   "mask": "masks/mask_side1125.webp"
   },
   "black_rearq": {
    "key": "black_rearq",
@@ -375,7 +396,8 @@
    "frames": 18,
    "fps": 10.54,
    "loopSec": 1.708,
-   "bytes": 264552
+   "bytes": 264552,
+   "mask": "masks/mask_rearq.webp"
   },
   "bay_rearq": {
    "key": "bay_rearq",
@@ -392,7 +414,8 @@
    "frames": 18,
    "fps": 10.54,
    "loopSec": 1.708,
-   "bytes": 280840
+   "bytes": 280840,
+   "mask": "masks/mask_rearq.webp"
   },
   "white_rearq": {
    "key": "white_rearq",
@@ -409,7 +432,8 @@
    "frames": 18,
    "fps": 10.54,
    "loopSec": 1.708,
-   "bytes": 281068
+   "bytes": 281068,
+   "mask": "masks/mask_rearq.webp"
   },
   "black_rear1575": {
    "key": "black_rear1575",
@@ -426,7 +450,8 @@
    "frames": 18,
    "fps": 12.34,
    "loopSec": 1.458,
-   "bytes": 226598
+   "bytes": 226598,
+   "mask": "masks/mask_rear1575.webp"
   },
   "bay_rear1575": {
    "key": "bay_rear1575",
@@ -443,7 +468,8 @@
    "frames": 18,
    "fps": 12.34,
    "loopSec": 1.458,
-   "bytes": 238976
+   "bytes": 238976,
+   "mask": "masks/mask_rear1575.webp"
   },
   "white_rear1575": {
    "key": "white_rear1575",
@@ -460,7 +486,8 @@
    "frames": 18,
    "fps": 12.34,
    "loopSec": 1.458,
-   "bytes": 241214
+   "bytes": 241214,
+   "mask": "masks/mask_rear1575.webp"
   },
   "black_rear": {
    "key": "black_rear",
@@ -477,7 +504,8 @@
    "frames": 18,
    "fps": 18.0,
    "loopSec": 1.0,
-   "bytes": 125074
+   "bytes": 125074,
+   "mask": "masks/mask_rear.webp"
   },
   "bay_rear": {
    "key": "bay_rear",
@@ -494,7 +522,8 @@
    "frames": 18,
    "fps": 18.0,
    "loopSec": 1.0,
-   "bytes": 128984
+   "bytes": 128984,
+   "mask": "masks/mask_rear.webp"
   },
   "white_rear": {
    "key": "white_rear",
@@ -511,8 +540,22 @@
    "frames": 18,
    "fps": 18.0,
    "loopSec": 1.0,
-   "bytes": 133872
+   "bytes": 133872,
+   "mask": "masks/mask_rear.webp"
   }
  },
- "totalBytes": 7892294
+ "totalBytes": 7892294,
+ "masks": {
+  "walk": "masks/mask_walk.webp",
+  "front": "masks/mask_front.webp",
+  "front225": "masks/mask_front225.webp",
+  "frontq": "masks/mask_frontq.webp",
+  "side675": "masks/mask_side675.webp",
+  "run": "masks/mask_run.webp",
+  "side1125": "masks/mask_side1125.webp",
+  "rearq": "masks/mask_rearq.webp",
+  "rear1575": "masks/mask_rear1575.webp",
+  "rear": "masks/mask_rear.webp"
+ },
+ "maskNote": "헬멧(모자)+말 안장포 전용 마스크 — RGB=실사 음영(그레이), A=영역. 런타임 배지색 multiply 착색"
 }

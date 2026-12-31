@@ -255,6 +255,16 @@
     { name: '사이버 스타디움', short: '사이버', ico: '⚡' }
   ];
   var TRACK_THEME_CYBER = 4;
+  /* 🏟⚡ 경주는 딱 두 곳에서만 — 서울 클래식(0) · 사이버 스타디움(4). 나머지 테마(부경·제주·골드)는 배지 순환에서 제거 */
+  var TRACK_THEME_CYCLE = [0, 4];
+  function normTrackTheme(i) {
+    i = (i | 0);
+    return TRACK_THEME_CYCLE.indexOf(i) >= 0 ? i : TRACK_THEME_CYCLE[0];
+  }
+  function nextTrackTheme(i) {
+    var k = TRACK_THEME_CYCLE.indexOf(normTrackTheme(i));
+    return TRACK_THEME_CYCLE[(k + 1) % TRACK_THEME_CYCLE.length];
+  }
 
   /* ============================================================
      SFX — 방송 중계 사운드 엔진(audio.js) 위임
@@ -695,7 +705,7 @@
   /* 🏟🔒 경주장 테마 선택 잠금 — 예시장(출발 5분 전 마감)이 시작되면 경기(예시장·예측 마감·게이트·주행·판정 리플레이)가
      끝날 때까지 테마를 바꿀 수 없다. 경주가 끝난 결과 화면과 다음 경주 준비(opening)·대회 시간 대기 안내 중에는 다시 열린다. */
   /* 🔓 테스트용 스위치 — false면 경기 중에도 테마 배지를 자유롭게 클릭·전환할 수 있다. 실운영 시 true로 한 줄만 바꾸면 잠금 재활성화. */
-  var THEME_LOCK_ENABLED = false;
+  var THEME_LOCK_ENABLED = true;
   var TRACK_THEME_LOCK_PHASES = { paddock: 1, betting: 1, gate: 1, racing: 1, replay: 1 };
   function trackThemeLocked() {
     if (!THEME_LOCK_ENABLED) return false;       /* 테스트용 잠금 해제 */
@@ -735,8 +745,7 @@
   }
   function setTrackTheme(i) {
     if (trackThemeLocked()) { applyTrackThemeUI(); return state.trackTheme; }
-    var n = TRACK_THEMES.length;
-    state.trackTheme = ((i % n) + n) % n;
+    state.trackTheme = normTrackTheme(i);
     if (T3D && T3D.setTheme) { try { T3D.setTheme(state.trackTheme); } catch (e) {} }
     applyTrackThemeUI();
     return state.trackTheme;
@@ -3420,7 +3429,7 @@
   if ($trackBadge) $trackBadge.addEventListener('click', function () {
     if (trackThemeLocked()) { applyTrackThemeUI(); return; }
     SFX.click();
-    setTrackTheme(state.trackTheme + 1);
+    setTrackTheme(nextTrackTheme(state.trackTheme));
   });
 
   /* ⛶ 경주 화면 최대화 — requestFullscreen 지원 시 네이티브 전체화면, 미지원/거부(iOS Safari 등) 시 CSS fixed 폴백 */

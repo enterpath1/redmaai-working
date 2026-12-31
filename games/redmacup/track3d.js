@@ -2116,27 +2116,43 @@
     var ANG_CENTER = [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5, 180];
     var ANG_BOUNDS = [11.25, 33.75, 56.25, 78.75, 101.25, 123.75, 146.25, 168.75];
     var ANG_HYS = 2.0;   /* 경계 히스테리시스(°) — 3.5° 는 후방 171~172° 말이 157.5° 클립에 눌러앉아 180° 로 안 넘어갔다(v4.7 축소) */
-    function pickAngleKind(v, cur) {
+    /* 🏟 서울 클래식 전용 각도 구간 — 실사 아틀라스 그림의 '실제' 방향에 맞춘다.
+       실측 그림 방향(0=정면 · 90=정측면 · 180=정후면): front 0 · front225 20 · frontq 42 · side675 70 · run 90 · side1125 112 · rearq 132 · rear1575 148 · rear 180.
+       rear1575 그림이 157.5°보다 더 돌아가 있어(뒤 3/4에 가까움) 후미 추격(직선·완만한 코너, 150°↑)에서 옆으로 뛰는 것처럼 보였다.
+       → 왼쪽(≤140°) 구간은 rearq, 140~152° 만 rear1575, 152° 이상은 완전 정후면(rear) 을 쓴다. (사이버 상수는 그대로) */
+    var CLASSIC_ANG_CENTER = [0, 20, 42, 70, 90, 112, 132, 148, 180];
+    var CLASSIC_ANG_BOUNDS = [10, 31, 56, 80, 101, 122, 140, 152];
+    /* 🏟 서울 클래식 질주·걷기 속도 동기화 — 클립별로 생성 영상의 보폭 주기가 달라(1.0~1.83초) '프레임/초' 대신 보폭 주기(초)를 공통 목표로 맞춘다.
+       트랙 T_CENTER = 4×70 + 2π×34 = 493.6 유닛 / RACE_DUR 27초 → 평균 18.3 유닛/s(1유닛≈0.81m → 14.8m/s).
+       0.50초/보폭 → 9.2유닛 ≈ 7.4m/보폭(실제 경주마 6.5~7.5m) · 초당 2보폭. 예시장 걷기는 기존 9.5fps × 1.5 → 16f/1.12초(걸음 1.1초). */
+    var CLASSIC_RACE_CYCLE = 0.50;
+    var CLASSIC_WALK_MUL = 1.5;
+    function pickAngleKindBy(bounds, center, hys, v, cur) {
       var idx = 0;
-      while (idx < ANG_BOUNDS.length && v >= ANG_BOUNDS[idx]) idx++;
+      while (idx < bounds.length && v >= bounds[idx]) idx++;
       var ci = ANG_KINDS.indexOf(cur);
-      if (ci >= 0 && Math.abs(ANG_CENTER[ci] - v) <= 34) {
-        var lo = ci === 0 ? 0 : ANG_BOUNDS[ci - 1], hi = ci === ANG_KINDS.length - 1 ? 180 : ANG_BOUNDS[ci];
-        if (v >= lo - ANG_HYS && v <= hi + ANG_HYS) idx = ci;  /* ±2° 히스테리시스 — 경계에서 떨림 방지 */
+      if (ci >= 0 && Math.abs(center[ci] - v) <= 34) {
+        var lo = ci === 0 ? 0 : bounds[ci - 1], hi = ci === ANG_KINDS.length - 1 ? 180 : bounds[ci];
+        if (v >= lo - hys && v <= hi + hys) idx = ci;  /* ±2° 히스테리시스 — 경계에서 떨림 방지 */
       }
       return ANG_KINDS[idx];
+    }
+    function pickAngleKind(v, cur) { return pickAngleKindBy(ANG_BOUNDS, ANG_CENTER, ANG_HYS, v, cur); }
+    function pickAngleKindFor(set, v, cur) {
+      return (set === classicSet) ? pickAngleKindBy(CLASSIC_ANG_BOUNDS, CLASSIC_ANG_CENTER, ANG_HYS, v, cur) : pickAngleKind(v, cur);
     }
     /* 로드된 스프라이트 세트에 그 방향 클립이 없으면(구버전 캐시 5방향 아틀라스 등) 가장 가까운 '있는' 방향으로 대체.
        기존에는 무조건 정측면(run 90°)으로 떨어져 후미 추격 등에서 말이 옆으로 뛰는 것처럼 보였다. */
     function nearestCyberKind(set, cy, ang, skip) {
       var best = null, bestD = 1e9, bestC = -1;
+      var center = (set === classicSet) ? CLASSIC_ANG_CENTER : ANG_CENTER;
       for (var i = 0; i < ANG_KINDS.length; i++) {
         var k = ANG_KINDS[i];
         if (k === skip) continue;
         var key = cy.coat + '_' + k;
         if (!set.meta || !set.meta.clips[key] || !set.tex[key]) continue;
-        var d = Math.abs(ANG_CENTER[i] - ang);
-        if (d < bestD - 0.01 || (Math.abs(d - bestD) <= 0.01 && ANG_CENTER[i] > bestC)) { bestD = d; bestC = ANG_CENTER[i]; best = k; }
+        var d = Math.abs(center[i] - ang);
+        if (d < bestD - 0.01 || (Math.abs(d - bestD) <= 0.01 && center[i] > bestC)) { bestD = d; bestC = center[i]; best = k; }
       }
       return best;
     }
@@ -2149,9 +2165,9 @@
     var cyberShadowGroup = new THREE.Group(); scene.add(cyberShadowGroup);
     var cyberPlaneGeo = new THREE.PlaneGeometry(1, 1);
     var cyberDummyMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0 });
-    var cyber = { ready: false, loading: false, failed: false, meta: null, tex: {}, loaded: 0 };
+    var cyber = { ready: false, loading: false, failed: false, meta: null, tex: {}, mtex: {}, loaded: 0 };
     /* 🏟 서울 클래식 — 실사 경주마·기수 스프라이트 세트. 지연 로딩: 서울 클래식 테마를 골랐을 때만 불러온다 */
-    var classicSet = { ready: false, loading: false, failed: false, meta: null, tex: {}, loaded: 0 };
+    var classicSet = { ready: false, loading: false, failed: false, meta: null, tex: {}, mtex: {}, loaded: 0 };
     var cyberShadowTex = (function () {
       var cv = makeCanvas(128, 128), g = cv.getContext('2d');
       var gr = g.createRadialGradient(64, 64, 4, 64, 64, 62);
@@ -2165,7 +2181,7 @@
 
     /* 스프라이트 자산 버전 — 클립 세트가 바뀌면 함께 올린다. URL 에 붙여 구버전(5방향) 아틀라스 캐시를 무효화한다(v4.7) */
     var CYBER_SPRITE_VER = 'v48';
-    var CLASSIC_SPRITE_VER = 'c1';
+    var CLASSIC_SPRITE_VER = 'c2';   /* c2 — 헬멧·안장포 마스크 아틀라스(masks/*.webp) 추가 */
     function loadSpriteSet(set, dir, ver) {
       if (set.loading || set.ready || set.failed) return;
       set.loading = true;
@@ -2178,6 +2194,10 @@
           var keys = Object.keys(clips);
           if (!keys.length) throw new Error('empty sprites.json');
           set.meta = meta;
+          var masks = (meta && meta.masks) || {};
+          var mkeys = Object.keys(masks);
+          set.mtex = set.mtex || {};
+          var total = keys.length + mkeys.length;
           var loader = new THREE.TextureLoader();
           keys.forEach(function (k) {
             loader.load(dir + clips[k].file + '?ver=' + ver, function (t) {
@@ -2186,7 +2206,17 @@
               t.generateMipmaps = false;
               t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
               set.tex[k] = t; set.loaded++;
-              if (set.loaded === keys.length) set.ready = true;
+              if (set.loaded === total) set.ready = true;
+            }, undefined, function () { set.failed = true; });
+          });
+          /* 🏟 서울 클래식 마스크 — RGB=실사 음영(그레이) · A=헬멧+안장포 영역. 같은 아틀라스 격자(frameW·frameH·pad)를 쓴다 */
+          mkeys.forEach(function (mk) {
+            loader.load(dir + masks[mk] + '?ver=' + ver, function (t) {
+              t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
+              t.generateMipmaps = false;
+              t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+              set.mtex[mk] = t; set.loaded++;
+              if (set.loaded === total) set.ready = true;
             }, undefined, function () { set.failed = true; });
           });
         }).catch(function () { set.failed = true; });
@@ -2307,16 +2337,27 @@
       tex.generateMipmaps = false;
       tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
       var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: 0.015, side: THREE.DoubleSide, fog: false });
-      var view = { kind: kind, clip: clip, cv: cv, g: g, tex: tex, mat: mat, frame: -1, flip: null, set: set };
+      var view = { kind: kind, clip: clip, cv: cv, g: g, tex: tex, mat: mat, frame: -1, flip: null, tint: null, set: set };
       cy.views[vk] = view;
       return view;
     }
 
-    function drawCyberView(view, frame, flip, no, coat) {
+    /* 🏟 서울 클래식 — 헬멧(모자)+안장포만 배지색으로 착색하는 스크래치 캔버스(공용)
+       마스크frame: RGB=실사 음영(그레이) · A=영역 → [마스크 그리기] → [배지색 multiply] → [destination-in 마스크] → [본 캔버스에 흄] */
+    var _tintCv = null, _tintCtx = null, _tintW = 0, _tintH = 0;
+    function getTintScratch(w, h) {
+      if (!_tintCv) _tintCv = document.createElement('canvas');
+      if (_tintW !== w || _tintH !== h) { _tintCv.width = w; _tintCv.height = h; _tintW = w; _tintH = h; }
+      if (!_tintCtx) _tintCtx = _tintCv.getContext('2d');
+      return _tintCtx;
+    }
+
+    function drawCyberView(view, frame, flip, no, coat, tint) {
       var clip = view.clip, g = view.g, W = clip.frameW, H = clip.frameH;
       var src = view.set.tex[clip.coat + '_' + clip.kind];
       var img = src && src.image;
       g.setTransform(1, 0, 0, 1, 0, 0);
+      g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, W, H);
       if (img) {
         var cellW = clip.frameW + clip.pad * 2, cellH = clip.frameH + clip.pad * 2;
@@ -2326,10 +2367,35 @@
         g.imageSmoothingEnabled = true;
         g.drawImage(img, col * cellW + clip.pad, row * cellH + clip.pad, clip.frameW, clip.frameH, 0, 0, W, H);
         g.restore();
+        /* 🏟 서울 클래식 전용 — 해당 말 번호의 마번 배지 색(실크 색)으로 헬멧·안장포 착색 */
+        var mtec = view.set.mtex && view.set.mtex[clip.kind];
+        var mimg = mtec && mtec.image;
+        if (tint && mimg) {
+          var tg = getTintScratch(W, H);
+          var sx = col * cellW + clip.pad, sy = row * cellH + clip.pad;
+          tg.setTransform(1, 0, 0, 1, 0, 0);
+          tg.globalCompositeOperation = 'source-over';
+          tg.clearRect(0, 0, W, H);
+          tg.save();
+          if (flip) { tg.translate(W, 0); tg.scale(-1, 1); }
+          tg.imageSmoothingEnabled = true;
+          tg.drawImage(mimg, sx, sy, clip.frameW, clip.frameH, 0, 0, W, H);
+          tg.restore();
+          tg.globalCompositeOperation = 'multiply';
+          tg.fillStyle = tint;
+          tg.fillRect(0, 0, W, H);
+          tg.globalCompositeOperation = 'destination-in';
+          tg.save();
+          if (flip) { tg.translate(W, 0); tg.scale(-1, 1); }
+          tg.drawImage(mimg, sx, sy, clip.frameW, clip.frameH, 0, 0, W, H);
+          tg.restore();
+          tg.globalCompositeOperation = 'source-over';
+          g.drawImage(tg.canvas, 0, 0);
+        }
       }
       /* v4.7 — 말 몸통·기수 헬멧에 찍던 마번 각인 제거(원본 아트 그대로). 마번은 머리 위 원형 배지·이름표에만 표기 */
       view.tex.needsUpdate = true;
-      view.frame = frame; view.flip = flip; view.no = no;
+      view.frame = frame; view.flip = flip; view.no = no; view.tint = tint || null;
     }
 
     function makeCyberHorse(hm, e, set) {
@@ -2406,10 +2472,10 @@
           if (snapAngles || hm._cyAng == null) {
             /* 카메라 컷 전환 순간 — 이전 컷 각도 스무딩·히스테리시스 잔재를 즉시 버리고 새 컷의 목표 각도로 스냅 */
             hm._cyAng = viewDeg;
-            hm._cyKind = pickAngleKind(viewDeg, null);
+            hm._cyKind = pickAngleKindFor(SET, viewDeg, null);
           } else {
             hm._cyAng += (viewDeg - hm._cyAng) * (1 - Math.exp(-(dtRaw || 0.016) * 24));
-            hm._cyKind = pickAngleKind(hm._cyAng, hm._cyKind);
+            hm._cyKind = pickAngleKindFor(SET, hm._cyAng, hm._cyKind);
           }
         } else {
           hm._cyAng = null; hm._cyKind = null;
@@ -2436,9 +2502,11 @@
             if (e.sim && e.sim.finished) f = 0.38;
           } else if (phase === 'replay') f = (rpSpeed != null ? rpSpeed : 0.25) / 1;
           else if (phase === 'result') f = 0.34;
-          cy.cyc += poseDt * (angKind ? (m.fps || 24) : 24) * f * (kind === 'corner' ? 1.18 : 1);
+          /* 🏟 서울 클래식은 클립별 자연 주기가 제각각(1.0~1.83초)이라 m.fps 대신 보폭 주기(초)를 공통 목표로 맞춘다 */
+          var framesPerSec = isClassic ? (m.frames / CLASSIC_RACE_CYCLE) : (angKind ? (m.fps || 24) : 24);
+          cy.cyc += poseDt * framesPerSec * f * (kind === 'corner' ? 1.18 : 1);
         } else if (mode === 'walk') {
-          cy.cyc += poseDt * 9.5;
+          cy.cyc += poseDt * 9.5 * (isClassic ? CLASSIC_WALK_MUL : 1);
         } else {
           cy.cyc += poseDt * 2.4;
         }
@@ -2447,7 +2515,9 @@
         if (frame < 0) frame += m.frames;
         /* 좌우 반전 — 말이 화면 오른쪽(+)으로 달리면 원본, 왼쪽(−)이면 UV flipX (숫자는 캔버스에서 정방향 재합성) */
         var flip = topMode ? false : (sLat < 0);
-        if (view.frame !== frame || view.flip !== flip || view.no !== e.no) drawCyberView(view, frame, flip, e.no, cy.coat);
+        /* 🏟 서울 클래식 — 글자 그대로 現 마번 배지 색(e.horse.silk.body · 출전표 번호 칩과 같은 색)을 헬멧·안장포에 착색 */
+        var tintHex = (isClassic && e.horse && e.horse.silk) ? e.horse.silk.body : null;
+        if (view.frame !== frame || view.flip !== flip || view.no !== e.no || view.tint !== tintHex) drawCyberView(view, frame, flip, e.no, cy.coat, tintHex);
         if (cy.mesh.material !== view.mat) cy.mesh.material = view.mat;
         /* 🏟 서울 클래식 — 야간 경주에서는 조명 아래처럼 살짝 어둡고 서늘하게(낮 경주는 원색 그대로) */
         if (isClassic) { if (curDark) view.mat.color.setRGB(0.74, 0.78, 0.88); else view.mat.color.setRGB(1, 1, 1); }
@@ -2483,7 +2553,7 @@
         else cy.shadow.scale.set(wWorld * 0.78, wWorld * 0.40, 1);
         cy.shadow.visible = (mode === 'run' || mode === 'walk');
         cy.frame = frame; cy.clip = kind; cy.flip = flip; cy.visible = true;
-        lastCyber.push({ no: e.no, coat: cy.coat, clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), sang: Math.round(hm._cyAng != null ? hm._cyAng : viewDeg), top: topMode ? 1 : 0, pitch: Math.round(camPitch * 10) / 10, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
+        lastCyber.push({ no: e.no, coat: cy.coat, silk: (e.horse && e.horse.silk) ? e.horse.silk.body : '', clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), sang: Math.round(hm._cyAng != null ? hm._cyAng : viewDeg), top: topMode ? 1 : 0, pitch: Math.round(camPitch * 10) / 10, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, bodyHidden: !hm.body.visible });
       }
       return true;
     }
@@ -3379,7 +3449,7 @@
         classicTheme: !!(THEMES[themeIdx] && THEMES[themeIdx].classic),
         headroom: lastHeadroom,
         cyberSprite: { loaded: cyber.ready, count: cyber.loaded, failed: !!cyber.failed, active: !!(cyberVehicle && THEMES[themeIdx] && THEMES[themeIdx].cyber), horses: lastCyber },
-        classicSprite: { loaded: classicSet.ready, count: classicSet.loaded, failed: !!classicSet.failed, active: !!(classicSet.ready && THEMES[themeIdx] && THEMES[themeIdx].classic) }
+        classicSprite: { loaded: classicSet.ready, count: classicSet.loaded, failed: !!classicSet.failed, masks: Object.keys(classicSet.mtex || {}).length, active: !!(classicSet.ready && THEMES[themeIdx] && THEMES[themeIdx].classic) }
       };
 
       renderer.render(scene, camera);
@@ -3427,7 +3497,29 @@
       themeIndex: function () { return themeIdx; },
       themeCount: function () { return THEMES.length; },
       cyberInfo: function () { return { ready: cyber.ready, failed: !!cyber.failed, count: cyber.loaded, active: !!(cyber.ready && THEMES[themeIdx] && THEMES[themeIdx].cyber), horses: lastCyber.slice() }; },
-      classicInfo: function () { return { ready: classicSet.ready, loading: !!classicSet.loading, failed: !!classicSet.failed, count: classicSet.loaded, active: !!(classicSet.ready && THEMES[themeIdx] && THEMES[themeIdx].classic), horses: lastCyber.slice() }; },
+      classicInfo: function () { return { ready: classicSet.ready, loading: !!classicSet.loading, failed: !!classicSet.failed, count: classicSet.loaded, masks: Object.keys(classicSet.mtex || {}).length, active: !!(classicSet.ready && THEMES[themeIdx] && THEMES[themeIdx].classic), horses: lastCyber.slice() }; },
+      /* 검증용 — 서울 클래식: 각도 클립별로 실제 drawCyberView 경로(마스크 착색 포함)로 그려 dataURL 반환 */
+      classicProof: function (opts) {
+        opts = opts || {};
+        if (!classicSet.meta) return null;
+        var coat = opts.coat || 'bay', no = opts.no || 1, fr = opts.frame || 0;
+        var tint = opts.tint || '#1D4ED8';
+        var out = { kinds: {}, tint: tint, masks: Object.keys(classicSet.mtex || {}) };
+        var list = ['walk'].concat(ANG_KINDS);
+        for (var ki = 0; ki < list.length; ki++) {
+          var kk = list[ki];
+          var cy2 = { coat: coat, views: {} };
+          var vv = cyberView(classicSet, cy2, kk);
+          if (!vv) { out.kinds[kk] = null; continue; }
+          drawCyberView(vv, fr % vv.clip.frames, !!opts.flip, no, coat, tint);
+          out.kinds[kk] = { url: vv.cv.toDataURL('image/png'), w: vv.clip.frameW, h: vv.clip.frameH };
+          try { vv.mat.dispose(); vv.tex.dispose(); } catch (e) {}
+        }
+        var rec = makeChipTexture(no, tint, false);
+        out.chip = rec.canvas.toDataURL('image/png');
+        try { rec.tex.dispose(); } catch (e) {}
+        return out;
+      },
       /* 검증용: 각도 클립별 마번 합성 결과(실제 drawCyberView 경로 그대로) + 머리 위 배지 텍스처를 dataURL 로 반환 */
       cyberProof: function (opts) {
         opts = opts || {};
