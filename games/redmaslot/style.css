@@ -53,7 +53,6 @@ html[data-theme="dark"] {
   --recharge-bg: rgba(8,42,54,.66); --recharge-line: rgba(34,211,238,.46); --recharge-text: #A5F3FC;
   --ring-base: rgba(111,182,232,.34);
   --winbar-bg: rgba(15,23,40,.55); --winbar-line: rgba(148,190,240,.14);
-  --legal: #64748B;
   --modal-bg: #0E1626; --modal-line: rgba(150,190,245,.24);
   --th-bg: rgba(148,190,240,.08);
   --stage-chip-bg: rgba(6,10,20,.88);
@@ -85,7 +84,6 @@ html[data-theme="light"] {
   --recharge-bg: rgba(224,247,250,.86); --recharge-line: rgba(8,145,178,.40); --recharge-text: #0E7490;
   --ring-base: rgba(138,160,191,.44);
   --winbar-bg: rgba(255,255,255,.72); --winbar-line: rgba(148,163,184,.30);
-  --legal: #94A3B8;
   --modal-bg: #FFFFFF; --modal-line: #CFD8E6;
   --th-bg: rgba(15,23,42,.045);
   --stage-chip-bg: rgba(255,255,255,.92);
@@ -266,6 +264,8 @@ html[data-theme="light"] .final-badge { color: #14532D; background: rgba(240,253
 .app[data-stage="3"] .monitor::after { border-color: #FACC15; box-shadow: 0 0 20px 3px rgba(250,204,21,.50), 0 0 40px 8px rgba(250,204,21,.24), inset 0 0 14px rgba(250,204,21,.22); }
 .app[data-stage="4"] .monitor::after { border-color: #22C55E; box-shadow: 0 0 26px 4px rgba(34,197,94,.58), 0 0 52px 10px rgba(34,197,94,.30), inset 0 0 16px rgba(34,197,94,.26); }
 .app[data-stage="5"] .monitor::after { border-color: #3B82F6; box-shadow: 0 0 32px 5px rgba(59,130,246,.64), 0 0 64px 14px rgba(59,130,246,.36), inset 0 0 18px rgba(59,130,246,.30); }
+/* 모니터 외곽 링(::after inset -9px) 아래로 당첨 바가 겹치지 않도록 숨 쉬는 간격 — 하단 유의문구 제거로 생긴 여유를 아래로 이동 */
+.stage > .monitor { margin-bottom: 16px; }
 
 .mood {
   position: absolute; inset: -46px; width: calc(100% + 92px); height: calc(100% + 92px);
@@ -501,8 +501,6 @@ html[data-theme="light"] .winbar.win.high .wb-main { color: #1D4ED8; }
 .spin-btn.is-stop { background: linear-gradient(180deg, #3B4A63, #1B2436); border-color: rgba(190,210,240,.45); box-shadow: 0 12px 26px -14px rgba(0,0,0,.6); }
 .spin-btn.is-stop .spin-label { font-size: clamp(17px, 4.8vw, 21px); letter-spacing: .08em; text-indent: .08em; text-shadow: none; }
 
-.legal { margin: 0; text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--legal); }
-
 /* ---------------- 화면 진동 (3·4단계 · 고급/잭팟) ---------------- */
 /* 진동·스캔라인은 스핀 중(data-live)에만 — 예고 색(data-stage)은 판이 끝나도 켜져 있으므로 idle 에서는 흔들리지 않음 */
 .app[data-live][data-stage="3"] { animation: appShake .16s linear infinite; }
@@ -698,7 +696,7 @@ html[data-theme="light"] .toast { background: #0F172A; }
   .wallet-value { font-size: clamp(20px, 5.2vw, 24px); }
   .controls .auto-btn, .controls .recharge-btn { height: 26px; }
   .spin-btn { height: clamp(54px, 8.4vh, 66px); font-size: clamp(23px, 6.6vw, 30px); }
-  .legal { font-size: 10px; }
+  .stage > .monitor { margin-bottom: 14px; }
 }
 
 /* ---------------- 좁은 화면: 모니터 좌우로 가로 파동이 번질 여유 확보 ---------------- */
