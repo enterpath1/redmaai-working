@@ -1,5 +1,5 @@
 {
- "version": 2,
+ "version": 3,
  "sheetUnit": "frame",
  "set": "classic",
  "clips": {
@@ -557,5 +557,5 @@
   "rear1575": "masks/mask_rear1575.webp",
   "rear": "masks/mask_rear.webp"
  },
- "maskNote": "헬멧(모자)+말 안장포 전용 마스크 — RGB=실사 음영(그레이), A=영역. 런타임 배지색 multiply 착색"
+ "maskNote": "헬멧(모자)+말 안장포+기수 상의(실크) 전용 마스크 — RGB=실사 음영(그레이), A=영역. 런타임 배지색 multiply 착색 (상의는 체크 2톤 유지)"
 }

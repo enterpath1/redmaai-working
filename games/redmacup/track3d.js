@@ -2275,7 +2275,7 @@
 
     /* 스프라이트 자산 버전 — 클립 세트가 바뀌면 함께 올린다. URL 에 붙여 구버전(5방향) 아틀라스 캐시를 무효화한다(v4.7) */
     var CYBER_SPRITE_VER = 'v48';
-    var CLASSIC_SPRITE_VER = 'c2';   /* c2 — 헬멧·안장포 마스크 아틀라스(masks/*.webp) 추가 */
+    var CLASSIC_SPRITE_VER = 'c3';   /* c3 — 기수 상의(실크)까지 마스크 확장(v54) · c2 = 헬멧·안장포 마스크 아틀라스 */
     function loadSpriteSet(set, dir, ver) {
       if (set.loading || set.ready || set.failed) return;
       set.loading = true;
@@ -2303,7 +2303,7 @@
               if (set.loaded === total) set.ready = true;
             }, undefined, function () { set.failed = true; });
           });
-          /* 🏟 서울 클래식 마스크 — RGB=실사 음영(그레이) · A=헬멧+안장포 영역. 같은 아틀라스 격자(frameW·frameH·pad)를 쓴다 */
+          /* 🏟 서울 클래식 마스크 — RGB=실사 음영(그레이) · A=헬멧+안장포+기수 상의(실크) 영역. 같은 아틀라스 격자(frameW·frameH·pad)를 쓴다 */
           mkeys.forEach(function (mk) {
             loader.load(dir + masks[mk] + '?ver=' + ver, function (t) {
               t.minFilter = THREE.LinearFilter; t.magFilter = THREE.LinearFilter;
@@ -2436,7 +2436,7 @@
       return view;
     }
 
-    /* 🏟 서울 클래식 — 헬멧(모자)+안장포만 배지색으로 착색하는 스크래치 캔버스(공용)
+    /* 🏟 서울 클래식 — 헬멧(모자)+안장포+기수 상의(실크)를 배지색으로 착색하는 스크래치 캔버스(공용)
        마스크frame: RGB=실사 음영(그레이) · A=영역 → [마스크 그리기] → [배지색 multiply] → [destination-in 마스크] → [본 캔버스에 흄] */
     var _tintCv = null, _tintCtx = null, _tintW = 0, _tintH = 0;
     function getTintScratch(w, h) {
@@ -2461,7 +2461,7 @@
         g.imageSmoothingEnabled = true;
         g.drawImage(img, col * cellW + clip.pad, row * cellH + clip.pad, clip.frameW, clip.frameH, 0, 0, W, H);
         g.restore();
-        /* 🏟 서울 클래식 전용 — 해당 말 번호의 마번 배지 색(실크 색)으로 헬멧·안장포 착색 */
+        /* 🏟 서울 클래식 전용 — 해당 말 번호의 마번 배지 색(실크 색)으로 헬멧·안장포·기수 상의 착색 */
         var mtec = view.set.mtex && view.set.mtex[clip.kind];
         var mimg = mtec && mtec.image;
         if (tint && mimg) {
@@ -2562,7 +2562,10 @@
         var fAway = (hm._cyDx * _vx + hm._cyDz * _vz) / _vl;                          /* 카메라에서 멀어지는(+) 성분 */
         var sSide = (hm._cyDx * _vz - hm._cyDz * _vx) / _vl;                          /* 시선 대비 좌우 성분 */
         var viewDeg = Math.atan2(Math.abs(sSide), -fAway) * 180 / Math.PI;            /* 0=정면 · 90=정측면 · 180=뒷모습 */
-        if (mode === 'run') {
+        /* v54: 출발 게이트에서 문 닫힌 채 서 있는 대기(idle — betting·gate)도 말은 진행 방향(+x = 출발 문 쪽)을 똑바로 보고 선다.
+           질주(run)와 같은 시선각 기준 9방향 클립을 쓴다 — 게이트 정면 사선 카메라에서는 front/front225/frontq 로 보인다(예시장 걷기 walk 만 예외). */
+        var facingFwd = (mode === 'run' || mode === 'idle');
+        if (facingFwd) {
           if (snapAngles || hm._cyAng == null) {
             /* 카메라 컷 전환 순간 — 이전 컷 각도 스무딩·히스테리시스 잔재를 즉시 버리고 새 컷의 목표 각도로 스냅 */
             hm._cyAng = viewDeg;
@@ -2575,7 +2578,7 @@
           hm._cyAng = null; hm._cyKind = null;
         }
         /* 고각도(전체 조망·헬기 부감)에서는 정측면 클립을 지면에 눕혀 접선 방향으로 회전하고, 그 외에는 9방향 각도 클립 */
-        var kind = mode === 'run' ? (topMode ? 'run' : (hm._cyKind || 'run')) : 'walk';
+        var kind = facingFwd ? (topMode ? 'run' : (hm._cyKind || 'run')) : 'walk';
         var view = cyberView(SET, cy, kind);
         if (!view && kind !== 'run' && kind !== 'walk') {
           var altKind = nearestCyberKind(SET, cy, hm._cyAng == null ? 90 : hm._cyAng, kind);   /* 미로드 방향 클립 → 가장 가까운 방향으로 대체 */
@@ -2609,7 +2612,7 @@
         if (frame < 0) frame += m.frames;
         /* 좌우 반전 — 말이 화면 오른쪽(+)으로 달리면 원본, 왼쪽(−)이면 UV flipX (숫자는 캔버스에서 정방향 재합성) */
         var flip = topMode ? false : (sLat < 0);
-        /* 🏟 서울 클래식 — 글자 그대로 現 마번 배지 색(e.horse.silk.body · 출전표 번호 칩과 같은 색)을 헬멧·안장포에 착색 */
+        /* 🏟 서울 클래식 — 글자 그대로 現 마번 배지 색(e.horse.silk.body · 출전표 번호 칩과 같은 색)을 헬멧·안장포·기수 상의(실크)에 착색 */
         var tintHex = (isClassic && e.horse && e.horse.silk) ? e.horse.silk.body : null;
         if (view.frame !== frame || view.flip !== flip || view.no !== e.no || view.tint !== tintHex) drawCyberView(view, frame, flip, e.no, cy.coat, tintHex);
         if (cy.mesh.material !== view.mat) cy.mesh.material = view.mat;
