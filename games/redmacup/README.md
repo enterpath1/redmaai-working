@@ -336,3 +336,35 @@
 - `TRACK_THEME_CYCLE = [0, 4]` — `🏟 서울 클래식` ↔ `⚡ 사이버 스타디움` 만 배지 클릭 순환·`setTrackTheme()` 허용(1·2·3 은 0 으로 정규화). `THEMES` 배열 인덱스(0~4)는 그대로.
 - `THEME_LOCK_ENABLED = true` — 예시장~판정 리플레이 동안 배지 `⏳ 경기 중` · `disabled` · 클릭/API 무시, 결과 화면·`opening`·대회 시간 대기 안내에서는 해제.
 - 캐시 버스팅: `track3d.js?ver=v52` · `app.js?ver=v52` · 루트 iframe `?ver=v52`.
+
+---
+
+# 🚪 v8 — 실제 KRA 출발 게이트 교체 · `탕!` 게이트 개방 충격음 · 동시 양개방 + 대기→돌진 (`26.12.31`)
+
+## ① 🚪 실제 한국마사회(KRA) 스타트 게이트 구조 (`track3d.js` `buildGates`)
+- 1마리씩 **개별 스톨**: 스틸 포스트(앞 0.15·뒤 0.13m) + 상단 크로스 빔 + X 대각 보강재 + 앞·뒤 가로 레일 + 3단 패딩 칸막이(그레이·블루·네이비) + 뒷문 패널·손잡이 바. 출전 두수(7~12)에 맞춰 칸 수 자동.
+- **스톨 위 마번 번호판** 0.86×0.60m(256×180 캔버스): 클래식 = 흰 바탕 + KRA 번호 색(#FFFFFF·#FACC15·#DC2626…)+검정 숫자 / 사이버 = 다크(#050B18) + 시안(#3BD9F2) 네온 테두리 + 레드(#F43F5E) 띠 + 시안 글로우 숫자.
+- **앞문 = 좌·우 힌지 양개형 2짝 철문**(10두 기준 20짝, `gateLeaves`): 문틀(힌지·걸쇠 세로대 + 상·중·하 가로대) + 위쪽 **철제 격자**(세로살 4 · 가로살 2) + 하단 철판 패널 + 걸쇠 블록·볼트·힌지 배럴 3개. 가운데 5cm 틈으로 좌·우 문이 갈라진다(높이 1.94m, 폭 LW=HS−0.05).
+- **개방**: `GATE_DOOR_OPEN_SEC=0.42s` easeOutCubic → `GATE_DOOR_ANGLE=1.92rad(≈110°)` — 모든 잎이 `rotation.y=-sd*angle` 로 **바깥(+x) 활짝** 동시에 열린다.
+- **테마별 외형**(`applyTrackTheme` 에서 게이트 재빌드, 구조·개방 애니메이션 동일):
+  - 🏟 서울 클래식 = 스틸/화이트 철제 격자(#D9E0E9·#F5F7FA·#E6EBF2) + 번호별 KRA 색 스트라이프 + 흰 바탕 번호판.
+  - ⚡ 사이버 스타디움 = 다크 카본/티타늄(#4B5D80·#2D3F60·#0C1424) + 시안(#7FF3FF)·레드(#FF5C7A) 네온 라인(힌지 쪽 시안 · 걸쇠 쪽 레드 · 가로대 시안) + 다크 네온 번호판.
+- 상단 중앙 간판: `LET'S RUN` → **`레드마컵 경주`** (+ `REDMA CUP · START`) — 클래식 네이비/골드, 사이버 블랙/시안 네온. 웹폰트 로드 후 텍스처 재드로잉.
+
+## ② 🔊 `탕!` — 금속 걸쇠 풀림 + 묵직한 게이트 개방 충격음 (`audio.js` `gateBang`)
+- 기존 `gate.wav`(1.0s) 위에 **Web Audio 합성 4레이어**를 같은 `tLaunch` 에 예약: ① 서브 베이스 펀치(sine 125→40Hz 0.46s + triangle 190→62Hz) ② 충격 크랙(bandpass 2600/980Hz + lowpass 420Hz) ③ 금속 걸쇠 클랭크 3연타(3.3k/2.15k/5.2kHz · Q 5~8) ④ 철문 래틀 4타(+0.105/0.215/0.335/0.405s — 0.42s 문 열림과 동기).
+- 기존 4박자 유지: 게이트 닫힘 대기 3.0s → 나팔(3.19s) → 정적 1.0s → **탕! + "경기 시작되었습니다!"** 같은 시각. 오프라인 믹스(`renderTimeline`)에도 같은 레이어. `AUDIO.state().gateBang`·`gateBangAt` 노출.
+
+## ③ ⏱ 대기 → 동시 양개방 → 폭발적 출발 (`app.js` + `track3d.js`)
+- 출발 전(`gate`): 전 두 스톨 안(x=0) idle 대기 — 문 뚫고 나감 0%(`closed_all_inside=true`).
+- `app.js`: 발사 조건을 `now >= tLaunchPerf`(앞당김 제거) · `armLaunchPoll` 은 `left<=0`. 라이브 캡처 런 발사 drift **0.9~1.4ms**, 라이브 실시간(≈7fps) 런 24~32ms(프레임 간격만큼).
+- 문 열림은 **탕! 예약 시각(tLaunchPerf) 기준**: 첫 프레임 `(time*1000−tLaunchPerf)` 보정 + 실시간 루프에서 벽시계 max 클램프(`state._manual` 인 수동 `stepFrame` 은 dt 누적). 그래서 프레임이 느려도 문·소리 시각 기준이 같다.
+- **카메라 `출발 게이트 개방` 샷**: 탕! 직후 1.18초 — 게이트 클로즈업의 마지막 구도(7.7,2.1,39.7·fov36)에서 이어받아, 선두보다 7.7→12.5유닛 앞에서 후퇴하며 정면 추적(fov 36→46). 1.18초 뒤 기존 TV 중계 샷으로 하드 컷. 16:9 최대화 등 좁은 화면은 `gateFovFit` 로 기본 무대(2.45:1)와 같은 가로 시야.
+- `debug()` 추가 훅: `gateOpenSec` · `gateOpenAtPerf` · `gateLaunchPerf` · `gateLeaves` · `gateTheme`.
+
+## ④ 검증 (라이브 GitHub Pages · Playwright 1440×900)
+- 커밋 `09314b4` → Pages `built`(2026-12-31 14:27:28Z) → 라이브 SHA-256 **5/5 일치**(track3d.js·audio.js·app.js·redmacup/index.html·루트 index.html). 실서버 `redmaai.com`(`redmaai-web`) **0줄 무수정**.
+- v52 무손상: 2테마 순환(4↔0)·`setTrackTheme(1·2·3)`→0·경기 중 잠금(배지 `⏳ 경기 중` disabled, 클릭/API 무시)·클래식 마스크/각도/보폭 상수 그대로.
+- 라이브 Playwright 콘솔·pageerror **0건**(캡처 4런 + 타이밍 2런 + 페이지뷰 2런).
+- **탕! ↔ 문 열림 오차 실측**(라이브 실시간, 프레임별 `문 열림 경과 − 오디오 경과`): 서울 클래식 −4.7 ~ +2.3ms(최대 |7.6|ms), 사이버 −1.9 ~ +9.4ms(최대 9.4ms) — **±50ms 이내**. `gateBang` 재생 1회 확인.
+- 캡처(`downloads/`): `redma-gate-v53-classic-closed.png` · `redma-gate-v53-classic-open.png` · `redma-gate-v53-cyber-closed.png` · `redma-gate-v53-cyber-open.png` (1440×900) + 페이지 뷰 `*-page.png` 4장.
