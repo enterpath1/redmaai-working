@@ -113,9 +113,9 @@
   window.addEventListener('keydown', wakeAudio, true);
 
   /* 효과음 합산 마스터 버스 — 왜곡(WaveShaper)·압축(DynamicsCompressor) 없이 깨끗한 선형 게인만 사용.
-     0.42 게인으로 여유를 두어 BGM·말발굽·말울음·착지음이 겹쳐도 피크가 0.9를 넘지 않는다. */
+     0.40 게인으로 여유를 두어 BGM·말발굽·말울음·착지음·잭팟이 겹쳐도 피크가 0.88을 넘지 않는다. */
   var sfxBusNode = null, sfxBusCtx = null;
-  var SFX_MASTER_GAIN = 0.42;
+  var SFX_MASTER_GAIN = 0.40;
   function sfxOut(c) {
     if (sfxBusCtx === c && sfxBusNode) return sfxBusNode;
     var bus = c.createGain();
