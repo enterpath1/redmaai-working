@@ -694,8 +694,11 @@
 
   /* 🏟🔒 경주장 테마 선택 잠금 — 예시장(출발 5분 전 마감)이 시작되면 경기(예시장·예측 마감·게이트·주행·판정 리플레이)가
      끝날 때까지 테마를 바꿀 수 없다. 경주가 끝난 결과 화면과 다음 경주 준비(opening)·대회 시간 대기 안내 중에는 다시 열린다. */
+  /* 🔓 테스트용 스위치 — false면 경기 중에도 테마 배지를 자유롭게 클릭·전환할 수 있다. 실운영 시 true로 한 줄만 바꾸면 잠금 재활성화. */
+  var THEME_LOCK_ENABLED = false;
   var TRACK_THEME_LOCK_PHASES = { paddock: 1, betting: 1, gate: 1, racing: 1, replay: 1 };
   function trackThemeLocked() {
+    if (!THEME_LOCK_ENABLED) return false;       /* 테스트용 잠금 해제 */
     if (sched.overlayVisible) return false;      /* 대회 시간 대기 안내 중 — 아직 경주가 시작되지 않았다 */
     return !!TRACK_THEME_LOCK_PHASES[state.phase];
   }
