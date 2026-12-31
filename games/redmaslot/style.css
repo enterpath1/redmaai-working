@@ -106,6 +106,8 @@ body {
   background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
   background-size: 24px 24px;
 }
+/* 착지 파동(가로 크게·세로 콤팩트) — 화면 전체 고정 레이어. 앱 프레임/모니터에 잘리지 않고 스크롤바 0 */
+.wave-fx { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 
 /* ---------------- 앱 프레임 ---------------- */
 .app {
@@ -169,6 +171,8 @@ html[data-theme="light"] .brand-title { text-shadow: none; }
   box-shadow: 0 0 12px -4px rgba(251,191,36,.55);
 }
 .demo-badge b { font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.demo-badge .demo-hold { font-weight: 700; opacity: .86; }
+.demo-badge #demoTotal { font-weight: 900; font-variant-numeric: tabular-nums; }
 html[data-theme="light"] .demo-badge { color: #92400E; background: rgba(254,243,199,.9); border-color: rgba(217,119,6,.45); box-shadow: none; }
 html[data-theme="light"] .brand-sub { color: #475569; }
 
@@ -392,7 +396,7 @@ html[data-theme="light"] .cell[data-sym="wild"] { --acc: #E11D48; --acc2: #F59E0
   background-image: linear-gradient(180deg, var(--scan-a), var(--scan-b)), repeating-linear-gradient(0deg, var(--scan-line) 0 2px, transparent 2px 6px);
   background-size: 100% 100%, 100% 12px;
 }
-.app[data-stage="4"] .scanlines, .app[data-stage="5"] .scanlines { opacity: 1; animation: scanMove .3s linear infinite; }
+.app[data-live][data-stage="4"] .scanlines, .app[data-live][data-stage="5"] .scanlines { opacity: 1; animation: scanMove .3s linear infinite; }
 .app[data-stage="4"] .scanlines { --scan-a: rgba(34,197,94,.14); --scan-b: rgba(34,197,94,.09); --scan-line: rgba(134,239,172,.16); }
 .app[data-stage="5"] .scanlines { --scan-a: rgba(59,130,246,.14); --scan-b: rgba(59,130,246,.09); --scan-line: rgba(147,197,253,.16); }
 @keyframes scanMove { from { background-position: 0 0, 0 0; } to { background-position: 0 0, 0 12px; } }
@@ -500,15 +504,16 @@ html[data-theme="light"] .winbar.win.high .wb-main { color: #1D4ED8; }
 .legal { margin: 0; text-align: center; font-size: 10.5px; font-weight: 600; letter-spacing: .14em; color: var(--legal); }
 
 /* ---------------- 화면 진동 (3·4단계 · 고급/잭팟) ---------------- */
-.app[data-stage="3"] { animation: appShake .16s linear infinite; }
-.app[data-stage="4"] { animation: appShakeHard .13s linear infinite; }
-.app[data-stage="5"] { animation: appShakeHard .12s linear infinite; }
+/* 진동·스캔라인은 스핀 중(data-live)에만 — 예고 색(data-stage)은 판이 끝나도 켜져 있으므로 idle 에서는 흔들리지 않음 */
+.app[data-live][data-stage="3"] { animation: appShake .16s linear infinite; }
+.app[data-live][data-stage="4"] { animation: appShakeHard .13s linear infinite; }
+.app[data-live][data-stage="5"] { animation: appShakeHard .12s linear infinite; }
 @keyframes appShake { 0%,100% { transform: translate3d(0,0,0); } 25% { transform: translate3d(.55px,-.45px,0); } 50% { transform: translate3d(-.5px,.5px,0); } 75% { transform: translate3d(.4px,.4px,0); } }
 @keyframes appShakeHard { 0%,100% { transform: translate3d(0,0,0); } 25% { transform: translate3d(1.1px,-.8px,0); } 50% { transform: translate3d(-1px,.9px,0); } 75% { transform: translate3d(.8px,.7px,0); } }
 .app.shake-big { animation: appShakeBig .5s linear 1; }
 @keyframes appShakeBig { 0%,100% { transform: translate3d(0,0,0); } 12% { transform: translate3d(4px,-3px,0); } 25% { transform: translate3d(-4px,3px,0); } 37% { transform: translate3d(3px,2px,0); } 50% { transform: translate3d(-3px,-2px,0); } 62% { transform: translate3d(2px,2px,0); } 75% { transform: translate3d(-2px,1px,0); } 88% { transform: translate3d(1px,-1px,0); } }
 @media (prefers-reduced-motion: reduce) {
-  .app[data-stage="3"], .app[data-stage="4"], .app[data-stage="5"], .app.shake-big { animation: none; }
+  .app[data-stage="3"], .app[data-stage="4"], .app[data-stage="5"], .app[data-live], .app.shake-big { animation: none; }
   .reel.tremor { animation: none; }
 }
 
@@ -694,4 +699,12 @@ html[data-theme="light"] .toast { background: #0F172A; }
   .controls .auto-btn, .controls .recharge-btn { height: 26px; }
   .spin-btn { height: clamp(54px, 8.4vh, 66px); font-size: clamp(23px, 6.6vw, 30px); }
   .legal { font-size: 10px; }
+}
+
+/* ---------------- 좁은 화면: 모니터 좌우로 가로 파동이 번질 여유 확보 ---------------- */
+@media (max-width: 600px) {
+  .monitor { width: min(calc(100% - 64px), max(280px, calc(100dvh - 424px))); }
+}
+@media (max-width: 600px) and (max-height: 800px) {
+  .monitor { width: min(calc(100% - 64px), max(280px, calc(100dvh - 358px))); }
 }

@@ -23,23 +23,27 @@
   var LS_THEME = 'redma_slot_theme_v1';
   var SYMS = Engine.SYMBOLS;
 
-  /* ★ 테스트 체험 모드 (스위치 한 줄) — true: 30스핀 순환으로 1→5단계 잭팟 전 단계 체험 / false: 기존 순수 확률(RTP 95.01%) 그대로 */
+  /* ★ 테스트 체험 모드 (스위치 한 줄) — true: 1→5단계 잭팟 쇼케이스 순환 / false: 기존 순수 확률(RTP 95.01%) 그대로 */
   var TEST_DEMO_CYCLE = true;
-  var DEMO_CYCLE_LEN = 30;
+  /* 예고 단계 지속(hold) — 한 단계 색은 최소 10판 ~ 최대 20판(매번 랜덤) 유지 */
+  var STAGE_HOLD_MIN = 10;
+  var STAGE_HOLD_MAX = 20;
+  /* 1단계 전 리드인(기본 시안) 3~5판 */
+  var DEMO_LEAD_MIN = 3, DEMO_LEAD_MAX = 5;
   /* 1단계(빨강) 예고 문턱 — 4×4·10라인 시뮬레이션 60만 스핀 실측: total ≥ 2,400 & < 3,500 = 6.30% (약 15.9스핀에 1번 · 10~20스핀 구간). RTP·배당은 0줄 변경 */
   var STAGE_1_MIN = 2400;
-  /* 30스핀 대본 — 6·12·18·24·30번째 스핀에 각 단계에 정확히 대응하는 결과를 보장 (그 사이 스핀은 자연 추첨) */
-  var DEMO_MILESTONES = {
-    6:  { stage: 1, grid: [6,3,2,1, 4,0,7,3, 2,2,2,2, 1,7,4,5] }, /* 1단계 · 안장 4매치 3,400 + 세로 3매치 60 = 3,460 */
-    12: { stage: 2, grid: [6,3,2,1, 4,0,7,3, 2,5,0,6, 3,3,3,3] }, /* 2단계 · 당근 4매치 3,600 */
-    18: { stage: 3, grid: [6,3,2,1, 4,0,7,3, 2,5,0,6, 5,5,5,5] }, /* 3단계 · 골드 실크 4매치 18,400 */
-    24: { stage: 4, grid: [6,6,6,6, 4,0,7,3, 2,5,0,6, 1,7,4,5] }, /* 4단계 · 챔피언 백마 4매치 90,000 */
-    30: { stage: 5, grid: [7,7,7,7, 1,2,4,5, 2,0,1,1, 3,0,0,3] }  /* 5단계 · 레드마 WILD ×4 잭팟 600,000 */
+  /* 단계 진입 대본 그리드 — 1~4단계는 각 단계 진입 판, 5는 잭팟 판 */
+  var DEMO_GRIDS = {
+    1: [6,3,2,1, 4,0,7,3, 2,2,2,2, 1,7,4,5], /* 1단계 · 안장 4매치 3,400 + 세로 3매치 60 = 3,460 */
+    2: [6,3,2,1, 4,0,7,3, 2,5,0,6, 3,3,3,3], /* 2단계 · 당근 4매치 3,600 */
+    3: [6,3,2,1, 4,0,7,3, 2,5,0,6, 5,5,5,5], /* 3단계 · 골드 실크 4매치 18,400 */
+    4: [6,6,6,6, 4,0,7,3, 2,5,0,6, 1,7,4,5], /* 4단계 · 챔피언 백마 4매치 90,000 */
+    5: [7,7,7,7, 1,2,4,5, 2,0,1,1, 3,0,0,3]  /* 5단계 · 레드마 WILD ×4 잭팟 600,000 */
   };
 
   /* ---------------- DOM ---------------- */
   var app = $('app'), reelsEl = $('reels'), monitorEl = $('monitor'), moodCv = $('moodLight');
-  var demoBadge = $('demoBadge'), demoStepEl = $('demoStep');
+  var demoBadge = $('demoBadge'), demoStepEl = $('demoStep'), demoTotalEl = $('demoTotal'), demoHoldEl = $('demoHold');
   var linesSvg = $('linesSvg'), balanceEl = $('balance'), winbarEl = $('winbar'), wbIco = $('wbIco'), wbMain = $('wbMain'), wbSub = $('wbSub');
   var spinBtn = $('btnSpin'), spinLabel = $('spinLabel');
   var btnAuto10 = $('btnAuto10'), btnAuto50 = $('btnAuto50'), btnRecharge = $('btnRecharge');
@@ -69,7 +73,7 @@
 
   var rng = Engine.makeRng();
   var reelEls = [], stripEls = [], pitch = 0;
-  var lastResult = null, forcedGrid = null, demoStep = 1;   /* 테스트 체험 모드: 다음 스핀 번호 1~30 */
+  var lastResult = null, forcedGrid = null, demoStep = 1;   /* 테스트 체험 모드: 다음 스핀 번호(1~demoPlan.total) */
   var running = false;
   var autoTimer = null, celebrateTimer = null, toastTimer = null;
   var tickTimer = null;
@@ -587,8 +591,8 @@
      · d0511cb 원본의 외곽 글로우(정지 베이스 링 · 단계별 시안/바이올렛/크림슨/골드
        후광 · 3단계+ 이중 림 맥동 · 1단계 시안 1회 맥동)를 그대로 복원
      · 단, 빙글빙글 도는 동그란 광점(머리)·회전 꼬리(orbiting dot/trail)는 OFF
-     · 릴이 세로로 쿵 떨어질 때마다 landPulse(): 테두리 밖·착지 칸 주변으로
-       빛 파동이 쫙 퍼지는 충격파 글로우
+     · 1·2·3·4열 전부 착지 완료된 순간 딱 1번 landPulse(): 모니터 왼·오른 세로 가장자리에서
+       좌우(가로)로 크게 번지는 네온 파동, 위·아래(세로)는 가깝고 은은하게(콤팩트) — 가로·세로 확산 스와프
      ============================================================ */
   var Mood = (function () {
     var cv = moodCv, ctx = cv.getContext('2d');
@@ -680,6 +684,7 @@
       cssW = mw + BLEED * 2; cssH = mh + BLEED * 2;
       dpr = Math.min(2, window.devicePixelRatio || 1);
       cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
+      resizeWave();
       var cs = getComputedStyle(monitorEl);
       var rad = parseFloat(cs.borderTopLeftRadius) || 30;
       var cx = cssW / 2, cy = cssH / 2;
@@ -694,16 +699,172 @@
       for (var i = 1; i < g.M; i++) ctx.lineTo(g.pts[i * 2], g.pts[i * 2 + 1]);
       ctx.closePath(); ctx.stroke();
     }
-    function strokeRoundRect(x, y, w, h, r, lw, color, alpha) {
-      r = Math.min(r, w / 2, h / 2);
-      ctx.globalAlpha = alpha; ctx.lineWidth = lw; ctx.strokeStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath(); ctx.stroke();
+    /* ============================================================
+       착지 파동(landPulse) — 1·2·3·4열 전부 착지한 순간 딱 1번
+       · 가로(좌우): 모니터 왼·오른 세로 가장자리에서 화면 양옆으로 크고 강하게 번짐
+                      (두꺼운 4겹 네온 파면 + 꼬리 시트 + 잔물결 2겹)
+       · 세로(위·아래): 모니터 위·아래 가장자리에서 가깝게(콤팩트) 은은하게 번짐 — 아예 빼지 않음
+       · 전체 화면 고정 레이어(#waveFx)에 그려 앱 프레임·모니터에 잘리지 않음(스크롤바 0)
+       ============================================================ */
+    var waveCv = $('waveFx'), waveCtx = waveCv ? waveCv.getContext('2d') : null;
+    var waveTmp = document.createElement('canvas'), waveTmpCtx = waveTmp.getContext('2d');
+    var WAVE_MS = 680;                       /* 파동 1회 지속(ms) — 600~750 구간 */
+    var waveCount = 0, waveDbg = null, waveProbe = false, waveDirty = false;
+    var waveVW = 0, waveVH = 0;
+    function resizeWave() {
+      if (!waveCv) return;
+      waveVW = window.innerWidth; waveVH = window.innerHeight;
+      var wd = Math.min(2, window.devicePixelRatio || 1);
+      waveCv.width = Math.round(waveVW * wd); waveCv.height = Math.round(waveVH * wd);
+      waveTmp.width = waveCv.width; waveTmp.height = waveCv.height;
+    }
+    function waveRGBA(rgb, a, hot) {
+      a = Math.max(0, Math.min(1, a));
+      if (hot) return 'rgba(' + Math.round(rgb[0] + (255 - rgb[0]) * 0.58) + ',' + Math.round(rgb[1] + (255 - rgb[1]) * 0.58) + ',' + Math.round(rgb[2] + (255 - rgb[2]) * 0.58) + ',' + a.toFixed(3) + ')';
+      return 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',' + a.toFixed(3) + ')';
+    }
+    function waveProbeStats(L, R, T, B) {
+      var W = waveCv.width, H = waveCv.height, u32;
+      try { u32 = new Uint32Array(waveCtx.getImageData(0, 0, W, H).data.buffer); } catch (e) { return null; }
+      var sx = W / Math.max(1, waveVW), sy = H / Math.max(1, waveVH);
+      var minX = W, maxX = -1, minY = H, maxY = -1, px = 0;
+      for (var y = 0; y < H; y++) {
+        var row = y * W;
+        for (var x = 0; x < W; x++) {
+          if ((u32[row + x] >>> 24) > 8) {
+            px++;
+            if (x < minX) minX = x; if (x > maxX) maxX = x;
+            if (y < minY) minY = y; if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (!px) return { px: 0 };
+      var x0 = minX / sx, x1 = (maxX + 1) / sx, y0 = minY / sy, y1 = (maxY + 1) / sy;
+      return {
+        px: px, vw: waveVW, vh: waveVH,
+        minX: +x0.toFixed(1), maxX: +x1.toFixed(1), minY: +y0.toFixed(1), maxY: +y1.toFixed(1),
+        leftReach: +(L - x0).toFixed(1), rightReach: +(x1 - R).toFixed(1),
+        topReach: +(T - y0).toFixed(1), bottomReach: +(y1 - B).toFixed(1),
+        monL: +L.toFixed(1), monR: +R.toFixed(1), monT: +T.toFixed(1), monB: +B.toFixed(1),
+        clipLeft: minX <= 0, clipRight: maxX >= W - 1, clipTop: minY <= 0, clipBottom: maxY >= H - 1
+      };
+    }
+    function drawLandWave(lp, t, mr) {
+      if (!waveCv || !waveVW) return;
+      var rgb = rgbOf(lp.color);
+      var L = mr.left, R = mr.right, T = mr.top, B = mr.bottom, W = R - L, H = B - T;
+      var room = Math.min(L, waveVW - R);
+      /* 가로 = 크게(화면 양옆 여유 안에서 잘리지 않게) / 세로 = 콤팩트(모니터 위·아래 바로 가까이) */
+      var maxDX = Math.max(16, Math.min(room - 14, W * 0.24, 120));
+      var maxDY = Math.max(9, Math.min(15, H * 0.034));
+      var e = 1 - Math.pow(1 - t, 2.1);              /* 빠르게 번져나가 감속하며 잦아듦 */
+      var dx = Math.max(0.5, e * maxDX), dy = Math.max(0.5, e * maxDY);
+      var attack = Math.min(1, t / 0.07);            /* 착지 순간 바로 점등 */
+      var fade = Math.pow(1 - t, 1.5);               /* ~680ms 동안 부드럽게 소멸 */
+      var A = Math.max(0, Math.min(1.25, attack * fade * (lp.strength || 1)));
+      if (A <= 0.003) return;
+
+      /* ── Pass A: 가로(좌우) — 크고 선명한 네온 파동. 세로 범위는 모니터 높이 [T,B] 안 + 위·아래 모서리 소프트 페이드 ── */
+      var tc = waveTmpCtx;
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.globalCompositeOperation = 'source-over';
+      tc.globalAlpha = 1;
+      tc.clearRect(0, 0, waveTmp.width, waveTmp.height);
+      tc.setTransform(dpr, 0, 0, dpr, 0, 0);
+      tc.lineCap = 'round';
+      for (var s = 0; s < 2; s++) {
+        var edge = s === 0 ? L : R, dir = s === 0 ? -1 : 1;
+        var fx = edge + dir * dx;
+        /* 꼬리(wake) — 모니터 세로 가장자리에서 파면까지 가로로 번지는 빛 시트 */
+        var gr = tc.createLinearGradient(edge, 0, fx, 0);
+        gr.addColorStop(0, waveRGBA(rgb, A * 0.12));
+        gr.addColorStop(0.45, waveRGBA(rgb, A * 0.26));
+        gr.addColorStop(1, waveRGBA(rgb, A * 0.58));
+        tc.fillStyle = gr;
+        tc.fillRect(Math.min(edge, fx), T - 4, dx, H + 8);
+        /* 메인 파면 — 두꺼운 4겹 네온 빔(블룸·글로우·미드·핫코어) */
+        tc.strokeStyle = waveRGBA(rgb, A * 0.10); tc.lineWidth = 34;
+        tc.beginPath(); tc.moveTo(fx, T - 10); tc.lineTo(fx, B + 10); tc.stroke();
+        tc.strokeStyle = waveRGBA(rgb, A * 0.24); tc.lineWidth = 15;
+        tc.beginPath(); tc.moveTo(fx, T - 10); tc.lineTo(fx, B + 10); tc.stroke();
+        tc.strokeStyle = waveRGBA(rgb, A * 0.44); tc.lineWidth = 5.5;
+        tc.beginPath(); tc.moveTo(fx, T - 10); tc.lineTo(fx, B + 10); tc.stroke();
+        tc.strokeStyle = waveRGBA(rgb, A * 0.88, true); tc.lineWidth = 2.3;
+        tc.beginPath(); tc.moveTo(fx, T - 10); tc.lineTo(fx, B + 10); tc.stroke();
+        /* 뒤따르는 잔물결(에코) 2겹 */
+        var ex = [edge + dir * dx * 0.68, edge + dir * dx * 0.38];
+        var ea = [A * 0.46, A * 0.24];
+        for (var q = 0; q < 2; q++) {
+          tc.strokeStyle = waveRGBA(rgb, ea[q] * 0.16); tc.lineWidth = q === 0 ? 18 : 12;
+          tc.beginPath(); tc.moveTo(ex[q], T - 6); tc.lineTo(ex[q], B + 6); tc.stroke();
+          tc.strokeStyle = waveRGBA(rgb, ea[q] * 0.34); tc.lineWidth = q === 0 ? 6 : 4;
+          tc.beginPath(); tc.moveTo(ex[q], T - 6); tc.lineTo(ex[q], B + 6); tc.stroke();
+          tc.strokeStyle = waveRGBA(rgb, ea[q] * 0.62, true); tc.lineWidth = q === 0 ? 1.6 : 1.2;
+          tc.beginPath(); tc.moveTo(ex[q], T - 6); tc.lineTo(ex[q], B + 6); tc.stroke();
+        }
+      }
+      /* 세로 소프트 마스크: [T,B] 밖은 투명, 위·아래 모서리는 부드럽게 */
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.globalCompositeOperation = 'destination-in';
+      var vf = Math.min(0.24, 44 / Math.max(1, H));
+      var mTpx = T * dpr, mBpx = B * dpr;
+      var vg = tc.createLinearGradient(0, mTpx, 0, mBpx);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(vf * 0.35, 'rgba(0,0,0,0.45)');
+      vg.addColorStop(vf, 'rgba(0,0,0,1)');
+      vg.addColorStop(1 - vf, 'rgba(0,0,0,1)');
+      vg.addColorStop(1 - vf * 0.35, 'rgba(0,0,0,0.45)');
+      vg.addColorStop(1, 'rgba(0,0,0,0)');
+      tc.fillStyle = vg;
+      tc.fillRect(0, 0, waveTmp.width, waveTmp.height);
+      tc.globalCompositeOperation = 'source-over';
+      waveCtx.globalAlpha = 1;
+      waveCtx.drawImage(waveTmp, 0, 0);
+
+      /* ── Pass B: 세로(위·아래) — 가깝고 콤팩트한 은은한 잔광(삭제 아님). 가로 범위는 모니터 폭 [L,R] 안 + 좌우 끝 소프트 페이드 ── */
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.globalCompositeOperation = 'source-over';
+      tc.clearRect(0, 0, waveTmp.width, waveTmp.height);
+      tc.setTransform(dpr, 0, 0, dpr, 0, 0);
+      tc.lineCap = 'round';
+      for (var s2 = 0; s2 < 2; s2++) {
+        var edgeY = s2 === 0 ? T : B, dirY = s2 === 0 ? -1 : 1;
+        var fy = edgeY + dirY * dy;
+        var gv = tc.createLinearGradient(0, edgeY, 0, fy);
+        gv.addColorStop(0, waveRGBA(rgb, A * 0.06));
+        gv.addColorStop(1, waveRGBA(rgb, A * 0.24));
+        tc.fillStyle = gv;
+        tc.fillRect(L - 4, Math.min(edgeY, fy), W + 8, dy);
+        /* 파면 라인 — 가로 파면보다 얇고 약하게 */
+        tc.strokeStyle = waveRGBA(rgb, A * 0.12); tc.lineWidth = 7;
+        tc.beginPath(); tc.moveTo(L - 8, fy); tc.lineTo(R + 8, fy); tc.stroke();
+        tc.strokeStyle = waveRGBA(rgb, A * 0.26); tc.lineWidth = 3;
+        tc.beginPath(); tc.moveTo(L - 8, fy); tc.lineTo(R + 8, fy); tc.stroke();
+        tc.strokeStyle = waveRGBA(rgb, A * 0.62, true); tc.lineWidth = 1.5;
+        tc.beginPath(); tc.moveTo(L - 8, fy); tc.lineTo(R + 8, fy); tc.stroke();
+        /* 아주 옅은 잔물결 1겹 */
+        var ey = edgeY + dirY * dy * 0.5;
+        tc.strokeStyle = waveRGBA(rgb, A * 0.16, true); tc.lineWidth = 1.1;
+        tc.beginPath(); tc.moveTo(L, ey); tc.lineTo(R, ey); tc.stroke();
+      }
+      /* 가로 소프트 마스크: [L,R] 밖은 투명, 좌우 끝은 부드럽게 */
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.globalCompositeOperation = 'destination-in';
+      var hf = Math.min(0.22, 44 / Math.max(1, W));
+      var mLpx = L * dpr, mRpx = R * dpr;
+      var hg = tc.createLinearGradient(mLpx, 0, mRpx, 0);
+      hg.addColorStop(0, 'rgba(0,0,0,0)');
+      hg.addColorStop(hf * 0.35, 'rgba(0,0,0,0.45)');
+      hg.addColorStop(hf, 'rgba(0,0,0,1)');
+      hg.addColorStop(1 - hf, 'rgba(0,0,0,1)');
+      hg.addColorStop(1 - hf * 0.35, 'rgba(0,0,0,0.45)');
+      hg.addColorStop(1, 'rgba(0,0,0,0)');
+      tc.fillStyle = hg;
+      tc.fillRect(0, 0, waveTmp.width, waveTmp.height);
+      tc.globalCompositeOperation = 'source-over';
+      waveCtx.drawImage(waveTmp, 0, 0);
+
+      if (waveProbe) waveDbg = waveProbeStats(L, R, T, B);
     }
 
     function draw(now) {
@@ -747,27 +908,22 @@
           strokeFullRing(g2, 14, 'rgb(' + pc[0] + ',' + pc[1] + ',' + pc[2] + ')', (1 - pt) * 0.22);
         }
       }
-      /* 릴 착지 충격파 — 착지한 열마다 테두리 밖·착지 칸 주변으로 빛 파동이 쫙 퍼짐 */
-      if (lands.length) {
-        var cvr = cv.getBoundingClientRect();
-        for (var li = lands.length - 1; li >= 0; li--) {
-          var lp = lands[li];
-          var lt = (now - lp.t0) / 560;
-          if (lt >= 1) { lands.splice(li, 1); continue; }
-          if (lt < 0) continue;
-          var la = Math.pow(1 - lt, 1.35) * lp.strength;
-          var lr = 2 + lt * 26;
-          var gl = buildGeo(cssW / 2, cssH / 2, monitorEl.clientWidth / 2 + 9 + lr, monitorEl.clientHeight / 2 + 9 + lr, 39 + lr);
-          strokeFullRing(gl, 2.4, lp.color, la * 0.62);
-          strokeFullRing(gl, 13, lp.color, la * 0.22);
-          strokeFullRing(gl, 30, lp.color, la * 0.09);
-          /* 착지한 열(칸) 주변으로 퍼지는 빛 링 */
-          var rr = reelEls[lp.col] ? reelEls[lp.col].getBoundingClientRect() : null;
-          if (rr) {
-            var rx = rr.left - cvr.left, ry = rr.top - cvr.top, rw = rr.width, rh = rr.height;
-            var cp = 1 + lt * 15;
-            strokeRoundRect(rx - cp, ry - cp, rw + cp * 2, rh + cp * 2, 13 + cp, 2, lp.color, la * 0.62);
-            strokeRoundRect(rx - cp, ry - cp, rw + cp * 2, rh + cp * 2, 13 + cp, 10, lp.color, la * 0.20);
+      /* 착지 파동 — 4열 전부 착지한 뒤 딱 1번, 전체 화면 고정 레이어(#waveFx)에 그림 */
+      if (waveCv && (lands.length || waveDirty)) {
+        waveCtx.setTransform(1, 0, 0, 1, 0, 0);
+        waveCtx.globalCompositeOperation = 'source-over';
+        waveCtx.globalAlpha = 1;
+        waveCtx.clearRect(0, 0, waveCv.width, waveCv.height);
+        waveDirty = false;
+        if (lands.length) {
+          var mr = monitorEl.getBoundingClientRect();
+          for (var li = lands.length - 1; li >= 0; li--) {
+            var lp = lands[li];
+            var lt = (now - lp.t0) / WAVE_MS;
+            if (lt >= 1) { lands.splice(li, 1); continue; }
+            if (lt < 0) continue;
+            drawLandWave(lp, lt, mr);
+            waveDirty = true;
           }
         }
       }
@@ -809,7 +965,8 @@
       var th = curTheme();
       /* 단계 색과 같은 무지개 순서: 1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑 (대기/일반 착지는 시안) */
       var color = st === 5 ? '#3B82F6' : st === 4 ? '#22C55E' : st === 3 ? '#FACC15' : st === 2 ? '#F97316' : st === 1 ? '#EF4444' : (th === 'light' ? '#0891B2' : '#67E8F9');
-      lands.push({ t0: performance.now(), col: col, color: color, strength: strength == null ? 1 : strength });
+      lands.push({ t0: performance.now(), color: color, strength: strength == null ? 1 : strength });
+      waveCount++;
     }
 
     if (window.ResizeObserver) {
@@ -820,7 +977,8 @@
     return {
       start: start, resize: resize, set: set, reset: reset, pulseCyan: pulseCyan, landPulse: landPulse,
       refresh: function () {},
-      status: function () { return { halo: halo, dual: dual, palette: palette, lands: lands.length }; }
+      status: function () { return { halo: halo, dual: dual, palette: palette, lands: lands.length, waves: waveCount, waveDbg: waveDbg }; },
+      probeWave: function (on) { waveProbe = on !== false; if (!waveProbe) waveDbg = null; return waveProbe; }
     };
   })();
 
@@ -1075,19 +1233,38 @@
 
   /* ---------- 무대 단계 ---------- */
   var STAGE_NAMES = ['', '출발 신호', '게이트 오픈', '코너 추격', '직선 스퍼트', 'JACKPOT!'];
+  /* 예고 단계 색(지속) — 0 시안 / 1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑.
+     한 판이 끝나도 색은 유지되고, 더 높은 단계로 넘어갈 때만 바뀐다.
+     실전에서 예시 스톱(꽝 · 0원)이면 0(시안)으로, 5단계 잭팟 완주 후에도 0(시안)으로 서서히 복귀. */
+  var activeStage = 0, stageSpins = 0;
+  function applyStageVisual(level) {
+    if (level === 0) { app.removeAttribute('data-stage'); Mood.reset(); return; }
+    app.setAttribute('data-stage', String(level));
+    if (level === 1) Mood.set({ palette: 'red', halo: 1.25, dual: 0 });
+    else if (level === 2) Mood.set({ palette: 'orange', halo: 1.55, dual: 0 });
+    else if (level === 3) Mood.set({ palette: 'yellow', halo: 1.95, dual: 1 });
+    else if (level === 4) Mood.set({ palette: 'green', halo: 2.35, dual: 1 });
+    else if (level === 5) Mood.set({ palette: 'blue', halo: 2.75, dual: 1 });
+  }
+  function setActiveStage(level) {
+    var lv = clamp(level | 0, 0, 5);
+    if (lv !== activeStage) stageSpins = 0;
+    activeStage = lv;
+    applyStageVisual(activeStage);
+  }
   function enterStage(n) {
     if (n < 1 || n > 5) return;
-    app.setAttribute('data-stage', String(n));
+    /* 색 점등은 오름차순으로만 — 이미 켜진 상위 단계 색은 낮은 예고에 덮이지 않는다 */
+    if (n > activeStage) setActiveStage(n);
     stageChip.hidden = false;
     stageStep.textContent = n + '단계';
     stageName.textContent = STAGE_NAMES[n];
     stageChip.classList.remove('pop'); void stageChip.offsetWidth; stageChip.classList.add('pop');
-    /* 1~5단계 색상 = 빨 · 주 · 노 · 초 · 파 (서서히 스며들듯 1.2초 크로스페이드) */
-    if (n === 1) { Mood.set({ palette: 'red', halo: 1.25, dual: 0 }); Mood.pulseCyan(); }
-    else if (n === 2) { Mood.set({ palette: 'orange', halo: 1.55, dual: 0 }); }
-    else if (n === 3) { Mood.set({ palette: 'yellow', halo: 1.95, dual: 1 }); }
-    else if (n === 4) { Mood.set({ palette: 'green', halo: 2.35, dual: 1 }); finalBadge.hidden = false; }
-    else if (n === 5) { Mood.set({ palette: 'blue', halo: 2.75, dual: 1 }); finalBadge.hidden = true; }
+    /* 3단계+ 화면 진동·스캔라인은 이 스핀 동안만 (data-live) — 지속 색(data-stage)과 분리해 idle 에서는 멈춤 */
+    if (n >= 3) app.setAttribute('data-live', '1');
+    if (n === 1) Mood.pulseCyan();
+    if (n === 4) finalBadge.hidden = false;
+    else if (n === 5) finalBadge.hidden = true;
     setHoofStage(n);
     stageSfx(n);
   }
@@ -1111,8 +1288,8 @@
     }
   }
   function resetStage() {
-    app.removeAttribute('data-stage');
     app.removeAttribute('data-reach');
+    app.removeAttribute('data-live');
     stageChip.hidden = true; finalBadge.hidden = true;
     stopStageSfx(); stopReachTension(); Bgm.duck(false);
     reachState.on = false; reachState.rows = [];
@@ -1122,7 +1299,8 @@
     for (var i = 0; i < rl.length; i++) rl[i].classList.remove('reach-lit');
     reelsEl.classList.remove('has-reach');
     for (var j = 0; j < 4; j++) if (stripEls[j]) stripEls[j].style.removeProperty('--reach-loop');
-    Mood.reset();
+    /* 예고 색(activeStage)은 판이 끝나도 그대로 유지 — 0일 때만 기본 시안 */
+    applyStageVisual(activeStage);
   }
   function spotlightExpect(colFinals) {
     /* 3단계: 아직 돌고 있는 3·4열 중 백마(챔피언)·WILD가 기대되는 열 강조 */
@@ -1138,7 +1316,10 @@
   /* ============================================================
      릴 회전 · 열별 순차 착지
      ============================================================ */
+  /* 4열 착지 완료 감지 — 1·2·3·4열 전부 착지한 순간 딱 1번만 가로 파동 발동 (열별 발동 0) */
+  var landState = { mask: 0, fired: false, strength: 1 };
   function startReelSpin() {
+    landState.mask = 0; landState.fired = false; landState.strength = 1;
     for (var c = 0; c < 4; c++) {
       var reel = reelEls[c], strip = stripEls[c];
       reel.classList.remove('landed', 'landing', 'tremor', 'spot', 'spinning');
@@ -1210,8 +1391,14 @@
         reel.classList.add('landed');
         setTimeout(function () { reel.classList.remove('landed'); }, 440);
         if (mode === 'superslow' || mode === 'reach') { reel.classList.remove('spot'); }
-        /* 릴 착지 충격파 — 모니터 테두리 밖·착지 칸 주변으로 빛 파동이 쫙 퍼짐 (원본 무드등 글로우 복원) */
-        Mood.landPulse(c, mode === 'reach' ? 1.35 : (mode === 'superslow' ? 1.25 : (mode === 'slow' ? 1.05 : 1)));
+        /* 착지 파동 — 1·2·3열은 0, 4열(1·2·3·4열) 전부 착지 완료된 순간 딱 1번만 (일반·슬로우·초슬로우·리치 롱스핀 모두) */
+        var wStr = mode === 'reach' ? 1.35 : (mode === 'superslow' ? 1.25 : (mode === 'slow' ? 1.05 : 1));
+        landState.mask |= (1 << c);
+        if (wStr > landState.strength) landState.strength = wStr;
+        if (landState.mask === 15 && !landState.fired) {
+          landState.fired = true;
+          Mood.landPulse(c, landState.strength);
+        }
         if (mode === 'reach') {
           stopReachTension(); Bgm.duck(false); reachState.on = false;
           app.removeAttribute('data-reach');
@@ -1481,31 +1668,59 @@
   }
 
   /* ============================================================
-     테스트 체험 모드 — 30스핀 순환 (6·12·18·24·30 대본 + 그 사이 자연 추첨)
+     테스트 체험 모드 — 1→5단계 잭팟 쇼케이스 순환
+     · 리드인 3~5판(기본 시안) → 1·2·3·4단계가 각각 10~20판(랜덤) 유지 → 5단계 잭팟 → 새 순회
+     · 각 단계 진입 판은 대본 그리드, 그 사이 판은 자연 추첨(현재 단계 이하 예고만) — 색이 중간에 꺼지지 않음
      ============================================================ */
-  function demoAllowedPlan(step) {
-    if (step <= 11) return 1;   /* 1~11번째: 일반·소당첨만 (12번째 2단계 전까지) */
-    if (step <= 17) return 2;   /* 13~17번째: 2단계까지 자연 허용 */
-    return 3;                   /* 19~29번째: 3단계까지 자연 허용 — 4·5단계는 24·30 대본 */
+  var demoPlan = null;
+  function rollDemoSchedule() {
+    var leadIn = DEMO_LEAD_MIN + Math.floor(Math.random() * (DEMO_LEAD_MAX - DEMO_LEAD_MIN + 1));
+    var holds = [];
+    for (var i = 0; i < 4; i++) holds.push(STAGE_HOLD_MIN + Math.floor(Math.random() * (STAGE_HOLD_MAX - STAGE_HOLD_MIN + 1)));
+    var enters = [], m = leadIn + 1;
+    for (var s = 0; s < 4; s++) { enters.push(m); m += holds[s]; }
+    enters.push(m);   /* 5단계 잭팟 판 = 순회 마지막 판 */
+    demoPlan = { leadIn: leadIn, holds: holds, enters: enters, total: m };
+    return demoPlan;
+  }
+  function demoStageAt(step) {
+    if (!demoPlan) rollDemoSchedule();
+    var e = demoPlan.enters;
+    if (step >= e[4]) return 5;
+    if (step >= e[3]) return 4;
+    if (step >= e[2]) return 3;
+    if (step >= e[1]) return 2;
+    if (step >= e[0]) return 1;
+    return 0;
   }
   function demoSpinResult(step) {
-    var ms = DEMO_MILESTONES[step];
-    if (ms) {
-      var ev = Engine.evaluate(ms.grid); ev.grid = ms.grid.slice();
+    var s = demoStageAt(step);
+    if (s >= 1 && step === demoPlan.enters[s - 1]) {
+      var g = DEMO_GRIDS[s];
+      var ev = Engine.evaluate(g); ev.grid = g.slice();
       return ev;
     }
-    var cap = demoAllowedPlan(step);
+    var cap = s;   /* 현재 켜진 단계 이하의 자연 결과만 — 상위 단계로 건너뛰지 않음 */
     for (var i = 0; i < 140; i++) {
       var r = Engine.spin(rng);
-      if (planTeaser(r) <= cap) return r;
+      if (planTeaser(r) > cap) continue;
+      /* 쇼케이스 지속(hold) 판: 1~4단계 색이 램프 도중 꺼지지 않도록 꽝(0원)은 피하고 소당첨 이상만 */
+      if (s >= 1 && !(r.total > 0)) continue;
+      return r;
     }
     return Engine.spin(rng);
   }
   function renderDemoBadge(step) {
     if (!demoBadge) return;
     if (!TEST_DEMO_CYCLE) { demoBadge.hidden = true; return; }
+    if (!demoPlan) rollDemoSchedule();
     demoBadge.hidden = false;
     if (demoStepEl) demoStepEl.textContent = String(step);
+    if (demoTotalEl) demoTotalEl.textContent = String(demoPlan.total);
+    if (demoHoldEl) {
+      var s = demoStageAt(step);
+      demoHoldEl.textContent = s ? (' · ' + s + '단계 ' + (step - demoPlan.enters[s - 1] + 1) + '판') : '';
+    }
   }
 
   var SPIN_SLOW = 1.5;   /* 릴 낙하 감속 배율 — 착지 간격·낙하 시간 모두 ×1.5 (1.45~1.6 요청) */
@@ -1528,9 +1743,13 @@
     balanceEl.textContent = fmt(state.balance);
     updateActions();
 
+    /* ── 예고 지속(hold) 진행: 잭팟(5단계) 다음 판 시작 시 기본색 복귀, 1~4단계면 이번 판 카운트 +1 ── */
+    if (activeStage === 5) setActiveStage(0);
+    else if (activeStage >= 1 && activeStage <= 4) stageSpins++;
+
     var demoOn = TEST_DEMO_CYCLE;
     var demoIdx = 0;
-    if (demoOn) { demoIdx = demoStep; renderDemoBadge(demoIdx); }
+    if (demoOn) { if (!demoPlan) rollDemoSchedule(); demoIdx = demoStep; renderDemoBadge(demoIdx); }
 
     await wait(40);
     var res;
@@ -1640,7 +1859,19 @@
       await wait(plan >= 1 ? 480 : 220);
       resetStage();
     }
-    if (demoOn) demoStep = (demoIdx % DEMO_CYCLE_LEN) + 1;
+    /* ── 실전 모드: 예고 지속(hold) 종료 판정 ──
+       · 예고 단계(1~4)가 켜진 상태에서 꽝(예시 스톱 · totalWin 0)이면 몇 판째든 즉시 기본(시안)으로 서서히 복귀
+       · 꽝 없이 당첨만 이어져도 STAGE_HOLD_MAX(20)판 동안 상위 단계로 못 가면 그 판 종료와 함께 복귀
+       · 더 높은 단계로 올라가면 즉시 승격(stageSpins = 0) · 5단계(잭팟)는 다음 판 시작 때 복귀(runSpin 시작부)
+       · 테스트 체험 모드는 스케줄(각 10~20판)대로 유지 — 미스 없이 쇼케이스 램프가 끊기지 않음 */
+    if (!demoOn && activeStage >= 1 && activeStage <= 4) {
+      if (!(res.total > 0) || stageSpins >= STAGE_HOLD_MAX) setActiveStage(0);
+    }
+    if (demoOn) {
+      if (!demoPlan) rollDemoSchedule();
+      if (demoIdx >= demoPlan.total) { rollDemoSchedule(); demoStep = 1; }
+      else demoStep = demoIdx + 1;
+    }
     state.busy = false; state.spinning = false;
     updateActions();
 
@@ -1899,11 +2130,19 @@
     detectReach: detectReach,
     REACH: { roll: REACH_ROLL, land: REACH_LAND },
     demo: {
-      enabled: TEST_DEMO_CYCLE, len: DEMO_CYCLE_LEN, milestones: DEMO_MILESTONES,
+      enabled: TEST_DEMO_CYCLE,
+      get len() { return demoPlan ? demoPlan.total : 0; },
+      get plan() { return demoPlan; },
+      get milestones() { var o = {}; if (demoPlan) { for (var s = 1; s <= 5; s++) o[demoPlan.enters[s - 1]] = { stage: s, grid: DEMO_GRIDS[s] }; } return o; },
+      reroll: rollDemoSchedule,
       get step() { return demoStep; },
-      setStep: function (n) { demoStep = clamp(parseInt(n, 10) || 1, 1, DEMO_CYCLE_LEN); renderDemoBadge(demoStep); },
+      setStep: function (n) { demoStep = clamp(parseInt(n, 10) || 1, 1, (demoPlan ? demoPlan.total : 1)); renderDemoBadge(demoStep); },
       get on() { return reachState.on; }
     },
-    get busy() { return state.busy; }
+    get busy() { return state.busy; },
+    get activeStage() { return activeStage; },
+    get stageSpins() { return stageSpins; },
+    STAGE_HOLD: { min: STAGE_HOLD_MIN, max: STAGE_HOLD_MAX },
+    setActiveStage: setActiveStage
   };
 })();

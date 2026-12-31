@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <meta name="robots" content="noindex, nofollow">
 <script>
 /* 첫 화면 깜빡임 방지: 허브(?embed=1&theme=light|dark) 테마 또는 저장 테마를 그리기 전에 먼저 반영 */
@@ -24,6 +24,7 @@
 </head>
 <body>
 <div class="bg-fx" aria-hidden="true"></div>
+<canvas class="wave-fx" id="waveFx" aria-hidden="true"></canvas>
 
 <div class="app" id="app" data-stage="0">
   <header class="topbar">
@@ -39,7 +40,7 @@
         <div class="eyebrow" aria-hidden="true"><i></i><i></i></div>
         <h1 class="brand-title">REDMA SLOT</h1>
         <p class="brand-sub">4×4 · 10 LINES</p>
-        <span class="demo-badge" id="demoBadge" hidden aria-live="polite">테스트 <b id="demoStep">1</b>/30</span>
+        <span class="demo-badge" id="demoBadge" hidden aria-live="polite">테스트 <b id="demoStep">1</b>/<span id="demoTotal">30</span><span class="demo-hold" id="demoHold"></span></span>
       </div>
       <button type="button" class="theme-toggle" id="btnTheme" aria-label="라이트/다크 테마 전환">
         <span class="tt-ico" id="themeIco" aria-hidden="true">☀</span><span class="tt-txt" id="themeTxt">라이트</span>
@@ -126,7 +127,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="engine.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 <script src="../_shared/daily-ranking.js" data-game="redmaslot"></script>
 </body>
 </html>
