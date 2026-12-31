@@ -76,7 +76,8 @@
     if (AC.state === 'suspended') { try { AC.resume(); } catch (e) {} }
     return AC;
   }
-  window.addEventListener('pointerdown', function () { if (state.sound) ac(); }, { passive: true });
+  window.addEventListener('pointerdown', function () { if (state.sound) { ac(); Bgm.start(); } }, { passive: true });
+  window.addEventListener('keydown', function () { if (state.sound) { ac(); Bgm.start(); } });
 
   function tone(freq, dur, type, vol, when, opt) {
     var c = ac(); if (!c) return;
@@ -232,6 +233,231 @@
     for (var i = 0; i < playingSamples.length; i++) { try { playingSamples[i].pause(); playingSamples[i].currentTime = 0; } catch (e) {} }
     playingSamples.length = 0;
   }
+
+
+  /* ============================================================
+     배경음악(BGM) — 신비로운 몽환 사이버 선율 무한 루프
+     · Web Audio 실시간 합성(외부 음원 파일 0) · 75 BPM · 12마디(38.4초) 심리스 루프
+     · D 도리안/마이너 진행(Dm9–B♭maj7♯11–Fmaj9–Cadd9 … Asus4→Dm9) 패드 + 크리스탈 벨 아르페지오
+     · 리버브(합성 IR) + 점8분 에코 · 마스터 0.20으로 낮게 깔려 효과음이 또렷하게 들림
+     · 첫 클릭/터치에 시작 · 소리 OFF 시 완전 정지 · 탭 숨김 시 일시정지/복귀 시 재개
+     ============================================================ */
+  var Bgm = (function () {
+    var VOL = 0.20;
+    var BEAT = 0.8;              /* 75 BPM */
+    var BAR = BEAT * 4;          /* 3.2초 */
+    var S16 = BEAT / 4;          /* 16분음표 0.2초 */
+    var SPS = 16;                /* 마디당 16스텝 */
+    var CHORDS = [
+      { bass: 38, notes: [50, 57, 60, 64, 65] },   /* Dm9        */
+      { bass: 34, notes: [46, 53, 57, 60, 64] },   /* B♭maj7(♯11) */
+      { bass: 41, notes: [53, 57, 60, 64, 67] },   /* Fmaj9      */
+      { bass: 36, notes: [48, 55, 62, 64, 67] },   /* Cadd9      */
+      { bass: 38, notes: [50, 57, 60, 64, 69] },   /* Dm9        */
+      { bass: 43, notes: [43, 50, 58, 62, 65] },   /* Gm7        */
+      { bass: 34, notes: [46, 53, 57, 60, 64] },   /* B♭maj7(♯11) */
+      { bass: 36, notes: [48, 55, 57, 62, 64] },   /* C6/9       */
+      { bass: 45, notes: [45, 52, 55, 60, 64] },   /* Am7        */
+      { bass: 38, notes: [50, 57, 60, 64, 65] },   /* Dm9        */
+      { bass: 43, notes: [43, 50, 58, 62, 65] },   /* Gm7        */
+      { bass: 33, notes: [45, 52, 57, 62, 64] }    /* Asus4 → Dm9 */
+    ];
+    function mtof(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+    function lcg(seed) {
+      var s = ((seed + 1) * 2654435761) >>> 0;
+      return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+    }
+
+    var nodes = null, timer = null, nextT = 0, n16 = 0, active = false, pausedByHide = false;
+    var plans = {};
+
+    /* 신비로운 잔향 — 노이즈 감쇠 임펄스로 만든 3초 리버브 */
+    function makeIR(c) {
+      var sec = 3.0, len = Math.max(1, Math.floor(c.sampleRate * sec));
+      var buf = c.createBuffer(2, len, c.sampleRate);
+      for (var ch = 0; ch < 2; ch++) {
+        var d = buf.getChannelData(ch), r = lcg(ch + 31);
+        for (var i = 0; i < len; i++) {
+          var x = i / len;
+          d[i] = (r() * 2 - 1) * Math.pow(1 - x, 2.7) * (i < 400 ? i / 400 : 1);
+        }
+      }
+      return buf;
+    }
+
+    function build(c) {
+      var master = c.createGain(); master.gain.value = 0.0001; master.connect(c.destination);
+      var anl = c.createAnalyser(); anl.fftSize = 2048; master.connect(anl);
+      var dry = c.createGain(); dry.gain.value = 1; dry.connect(master);
+      var conv = c.createConvolver(); conv.buffer = makeIR(c);
+      var wetIn = c.createGain(); wetIn.gain.value = 1; wetIn.connect(conv);
+      var wet = c.createGain(); wet.gain.value = 0.52; conv.connect(wet); wet.connect(master);
+      var bellBus = c.createGain(); bellBus.gain.value = 1;
+      bellBus.connect(dry); bellBus.connect(wetIn);
+      /* 크리스탈 벨 에코 — 점8분(0.6초) 딜레이 + 피드백 + 저역 컷 */
+      var dly = c.createDelay(1.5); dly.delayTime.value = BEAT * 0.75;
+      var dlyLp = c.createBiquadFilter(); dlyLp.type = 'lowpass'; dlyLp.frequency.value = 2300;
+      var dlyFb = c.createGain(); dlyFb.gain.value = 0.34;
+      var dlyOut = c.createGain(); dlyOut.gain.value = 0.30;
+      bellBus.connect(dly); dly.connect(dlyLp); dlyLp.connect(dlyFb); dlyFb.connect(dly);
+      dlyLp.connect(dlyOut); dlyOut.connect(master); dlyOut.connect(wetIn);
+      nodes = { master: master, anl: anl, dry: dry, wetIn: wetIn, bellBus: bellBus };
+    }
+
+    /* 한 마디의 벨 아르페지오 — 화음 구성음 풀에서 결정적(매 루프 동일)으로 뽑아 신비로운 흐름 */
+    function planFor(bar) {
+      if (plans[bar]) return plans[bar];
+      var ch = CHORDS[bar], pool = [], i, m;
+      for (i = 0; i < ch.notes.length; i++) {
+        m = ch.notes[i];
+        while (m < 64) m += 12;
+        while (m <= 88) { if (pool.indexOf(m) < 0) pool.push(m); m += 12; }
+      }
+      pool.sort(function (a, b) { return a - b; });
+      var rnd = lcg(bar + 7), out = [], idx = Math.floor(rnd() * pool.length);
+      for (var s = 0; s < SPS; s++) {
+        var p = rnd(), on;
+        if (s === 0) on = true;
+        else if (s % 4 === 0) on = p < 0.82;
+        else if (s % 4 === 2) on = p < 0.46;
+        else on = p < 0.075;
+        if (!on) continue;
+        idx = clamp(idx + (rnd() < 0.5 ? -1 : 1) * (1 + Math.floor(rnd() * 2)), 0, pool.length - 1);
+        var acc = (s % 4 === 0) ? 1 : 0.7;
+        out.push({ s: s, midi: pool[idx], vel: acc * (0.72 + rnd() * 0.28) });
+      }
+      plans[bar] = out;
+      return out;
+    }
+
+    function padChord(c, ch, t) {
+      var dur = BAR + 1.7;
+      var f = c.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.7;
+      f.frequency.setValueAtTime(600, t);
+      f.frequency.linearRampToValueAtTime(1550, t + BAR * 0.55);
+      f.frequency.linearRampToValueAtTime(720, t + dur);
+      var g = c.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.155, t + 1.25);
+      g.gain.setValueAtTime(0.155, t + BAR - 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+      f.connect(g); g.connect(nodes.dry); g.connect(nodes.wetIn);
+      for (var i = 0; i < ch.notes.length; i++) {
+        var fr = mtof(ch.notes[i]);
+        var o1 = c.createOscillator(); o1.type = 'triangle'; o1.frequency.value = fr; o1.detune.value = -6 - i * 1.3;
+        var o2 = c.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = fr; o2.detune.value = 5 + i * 1.1;
+        var g1 = c.createGain(); g1.gain.value = 0.32;
+        var g2 = c.createGain(); g2.gain.value = 0.11;
+        o1.connect(g1); g1.connect(f); o2.connect(g2); g2.connect(f);
+        o1.start(t); o2.start(t); o1.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+      }
+      /* 낮은 베이스 — 둥근 사인 + 옅은 트라이앵글 */
+      var bf = mtof(ch.bass);
+      var bg = c.createGain();
+      bg.gain.setValueAtTime(0.0001, t);
+      bg.gain.linearRampToValueAtTime(0.26, t + 0.5);
+      bg.gain.setValueAtTime(0.26, t + BAR - 0.25);
+      bg.gain.exponentialRampToValueAtTime(0.0005, t + BAR + 0.9);
+      bg.connect(nodes.dry); bg.connect(nodes.wetIn);
+      var b1 = c.createOscillator(); b1.type = 'sine'; b1.frequency.value = bf;
+      var b2 = c.createOscillator(); b2.type = 'triangle'; b2.frequency.value = bf * 2;
+      var b2g = c.createGain(); b2g.gain.value = 0.18;
+      b1.connect(bg); b2.connect(b2g); b2g.connect(bg);
+      b1.start(t); b2.start(t); b1.stop(t + BAR + 0.95); b2.stop(t + BAR + 0.95);
+    }
+
+    function bell(c, midi, t, vel) {
+      var fr = mtof(midi), v = 0.21 * vel;
+      var o1 = c.createOscillator(); o1.type = 'sine'; o1.frequency.value = fr;
+      var o2 = c.createOscillator(); o2.type = 'sine'; o2.frequency.value = fr * 2.01;
+      var o3 = c.createOscillator(); o3.type = 'triangle'; o3.frequency.value = fr * 3.0;
+      var g1 = c.createGain(); g1.gain.setValueAtTime(0.0001, t);
+      g1.gain.exponentialRampToValueAtTime(v, t + 0.012);
+      g1.gain.exponentialRampToValueAtTime(0.0003, t + 2.0);
+      var g2 = c.createGain(); g2.gain.setValueAtTime(0.0001, t);
+      g2.gain.exponentialRampToValueAtTime(v * 0.30, t + 0.01);
+      g2.gain.exponentialRampToValueAtTime(0.0003, t + 0.85);
+      var g3 = c.createGain(); g3.gain.setValueAtTime(0.0001, t);
+      g3.gain.exponentialRampToValueAtTime(v * 0.11, t + 0.008);
+      g3.gain.exponentialRampToValueAtTime(0.0003, t + 0.38);
+      o1.connect(g1); o2.connect(g2); o3.connect(g3);
+      g1.connect(nodes.bellBus); g2.connect(nodes.bellBus); g3.connect(nodes.bellBus);
+      o1.start(t); o2.start(t); o3.start(t);
+      o1.stop(t + 2.05); o2.stop(t + 0.9); o3.stop(t + 0.42);
+    }
+
+    function schedule() {
+      var c = ac(); if (!c || !nodes) return;
+      var now = c.currentTime;
+      if (nextT < now - 0.08) nextT = now + 0.06;
+      while (nextT < now + 0.32) {
+        var bar = Math.floor(n16 / SPS) % CHORDS.length, s16 = n16 % SPS;
+        if (s16 === 0) padChord(c, CHORDS[bar], nextT);
+        var plan = planFor(bar);
+        for (var i = 0; i < plan.length; i++) if (plan[i].s === s16) bell(c, plan[i].midi, nextT, plan[i].vel);
+        n16++; nextT += S16;
+      }
+    }
+
+    function fade(g, c, to, sec) {
+      try {
+        g.cancelScheduledValues(c.currentTime);
+        g.setValueAtTime(Math.max(0.0001, g.value), c.currentTime);
+        g.linearRampToValueAtTime(Math.max(0.0001, to), c.currentTime + sec);
+      } catch (e) {}
+    }
+
+    /* 첫 클릭/터치 · 소리 ON → 시작(또는 재개) */
+    function start() {
+      if (!state.sound) return;
+      var c = ac(); if (!c) return;
+      if (!nodes) build(c);
+      if (active) { fade(nodes.master.gain, c, VOL, 0.4); return; }
+      active = true;
+      nodes.master.gain.cancelScheduledValues(c.currentTime);
+      nodes.master.gain.setValueAtTime(0.0001, c.currentTime);
+      nodes.master.gain.linearRampToValueAtTime(VOL, c.currentTime + 1.3);
+      nextT = c.currentTime + 0.12;
+      if (timer) clearInterval(timer);
+      timer = setInterval(schedule, 60);
+      schedule();
+    }
+    /* 탭 숨김 — 잠시 페이드 후 스케줄 중지 */
+    function pause() {
+      if (!active) return;
+      active = false;
+      if (timer) { clearInterval(timer); timer = null; }
+      var c = AC; if (!c || !nodes) return;
+      fade(nodes.master.gain, c, 0.0001, 0.18);
+    }
+    /* 소리 OFF — 완전 정지 */
+    function stop() {
+      active = false; pausedByHide = false;
+      if (timer) { clearInterval(timer); timer = null; }
+      n16 = 0;
+      var c = AC; if (!c || !nodes) return;
+      fade(nodes.master.gain, c, 0.0001, 0.1);
+    }
+    function onHide() {
+      if (document.hidden) { if (active) { pausedByHide = true; pause(); } }
+      else if (pausedByHide) { pausedByHide = false; if (state.sound && !document.hidden) start(); }
+    }
+    document.addEventListener('visibilitychange', onHide);
+
+    function status() {
+      var rms = 0, peak = 0;
+      if (nodes && nodes.anl) {
+        var arr = new Float32Array(nodes.anl.fftSize);
+        nodes.anl.getFloatTimeDomainData(arr);
+        var s = 0;
+        for (var i = 0; i < arr.length; i++) { var x = arr[i]; s += x * x; if (Math.abs(x) > peak) peak = Math.abs(x); }
+        rms = Math.sqrt(s / arr.length);
+      }
+      return { active: active, vol: VOL, master: nodes ? nodes.master.gain.value : 0, rms: rms, peak: peak, n16: n16, hidden: document.hidden };
+    }
+
+    return { start: start, pause: pause, stop: stop, status: status };
+  })();
 
   /* --- SPIN 회전음 루프: 평소 말발굽 우다다다 · 3단계 이상은 빨라지며 사이버 펄스 + 심장 박동 --- */
   var hoof = { on: false, timer: null, period: 320, stage: 0 };
@@ -1032,8 +1258,8 @@
     state.sound = !state.sound;
     try { localStorage.setItem(LS_SOUND, state.sound ? '1' : '0'); } catch (e) {}
     renderSound();
-    if (state.sound) { sfx.click(); if (hoof.on) setHoofStage(Number(app.getAttribute('data-stage')) || 0); }
-    else { stopStageSfx(); stopSamples(); }
+    if (state.sound) { ac(); Bgm.start(); sfx.click(); if (hoof.on) setHoofStage(Number(app.getAttribute('data-stage')) || 0); }
+    else { stopStageSfx(); stopSamples(); Bgm.stop(); }
   });
   function renderSound() {
     sndIco.textContent = state.sound ? '🔊' : '🔇';
@@ -1166,6 +1392,7 @@
     spinOnce: runSpin,
     forceNextGrid: function (g) { forcedGrid = g; },
     fireWinFx: fireWinFx,
+    bgm: Bgm,
     get busy() { return state.busy; }
   };
 })();
