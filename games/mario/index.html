@@ -1676,6 +1676,7 @@
     state.mode = 'result';
     const earned = state.pts;
     postRgScore(earned, earned);
+    try { if (window.RedgameRank) window.RedgameRank.addScore('mario', earned, { score: earned }); } catch (e) {}
     const before = getDailyTotal();
     const awarded = Math.max(0, Math.min(earned, DAILY_CAP - before));
     const after = before + awarded;
@@ -3184,5 +3185,6 @@
   });
 })();
 </script>
+<script src="../_shared/daily-ranking.js" data-game="mario"></script>
 </body>
 </html>

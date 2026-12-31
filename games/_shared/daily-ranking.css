@@ -1,0 +1,253 @@
+/* ============================================================================
+   🏆 레드겜 공용 '오늘(KST) 종합 랭킹' 위젯 — games/_shared/daily-ranking.css
+   · 모든 레드겜(01~07) 상단 헤더에 똑같이 붙는 슬림 배지 + PC 호버 / 모바일 탭 드롭다운
+   · 다크·라이트 자동 호환: html[data-theme="light"] · body[data-theme="light"] 모두 대응
+   · 클래스는 전부 .rgrk- 접두사로 격리 (게임별 CSS와 충돌 없음)
+   ============================================================================ */
+
+.rgrk {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  min-width: 0;
+  font-family: inherit;
+  line-height: 1;
+  vertical-align: middle;
+  z-index: 40;
+  /* 다크(기본) 토큰 */
+  --rgrk-btn-fg: #FFE7B0;
+  --rgrk-btn-bd: rgba(245, 185, 66, .55);
+  --rgrk-btn-bg1: rgba(245, 185, 66, .20);
+  --rgrk-btn-bg2: rgba(245, 185, 66, .07);
+  --rgrk-btn-bd-h: rgba(245, 185, 66, .95);
+  --rgrk-btn-bg1-h: rgba(245, 185, 66, .30);
+  --rgrk-btn-bg2-h: rgba(245, 185, 66, .12);
+  --rgrk-btn-sh: inset 0 1px 0 rgba(255, 255, 255, .10);
+  --rgrk-btn-sh-h: 0 0 0 3px rgba(245, 185, 66, .14), inset 0 1px 0 rgba(255, 255, 255, .14);
+  --rgrk-focus: #F5B942;
+}
+[data-theme="light"] .rgrk {
+  --rgrk-btn-fg: #4A2C08;
+  --rgrk-btn-bd: rgba(180, 83, 9, .30);
+  --rgrk-btn-bg1: #FFF7E2;
+  --rgrk-btn-bg2: #FEF0CE;
+  --rgrk-btn-bd-h: #C28422;
+  --rgrk-btn-bg1-h: #FFF1D2;
+  --rgrk-btn-bg2-h: #FDE8B8;
+  --rgrk-btn-sh: inset 0 1px 0 #FFFFFF;
+  --rgrk-btn-sh-h: 0 0 0 3px rgba(180, 83, 9, .10), inset 0 1px 0 #FFFFFF;
+  --rgrk-focus: #B45309;
+}
+
+/* ---------- 슬림 배지 버튼 ---------- */
+.rgrk-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 11px 0 10px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--rgrk-btn-bd);
+  background: linear-gradient(180deg, var(--rgrk-btn-bg1) 0%, var(--rgrk-btn-bg2) 100%);
+  color: var(--rgrk-btn-fg);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: -.01em;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--rgrk-btn-sh);
+  transition: border-color .15s ease, background .15s ease, box-shadow .15s ease, transform .1s ease;
+}
+.rgrk-btn:hover,
+.rgrk-btn[aria-expanded="true"] {
+  border-color: var(--rgrk-btn-bd-h);
+  background: linear-gradient(180deg, var(--rgrk-btn-bg1-h) 0%, var(--rgrk-btn-bg2-h) 100%);
+  box-shadow: var(--rgrk-btn-sh-h);
+}
+.rgrk-btn:active { transform: translateY(1px); }
+.rgrk-btn:focus-visible { outline: 2px solid var(--rgrk-focus); outline-offset: 2px; }
+.rgrk-ico { flex: 0 0 auto; font-size: 14px; line-height: 1; }
+.rgrk-lbl { display: inline-block; }
+.rgrk-lbl-short { display: none; }
+.rgrk-caret {
+  flex: 0 0 auto; font-size: 9px; line-height: 1; opacity: .62;
+  transition: transform .16s ease, opacity .15s ease;
+}
+.rgrk-btn[aria-expanded="true"] .rgrk-caret { transform: rotate(180deg); opacity: .95; }
+
+/* ---------- 드롭다운 팝오버 (body 직속 · fixed) ---------- */
+.rgrk-pop {
+  position: fixed;
+  z-index: 2147482000;
+  width: 396px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - 24px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid rgba(245, 185, 66, .46);
+  background: linear-gradient(180deg, #172133 0%, #0D1422 100%);
+  color: #EEF1F6;
+  font-family: 'Pretendard Variable', Pretendard, 'Pretendard', 'Noto Sans KR', 'Apple SD Gothic Neo', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 13px;
+  line-height: 1.3;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, .58), inset 0 1px 0 rgba(255, 255, 255, .07);
+  animation: rgrkIn .16s ease-out;
+  overflow: hidden;
+  text-align: left;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.rgrk-pop[hidden] { display: none !important; }
+/* 배지와 패널 사이 8px 빈틈을 덮는 투명 다리 — 커서가 내려오는 동안 끊김 없이 유지 */
+.rgrk-pop::before { content: ""; position: absolute; left: 0; right: 0; top: -12px; height: 12px; }
+@keyframes rgrkIn { from { opacity: 0; transform: translateY(-6px) scale(.985); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rgrk-pop { animation: none; } }
+
+[data-theme="light"] .rgrk-pop {
+  border-color: rgba(180, 83, 9, .32);
+  background: linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%);
+  color: #0F172A;
+  box-shadow: 0 20px 48px rgba(15, 23, 42, .22), inset 0 1px 0 #FFFFFF;
+}
+
+/* ---------- 헤더 ---------- */
+.rgrk-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 8px;
+  padding: 12px 14px 9px;
+  border-bottom: 1px solid rgba(255, 255, 255, .09);
+}
+[data-theme="light"] .rgrk-head { border-bottom-color: rgba(15, 23, 42, .10); }
+.rgrk-head-l { min-width: 0; }
+.rgrk-kicker { display: block; font-size: 10px; font-weight: 900; letter-spacing: .09em; color: #F5B942; }
+[data-theme="light"] .rgrk-kicker { color: #92400E; }
+.rgrk-title { display: block; margin-top: 3px; font-size: 16.5px; font-weight: 900; letter-spacing: -.01em; line-height: 1.22; color: #FFFFFF; }
+[data-theme="light"] .rgrk-title { color: #0F172A; }
+.rgrk-date { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 700; line-height: 1.35; color: #A6B1C2; font-variant-numeric: tabular-nums; }
+[data-theme="light"] .rgrk-date { color: #5B6472; }
+.rgrk-live {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 5px;
+  height: 21px; margin-top: 1px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid rgba(245, 185, 66, .42); background: rgba(245, 185, 66, .12);
+  color: #F5B942; font-size: 10px; font-weight: 900; letter-spacing: .07em;
+}
+.rgrk-live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; box-shadow: 0 0 0 3px rgba(245, 185, 66, .15); }
+[data-theme="light"] .rgrk-live { color: #92400E; border-color: rgba(146, 64, 14, .35); background: #FEF3C7; }
+
+/* ---------- 본문(목록) ---------- */
+.rgrk-body {
+  flex: 0 1 auto; min-height: 0; max-height: min(54vh, 420px);
+  overflow-y: auto; padding: 2px 10px 6px; overscroll-behavior: contain;
+}
+.rgrk-thead, .rgrk-row {
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) 78px 46px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+}
+.rgrk-thead {
+  padding-top: 7px; padding-bottom: 6px;
+  font-size: 11px; font-weight: 800; letter-spacing: .02em; color: #8B97AA;
+}
+[data-theme="light"] .rgrk-thead { color: #6B7280; }
+.rgrk-thead span:nth-child(3), .rgrk-thead span:nth-child(4),
+.rgrk-pts, .rgrk-plays { text-align: right; }
+.rgrk-row {
+  min-height: 36px; padding-top: 5px; padding-bottom: 5px;
+  border-radius: 10px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rgrk-row + .rgrk-row { margin-top: 1px; }
+.rgrk-row.is-me {
+  background: linear-gradient(90deg, rgba(245, 185, 66, .20) 0%, rgba(245, 185, 66, .07) 100%);
+  box-shadow: inset 0 0 0 1px rgba(245, 185, 66, .42);
+}
+[data-theme="light"] .rgrk-row.is-me {
+  background: linear-gradient(90deg, #FFF3D2 0%, #FFF9EA 100%);
+  box-shadow: inset 0 0 0 1px rgba(180, 83, 9, .30);
+}
+.rgrk-rank { font-size: 13.5px; font-weight: 900; color: #C9D2E0; text-align: center; }
+[data-theme="light"] .rgrk-rank { color: #475569; }
+.rgrk-rank.medal { font-size: 18px; line-height: 1; color: inherit; }
+.rgrk-name { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.rgrk-name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; color: #FFFFFF; }
+[data-theme="light"] .rgrk-name-t { color: #0F172A; }
+.rgrk-me-tag {
+  flex: 0 0 auto; display: inline-flex; align-items: center; height: 17px; padding: 0 6px; border-radius: 999px;
+  background: #F5B942; color: #3B2400; font-size: 10px; font-weight: 900; letter-spacing: .02em;
+}
+.rgrk-pts { font-size: 13.5px; font-weight: 900; color: #FFD166; white-space: nowrap; }
+[data-theme="light"] .rgrk-pts { color: #92400E; }
+.rgrk-plays { font-size: 11.5px; font-weight: 700; color: #8B97AA; white-space: nowrap; }
+[data-theme="light"] .rgrk-plays { color: #6B7280; }
+
+/* 빈 상태 — 가짜 기록 없음 */
+.rgrk-empty { padding: 22px 12px 24px; text-align: center; }
+.rgrk-empty-ico { font-size: 34px; line-height: 1; margin-bottom: 9px; filter: drop-shadow(0 4px 10px rgba(245, 185, 66, .28)); }
+.rgrk-empty b { display: block; font-size: 15px; font-weight: 900; letter-spacing: -.01em; color: #FFFFFF; word-break: keep-all; }
+[data-theme="light"] .rgrk-empty b { color: #0F172A; }
+.rgrk-empty span { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; line-height: 1.5; color: #8B97AA; word-break: keep-all; }
+[data-theme="light"] .rgrk-empty span { color: #64748B; }
+.rgrk-loading { padding: 26px 12px 28px; text-align: center; font-size: 12.5px; font-weight: 700; color: #8B97AA; }
+[data-theme="light"] .rgrk-loading { color: #64748B; }
+
+/* ---------- 푸터(내 순위) ---------- */
+.rgrk-foot {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px 11px;
+  border-top: 1px solid rgba(255, 255, 255, .09);
+  background: rgba(255, 255, 255, .025);
+}
+[data-theme="light"] .rgrk-foot { border-top-color: rgba(15, 23, 42, .10); background: #F8FAFC; }
+.rgrk-me {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+  padding: 8px 10px; border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: rgba(255, 255, 255, .035);
+  font-size: 12.5px; font-weight: 700; line-height: 1.35; color: #C9D2E0;
+}
+[data-theme="light"] .rgrk-me { border-color: rgba(15, 23, 42, .09); background: #FFFFFF; color: #334155; }
+.rgrk-me.is-me { border-color: rgba(245, 185, 66, .38); background: rgba(245, 185, 66, .10); }
+[data-theme="light"] .rgrk-me.is-me { border-color: rgba(180, 83, 9, .28); background: #FFF7E2; }
+.rgrk-me-l { flex: 0 0 auto; font-size: 11.5px; font-weight: 900; letter-spacing: .02em; color: #F5B942; }
+[data-theme="light"] .rgrk-me-l { color: #92400E; }
+.rgrk-me b { font-size: 14px; font-weight: 900; color: #FFFFFF; }
+[data-theme="light"] .rgrk-me b { color: #0F172A; }
+.rgrk-me .rgrk-me-pts { font-weight: 900; color: #FFD166; }
+[data-theme="light"] .rgrk-me .rgrk-me-pts { color: #92400E; }
+.rgrk-me.guest, .rgrk-me.none { border-style: dashed; font-weight: 600; }
+.rgrk-extra {
+  padding: 0 2px;
+  font-size: 11px; font-weight: 700; line-height: 1.45; color: #8B97AA; word-break: keep-all;
+}
+[data-theme="light"] .rgrk-extra { color: #64748B; }
+.rgrk-extra b { color: #FFD166; font-weight: 900; }
+[data-theme="light"] .rgrk-extra b { color: #92400E; }
+
+/* ---------- 좁은 화면 ---------- */
+@media (max-width: 720px) {
+  .rgrk-btn { height: 30px; padding: 0 9px 0 8px; font-size: 12px; gap: 4px; }
+  .rgrk-ico { font-size: 13px; }
+  .rgrk-pop { width: 360px; }
+  .rgrk-thead, .rgrk-row { grid-template-columns: 34px minmax(0, 1fr) 70px 40px; gap: 5px; padding: 0 6px; }
+  .rgrk-thead { font-size: 10.5px; }
+  .rgrk-row { font-size: 13px; }
+  .rgrk-pts { font-size: 13px; }
+  .rgrk-plays { font-size: 11px; }
+}
+/* 좁은 모바일(≤480px): 게임 헤더가 빡빡해도 다른 버튼·로고를 밀지 않게 아이콘 전용 원형 배지로 */
+@media (max-width: 480px) {
+  .rgrk-btn { width: 34px; height: 34px; padding: 0; gap: 0; }
+  .rgrk-btn .rgrk-lbl, .rgrk-btn .rgrk-caret { display: none; }
+  .rgrk-ico { font-size: 16px; }
+}

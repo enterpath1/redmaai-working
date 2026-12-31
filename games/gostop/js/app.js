@@ -1077,6 +1077,7 @@
     const awarded = Math.min(gained, remain);
     p.earned += awarded;
     savePoints(p);
+    try { if (window.RedgameRank) window.RedgameRank.addScore('gostop', awarded, { score: awarded }); } catch (e) { /* noop */ }
     return { lines, raw: gained, awarded, capped: gained - awarded, earnedToday: p.earned, streak: p.streak, remain: Math.max(0, DAILY_CAP - p.earned) };
   }
 

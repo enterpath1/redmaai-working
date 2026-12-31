@@ -2022,7 +2022,9 @@
     const elapsedSec = Math.max(0, totalTimeSec - remainingSec);
     if (!peek && postedRoundToken !== roundToken) {
       postedRoundToken = roundToken;
-      postRgScore(finalScore, (!byTimeout && allSolved && elapsedSec >= POINT_MIN_SEC) ? rewardP : 0);
+      const cwEarnP = (!byTimeout && allSolved && elapsedSec >= POINT_MIN_SEC) ? rewardP : 0;
+      postRgScore(finalScore, cwEarnP);
+      try { if (window.RedgameRank) window.RedgameRank.addScore('crossword', cwEarnP, { score: finalScore }); } catch (e) {}
     }
     let pLabel = `${tierName} 정상 클리어 보상`;
     let pValue = `+${rewardP}P`;
@@ -3490,5 +3492,6 @@
   });
 })();
 </script>
+<script src="../_shared/daily-ranking.js" data-game="crossword"></script>
 </body>
 </html>

@@ -2986,6 +2986,7 @@
     saveHistory();
     renderHistory();
     postRgScore(res.pts || 0, res.pts || 0);
+    try { if (window.RedgameRank) window.RedgameRank.addScore('ladder', res.pts || 0, { score: res.pts || 0 }); } catch (e) {}
     showBanner(res, race);
     setHud('🏁 결승!', 'finish');
     hudTime.textContent = '0.0초';
@@ -3740,5 +3741,6 @@
   });
 })();
 </script>
+<script src="../_shared/daily-ranking.js" data-game="ladder"></script>
 </body>
 </html>
