@@ -278,6 +278,9 @@
     var headS = 0, lastT = 0, rafId = 0;
     var speed = 1, tSpeed = 1, halo = 1, tHalo = 1, dual = 0, tDual = 1e-9, tDualT = 0, palette = 'default', tPal = 'default';
     var pulse = null;
+    /* 은은·저속 조정: 바깥선 무드등 회전 45% 속도 · 밝기 약 45~50% (실측 45~49%) */
+    var ROT = 0.45;
+    var DIM = 0.58;
 
     var PALS = {
       dark: {
@@ -382,8 +385,8 @@
       ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       var dark = curTheme() === 'dark';
       /* 정지 베이스 링 */
-      strokeFullRing(geo, 1.4, dark ? '#6FB6E8' : '#8AA0BF', dark ? 0.36 : 0.42);
-      strokeFullRing(geo, 5, dark ? '#6FB6E8' : '#8AA0BF', dark ? 0.07 : 0.10);
+      strokeFullRing(geo, 1.4, dark ? '#6FB6E8' : '#8AA0BF', dark ? 0.19 : 0.22);
+      strokeFullRing(geo, 5, dark ? '#6FB6E8' : '#8AA0BF', dark ? 0.035 : 0.05);
 
       /* 꼬리 달린 빛줄기 (머리 = headS, 시계방향 진행) */
       var stops = palStops();
@@ -396,8 +399,8 @@
           var u = (d0 + d1) / 2 / tail;
           var a = Math.pow(1 - u, 0.85);
           var c3 = colorAt(stops, u);
-          if (pass === 0) { ctx.globalAlpha = Math.min(1, a * 0.95); ctx.lineWidth = 2.3; }
-          else { ctx.globalAlpha = Math.min(1, a * 0.15 * halo); ctx.lineWidth = 18 + halo * 5; }
+          if (pass === 0) { ctx.globalAlpha = Math.min(1, a * 0.95 * DIM); ctx.lineWidth = 2.1; }
+          else { ctx.globalAlpha = Math.min(1, a * 0.15 * DIM * halo); ctx.lineWidth = 14 + halo * 4; }
           ctx.strokeStyle = 'rgb(' + c3[0] + ',' + c3[1] + ',' + c3[2] + ')';
           ctx.beginPath();
           var steps = Math.max(2, Math.ceil((d1 - d0) / geo.step) + 1);
@@ -412,20 +415,21 @@
       /* 머리 발광 bulb */
       var hp = pointAt(geo, headS);
       var hc = stops[0];
-      var gra = ctx.createRadialGradient(hp[0], hp[1], 0, hp[0], hp[1], 24 + halo * 5);
-      gra.addColorStop(0, 'rgba(255,255,255,' + Math.min(0.95, 0.72 + halo * 0.06) + ')');
-      gra.addColorStop(0.28, 'rgba(' + hc[0] + ',' + hc[1] + ',' + hc[2] + ',0.72)');
+      var bulbR = 18 + halo * 4;
+      var gra = ctx.createRadialGradient(hp[0], hp[1], 0, hp[0], hp[1], bulbR);
+      gra.addColorStop(0, 'rgba(255,255,255,' + Math.min(0.60, 0.72 * DIM + halo * 0.03) + ')');
+      gra.addColorStop(0.28, 'rgba(' + hc[0] + ',' + hc[1] + ',' + hc[2] + ',' + (0.72 * DIM) + ')');
       gra.addColorStop(1, 'rgba(' + hc[0] + ',' + hc[1] + ',' + hc[2] + ',0)');
       ctx.globalAlpha = 1; ctx.fillStyle = gra;
-      ctx.beginPath(); ctx.arc(hp[0], hp[1], 24 + halo * 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hp[0], hp[1], bulbR, 0, Math.PI * 2); ctx.fill();
 
       /* 이중 림 글로우 (3단계+) */
       if (dual > 0.02) {
         var pul = 0.55 + 0.45 * Math.sin(now / 190);
         var oc = colorAt(stops, 0.25);
-        strokeFullRing(geoOuter, 1.6, 'rgb(' + oc[0] + ',' + oc[1] + ',' + oc[2] + ')', 0.55 * dual * (0.55 + 0.45 * pul));
-        strokeFullRing(geoOuter, 12 + halo * 3, 'rgb(' + oc[0] + ',' + oc[1] + ',' + oc[2] + ')', 0.11 * dual * pul);
-        strokeFullRing(geoOuter, 26, 'rgb(' + hc[0] + ',' + hc[1] + ',' + hc[2] + ')', 0.06 * dual * pul);
+        strokeFullRing(geoOuter, 1.6, 'rgb(' + oc[0] + ',' + oc[1] + ',' + oc[2] + ')', 0.55 * DIM * dual * (0.55 + 0.45 * pul));
+        strokeFullRing(geoOuter, 10 + halo * 2, 'rgb(' + oc[0] + ',' + oc[1] + ',' + oc[2] + ')', 0.11 * DIM * dual * pul);
+        strokeFullRing(geoOuter, 22, 'rgb(' + hc[0] + ',' + hc[1] + ',' + hc[2] + ')', 0.06 * DIM * dual * pul);
       }
       /* 시안 1회 맥동 (1단계) */
       if (pulse) {
@@ -434,8 +438,8 @@
         else {
           var pr = 10 + pt * 26;
           var g2 = buildGeo(cssW / 2, cssH / 2, monitorEl.clientWidth / 2 + 9 + pr, monitorEl.clientHeight / 2 + 9 + pr, 39 + pr);
-          strokeFullRing(g2, 2.2, '#67E8F9', (1 - pt) * 0.8);
-          strokeFullRing(g2, 14, '#22D3EE', (1 - pt) * 0.22);
+          strokeFullRing(g2, 2.2, '#67E8F9', (1 - pt) * 0.8 * DIM);
+          strokeFullRing(g2, 10, '#22D3EE', (1 - pt) * 0.22 * DIM);
         }
       }
       ctx.globalAlpha = 1;
@@ -449,7 +453,7 @@
       halo += (tHalo - halo) * e1;
       dual += (tDual - dual) * e1;
       paletteTween(dt);
-      headS = (headS + (geo ? geo.P / 8000 : 0) * speed * dt) % (geo ? geo.P : 1);
+      headS = (headS + (geo ? geo.P / 8000 : 0) * speed * ROT * dt) % (geo ? geo.P : 1);
       draw(now);
       rafId = requestAnimationFrame(frame);
     }
