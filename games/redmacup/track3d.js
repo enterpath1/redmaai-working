@@ -2160,7 +2160,7 @@
     var cyberShadowMat = new THREE.MeshBasicMaterial({ map: cyberShadowTex, transparent: true, depthWrite: false, color: 0x02060F, opacity: 0.88, fog: false });
 
     /* 스프라이트 자산 버전 — 클립 세트가 바뀌면 함께 올린다. URL 에 붙여 구버전(5방향) 아틀라스 캐시를 무효화한다(v4.7) */
-    var CYBER_SPRITE_VER = 'v47';
+    var CYBER_SPRITE_VER = 'v48';
     function loadCyberSprites() {
       if (cyber.loading || cyber.ready || cyber.failed) return;
       cyber.loading = true;
