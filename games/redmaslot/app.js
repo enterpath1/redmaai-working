@@ -34,7 +34,7 @@
   var stageChip = $('stageChip'), stageStep = $('stageStep'), stageName = $('stageName'), finalBadge = $('finalBadge');
   var celebrateEl = $('celebrate'), cbKicker = $('cbKicker'), cbTitle = $('cbTitle'), cbAmount = $('cbAmount');
   var payModal = $('payModal'), payClose = $('payClose'), payBody = $('payBody');
-  var toastEl = $('toast'), flashEl = $('flash'), moodCv = $('moodLight');
+  var toastEl = $('toast'), flashEl = $('flash');
   var metaTheme = $('metaTheme');
 
   /* ---------------- 상태 ---------------- */
@@ -268,226 +268,6 @@
   }
 
   /* ============================================================
-     무드등 캔버스 — 4×4 모니터 바깥선 시계방향 60fps 빛줄기
-     ============================================================ */
-  var Mood = (function () {
-    var cv = moodCv, ctx = cv.getContext('2d');
-    var BLEED = 46;
-    var cssW = 100, cssH = 100, dpr = 1;
-    var geo = null, geoOuter = null;
-    var headS = 0, lastT = 0, rafId = 0;
-    var speed = 1, tSpeed = 1, halo = 1, tHalo = 1, dual = 0, tDual = 1e-9, tDualT = 0, palette = 'default', tPal = 'default';
-    var pulse = null;
-    /* 은은·저속 조정: 바깥선 무드등 회전 45% 속도 · 밝기 약 45~50% (실측 45~49%) */
-    var ROT = 0.45;
-    var DIM = 0.58;
-
-    var PALS = {
-      dark: {
-        'default': ['#22D3EE', '#38BDF8', '#8B5CF6', '#EC4899', '#F43F5E', '#F43F5E'],
-        violet: ['#C084FC', '#A78BFA', '#8B5CF6', '#E879F9', '#F43F5E', '#F43F5E'],
-        crimson: ['#FDE68A', '#FBBF24', '#FB923C', '#FB7185', '#F43F5E', '#DC2626'],
-        gold: ['#FFF7CC', '#FDE68A', '#FBBF24', '#F59E0B', '#F43F5E', '#DC2626']
-      },
-      light: {
-        'default': ['#0EA5A5', '#14B8A6', '#FB8A8A', '#FB7185', '#F43F5E', '#F43F5E'],
-        violet: ['#7C3AED', '#8B5CF6', '#C084FC', '#E879F9', '#F43F5E', '#F43F5E'],
-        crimson: ['#F59E0B', '#FBBF24', '#FB923C', '#FB7185', '#E11D48', '#DC2626'],
-        gold: ['#EAB308', '#F59E0B', '#FB923C', '#F43F5E', '#E11D48', '#DC2626']
-      }
-    };
-    var palCache = {};
-    function rgbOf(hex) {
-      return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)];
-    }
-    function palStops() {
-      var th = curTheme(), key = th + ':' + palette;
-      if (!palCache[key]) {
-        var src = (PALS[th] && PALS[th][palette]) || PALS[th]['default'];
-        palCache[key] = src.map(rgbOf);
-      }
-      return palCache[key];
-    }
-    function colorAt(stops, u) {
-      var n = stops.length, x = clamp(u, 0, 1) * (n - 1);
-      var i = Math.min(n - 2, Math.floor(x)), f = x - i;
-      var a = stops[i], b = stops[i + 1];
-      return [Math.round(a[0] + (b[0] - a[0]) * f), Math.round(a[1] + (b[1] - a[1]) * f), Math.round(a[2] + (b[2] - a[2]) * f)];
-    }
-
-    function buildGeo(cx, cy, hw, hh, r) {
-      var segs = [];
-      segs.push({ t: 'L', x0: cx - hw + r, y0: cy - hh, x1: cx + hw - r, y1: cy - hh });
-      segs.push({ t: 'A', cx: cx + hw - r, cy: cy - hh + r, r: r, a0: -Math.PI / 2, a1: 0 });
-      segs.push({ t: 'L', x0: cx + hw, y0: cy - hh + r, x1: cx + hw, y1: cy + hh - r });
-      segs.push({ t: 'A', cx: cx + hw - r, cy: cy + hh - r, r: r, a0: 0, a1: Math.PI / 2 });
-      segs.push({ t: 'L', x0: cx + hw - r, y0: cy + hh, x1: cx - hw + r, y1: cy + hh });
-      segs.push({ t: 'A', cx: cx - hw + r, cy: cy + hh - r, r: r, a0: Math.PI / 2, a1: Math.PI });
-      segs.push({ t: 'L', x0: cx - hw, y0: cy + hh - r, x1: cx - hw, y1: cy - hh + r });
-      segs.push({ t: 'A', cx: cx - hw + r, cy: cy - hh + r, r: r, a0: Math.PI, a1: 1.5 * Math.PI });
-      var total = 0, i;
-      for (i = 0; i < segs.length; i++) {
-        var s = segs[i];
-        s.len = s.t === 'L' ? Math.hypot(s.x1 - s.x0, s.y1 - s.y0) : Math.abs(s.a1 - s.a0) * s.r;
-        total += s.len;
-      }
-      var M = Math.max(140, Math.round(total / 2.4));
-      var step = total / M;
-      var pts = new Float32Array(M * 2);
-      var acc = 0, si = 0;
-      for (i = 0; i < M; i++) {
-        var sv = i * step;
-        while (si < segs.length - 1 && sv > acc + segs[si].len) { acc += segs[si].len; si++; }
-        var sg = segs[si], local = Math.min(sg.len, Math.max(0, sv - acc));
-        var px, py;
-        if (sg.t === 'L') {
-          var u = sg.len ? local / sg.len : 0;
-          px = sg.x0 + (sg.x1 - sg.x0) * u; py = sg.y0 + (sg.y1 - sg.y0) * u;
-        } else {
-          var ang = sg.a0 + local / sg.r;
-          px = sg.cx + sg.r * Math.cos(ang); py = sg.cy + sg.r * Math.sin(ang);
-        }
-        pts[i * 2] = px; pts[i * 2 + 1] = py;
-      }
-      return { pts: pts, M: M, step: step, P: total };
-    }
-
-    function resize() {
-      var mw = monitorEl.clientWidth, mh = monitorEl.clientHeight;
-      if (!mw || !mh) return;
-      cssW = mw + BLEED * 2; cssH = mh + BLEED * 2;
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      cv.width = Math.round(cssW * dpr); cv.height = Math.round(cssH * dpr);
-      var cs = getComputedStyle(monitorEl);
-      var rad = parseFloat(cs.borderTopLeftRadius) || 30;
-      var cx = cssW / 2, cy = cssH / 2;
-      geo = buildGeo(cx, cy, mw / 2 + 9, mh / 2 + 9, rad + 9);
-      geoOuter = buildGeo(cx, cy, mw / 2 + 20, mh / 2 + 20, rad + 20);
-    }
-
-    function pointAt(g, s) {
-      var sv = ((s % g.P) + g.P) % g.P;
-      var idx = Math.floor(sv / g.step) % g.M;
-      return [g.pts[idx * 2], g.pts[idx * 2 + 1]];
-    }
-    function strokeFullRing(g, lw, color, alpha) {
-      ctx.globalAlpha = alpha; ctx.lineWidth = lw; ctx.strokeStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(g.pts[0], g.pts[1]);
-      for (var i = 1; i < g.M; i++) ctx.lineTo(g.pts[i * 2], g.pts[i * 2 + 1]);
-      ctx.closePath(); ctx.stroke();
-    }
-
-    function draw(now) {
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, cssW, cssH);
-      if (!geo) return;
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      var dark = curTheme() === 'dark';
-      /* 정지 베이스 링 */
-      strokeFullRing(geo, 1.4, dark ? '#6FB6E8' : '#8AA0BF', dark ? 0.19 : 0.22);
-      strokeFullRing(geo, 5, dark ? '#6FB6E8' : '#8AA0BF', dark ? 0.035 : 0.05);
-
-      /* 꼬리 달린 빛줄기 (머리 = headS, 시계방향 진행) */
-      var stops = palStops();
-      var tail = geo.P * 0.42;
-      var K = 48;
-      var i, k, pass;
-      for (pass = 0; pass < 2; pass++) {
-        for (k = 0; k < K; k++) {
-          var d0 = (k / K) * tail, d1 = ((k + 1) / K) * tail;
-          var u = (d0 + d1) / 2 / tail;
-          var a = Math.pow(1 - u, 0.85);
-          var c3 = colorAt(stops, u);
-          if (pass === 0) { ctx.globalAlpha = Math.min(1, a * 0.95 * DIM); ctx.lineWidth = 2.1; }
-          else { ctx.globalAlpha = Math.min(1, a * 0.15 * DIM * halo); ctx.lineWidth = 14 + halo * 4; }
-          ctx.strokeStyle = 'rgb(' + c3[0] + ',' + c3[1] + ',' + c3[2] + ')';
-          ctx.beginPath();
-          var steps = Math.max(2, Math.ceil((d1 - d0) / geo.step) + 1);
-          for (i = 0; i <= steps; i++) {
-            var dd = d0 + (d1 - d0) * i / steps;
-            var p = pointAt(geo, headS - dd);
-            if (i === 0) ctx.moveTo(p[0], p[1]); else ctx.lineTo(p[0], p[1]);
-          }
-          ctx.stroke();
-        }
-      }
-      /* 머리 발광 bulb */
-      var hp = pointAt(geo, headS);
-      var hc = stops[0];
-      var bulbR = 18 + halo * 4;
-      var gra = ctx.createRadialGradient(hp[0], hp[1], 0, hp[0], hp[1], bulbR);
-      gra.addColorStop(0, 'rgba(255,255,255,' + Math.min(0.60, 0.72 * DIM + halo * 0.03) + ')');
-      gra.addColorStop(0.28, 'rgba(' + hc[0] + ',' + hc[1] + ',' + hc[2] + ',' + (0.72 * DIM) + ')');
-      gra.addColorStop(1, 'rgba(' + hc[0] + ',' + hc[1] + ',' + hc[2] + ',0)');
-      ctx.globalAlpha = 1; ctx.fillStyle = gra;
-      ctx.beginPath(); ctx.arc(hp[0], hp[1], bulbR, 0, Math.PI * 2); ctx.fill();
-
-      /* 이중 림 글로우 (3단계+) */
-      if (dual > 0.02) {
-        var pul = 0.55 + 0.45 * Math.sin(now / 190);
-        var oc = colorAt(stops, 0.25);
-        strokeFullRing(geoOuter, 1.6, 'rgb(' + oc[0] + ',' + oc[1] + ',' + oc[2] + ')', 0.55 * DIM * dual * (0.55 + 0.45 * pul));
-        strokeFullRing(geoOuter, 10 + halo * 2, 'rgb(' + oc[0] + ',' + oc[1] + ',' + oc[2] + ')', 0.11 * DIM * dual * pul);
-        strokeFullRing(geoOuter, 22, 'rgb(' + hc[0] + ',' + hc[1] + ',' + hc[2] + ')', 0.06 * DIM * dual * pul);
-      }
-      /* 시안 1회 맥동 (1단계) */
-      if (pulse) {
-        var pt = (now - pulse.t0) / 700;
-        if (pt >= 1) pulse = null;
-        else {
-          var pr = 10 + pt * 26;
-          var g2 = buildGeo(cssW / 2, cssH / 2, monitorEl.clientWidth / 2 + 9 + pr, monitorEl.clientHeight / 2 + 9 + pr, 39 + pr);
-          strokeFullRing(g2, 2.2, '#67E8F9', (1 - pt) * 0.8 * DIM);
-          strokeFullRing(g2, 10, '#22D3EE', (1 - pt) * 0.22 * DIM);
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    function frame(now) {
-      var dt = lastT ? Math.min(64, now - lastT) : 16;
-      lastT = now;
-      var e1 = Math.min(1, dt / 130);
-      speed += (tSpeed - speed) * e1;
-      halo += (tHalo - halo) * e1;
-      dual += (tDual - dual) * e1;
-      paletteTween(dt);
-      headS = (headS + (geo ? geo.P / 8000 : 0) * speed * ROT * dt) % (geo ? geo.P : 1);
-      draw(now);
-      rafId = requestAnimationFrame(frame);
-    }
-    var palBlend = null;
-    function paletteTween(dt) {}
-    function setPalette(p) { tPal = p; palette = p; }
-
-    function start() {
-      if (rafId) return;
-      lastT = 0;
-      rafId = requestAnimationFrame(frame);
-    }
-    function set(o) {
-      o = o || {};
-      if (o.speed != null) tSpeed = o.speed;
-      if (o.halo != null) tHalo = o.halo;
-      if (o.dual != null) tDual = o.dual;
-      if (o.palette) setPalette(o.palette);
-    }
-    function reset() { tSpeed = 1; tHalo = 1; tDual = 0; setPalette('default'); pulse = null; }
-    function pulseCyan() { pulse = { t0: performance.now() }; }
-
-    if (window.ResizeObserver) {
-      try { new ResizeObserver(function () { resize(); }).observe(monitorEl); } catch (e) {}
-    }
-    window.addEventListener('resize', function () { resize(); });
-
-    return {
-      start: start, resize: resize, set: set, reset: reset, pulseCyan: pulseCyan,
-      refresh: function () {}
-    };
-  })();
-
-  /* ============================================================
      FX 캔버스 — 사이버 폭죽 · 스파크 · 골드 샤워 · 레이저 빔
      ============================================================ */
   var FX = (function () {
@@ -713,7 +493,6 @@
     var cellH = firstCell ? firstCell.offsetHeight : w;
     pitch = cellH + gap;
     reelsEl.style.setProperty('--pitch', pitch + 'px');
-    Mood.resize();
     if (lastResult && lastResult.lines && lastResult.lines.length && linesSvg.childNodes.length) drawWinLines(lastResult);
   }
   window.addEventListener('resize', function () { layout(); });
@@ -745,11 +524,8 @@
     stageStep.textContent = n + '단계';
     stageName.textContent = STAGE_NAMES[n];
     stageChip.classList.remove('pop'); void stageChip.offsetWidth; stageChip.classList.add('pop');
-    if (n === 1) { Mood.set({ speed: 1.7, palette: 'default', halo: 1.18, dual: 0 }); Mood.pulseCyan(); }
-    else if (n === 2) { Mood.set({ speed: 3.0, palette: 'violet', halo: 1.5, dual: 0 }); }
-    else if (n === 3) { Mood.set({ speed: 3.6, palette: 'violet', halo: 1.9, dual: 1 }); }
-    else if (n === 4) { Mood.set({ speed: 6.2, palette: 'crimson', halo: 2.3, dual: 1 }); finalBadge.hidden = false; }
-    else if (n === 5) { Mood.set({ speed: 7.2, palette: 'gold', halo: 2.7, dual: 1 }); finalBadge.hidden = true; }
+    if (n === 4) finalBadge.hidden = false;
+    else if (n === 5) finalBadge.hidden = true;
     setHoofStage(n);
     stageSfx(n);
   }
@@ -778,7 +554,6 @@
     stopStageSfx();
     setHoofStage(0);
     for (var c = 0; c < 4; c++) reelEls[c].classList.remove('spot');
-    Mood.reset();
   }
   function spotlightExpect(colFinals) {
     /* 3단계: 아직 돌고 있는 3·4열 중 백마(챔피언)·WILD가 기대되는 열 강조 */
@@ -1275,7 +1050,6 @@
     themeIco.textContent = isDark ? '☀' : '🌙';
     themeTxt.textContent = isDark ? '라이트' : '다크';
     if (metaTheme) metaTheme.setAttribute('content', isDark ? '#05080F' : '#F4F6FA');
-    Mood.refresh && Mood.refresh();
   }
   btnTheme.addEventListener('click', function () {
     sfx.click();
@@ -1377,7 +1151,6 @@
     setWinbar('', '🎰', 'SPIN을 눌러 4×4 · 10라인에 도전하세요', '');
     updateActions();
     layout();
-    Mood.start();
     /* 초기 레이아웃 확정 후 한 번 더 측정 (폰트 로드 영향) */
     setTimeout(layout, 250);
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { layout(); }).catch(function () {}); }

@@ -51,7 +51,7 @@ html[data-theme="dark"] {
   --spin-ink: #FFFFFF; --spin-ink-shadow: rgba(120,8,34,.55);
   --auto-bg: rgba(18,28,46,.72); --auto-line: rgba(150,190,245,.24); --auto-text: #A8B8CC;
   --recharge-bg: rgba(8,42,54,.66); --recharge-line: rgba(34,211,238,.46); --recharge-text: #A5F3FC;
-  --ring-base: rgba(111,182,232,.22);
+  --ring-base: rgba(120,190,236,.34);
   --winbar-bg: rgba(15,23,40,.55); --winbar-line: rgba(148,190,240,.14);
   --legal: #64748B;
   --modal-bg: #0E1626; --modal-line: rgba(150,190,245,.24);
@@ -83,7 +83,7 @@ html[data-theme="light"] {
   --spin-ink: #FFFFFF; --spin-ink-shadow: rgba(150,14,44,.36);
   --auto-bg: rgba(255,255,255,.80); --auto-line: rgba(148,163,184,.45); --auto-text: #475569;
   --recharge-bg: rgba(224,247,250,.86); --recharge-line: rgba(8,145,178,.40); --recharge-text: #0E7490;
-  --ring-base: rgba(138,160,191,.28);
+  --ring-base: rgba(120,146,182,.42);
   --winbar-bg: rgba(255,255,255,.72); --winbar-line: rgba(148,163,184,.30);
   --legal: #94A3B8;
   --modal-bg: #FFFFFF; --modal-line: #CFD8E6;
@@ -230,21 +230,17 @@ html[data-theme="light"] .final-badge { color: #7C2D12; background: rgba(255,248
   box-shadow: var(--panel-shadow), inset 0 1px 0 rgba(255,255,255,.16), inset 0 0 0 3px rgba(255,255,255,.045);
   isolation: isolate;
 }
-.monitor::after { /* 무드등 밑선(정지 베이스 링) */
+.monitor::after { /* 바깥 고정 얇은 실선 프레임 (회전 무드등 없음) */
   content: ""; position: absolute; inset: -9px; border-radius: 39px; pointer-events: none; z-index: 0;
   border: 1.5px solid var(--ring-base);
-  transition: box-shadow .25s ease, border-color .25s ease;
+  transition: box-shadow .3s ease, border-color .3s ease;
 }
-/* 단계별 외곽 후광(헤일로) 상승 */
-.app[data-stage="2"] .monitor::after { box-shadow: 0 0 14px 0 rgba(167,139,250,.16); border-color: rgba(196,132,252,.42); }
-.app[data-stage="3"] .monitor::after { box-shadow: 0 0 18px 1px rgba(251,191,36,.18), 0 0 8px rgba(34,211,238,.15); border-color: rgba(251,191,36,.48); }
-.app[data-stage="4"] .monitor::after { box-shadow: 0 0 24px 2px rgba(244,63,94,.26), 0 0 34px 4px rgba(251,191,36,.13); border-color: rgba(251,113,133,.58); }
-.app[data-stage="5"] .monitor::after { box-shadow: 0 0 26px 3px rgba(251,191,36,.32), 0 0 44px 6px rgba(244,63,94,.18); border-color: rgba(253,230,138,.66); }
-
-.mood {
-  position: absolute; inset: -46px; width: calc(100% + 92px); height: calc(100% + 92px);
-  pointer-events: none; z-index: 0;
-}
+/* 단계별 은은한 테두리 톤·후광 변화 (도는 구슬 없음) */
+.app[data-stage="1"] .monitor::after { box-shadow: 0 0 10px 0 rgba(34,211,238,.12); border-color: rgba(103,232,249,.42); }
+.app[data-stage="2"] .monitor::after { box-shadow: 0 0 14px 0 rgba(167,139,250,.18); border-color: rgba(196,132,252,.46); }
+.app[data-stage="3"] .monitor::after { box-shadow: 0 0 18px 1px rgba(251,191,36,.20), 0 0 8px rgba(34,211,238,.15); border-color: rgba(251,191,36,.50); }
+.app[data-stage="4"] .monitor::after { box-shadow: 0 0 24px 2px rgba(244,63,94,.28), 0 0 34px 4px rgba(251,191,36,.13); border-color: rgba(251,113,133,.60); }
+.app[data-stage="5"] .monitor::after { box-shadow: 0 0 26px 3px rgba(251,191,36,.34), 0 0 44px 6px rgba(244,63,94,.18); border-color: rgba(253,230,138,.68); }
 
 .screen {
   position: relative; width: 100%; height: 100%; overflow: hidden;
