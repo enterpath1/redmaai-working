@@ -112,8 +112,8 @@ body {
   position: relative; z-index: 1;
   width: min(100vw, 520px); margin: 0 auto; min-height: 100dvh;
   overflow-x: clip;   /* 무드 글로우 캔버스가 좌우로 삐져나가도 페이지 가로 스크롤 0 */
-  padding: clamp(8px, 1.7vh, 16px) 16px 8px;
-  display: flex; flex-direction: column; gap: clamp(6px, 1.05vh, 8px);
+  padding: clamp(8px, 1.7vh, 16px) 16px 6px;
+  display: flex; flex-direction: column; gap: clamp(6px, 1.05vh, 7px);
 }
 
 /* ---------------- 상단 헤더 ---------------- */
@@ -192,7 +192,7 @@ html[data-theme="light"] .theme-toggle {
 .tt-ico { display: inline-grid; place-items: center; width: 15px; height: 15px; }
 
 /* ---------------- 스테이지 ---------------- */
-.stage { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: clamp(6px, 1.05vh, 8px); }
+.stage { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: clamp(6px, 1.05vh, 7px); }
 
 /* 단계 상태 칩 (모니터 상단 베젤 위) */
 .stage-chip {
@@ -544,7 +544,7 @@ html[data-theme="light"] { --sb-thumb: rgba(100,116,139,.32); --sb-thumb-hover: 
 .ps-item span { font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
 .ps-item strong { font-size: clamp(14px, 3.4vw, 18px); font-weight: 900; color: var(--text); line-height: 1.15; white-space: nowrap; }
 .ps-item strong i { font-style: normal; font-size: .62em; font-weight: 800; color: var(--accent); margin-left: 2px; }
-.ps-item em { font-style: normal; font-size: 10.5px; color: var(--dim); font-weight: 600; }
+.ps-item em { font-style: normal; font-size: 10.5px; color: var(--dim); font-weight: 600; white-space: nowrap; }
 .pay-h { margin: 2px 0 -4px; font-size: 13px; font-weight: 800; color: var(--text); letter-spacing: -.005em; }
 .pay-table-wrap { overflow-x: hidden; border-radius: 13px; border: 1px solid var(--line); }
 .pay-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
@@ -664,8 +664,8 @@ html[data-theme="light"] .toast { background: #0F172A; }
   .pt-sym b { font-size: 9.2px; }
   .pt-sym em { display: none; }
   .pay-table td.pt-pay i { display: block; width: max-content; margin: 1px auto 0; font-size: 7.2px; padding: 0 3px; }
-  .sg-card { flex: 0 0 118px; min-width: 118px; }
-  .stage-guide { margin: 0 -2px; padding-left: 2px; padding-right: 2px; }
+  .stage-guide { flex-wrap: wrap; justify-content: center; overflow-x: visible; gap: 7px; padding: 3px 0 2px; }
+  .sg-card { flex: 0 0 calc((100% - 14px) / 3); min-width: 0; padding: 10px 4px 8px; }
 }
 @media (max-width: 360px) {
   .brand-title { letter-spacing: .1em; }
