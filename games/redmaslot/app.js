@@ -251,7 +251,8 @@
     return JP_POOL_MAX;
   })();
   function renderJpPool() {
-    if (jpAmtEl) jpAmtEl.textContent = fmt(jpPoolVal);
+    /* v33: JACKPOT 전광판 총 금액 뒤에 '레드' 단위 표시 (숫자 바로 옆에 작은 단위 — 높이·줄바꿈 불변) */
+    if (jpAmtEl) jpAmtEl.innerHTML = fmt(jpPoolVal) + '<span class="jp-unit">레드</span>';
   }
   function addJpPool(delta) {
     jpPoolVal = Math.min(JP_POOL_MAX, Math.max(0, jpPoolVal + (delta || JP_POOL_STEP)));

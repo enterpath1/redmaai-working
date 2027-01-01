@@ -865,6 +865,8 @@ html[data-theme="light"] .stage-demo-note[data-stage="5"] { color: #1E40AF; back
   color: #FEF3C7;
   text-shadow: 0 0 12px rgba(245,158,11,.9), 0 0 24px rgba(225,29,72,.55);
 }
+/* v33: JACKPOT 총액 뒤 단위 '레드' — 숫자보다 작게, 줄높이·레이아웃 불변 */
+.jp-amt .jp-unit { font-size: .56em; font-weight: 900; letter-spacing: 0; margin-left: 2px; opacity: .95; }
 .jp-crown { font-size: 13px; filter: drop-shadow(0 0 4px rgba(251,191,36,.7)); }
 .jp-spark { font-size: 10px; color: #FCD34D; opacity: .9; }
 .jp-winner {

@@ -113,6 +113,8 @@
     color: #FFF5CE;
     text-shadow: 0 0 14px rgba(251,191,36,.9), 0 0 30px rgba(225,29,72,.48), 0 2px 0 rgba(110,16,28,.6);
   }
+  /* v33: GRAND JACKPOT 총액 뒤 단위 '레드' — 숫자보다 작게 붙여 바로 읽히게 */
+  .grand-amt .gunit { font-size: .46em; font-weight: 900; letter-spacing: 0; margin-left: 4px; color: #FFE9B8; vertical-align: .08em; }
   .grand-sub {
     position: relative; z-index: 1;
     margin-top: 1px; font-size: 9.5px; font-weight: 700; letter-spacing: .04em;
@@ -410,7 +412,7 @@
     <!-- v33 — 오픈 머신(적토마·포세이돈·야인시대) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
     <section class="grand" id="grandBox" aria-label="오픈 머신 합산 그랜드 잭팟">
       <div class="grand-label"><span class="g-ico" aria-hidden="true">👑</span><span>GRAND JACKPOT</span><span class="g-ico" aria-hidden="true">👑</span></div>
-      <div class="grand-amt" id="grandAmt" aria-live="polite">18,000,000</div>
+      <div class="grand-amt" id="grandAmt" aria-live="polite">18,000,000<span class="gunit">레드</span></div>
       <div class="grand-sub" id="grandSub">3대 합산 · 적토마 + 포세이돈 + 야인시대</div>
       <div class="ticker" id="ticker" aria-label="최근 잭팟 당첨 소식">
         <div class="ticker-track" id="tickerTrack">
@@ -433,7 +435,7 @@
         <img class="emblem" src="icons/wild.webp" alt="적토마">
         <div>
           <h2 class="c-title">적토마</h2>
-          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp1">JACKPOT 6,000,000</span></p>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp1">JACKPOT 6,000,000 레드</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter1">입장하기</button>
       </article>
@@ -446,7 +448,7 @@
         <img class="emblem" src="icons-poseidon/emblem.webp" alt="포세이돈">
         <div>
           <h2 class="c-title">포세이돈</h2>
-          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp2">JACKPOT 6,000,000</span></p>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp2">JACKPOT 6,000,000 레드</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter2">입장하기</button>
       </article>
@@ -459,7 +461,7 @@
         <img class="emblem" src="icons-yain/emblem.webp" alt="야인시대">
         <div>
           <h2 class="c-title">야인시대</h2>
-          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp3">JACKPOT 6,000,000</span></p>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp3">JACKPOT 6,000,000 레드</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter3">입장하기</button>
       </article>
@@ -523,9 +525,9 @@
       var m = MACHINES[i];
       var v = readPool(m);
       if (m.open) { total += v; openCount++; names.push(m.name); }
-      if (jpEls[m.id]) jpEls[m.id].textContent = 'JACKPOT ' + fmt(v);
+      if (jpEls[m.id]) jpEls[m.id].textContent = 'JACKPOT ' + fmt(v) + ' 레드';
     }
-    if (total !== lastGrand) { grandAmt.textContent = fmt(total); lastGrand = total; }
+    if (total !== lastGrand) { grandAmt.innerHTML = fmt(total) + '<span class="gunit">레드</span>'; lastGrand = total; }
     if (grandSub) grandSub.textContent = openCount ? (openCount + '대 합산 · ' + names.join(' + ')) : '오픈된 머신 없음';
     renderTicker();
   }
