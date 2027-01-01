@@ -333,31 +333,31 @@
   .res-quit:hover { background: var(--card); }
   .res-note { margin: 6px 0 0; font-size: 12px; font-weight: 700; color: var(--ink-3); }
 
-  /* ---------- 완주 → 다음 단계 자동 출발 (3초 카운트다운) ---------- */
+  /* ---------- 완주 → 다음 단계 자동 출발 (잠깐 축하 배너 + 카운트다운, 2027-01-01) ---------- */
   .res-auto {
     display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    margin-top: 8px; padding: 5px 6px 6px 12px; border-radius: 13px;
+    margin-top: 8px; padding: 6px 12px 8px; border-radius: 13px;
     background: var(--red-bg); border: 2px solid var(--red-border); text-align: left;
   }
+  /* 자동 출발 중에는 묻는 버튼·단계 선택 없이 축하 배너만 보여 준다 */
+  .result-card.auto-on .res-actions,
+  .result-card.auto-on .res-lv-lbl,
+  .result-card.auto-on .res-lv,
+  .result-card.auto-on .res-note { display: none; }
+  /* 프로 완주(4단계 정복) 모달도 '처음부터 / 그만하기'만 */
+  .result-card.final-on .res-lv-lbl,
+  .result-card.final-on .res-lv { display: none; }
   .res-auto-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
   .res-auto-txt { font-size: 14.5px; font-weight: 900; color: var(--ink); line-height: 1.25; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .res-auto-txt b { color: var(--red); font-weight: 900; }
   .res-auto-bar { display: block; height: 5px; border-radius: 999px; background: var(--card); border: 1px solid var(--border-soft); overflow: hidden; }
   .res-auto-bar i { display: block; height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #F08A3C, #EF3B45); transform-origin: left center; }
-  .res-go {
-    flex: 0 0 auto; height: 40px; padding: 0 12px; border-radius: 10px; cursor: pointer;
-    border: 2px solid #8A5A10; background: linear-gradient(180deg, #FCD34D, #EFA92B); color: #1B1815;
-    font-size: 15.5px; font-weight: 900; letter-spacing: -0.01em; white-space: nowrap; box-shadow: 0 3px 0 #8A5A10;
-  }
-  .res-go:hover { filter: brightness(1.05); }
-  .res-go:active { transform: translateY(2px); box-shadow: 0 1px 0 #8A5A10; }
   .res-again.small {
     height: 46px; border: 2px solid var(--border-strong); background: var(--card-2); color: var(--ink);
     box-shadow: none; font-size: 16px; border-radius: 13px;
   }
   .res-again.small:hover { background: var(--card); filter: none; }
   .res-again.small:active { transform: translateY(1px); box-shadow: none; }
-  .result-card.auto-on .res-quit { height: 46px; }
 
   /* ============ 안내 카드 ============ */
   .info-grid { display: grid; grid-template-columns: 1.08fr 1.22fr .94fr; gap: 12px; margin-top: 12px; align-items: stretch; }
@@ -478,10 +478,7 @@
     .res-quit { height: 50px; min-width: 88px; font-size: 15px; padding: 0 10px; }
     .res-auto { margin-top: 6px; padding: 4px 5px 5px 10px; border-radius: 11px; gap: 6px; }
     .res-auto-txt { font-size: 12.5px; }
-    .res-go { height: 36px; font-size: 13.5px; padding: 0 9px; border-radius: 9px; }
     .res-again.small { height: 40px; font-size: 14.5px; border-radius: 11px; }
-    .result-card.auto-on .res-quit { height: 40px; font-size: 14px; min-width: 76px; }
-    .result-card.auto-on .res-lv-lbl, .result-card.auto-on .res-lv { display: none; }
     .res-note { display: none; }
     .card { padding: 10px 12px 11px; }
     .card h3 { font-size: 14.5px; }
@@ -512,9 +509,7 @@
     .res-quit { min-width: 92px; font-size: 15px; padding: 0 10px; }
     .res-auto { margin-top: 5px; padding: 3px 4px 4px 9px; }
     .res-auto-txt { font-size: 12.5px; }
-    .res-go { height: 34px; font-size: 13px; padding: 0 8px; }
     .res-again.small { height: 38px; font-size: 14px; }
-    .result-card.auto-on .res-quit { height: 38px; font-size: 14px; }
     .res-lv-lbl { margin: 5px 0 3px; font-size: 11px; }
     .res-lv button { height: 32px; font-size: 12px; }
     .res-note { display: none; }
@@ -592,10 +587,9 @@
             <p class="res-sub" id="resSub">1,000m를 모두 달렸어요!</p>
             <div class="res-auto" id="resAuto" hidden>
               <div class="res-auto-main">
-                <div class="res-auto-txt" id="resAutoTxt"><b id="resAutoSec">3초</b> 뒤 <b id="resAutoLv">중급</b> 자동 출발!</div>
+                <div class="res-auto-txt" id="resAutoTxt"><b id="resAutoSec">2초</b> 뒤 <b id="resAutoLv">중급</b> 자동 출발!</div>
                 <div class="res-auto-bar" aria-hidden="true"><i id="resAutoBar"></i></div>
               </div>
-              <button type="button" class="res-go" id="nextBtn">바로 출발 ▶</button>
             </div>
             <div class="res-total"><span>이번 판 포인트</span><b id="resTotal">+0P</b></div>
             <ul class="res-break" id="resBreak"></ul>
@@ -621,7 +615,7 @@
             <li><span class="num">2</span><div><b>공중에서 한 번 더 톡!</b> = 2단 점프 → 🌿 <b>높은 2단 허들</b>도 가뿐!</div></li>
             <li><span class="num">3</span><div>🕳 <b>맨홀</b> · 🚧 <b>허들</b> · 🌾 <b>건초 더미</b> · 🪵 <b>통나무</b> · 💧 <b>물웅덩이</b>를 넘고 ✨ <b>황금 편자</b>는 점프로 받아요!</div></li>
             <li><span class="num">4</span><div>🐎 맞불로 달려오는 <b>라이벌 마</b>는 뛰어넘어 <b>추월</b>! (초급은 라이벌이 없어요)</div></li>
-            <li><span class="num">5</span><div>🏁 <b>완주하면 3초 뒤 다음 단계로 자동 출발!</b> 초급 → 중급 → 고급 → 프로 · 원치 않으면 <b>그만하기</b>로 멈춰요</div></li>
+            <li><span class="num">5</span><div>🏁 <b>완주하면 잠깐 축하 후 다음 단계가 저절로 시작!</b> 초급 → 중급 → 고급 → 프로 · 프로 완주 시 <b>4단계 정복!</b></div></li>
           </ol>
         </div></div></div>
       </div>
@@ -1631,11 +1625,11 @@
     }
   }
 
-  /* ===== 완주 → 다음 단계 자동 출발 (3초 카운트다운 · 2026-12-28) ===== */
-  const AUTO_ADVANCE_MS = 3000;
+  /* ===== 완주 → 다음 단계 자동 출발 (잠깐 축하 배너 + 1.8초 카운트다운 · 2027-01-01) ===== */
+  const AUTO_ADVANCE_MS = 1800;
   let autoGo = null, autoStartFlash = false;
   const resAutoEl = $('#resAuto'), resAutoSecEl = $('#resAutoSec'), resAutoLvEl = $('#resAutoLv'), resAutoBarEl = $('#resAutoBar');
-  const nextBtnEl = $('#nextBtn'), resultCardEl = $('.result-card');
+  const resultCardEl = $('.result-card');
   function clearAutoAdvance() {
     if (autoGo) { clearInterval(autoGo.timer); autoGo = null; }
     if (resAutoBarEl) resAutoBarEl.style.transform = 'scaleX(1)';
@@ -1694,15 +1688,16 @@
     const nextLv = finished ? nextLevelOfCurrent() : null;
     const againEl = $('#againBtn');
     resultCardEl.classList.toggle('auto-on', !!nextLv);
+    resultCardEl.classList.toggle('final-on', finished && !nextLv);
     resAutoEl.hidden = !nextLv;
     againEl.classList.toggle('small', !!nextLv);
     if (finished && !nextLv) {
       badge.textContent = '👑 4단계 정복!';
       $('#resTitle').textContent = '🏆 프로 완주! 전 단계 정복!';
       $('#resSub').innerHTML = '👑 <b>프로</b> 코스까지 1,000m 완주! 초급·중급·고급·프로 <b>4단계를 모두 정복했어요!</b> 완주 보너스 <b>+' + rw.fin + 'P</b>까지 받았어요.';
-      againEl.textContent = '🔄 다시 도전';
+      againEl.textContent = '🔄 처음부터';
     } else if (nextLv) {
-      againEl.textContent = '↺ 이 단계 다시';
+      againEl.textContent = '🔄 다시 달리기!';
     } else {
       againEl.textContent = '🔄 다시 달리기!';
     }
@@ -1726,7 +1721,13 @@
     renderResultLevels(finished);
     resultOverlay.hidden = false;
     if (nextLv) startAutoAdvance(); else clearAutoAdvance();
-    setTimeout(() => { try { (nextLv ? nextBtnEl : againEl).focus({ preventScroll: true }); } catch (e) {} }, 80);
+    /* 자동 출발 배너 중에는 버튼이 없으니 포커스를 남기지 않는다(Enter로 건너뛰기 가능) */
+    setTimeout(() => {
+      try {
+        if (nextLv) { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }
+        else againEl.focus({ preventScroll: true });
+      } catch (e) {}
+    }, 80);
     updateHud();
   }
 
@@ -2978,8 +2979,12 @@
     if (state.mode === 'ready' || state.mode === 'result') { e.preventDefault(); startRun(); }
   });
   $('#startBtn').addEventListener('click', (e) => { e.stopPropagation(); startRun(); });
-  $('#againBtn').addEventListener('click', (e) => { e.stopPropagation(); clearAutoAdvance(); Sound.play('click'); startRun(); });
-  nextBtnEl.addEventListener('click', (e) => { e.stopPropagation(); advanceToNext(); });
+  $('#againBtn').addEventListener('click', (e) => {
+    e.stopPropagation(); clearAutoAdvance(); Sound.play('click');
+    /* 프로 완주(4단계 정복) 뒤 '처음부터'는 초급부터 다시 */
+    if (state.mode === 'result' && state.reason === 'finish' && !nextLevelOfCurrent()) { selectLevel(LEVELS[0].def.key, true); return; }
+    startRun();
+  });
   resultOverlay.addEventListener('pointerdown', (e) => { if (e.target === resultOverlay) e.stopPropagation(); });
 
   /* 허브(iframe) 안에서는 ← 레드겜 목록 · 그만하기 → 허브로 복귀 (postMessage) */
@@ -3010,6 +3015,7 @@
       if (e.repeat) { e.preventDefault(); return; }
       const ae = document.activeElement;
       if (ae && ae.tagName === 'A') return;
+      if (state.mode === 'result' && autoGo) { e.preventDefault(); return; }   /* 자동 출발 배너 중에는 점프·스크롤 입력 무시 */
       if (state.mode === 'result' && ae && ae.tagName === 'BUTTON') return;   /* 결과 화면 버튼은 기본 클릭에 맡김 */
       e.preventDefault();
       if (state.mode === 'running') pressJump();

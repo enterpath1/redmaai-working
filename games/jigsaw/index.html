@@ -421,6 +421,14 @@
   }
   .res-cycle[hidden] { display: none; }
   .res-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .res-actions[hidden] { display: none; }
+  /* 완성 → 잠깐 축하 배너 뒤 자동으로 다음 단계 시작 (2027-01-01) */
+  .res-auto { margin: 0 0 15px; padding: 10px 14px 12px; border-radius: 14px; background: var(--accent-bg); border: 1.5px solid var(--accent-border); text-align: left; }
+  .res-auto[hidden] { display: none; }
+  .res-auto-txt { font-size: 14.5px; font-weight: 900; color: var(--ink); line-height: 1.3; letter-spacing: -.01em; }
+  .res-auto-txt b { color: var(--accent-strong); font-weight: 900; }
+  .res-auto-bar { display: block; height: 6px; margin-top: 7px; border-radius: 999px; background: var(--card); border: 1px solid var(--border-soft); overflow: hidden; }
+  .res-auto-bar i { display: block; height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #FFD166, #F5B942); transform-origin: left center; }
   .res-btn {
     height: 50px; padding: 0 16px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--card-2);
     font-size: 15.5px; font-weight: 900; cursor: pointer; white-space: nowrap; box-shadow: var(--shadow);
@@ -597,7 +605,7 @@
         <div class="exp-body" id="expHowBody" aria-hidden="true" inert>
           <div class="exp-body-in"><div class="exp-content">
             <ul class="how">
-              <li><span class="num">1</span><span>위에서 <b>난이도</b>를 고르면 새 경마 화보가 펼쳐져요.</span></li>
+              <li><span class="num">1</span><span>위에서 <b>난이도</b>를 고르면 새 경마 화보가 펼쳐져요. 화보를 완성하면 잠깐 축하 뒤 <b>다음 난이도가 저절로 시작</b>돼요(초급 → 중급 → 고급 → 프로).</span></li>
               <li><span class="num">2</span><span><b>PC</b>는 조각을 끌어다 맞는 자리에 쏙! <b>휴대폰</b>은 조각을 톡 골라(금빛) → 자리를 톡!</span></li>
               <li><span class="num">3</span><span>맞는 자리엔 <b>찰칵!</b> 금빛 반짝이 · 틀린 자리는 살짝 흔들리고 트레이로 돌아와요. 틀려도 기회 차감은 없어요.</span></li>
               <li><span class="num">4</span><span><b>⏱ 제한 시간</b>은 초급 <b>0:25</b> · 중급 <b>0:40</b> · 고급 <b>0:55</b> · 프로 <b>1:20</b>! 마지막 10초는 빨간 불이 깜빡이며 째깍째깍 울려요.</span></li>
@@ -635,7 +643,7 @@
 
 <div class="result-backdrop" id="resultBackdrop" hidden>
   <div class="result-card" role="dialog" aria-modal="true" aria-labelledby="resTitle">
-    <div class="res-eyebrow">🏁 완성!</div>
+    <div class="res-eyebrow" id="resEyebrow">🏁 완성!</div>
     <h2 class="res-title" id="resTitle">🧩 경마 질주조각 완성!</h2>
     <p class="res-sub" id="resSub">초급 · 3×2 (6조각) 화보를 다 맞췄어요</p>
     <div class="res-stats">
@@ -645,9 +653,12 @@
     </div>
     <p class="res-note">일일 상한 150P · 오늘 적립 <b id="resToday">+15P</b> · 현금 구매/환전 불가 · 적립 전용 · 틀려도 차감 0</p>
     <p class="res-cycle" id="resCycle" hidden></p>
-    <div class="res-actions">
+    <div class="res-auto" id="resAuto" hidden>
+      <div class="res-auto-txt"><b id="resAutoSec">2초</b> 뒤 <b id="resAutoLv">중급</b> 단계 자동 시작!</div>
+      <div class="res-auto-bar" aria-hidden="true"><i id="resAutoBar"></i></div>
+    </div>
+    <div class="res-actions" id="resActions">
       <button type="button" class="res-btn primary" id="resAgain">🔄 다시 하기</button>
-      <button type="button" class="res-btn" id="resNext">다음 단계 →</button>
       <button type="button" class="res-btn ghost" id="resQuit">그만하기</button>
     </div>
   </div>
@@ -705,7 +716,8 @@
   var themeBtn = $('themeBtn'), themeIco = $('themeIco'), themeTxt = $('themeTxt');
   var diffRow = $('diffRow'), backBtn = $('backBtn');
   var resultBackdrop = $('resultBackdrop'), resSub = $('resSub'), resTime = $('resTime'), resMoves = $('resMoves'), resPts = $('resPts'), resToday = $('resToday'), resCycle = $('resCycle');
-  var resAgain = $('resAgain'), resNext = $('resNext'), resQuit = $('resQuit'), confettiEl = $('confetti');
+  var resAgain = $('resAgain'), resQuit = $('resQuit'), confettiEl = $('confetti');
+  var resEyebrow = $('resEyebrow'), resTitle = $('resTitle'), resAuto = $('resAuto'), resAutoSec = $('resAutoSec'), resAutoLv = $('resAutoLv'), resAutoBar = $('resAutoBar'), resActions = $('resActions');
   var outBackdrop = $('outBackdrop'), outSub = $('outSub'), outPlaced = $('outPlaced'), outTime = $('outTime'), outMoves = $('outMoves');
   var outAgain = $('outAgain'), outNew = $('outNew'), outQuit = $('outQuit');
 
@@ -1071,10 +1083,12 @@
     G.placed = 0; G.moves = 0; G.elapsed = 0; G.selected = -1; G.finished = false; G.out = false;
     G.totalMs = T.sec * 1000; G.remainingMs = G.totalMs; G.deadline = 0; G.tickedSec = 0; G.ticks = 0;
     G.roundGen++;
+    clearAutoAdvance();
     clearTimeout(G.resultT); clearTimeout(G.peekT); clearInterval(G.peekInt); clearTimeout(G.outT); clearTimeout(G.cycleT);
     G.peekT = 0; G.peekInt = 0; G.outT = 0; G.cycleT = 0;
     if (G.timerId) { clearInterval(G.timerId); G.timerId = 0; }
     resultBackdrop.hidden = true; outBackdrop.hidden = true;
+    resAuto.hidden = true; resActions.hidden = false;
     board.classList.remove('revealing', 'locked');
     tray.classList.remove('locked');
     slotsEl.classList.remove('fade');
@@ -1474,6 +1488,43 @@
       }, '*');
     } catch (e) {}
   }
+  /* ============================================================
+     완성 → 잠깐 축하 배너 뒤 자동으로 다음 단계 시작 (2027-01-01)
+     초급 → 중급 → 고급 → 프로 · 프로 완성(최종)만 전체 클리어 축하 모달
+  ============================================================ */
+  var AUTO_ADVANCE_MS = 1800;
+  var autoT = 0, autoNextTier = '';
+  function nextTierOf(t) {
+    var i = TIER_ORDER.indexOf(t);
+    return (i >= 0 && i < TIER_ORDER.length - 1) ? TIER_ORDER[i + 1] : null;
+  }
+  function clearAutoAdvance() {
+    if (autoT) { clearInterval(autoT); autoT = 0; }
+    autoNextTier = '';
+  }
+  function startAutoAdvance(nextTier) {
+    clearAutoAdvance();
+    if (!nextTier || !TIERS[nextTier]) return;
+    autoNextTier = nextTier;
+    resAutoLv.textContent = TIERS[nextTier].label;
+    resAutoSec.textContent = Math.ceil(AUTO_ADVANCE_MS / 1000) + '초';
+    resAutoBar.style.transform = 'scaleX(1)';
+    var endAt = performance.now() + AUTO_ADVANCE_MS;
+    autoT = setInterval(function () {
+      if (!autoNextTier) return;
+      var left = Math.max(0, endAt - performance.now());
+      resAutoBar.style.transform = 'scaleX(' + (left / AUTO_ADVANCE_MS).toFixed(3) + ')';
+      var secTxt = Math.ceil(left / 1000) + '초';
+      if (resAutoSec.textContent !== secTxt) resAutoSec.textContent = secTxt;
+      if (left <= 0) {
+        var nt = autoNextTier;
+        clearAutoAdvance();
+        startRound(nt);
+        toast('⚡ ' + TIERS[nt].label + ' 단계 시작!');
+      }
+    }, 80);
+  }
+
   function complete() {
     G.finished = true;
     stopCountdown();
@@ -1493,22 +1544,35 @@
     var tierAllDone = markPhotoSolved(G.tier, G.photo);
     updateFreshPill();
     G.lastScore = { score: score, points: pts, secs: secs, moves: moves };
+    var nextTier = nextTierOf(G.tier);
+    var isFinal = !nextTier;
+    clearAutoAdvance();
     clearTimeout(G.resultT);
     G.resultT = setTimeout(function () {
       if (!G.finished) return;
-      resSub.textContent = T.label + ' · ' + T.cols + '×' + T.rows + ' (' + (T.cols * T.rows) + '조각) · 화보 ' + (G.photo + 1) + ' / ' + T.photos;
+      resEyebrow.textContent = isFinal ? '👑 4단계 정복!' : '🏁 완성!';
+      resTitle.textContent = isFinal ? '🏆 프로 완성! 전 단계 정복!' : ('🧩 ' + T.label + ' 화보 완성!');
+      resSub.textContent = T.label + ' · ' + T.cols + '×' + T.rows + ' (' + (T.cols * T.rows) + '조각) · 화보 ' + (G.photo + 1) + ' / ' + T.photos
+        + (isFinal ? ' · 초급·중급·고급·프로 4단계를 모두 정복했어요!' : '');
       resTime.textContent = fmt(G.elapsed);
       resMoves.textContent = moves + '회';
       resPts.textContent = '+' + pts + 'P';
       resToday.textContent = '+' + daily.added + 'P (' + daily.total + ' / ' + DAILY_CAP + 'P)';
       resCycle.hidden = !tierAllDone;
       resCycle.textContent = tierAllDone ? '🎉 ' + T.label + ' 화보 ' + T.photos + '장 모두 완료! 다음 판은 새 바퀴로 다시 섞여요' : '';
-      resNext.style.display = (G.tier === 'pro') ? 'none' : '';
+      resAgain.textContent = isFinal ? '🔄 처음부터' : '🔄 다시 하기';
+      resAuto.hidden = isFinal;
+      resActions.hidden = !isFinal;
       resultBackdrop.hidden = false;
       postRgScore(score, pts);
       try { if (window.RedgameRank) window.RedgameRank.addScore('jigsaw', pts, { score: score }); } catch (e) {}
-      setTimeout(function () { try { resAgain.focus(); } catch (e) {} }, 40);
-    }, 900);
+      if (isFinal) {
+        setTimeout(function () { try { resAgain.focus(); } catch (e) {} }, 40);
+      } else {
+        startAutoAdvance(nextTier);
+        try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+      }
+    }, 600);
   }
 
   /* ============================================================
@@ -1566,6 +1630,7 @@
     soundBtn.setAttribute('aria-pressed', Sound.on ? 'true' : 'false');
   }
   function goBack() {
+    clearAutoAdvance();
     if (IS_EMBED) {
       try { window.parent.postMessage({ source: 'redgame-jigsaw', type: 'rg-back' }, '*'); } catch (e) {}
       setTimeout(function () { try { location.replace(location.pathname + location.search); } catch (e) { try { location.reload(); } catch (e2) {} } }, 60);
@@ -1611,13 +1676,11 @@
     }
   });
   backBtn.addEventListener('click', function (ev) { ev.preventDefault(); goBack(); });
-  resAgain.addEventListener('click', function () { Sound.init(); Sound.resume(); resAgain.blur(); startRound(G.tier); });
-  resNext.addEventListener('click', function () {
-    Sound.init(); Sound.resume();
-    var i = TIER_ORDER.indexOf(G.tier);
-    var next = TIER_ORDER[Math.min(TIER_ORDER.length - 1, i + 1)];
-    resNext.blur();
-    startRound(next);
+  resAgain.addEventListener('click', function () {
+    Sound.init(); Sound.resume(); resAgain.blur();
+    /* 최종(프로) 완성 뒤 '처음부터'는 초급부터 다시 시작 */
+    var restartFromStart = (G.finished && !nextTierOf(G.tier));
+    startRound(restartFromStart ? 'rookie' : G.tier);
   });
   resQuit.addEventListener('click', function () { resQuit.blur(); goBack(); });
   outAgain.addEventListener('click', function () {
@@ -1699,6 +1762,13 @@
     pieceBodyCenter: function (i) { var r = G.pieces[i].canvas.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; },
     peekShown: function () { return peekLayer.classList.contains('show'); },
     resultShown: function () { return !resultBackdrop.hidden; },
+    autoState: function () {
+      return {
+        active: !!autoNextTier, nextTier: autoNextTier, autoVisible: !resAuto.hidden, actionsVisible: !resActions.hidden,
+        sec: resAutoSec.textContent, lv: resAutoLv.textContent, bar: resAutoBar.style.transform,
+        eyebrow: resEyebrow.textContent, title: resTitle.textContent, againLabel: resAgain.textContent
+      };
+    },
     outShown: function () { return !outBackdrop.hidden; },
     setTimeLeft: function (sec) {
       sec = Number(sec);

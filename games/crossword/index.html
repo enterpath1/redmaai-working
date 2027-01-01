@@ -322,6 +322,14 @@
   .res-btn.primary { border: none; background: var(--green); color: #fff; }
   .res-btn.res-quit { grid-column: 1 / -1; height: 40px; font-size: 13.5px; font-weight: 800; background: var(--paper); color: var(--ink); border: 1.5px solid var(--border); }
   .res-btn.res-quit:hover { background: var(--surface-2); }
+  /* 완성 → 잠깐 축하 배너 뒤 자동으로 다음 단계 시작 (2027-01-01) */
+  #resultModal.auto-on .result-actions { display: none; }
+  .res-auto { width: 100%; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px 11px; border-radius: 12px; background: var(--accent-bg); border: 1.5px solid var(--accent); text-align: left; }
+  .res-auto[hidden] { display: none; }
+  .res-auto-txt { font-size: 14.5px; font-weight: 900; color: var(--ink); line-height: 1.3; letter-spacing: -0.01em; }
+  .res-auto-txt b { color: var(--accent); font-weight: 900; }
+  .res-auto-bar { display: block; height: 5px; border-radius: 999px; background: var(--paper); border: 1px solid var(--border); overflow: hidden; }
+  .res-auto-bar i { display: block; height: 100%; width: 100%; border-radius: 999px; background: var(--accent); transform-origin: left center; }
 
   /* ============ 📖 게임 방법 · 💎 포인트 안내 접기/펴기 (기본 접힘 · 2026-12-27) ============ */
   .cw-guides { position: relative; flex-shrink: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
@@ -531,6 +539,10 @@
       <div class="rb-row deduct"><span>힌트 사용 차감 (<span id="resHintCount">0</span>회 × 15점)</span><span id="resHintDeduct">-0점</span></div>
     </div>
     <div class="result-msg" id="resultMsg">완벽합니다!</div>
+    <div class="res-auto" id="resAuto" hidden>
+      <div class="res-auto-txt"><b id="resAutoSec">2초</b> 뒤 <b id="resAutoLv">중급</b> 단계 자동 시작!</div>
+      <div class="res-auto-bar" aria-hidden="true"><i id="resAutoBar"></i></div>
+    </div>
     <div class="result-actions">
       <button class="res-btn" id="resRetryBtn" type="button">🔄 다시 풀기</button>
       <button class="res-btn primary" id="resNextBtn" type="button">다음 호 풀기 ➔</button>
@@ -856,6 +868,10 @@
   const resHintCount = document.getElementById("resHintCount");
   const resHintDeduct = document.getElementById("resHintDeduct");
   const resultMsg = document.getElementById("resultMsg");
+  const resAutoEl = document.getElementById("resAuto");
+  const resAutoSecEl = document.getElementById("resAutoSec");
+  const resAutoLvEl = document.getElementById("resAutoLv");
+  const resAutoBarEl = document.getElementById("resAutoBar");
   const timerPill = document.getElementById("timerPill");
   const timerBarFill = document.getElementById("timerBarFill");
   const fxCanvas = document.getElementById("fxCanvas");
@@ -1983,10 +1999,56 @@
 
   let resultPeekMode = false;
 
+  /* ===== 완성 → 잠깐 축하 배너 뒤 자동으로 다음 단계 시작 (2027-01-01) =====
+     초급 → 중급 → 고급 → 프로 · 프로 완성(최종)만 전체 클리어 축하 모달(처음부터/그만하기) */
+  const AUTO_ADVANCE_MS = 1800;
+  let cwAutoT = 0, cwAutoOn = false, cwFinalRestart = false;
+  function clearCwAuto() {
+    if (cwAutoT) { clearInterval(cwAutoT); cwAutoT = 0; }
+    cwAutoOn = false;
+    resultModal.classList.remove("auto-on");
+    if (resAutoEl) resAutoEl.hidden = true;
+    if (resAutoBarEl) resAutoBarEl.style.transform = "scaleX(1)";
+  }
+  /* 자동으로 다음 난이도(+1) + 다음 호 시작 */
+  function cwAutoAdvance() {
+    clearCwAuto();
+    cwFinalRestart = false;
+    if (currentDiff >= 4) return;
+    markStageWordsUsed(currentCat, getStage(currentCat, stageIdx));
+    currentDiff += 1;
+    localStorage.setItem("rg_diff", String(currentDiff));
+    syncDiffButtons();
+    loadStage(stageIdx + 1);
+    setSeqStatus("⚡ " + tierOf(currentDiff).name + " 단계 시작!", "ok", 1800);
+  }
+  function startCwAutoAdvance() {
+    clearCwAuto();
+    if (currentDiff >= 4) return;
+    cwAutoOn = true;
+    const nextName = tierOf(currentDiff + 1).name;
+    resAutoLvEl.textContent = nextName;
+    resAutoSecEl.textContent = Math.ceil(AUTO_ADVANCE_MS / 1000) + "초";
+    resAutoBarEl.style.transform = "scaleX(1)";
+    resAutoEl.hidden = false;
+    resultModal.classList.add("auto-on");
+    const endAt = performance.now() + AUTO_ADVANCE_MS;
+    cwAutoT = setInterval(() => {
+      if (!cwAutoOn) return;
+      const left = Math.max(0, endAt - performance.now());
+      resAutoBarEl.style.transform = "scaleX(" + (left / AUTO_ADVANCE_MS).toFixed(3) + ")";
+      const secTxt = Math.ceil(left / 1000) + "초";
+      if (resAutoSecEl.textContent !== secTxt) resAutoSecEl.textContent = secTxt;
+      if (left <= 0) cwAutoAdvance();
+    }, 80);
+  }
+
   function showResultPopup(byTimeout = false, opts = {}) {
     const peek = !!(opts && opts.peek);
     resultPeekMode = peek;
     if (!peek) { stopTimer(); Sound.calm(); }
+    clearCwAuto();
+    cwFinalRestart = false;
     const stage = getStage(currentCat, stageIdx);
     const solvedWords = stage.words.filter(isWordSolved).length;
     const allSolved = solvedWords === stage.words.length;
@@ -2012,12 +2074,16 @@
     const msg = peek
       ? (allSolved ? "퍼즐 완성! 결과를 확인하고 다음 호로 넘어가 보세요." : `지금까지 ${solvedWords}/${stage.words.length} 낱말 · 모두 완성하면 ${tierName} 보상 +${rewardP}P!`)
       : pool[Math.floor(Math.random() * pool.length)];
-    resultBadge.textContent = badge;
+    /* 완성(정상 클리어)만 자동 진행 — 초급·중급·고급은 잠시 뒤 자동으로 다음 단계, 프로는 전체 클리어 축하 모달 */
+    const cleared = !peek && !byTimeout && allSolved;
+    const autoNext = cleared && currentDiff < 4;
+    const finalClear = cleared && currentDiff >= 4;
+    resultBadge.textContent = finalClear ? "👑 4단계 정복!" : badge;
     resultScore.innerHTML = `${finalScore}<span>점</span>`;
     resBaseScore.textContent = `${baseScore}점 (${solvedWords}/${stage.words.length})`;
     resHintCount.textContent = String(hintCount);
     resHintDeduct.textContent = `-${deduct}점`;
-    resultMsg.textContent = msg;
+    resultMsg.textContent = finalClear ? "초급·중급·고급·프로 4단계를 모두 정복했어요!" : msg;
     // 레드겜 포인트 보상 안내 (초급 +40P · 중급 +60P · 고급 +80P · 프로 +120P · 20초 이상 정상 클리어)
     const elapsedSec = Math.max(0, totalTimeSec - remainingSec);
     if (!peek && postedRoundToken !== roundToken) {
@@ -2048,13 +2114,15 @@
     if (rpValueEl) { rpValueEl.textContent = pValue; rpValueEl.classList.toggle("zero", pValue === "+0P"); }
     if (rpNoteEl) rpNoteEl.textContent = pNote;
     const resRetryBtnEl = document.getElementById("resRetryBtn");
-    if (resRetryBtnEl) resRetryBtnEl.style.display = (peek && !allSolved) ? "none" : "";
+    if (resRetryBtnEl) resRetryBtnEl.style.display = (finalClear || (peek && !allSolved)) ? "none" : "";
     const resNextBtnEl = document.getElementById("resNextBtn");
     if (resNextBtnEl) {
-      resNextBtnEl.textContent = (peek && !allSolved) ? "계속 풀기" : "다음 호 풀기 ➔";
-      resNextBtnEl.style.gridColumn = (peek && !allSolved) ? "1 / -1" : "";
+      resNextBtnEl.textContent = finalClear ? "🔄 처음부터" : ((peek && !allSolved) ? "계속 풀기" : "다음 호 풀기 ➔");
+      resNextBtnEl.style.gridColumn = (finalClear || (peek && !allSolved)) ? "1 / -1" : "";
     }
     resultModal.classList.add("open");
+    if (autoNext) startCwAutoAdvance();
+    else if (finalClear) cwFinalRestart = true;
   }
 
   function wordKey(w) { return `${w.dir}_${w.id}`; }
@@ -2387,6 +2455,8 @@
 
     prevSolvedSet = new Set(stage.words.filter(isWordSolved).map(wordKey));
     hintCount = Number(localStorage.getItem(`rg_hints_${currentCat}${diffSuffix()}_${stageIdx}`) || "0");
+    clearCwAuto();
+    cwFinalRestart = false;
     resultModal.classList.remove("open");
     resultPeekMode = false;
     activeWord = stage.words.find(w => !isWordSolved(w)) || stage.words[0];
@@ -3372,6 +3442,14 @@
     loadStage(stageIdx);
   });
   document.getElementById("resNextBtn").addEventListener("click", () => {
+    /* 프로(최종) 완성 모달의 '🔄 처음부터' — 초급부터 다시 */
+    if (cwFinalRestart) {
+      cwFinalRestart = false;
+      clearCwAuto();
+      if (currentDiff !== 1) { currentDiff = 1; localStorage.setItem("rg_diff", "1"); syncDiffButtons(); }
+      loadStage(stageIdx + 1);
+      return;
+    }
     if (resultPeekMode) {
       const stageNow = getStage(currentCat, stageIdx);
       if (!stageNow.words.every(isWordSolved)) { resultModal.classList.remove("open"); resultPeekMode = false; return; }
@@ -3380,6 +3458,7 @@
     loadStage(stageIdx + 1);
   });
   document.getElementById("resQuitBtn").addEventListener("click", () => {
+    clearCwAuto();
     markCurrentBoardOnLeave();
     resultModal.classList.remove("open");
     stopTimer();
@@ -3393,7 +3472,10 @@
     }
   });
   resultModal.addEventListener("click", (e) => {
-    if (e.target === resultModal) { resultModal.classList.remove("open"); resultPeekMode = false; }
+    if (e.target === resultModal) {
+      if (cwAutoOn) return;   /* 자동 진행 배너 중에는 닫기 무시 */
+      resultModal.classList.remove("open"); resultPeekMode = false;
+    }
   });
 
   function syncDiffButtons() {
@@ -3429,6 +3511,7 @@
     getRemaining: () => remainingSec,
     getTotal: () => totalTimeSec,
     getState: () => ({ remainingSec, totalTimeSec, isTimeOver, stageIdx, currentCat, currentDiff, tier: tierOf(currentDiff).name, grid: SIZE, points: DIFF_POINTS[currentDiff] || 0 }),
+    getAutoState: () => ({ active: cwAutoOn, autoOnClass: resultModal.classList.contains("auto-on"), autoVisible: !!(resAutoEl && !resAutoEl.hidden), sec: resAutoSecEl ? resAutoSecEl.textContent : "", lv: resAutoLvEl ? resAutoLvEl.textContent : "", badge: resultBadge.textContent, msg: resultMsg.textContent, nextLabel: (document.getElementById("resNextBtn") || {}).textContent || "", finalRestart: cwFinalRestart, modalOpen: resultModal.classList.contains("open") }),
     getStageWords: () => getStage(currentCat, stageIdx).words.map(w => w.word),
     getUsedList: () => [...getUsedWords(currentCat)],
     getAllUsedList: () => getUsedWordsAll(),
