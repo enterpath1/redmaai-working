@@ -3099,13 +3099,13 @@
         blue:   ['#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8', '#1E40AF']
       }
     };
-    /* v34 — 포세이돈 전용 단계 팔레트: 번개 색과 동일(1 주황 · 2 크림슨 · 3 일렉트릭 블루 · 4 에메랄드 · 5 황금→보라) — 적토마·야인시대 PALS 불변 */
+    /* v37 — 포세이돈 전용 단계 팔레트: 번개 색과 동일, 기준 슬롯 단계 색과 통일(1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑) — 적토마·야인시대 PALS 불변 */
     var POSEIDON_PALS = {
-      red:    ['#FFF1DC', '#FFD79A', '#FFB45C', '#ff8c1a', '#E06E00', '#B55800'],
-      orange: ['#FFE2E5', '#FF9AA4', '#FF5C68', '#ff2e3b', '#D41E2A', '#A5141F'],
-      yellow: ['#E8F7FF', '#B8E8FF', '#7CD4FF', '#2eb8ff', '#158FDB', '#0B6CB0'],
+      red:    ['#FFE2E5', '#FF9AA4', '#FF5C68', '#ff2e3b', '#D41E2A', '#A5141F'],
+      orange: ['#FFF1DC', '#FFD79A', '#FFB45C', '#ff8c1a', '#E06E00', '#B55800'],
+      yellow: ['#FFFBE0', '#FFF3A8', '#FFE472', '#ffd23f', '#D9A30C', '#A67A00'],
       green:  ['#E3FFF1', '#B0FFD6', '#6CF7B6', '#29f08a', '#12C66E', '#0A9A55'],
-      blue:   ['#FFF8DE', '#FFF3C4', '#FFE08A', '#ffd24a', '#C98AE8', '#b44cff']
+      blue:   ['#E8F7FF', '#B8E8FF', '#7CD4FF', '#2eb8ff', '#158FDB', '#0B6CB0']
     };
     var palCache = {}, stopsNow = null;   /* stopsNow: 현재 표시 중인 RGB 스톱(단계 전환 시 서서히 크로스페이드) */
     function rgbOf(hex) {
@@ -3451,7 +3451,7 @@
       var th = curTheme();
       /* 단계 색과 같은 무지개 순서: 1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑 (대기/일반 착지는 시안) */
       var color = st === 5 ? '#3B82F6' : st === 4 ? '#22C55E' : st === 3 ? '#FACC15' : st === 2 ? '#F97316' : st === 1 ? '#EF4444' : (th === 'light' ? '#0891B2' : '#67E8F9');
-      if (IS_POSEIDON && st >= 1) color = st === 5 ? '#ffd24a' : st === 4 ? '#29f08a' : st === 3 ? '#2eb8ff' : st === 2 ? '#ff2e3b' : '#ff8c1a';
+      if (IS_POSEIDON && st >= 1) color = st === 5 ? '#2eb8ff' : st === 4 ? '#29f08a' : st === 3 ? '#ffd23f' : st === 2 ? '#ff8c1a' : '#ff2e3b';   /* v37 — 기준 단계 색과 통일 */
       if (IS_CASINO && st >= 1) color = st === 5 ? '#ffd24a' : st === 4 ? '#29f08a' : st === 3 ? '#2eb8ff' : st === 2 ? '#ff2e3b' : '#ff8c1a';
       lands.push({ t0: performance.now(), color: color, strength: strength == null ? 1 : strength });
       waveCount++;
@@ -5602,7 +5602,8 @@
      · 강타 프레임: #monitor 다축 감쇠 진동(±10~14px · ±1.2° · 0.55~0.75초) + 저역 썬더 SFX(runDecisive 통과)
      · 번개 직후 ~ 예시 종료까지: #monitor 네 변 테두리를 따라 단계 색 전기 아크가 지지직(Canvas2D 실시간)
      · 예시 종료(setActiveStage(0)) 즉시 아크 소등 + 진동 해제 + 캔버스 비움
-     단계별 번개 색: 1 #ff8c1a / 2 #ff2e3b / 3 #2eb8ff / 4 #29f08a / 5 #ffd24a + #b44cff + 백색 코어
+     v37 — 단계별 번개·전류·스파크 색 = 기준 슬롯 단계 색과 통일: 1 빨강 #ff2e3b / 2 주황 #ff8c1a / 3 노랑 #ffd23f / 4 초록 #29f08a / 5 파랑 #2eb8ff (+ 백색 코어)
+     v37 — 1~4단계는 같은 색 번개가 두 번 연속 내리꽂힌다: 1타 → 약 0.56~0.60초 뒤 2타 (off()·새 strike()·상어 진입 때 예약된 2타 타이머 즉시 취소)
      ============================================================ */
   var Storm = (function () {
     if (!IS_POSEIDON) return { strike: function () {}, setStage: function () {}, off: function () {}, status: function () { return { enabled: false }; }, ink: function () { return { count: 0, sum: 0 }; }, sharkSmash: function () { return Promise.resolve({ disabled: true }); }, sharkEnter: function () {}, holdAutoSmash: function () {}, waitSharkSmash: function () { return Promise.resolve({ none: true }); } };
@@ -5623,12 +5624,13 @@
     function mkPal(main, hi, core) {
       return { main: main, hi: hi, core: core || '#ffffff', rgb: hexToRgb(main), rgbHi: hexToRgb(hi), rgbCore: hexToRgb(core || '#ffffff') };
     }
+    /* v37 — 기준 슬롯 단계 색(1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑)과 100% 일치. 5단계는 파랑 단색(보라 보조 팔레트 제거) */
     var PAL = {
-      1: [mkPal('#ff8c1a', '#ffd79a', '#fff8ee')],
-      2: [mkPal('#ff2e3b', '#ff9aa4', '#fff5f5')],
-      3: [mkPal('#2eb8ff', '#b8e8ff', '#f5fbff')],
+      1: [mkPal('#ff2e3b', '#ff9aa4', '#fff5f5')],
+      2: [mkPal('#ff8c1a', '#ffd79a', '#fff8ee')],
+      3: [mkPal('#ffd23f', '#fff3a8', '#fffef2')],
       4: [mkPal('#29f08a', '#b0ffd6', '#f5fffa')],
-      5: [mkPal('#ffd24a', '#fff3c4', '#ffffff'), mkPal('#b44cff', '#e2c6ff', '#ffffff')]
+      5: [mkPal('#2eb8ff', '#b8e8ff', '#f5fbff')]
     };
     function palOf(stage, idx) { var arr = PAL[stage] || PAL[1]; return arr[idx && arr.length > 1 ? 1 : 0]; }
     /* 단계별 강도 — 진동 0.55~0.75초 · 초반 강진 ±10~14px · 미세 회전 ±1.2°
@@ -5636,13 +5638,17 @@
     var STAGE_FX = {
       1: { dispK: 0.082, branches: 4, arcs: 5, sparks: 36, lwK: 0.92, thunder: 0.95, double: false, shake: { dur: 600, amp: 15.0, rot: 1.55 } },
       2: { dispK: 0.092, branches: 4, arcs: 6, sparks: 44, lwK: 1.00, thunder: 1.00, double: false, shake: { dur: 620, amp: 15.6, rot: 1.62 } },
-      /* v36 — 3단계(파랑) 큰 번개 대폭 강화: 굵기 1.32배 · 잔가지 9 · 주줄기+보조줄기 2갈래 · 스파크 110 · 진동 20.5px · 충격파 확대 */
+      /* v36 — 3단계 큰 번개 대폭 강화: 굵기 1.32배 · 잔가지 9 · 주줄기+보조줄기 2갈래 · 스파크 110 · 진동 20.5px · 충격파 확대 (v37 색 = 노랑 #ffd23f) */
       3: { dispK: 0.126, branches: 9, arcs: 10, sparks: 112, lwK: 1.34, thunder: 1.16, double: true, heavy: true, shake: { dur: 780, amp: 20.6, rot: 2.05 } },
       4: { dispK: 0.132, branches: 10, arcs: 12, sparks: 96, lwK: 1.42, thunder: 1.22, double: true, shake: { dur: 720, amp: 18.0, rot: 1.80 } },
       5: { arcs: 12 }
     };
     var FLICK = [[0, 150, 1.0], [175, 300, 0.88], [330, 445, 0.68]];   /* 리턴 스트로크 창 — 창마다 번개 모양 재생성 */
     var STRIKE_LIFE = 1050;
+    /* v37 — 1~4단계 2연속 번개: 1타 후 2타까지 간격(ms). 560~600ms 시점은 1타 잔광이 거의 걷혀(약 10~13%) 화면이 살짝 비고, 바로 2타가 새로 내리꽃힌다 */
+    var STRIKE2_MS = { 1: 560, 2: 560, 3: 600, 4: 600 };
+    var strike2Timer = 0, strike2Stage = 0, strike2Due = 0, strike2Seq = 0;
+    function clearStrike2() { if (strike2Timer) { clearTimeout(strike2Timer); strike2Timer = 0; } strike2Stage = 0; strike2Due = 0; }
 
     var stage = 0;                       /* 현재 지속 테두리 아크 단계 (0 = 소등) */
     var strikes = [], arcs = [], sparks = [], rings = [];
@@ -5744,22 +5750,24 @@
       var rect = baseRect; if (!rect) return;
       var w = rect.w, h = rect.h, cx = rect.x + w / 2, cy = rect.y + h / 2;
       var n = st.stage, fx = STAGE_FX[n];
+      /* v37 — 2타(seq === 2)는 1타와 확실히 다른 번개로 보이게 꽂히는 자리(ox)와 시작 기울기(fromK)를 반대쪽으로 비킨다 */
+      var seq2 = st.seq === 2, sgn = st.side || 1, oxK = seq2 ? sgn * 0.15 * w : 0;
       st.bolts = [];
       var defs;
       if (n === 4) {
         /* 4단계 핵심 시그니처 — 좌우에서 꽂히는 에메랄드 더블 볼탐 번개 */
         defs = [
-          { pal: palOf(4, 0), ox: rnd(-w * 0.07, w * 0.07), oy: rnd(-h * 0.05, h * 0.05), fromK: -0.21 + rnd(-0.05, 0.05), dispK: fx.dispK, branches: fx.branches, lwK: 1.0 },
-          { pal: palOf(4, 0), ox: rnd(-w * 0.10, w * 0.10), oy: rnd(-h * 0.04, h * 0.04), fromK: 0.28 + rnd(-0.05, 0.05), dispK: fx.dispK * 0.80, branches: 6, lwK: 0.72 }
+          { pal: palOf(4, 0), ox: rnd(-w * 0.07, w * 0.07) + oxK, oy: rnd(-h * 0.05, h * 0.05), fromK: (seq2 ? 0.23 : -0.21) + rnd(-0.05, 0.05), dispK: fx.dispK, branches: fx.branches, lwK: 1.0 },
+          { pal: palOf(4, 0), ox: rnd(-w * 0.10, w * 0.10) + oxK, oy: rnd(-h * 0.04, h * 0.04), fromK: (seq2 ? -0.28 : 0.28) + rnd(-0.05, 0.05), dispK: fx.dispK * 0.80, branches: 6, lwK: 0.72 }
         ];
       } else if (n === 3) {
-        /* v36 — 3단계(파랑) 큰 번개 강화: 굵은 주 번개 + 옆에서 내리꽂히는 보조 번개 2갈래(더 굵고 · 더 크게 · 가지 9개) */
+        /* v36 — 3단계 큰 번개 강화: 굵은 주 번개 + 옆에서 내리꽂히는 보조 번개 2갈래(더 굵고 · 더 크게 · 가지 9개) (v37 색 = 노랑 #ffd23f) */
         defs = [
-          { pal: palOf(3, 0), ox: rnd(-w * 0.05, w * 0.05), oy: rnd(-h * 0.03, h * 0.03), fromK: rnd(-0.10, 0.10), dispK: fx.dispK, branches: fx.branches, lwK: 1.0, heavy: true },
-          { pal: palOf(3, 0), ox: rnd(-w * 0.17, w * 0.17), oy: rnd(-h * 0.05, h * 0.05), fromK: rnd(-0.30, 0.30), dispK: fx.dispK * 0.86, branches: 5, lwK: 0.66, heavy: false }
+          { pal: palOf(3, 0), ox: rnd(-w * 0.05, w * 0.05) + oxK, oy: rnd(-h * 0.03, h * 0.03), fromK: (seq2 ? -0.18 : 0.0) + rnd(-0.10, 0.10), dispK: fx.dispK, branches: fx.branches, lwK: 1.0, heavy: true },
+          { pal: palOf(3, 0), ox: rnd(-w * 0.17, w * 0.17) + oxK, oy: rnd(-h * 0.05, h * 0.05), fromK: (seq2 ? 0.18 : 0.0) + rnd(-0.30, 0.30), dispK: fx.dispK * 0.86, branches: 5, lwK: 0.66, heavy: false }
         ];
       } else {
-        defs = [{ pal: palOf(n, 0), ox: rnd(-w * 0.07, w * 0.07), oy: rnd(-h * 0.05, h * 0.05), fromK: rnd(-0.13, 0.13), dispK: fx.dispK, branches: fx.branches, lwK: 1.0 }];
+        defs = [{ pal: palOf(n, 0), ox: rnd(-w * 0.07, w * 0.07) + oxK, oy: rnd(-h * 0.05, h * 0.05), fromK: (seq2 ? sgn * 0.24 : 0.0) + rnd(-0.13, 0.13), dispK: fx.dispK, branches: fx.branches, lwK: 1.0 }];
       }
       for (var d = 0; d < defs.length; d++) {
         var sp = defs[d];
@@ -5818,7 +5826,7 @@
         var n = Math.round(fx.sparks * (bi ? 0.62 : 1));
         for (var i = 0; i < n; i++) {
           var ang = Math.random() * TWO_PI, sp = rnd(2.4, 12.5) * (st.stage === 5 ? 1.12 : 1);
-          var pal = (st.stage === 5 && Math.random() < 0.42) ? PAL[5][1] : b.pal;
+          var pal = b.pal;   /* v37 — 5단계도 파랑 단색(보라 보조 팔레트 PAL[5][1] 제거) */
           sparks.push({ x: b.ix + rnd(-6, 6), y: b.iy + rnd(-6, 6), vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - rnd(0.5, 2.4), g: rnd(0.16, 0.3), drag: 0.955, life: rnd(0.35, 0.95), age: 0, pal: pal, w: rnd(1.2, 2.9), len: rnd(1.5, 3.2) });
         }
       }
@@ -5884,7 +5892,7 @@
       }
       /* ①~③ 넓은 플라즈마 외피 → 진한 단계 색 몸통 → 얇은 백색 고온 코어 다층 렌더 */
       if (b.heavy) {
-        /* v36 — 3단계 큰 번개: 공기 전체를 파랗게 물들이는 초광역 플라즈마 외피를 한 겹 더 */
+        /* v36 — 3단계 큰 번개: 공기 전체를 단계 색으로 물들이는 초광역 플라즈마 외피를 한 겹 더 */
         traceSmooth(ctx, b.pts); ctx.strokeStyle = rgba(pal.rgb, 0.055 * k); ctx.lineWidth = lw * 13.5; ctx.stroke();
         traceSmooth(ctx, b.pts); ctx.strokeStyle = rgba(pal.rgb, 0.10 * k); ctx.lineWidth = lw * 9.2; ctx.stroke();
       }
@@ -5941,7 +5949,7 @@
         drawGlow(c.pal.main, c.x, c.y, c.r, 0.34 * k * c.a);
       }
       if (st.stage === 5) {
-        for (var j = 0; j < st.clouds.length; j += 2) { var c2 = st.clouds[j]; drawGlow(PAL[5][1].main, W - c2.x * 0.85, c2.y, c2.r * 0.8, 0.22 * k * c2.a); }
+        for (var j = 0; j < st.clouds.length; j += 2) { var c2 = st.clouds[j]; drawGlow(PAL[5][0].main, W - c2.x * 0.85, c2.y, c2.r * 0.8, 0.22 * k * c2.a); }   /* v37 — 5단계 = 파랑 단색 */
       }
       if (k > 0.55) { ctx.fillStyle = rgba([255, 255, 255], 0.10 * (k - 0.55) / 0.45); ctx.fillRect(0, 0, W, H); }
       ctx.restore();
@@ -6556,6 +6564,7 @@
       return smash.promise;
     }
     function sharkEnter() {
+      clearStrike2();                         /* v37 — 상어(5단계) 진입 시 예약된 2타 번개는 취소 */
       var now = performance.now();
       if (!shake) refreshBaseRect();
       stage = 5;
@@ -6680,14 +6689,14 @@
     }
 
     /* ---------- 공개 제어 ---------- */
-    function strike(n) {
-      if (n === 5) { sharkEnter(); return; }
+    /* v37 — 번개 1타 발사(seq 1 = 1타 · 2 = 2타). 2타는 꽂히는 자리·시작 기울기를 1타와 다르게 새로 그린다 */
+    function fireStrike(n, seq) {
       if (!STAGE_FX[n] || !STAGE_FX[n].dispK) return;
       var now = performance.now();
       if (!shake) refreshBaseRect();
       var fx = STAGE_FX[n];
       stage = n;
-      var st = { t0: now, stage: n, gen: -1, bolts: [], clouds: [] };
+      var st = { t0: now, stage: n, gen: -1, bolts: [], clouds: [], seq: seq || 1, side: Math.random() < 0.5 ? -1 : 1 };
       var cw = W, ch = H, count = n === 4 ? 7 : 3 + n;
       for (var i = 0; i < count; i++) {
         st.clouds.push({ x: rnd(-0.05, 1.05) * cw, y: rnd(-0.02, 0.26) * ch, r: rnd(0.20, 0.46) * Math.min(cw, ch * 0.8), pal: palOf(n, 0), a: rnd(0.55, 1) });
@@ -6699,19 +6708,39 @@
       startShake(n, now);
       /* v36 — 번개가 내리꽂는 정확한 순간, 주변 물고기·거북이·해파리가 놀라 사방으로 흩어져 도망(3단계 이상) */
       if (n >= 3) { try { var hb = st.bolts[0]; if (hb && Sea.scare) Sea.scare(hb.ix, hb.iy, n); } catch (e) {} }
-      /* 천둥 — SFX_GATE 결정적 효과음 통과 구간(runDecisive) 안에서 호출 → 천장 리미터 경유 */
+      /* 천둥 — SFX_GATE 결정적 효과음 통과 구간(runDecisive) 안에서 호출 → 천장 리미터 경유 (2타는 살짝 낮게) */
       try {
-        runDecisive(function () { sfx.thunder(fx.thunder, 0); if (n === 4) sfx.thunder(fx.thunder * 0.6, 0.13); if (n === 3) sfx.thunder(fx.thunder * 0.55, 0.10); }, 'poseidon-thunder-' + n);
+        runDecisive(function () { sfx.thunder(fx.thunder * (seq === 2 ? 0.92 : 1), 0); if (n === 4) sfx.thunder(fx.thunder * 0.6, 0.13); if (n === 3) sfx.thunder(fx.thunder * 0.55, 0.10); }, 'poseidon-thunder-' + n + (seq === 2 ? '-2' : ''));
       } catch (e) {}
       stats.strikes++; stats.lastStage = n; stats.lastStrikeAt = now; stats.stagesSeen[n] = (stats.stagesSeen[n] || 0) + 1;
+      if (seq === 2) { stats.secondStrikes = (stats.secondStrikes || 0) + 1; stats.lastSecondAt = now; }
       ensureLoop();
     }
+    function strike(n) {
+      clearStrike2();                         /* v37 — 새 번개 요청이 오면 예약된 2타는 먼저 취소(중복 발사 방지) */
+      if (n === 5) { sharkEnter(); return; }
+      if (!STAGE_FX[n] || !STAGE_FX[n].dispK) return;
+      fireStrike(n, 1);
+      /* v37 — 1~4단계는 1타 → 약 0.56~0.60초 쉬었다가 같은 색 2타 (2타 예약은 off()·새 strike()·상어 진입·단계 변경 시 clearTimeout 으로 즉시 취소) */
+      if (STRIKE2_MS[n]) {
+        strike2Stage = n; strike2Due = performance.now() + STRIKE2_MS[n];
+        var mySeq = ++strike2Seq;
+        strike2Timer = setTimeout(function () {
+          strike2Timer = 0;
+          if (strike2Seq !== mySeq || strike2Stage !== n || stage !== n) return;   /* 그 사이 off()·다른 단계·새 strike()가 끼어들면 폐기(유령 번개 0) */
+          strike2Stage = 0; strike2Due = 0;
+          fireStrike(n, 2);
+        }, STRIKE2_MS[n]);
+      }
+    }
     function setStage(n) {
-      if (n === 5) { if (stage !== 5) sharkEnter(); return; }
+      if (strike2Stage && strike2Stage !== n) clearStrike2();   /* v37 — 다른 단계로 바뀌면 예약된 2타 취소(같은 단계 재동기화는 유지) */
+      if (n === 5) { clearStrike2(); if (stage !== 5) sharkEnter(); return; }
       if (!STAGE_FX[n]) return;
       stage = n; ensureLoop();
     }
     function off() {
+      clearStrike2();                         /* v37 — 예약된 2타 번개 타이머 즉시 취소(끈 뒤 유령 번개 금지) */
       stage = 0; arcsStage = -1;
       clearSmashTimers();
       if (smash) { try { smash.resolve({ aborted: true }); } catch (e) {} smash = null; }
@@ -6738,7 +6767,8 @@
         shaking: !!shake, transform: monitorEl.style.transform || '',
         cur: shake ? { dx: +shake.curDx.toFixed(2), dy: +shake.curDy.toFixed(2), rot: +shake.curRot.toFixed(3) } : { dx: 0, dy: 0, rot: 0 },
         lastShake: shakeStat ? { stage: shakeStat.stage, dur: shakeStat.dur, peakDx: +shakeStat.peakDx.toFixed(2), peakDy: +shakeStat.peakDy.toFixed(2), peakRot: +shakeStat.peakRot.toFixed(3), actualMs: shakeStat.actualMs } : null,
-        stats: { strikes: stats.strikes, offs: stats.offs, arcFrames: stats.arcFrames, arcDraws: stats.arcDraws, hits: stats.hits || 0, shatters: stats.shatters || 0, sharkEnters: stats.sharkEnters || 0, lastStage: stats.lastStage, lastStrikeAt: stats.lastStrikeAt, lastOffAt: stats.lastOffAt, stagesSeen: JSON.parse(JSON.stringify(stats.stagesSeen)) },
+        stats: { strikes: stats.strikes, offs: stats.offs, arcFrames: stats.arcFrames, arcDraws: stats.arcDraws, hits: stats.hits || 0, shatters: stats.shatters || 0, sharkEnters: stats.sharkEnters || 0, lastStage: stats.lastStage, lastStrikeAt: stats.lastStrikeAt, lastOffAt: stats.lastOffAt, stagesSeen: JSON.parse(JSON.stringify(stats.stagesSeen)), secondStrikes: stats.secondStrikes || 0, lastSecondAt: stats.lastSecondAt || 0 },
+        seq2: { pending: !!strike2Timer, stage: strike2Stage, inMs: strike2Timer ? Math.max(0, Math.round(strike2Due - performance.now())) : null, gapMs: STRIKE2_MS[strike2Stage || stage] || 0 },
         palette: stage >= 1 ? [PAL[stage][0].main, PAL[stage][1] ? PAL[stage][1].main : null] : [],
         glass: { level: glass.level, shattered: glass.shattered, cracks: glass.cracks.length, shards: glass.shards.length, rim: glass.rim.length, origin: glass.origin ? { x: Math.round(glass.origin.x), y: Math.round(glass.origin.y), side: glass.origin.side } : null },
         smash: smash ? { active: true, defer: smash.defer, auto: smash.auto, elapsed: Math.round(performance.now() - smash.t0), hits: smash.hits.map(function (h) { return { k: h.k, side: h.side, inMs: Math.round(h.tHit - performance.now()), hit: !!h.impact }; }) } : null,
@@ -8611,21 +8641,21 @@
       var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
       var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v36');
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v37');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_YAIN) {
       document.title = '[W] 야인시대 · 4×4 · 10라인';
       var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
       var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
-      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v36');
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v37');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_CASINO) {
       document.title = '[W] 카지노 로열 · 4×4 · 10라인';
       var payT3 = $('payTitle'); if (payT3) payT3.textContent = '카지노 로열 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '카지노 로열 4×4 릴');
       var ft3 = $('feverTitle'); if (ft3) ft3.textContent = '올 카지노 로열 잭팟!';
-      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v36');
+      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v37');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     }
     /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */

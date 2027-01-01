@@ -326,8 +326,8 @@ html[data-machine="poseidon"] .pjh-bolt-c { bottom: -34%; left: 12%; transform: 
    v31 — 2호기 포세이돈 전용: 1~5단계별 축하·보너스 연출 오버레이 (.poseidon-stage-fx)
    · html[data-machine="poseidon"] 전용 — 1호기 적토마 슬롯은 .poseidon-stage-fx{display:none} 로 완전 무영향
    · #app[data-stage="1"~"5"] 형제 선택자로 그 단계가 켜져 있는 동안만 표시 (점점 더 웅장하게)
-   · 1단계 아쿠아 물결·시안 글로우 / 2단계 청록 파도 에너지 펄스 / 3단계 황금 삼지창 번개·광채
-   · 4단계 심해 폭풍 뇌우 플래시·골드/에메랄드 테두리 / 5단계 포세이돈 엠블럼 히어로 컷인·황금 폭발 광채
+   · v37 — 단계 색을 기준 슬롯과 통일: 1단계 빨강 물결·빨강 글로우 / 2단계 주황 파도 에너지 펄스 / 3단계 노랑 삼지창 번개·광채
+   · 4단계 심해 폭풍 뇌우 플래시·초록 테두리 / 5단계 포세이돈 엠블럼 히어로 컷인·광채 (v34부터 psf-5는 숨김 — 5단계는 상어 3연타·유리 파쇄)
    ============================================================ */
 .poseidon-stage-fx { display: none; }
 html[data-machine="poseidon"] .poseidon-stage-fx {
@@ -361,20 +361,20 @@ html[data-machine="poseidon"] .poseidon-stage-fx .psf-crest-emblem {
   left: calc(50% + min(50vw, 260px) - 16px - clamp(52px, 13.5vw, 70px));
 }
 
-/* ───────── 1단계 · 아쿠아 물결 · 시안 글로우 ───────── */
+/* ───────── 1단계 · 붉은 물결 · 빨강 글로우 (v37: 1단계 = 빨강 #ff2e3b) ───────── */
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-1 {
   background:
-    radial-gradient(120% 70% at 50% 112%, rgba(56,224,208,.30) 0%, rgba(56,224,208,.08) 42%, transparent 70%),
-    linear-gradient(180deg, rgba(125,240,255,.14) 0%, transparent 26%);
+    radial-gradient(120% 70% at 50% 112%, rgba(255,46,59,.30) 0%, rgba(255,46,59,.08) 42%, transparent 70%),
+    linear-gradient(180deg, rgba(255,154,164,.14) 0%, transparent 26%);
   mix-blend-mode: screen;
 }
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-1 .psf-ripple {
   position: absolute; left: 50%; top: 50%; width: 46vmin; height: 46vmin; margin: -23vmin 0 0 -23vmin;
-  border-radius: 50%; border: 2px solid rgba(125,240,255,.55);
-  box-shadow: 0 0 22px rgba(56,224,208,.55), inset 0 0 26px rgba(56,224,208,.25);
+  border-radius: 50%; border: 2px solid rgba(255,154,164,.55);
+  box-shadow: 0 0 22px rgba(255,46,59,.55), inset 0 0 26px rgba(255,46,59,.25);
   opacity: 0;
 }
-html[data-machine="poseidon"] .poseidon-stage-fx .psf-1 .psf-crest { filter: drop-shadow(0 0 12px rgba(56,224,208,.85)); }
+html[data-machine="poseidon"] .poseidon-stage-fx .psf-1 .psf-crest { filter: drop-shadow(0 0 12px rgba(255,46,59,.85)); }
 html[data-machine="poseidon"] .app[data-stage="1"] ~ .poseidon-stage-fx .psf-1 { opacity: 1; visibility: visible; }
 html[data-machine="poseidon"] .app[data-stage="1"] ~ .poseidon-stage-fx .psf-1 .psf-ripple { animation: psfRipple 2.8s ease-out infinite; }
 html[data-machine="poseidon"] .app[data-stage="1"] ~ .poseidon-stage-fx .psf-1 .psf-ripple-2 { animation-delay: 1.4s; }
@@ -385,23 +385,23 @@ html[data-machine="poseidon"] .app[data-stage="1"] ~ .poseidon-stage-fx .psf-1 .
   to { opacity: 1; transform: translateY(-5px) scale(1.05) rotate(2deg); }
 }
 
-/* ───────── 2단계 · 거센 파도 청록 에너지 펄스 ───────── */
+/* ───────── 2단계 · 거센 파도 주황 에너지 펄스 (v37: 2단계 = 주황 #ff8c1a) ───────── */
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-2 {
   background:
-    linear-gradient(180deg, rgba(20,184,166,.20) 0%, transparent 30%, transparent 58%, rgba(13,148,136,.32) 100%);
+    linear-gradient(180deg, rgba(255,140,26,.20) 0%, transparent 30%, transparent 58%, rgba(224,110,0,.32) 100%);
   mix-blend-mode: screen;
 }
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-2::after {
   content: ""; position: absolute; inset: 0; opacity: .6;
-  box-shadow: inset 0 0 0 2px rgba(45,212,191,.55), inset 0 0 60px rgba(20,184,166,.36);
+  box-shadow: inset 0 0 0 2px rgba(255,183,110,.55), inset 0 0 60px rgba(255,140,26,.36);
 }
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-2 .psf-wave {
   position: absolute; left: -20%; width: 140%; height: 46vmin; bottom: -13vmin;
   border-radius: 50%;
-  background: radial-gradient(52% 100% at 50% 100%, rgba(125,240,255,.78) 0%, rgba(20,184,166,.45) 46%, rgba(13,148,136,.1) 72%, transparent 82%);
+  background: radial-gradient(52% 100% at 50% 100%, rgba(255,215,154,.78) 0%, rgba(255,140,26,.45) 46%, rgba(224,110,0,.1) 72%, transparent 82%);
   filter: blur(1px); opacity: 0;
 }
-html[data-machine="poseidon"] .poseidon-stage-fx .psf-2 .psf-crest { filter: drop-shadow(0 0 14px rgba(45,212,191,.9)); }
+html[data-machine="poseidon"] .poseidon-stage-fx .psf-2 .psf-crest { filter: drop-shadow(0 0 14px rgba(255,140,26,.9)); }
 html[data-machine="poseidon"] .app[data-stage="2"] ~ .poseidon-stage-fx .psf-2 { opacity: 1; visibility: visible; }
 html[data-machine="poseidon"] .app[data-stage="2"] ~ .poseidon-stage-fx .psf-2::after { animation: psfPulse2 1.25s ease-in-out infinite alternate; }
 html[data-machine="poseidon"] .app[data-stage="2"] ~ .poseidon-stage-fx .psf-wave-a { animation: psfWaveA 3.2s ease-in-out infinite alternate; }
@@ -417,16 +417,16 @@ html[data-machine="poseidon"] .app[data-stage="2"] ~ .poseidon-stage-fx .psf-2 .
   to { transform: translateY(-10vmin) scaleX(.92); opacity: .25; }
 }
 
-/* ───────── 3단계 · 황금 삼지창 번개 · 아쿠아/골드 광채 ───────── */
+/* ───────── 3단계 · 노랑 삼지창 번개 · 노랑 광채 (v37: 3단계 = 노랑 #ffd23f) ───────── */
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-3 {
-  background: radial-gradient(72% 46% at 50% 0%, rgba(250,204,21,.30) 0%, rgba(56,224,208,.12) 46%, transparent 72%);
+  background: radial-gradient(72% 46% at 50% 0%, rgba(255,210,63,.30) 0%, rgba(255,243,168,.12) 46%, transparent 72%);
   mix-blend-mode: screen;
 }
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-goldray {
   position: absolute; left: 50%; top: 44%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax;
   border-radius: 50%; opacity: 0;
   background: repeating-conic-gradient(from 0deg,
-    transparent 0deg 12deg, rgba(253,230,138,.32) 12deg 15deg, rgba(125,240,255,.18) 15deg 17deg, transparent 17deg 30deg);
+    transparent 0deg 12deg, rgba(255,243,168,.32) 12deg 15deg, rgba(255,210,63,.18) 15deg 17deg, transparent 17deg 30deg);
   -webkit-mask: radial-gradient(circle, transparent 16%, #000 34%, transparent 66%);
   mask: radial-gradient(circle, transparent 16%, #000 34%, transparent 66%);
 }
@@ -438,7 +438,7 @@ html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt {
 }
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt-1 { top: 7%; left: 5%; transform: rotate(-14deg); }
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt-2 { top: 11%; right: 4%; transform: rotate(15deg) scaleX(-1); }
-html[data-machine="poseidon"] .poseidon-stage-fx .psf-3 .psf-crest { filter: drop-shadow(0 0 14px rgba(250,204,21,.9)) drop-shadow(0 0 8px rgba(56,224,208,.7)); }
+html[data-machine="poseidon"] .poseidon-stage-fx .psf-3 .psf-crest { filter: drop-shadow(0 0 14px rgba(255,210,63,.9)) drop-shadow(0 0 8px rgba(255,243,168,.7)); }
 html[data-machine="poseidon"] .app[data-stage="3"] ~ .poseidon-stage-fx .psf-3 { opacity: 1; visibility: visible; }
 html[data-machine="poseidon"] .app[data-stage="3"] ~ .poseidon-stage-fx .psf-goldray { animation: psfSpin 15s linear infinite; opacity: 1; }
 html[data-machine="poseidon"] .app[data-stage="3"] ~ .poseidon-stage-fx .psf-bolt-1 { animation: psfBolt 2.2s steps(1, end) infinite; }
@@ -449,25 +449,25 @@ html[data-machine="poseidon"] .app[data-stage="3"] ~ .poseidon-stage-fx .psf-3 .
   0% { opacity: 0; } 4% { opacity: 1; } 9% { opacity: .2; } 14% { opacity: .95; } 22% { opacity: 0; } 100% { opacity: 0; }
 }
 
-/* ───────── 4단계 · 심해 폭풍 뇌우 플래시 · 고강도 골드/에메랄드 테두리 ───────── */
+/* ───────── 4단계 · 심해 폭풍 뇌우 플래시 · 고강도 초록 테두리 (v37: 4단계 = 초록 #29f08a) ───────── */
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-4 {
   background: radial-gradient(120% 100% at 50% 50%, transparent 34%, rgba(1,10,20,.58) 100%);
 }
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-frame {
   position: absolute; inset: 0; opacity: 0;
   box-shadow:
-    inset 0 0 0 3px rgba(250,214,120,.9),
-    inset 0 0 0 6px rgba(16,185,129,.6),
-    inset 0 0 54px rgba(16,185,129,.5),
-    inset 0 0 120px rgba(250,204,21,.26);
+    inset 0 0 0 3px rgba(176,255,214,.9),
+    inset 0 0 0 6px rgba(41,240,138,.6),
+    inset 0 0 54px rgba(41,240,138,.5),
+    inset 0 0 120px rgba(41,240,138,.26);
 }
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-thunder {
   position: absolute; inset: 0; opacity: 0; mix-blend-mode: screen;
-  background: radial-gradient(62% 50% at 50% 40%, rgba(232,252,255,.9) 0%, rgba(125,240,255,.52) 40%, rgba(16,185,129,.2) 66%, transparent 84%);
+  background: radial-gradient(62% 50% at 50% 40%, rgba(232,252,255,.9) 0%, rgba(176,255,214,.52) 40%, rgba(41,240,138,.2) 66%, transparent 84%);
 }
-html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt-3 { top: 4%; left: 12%; width: 30px; height: 56vmin; transform: rotate(-9deg); filter: drop-shadow(0 0 6px #E8FBFF) drop-shadow(0 0 16px #34D399) drop-shadow(0 0 24px rgba(250,204,21,.7)); }
-html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt-4 { top: 8%; right: 8%; width: 28px; height: 50vmin; transform: rotate(12deg) scaleX(-1); filter: drop-shadow(0 0 6px #E8FBFF) drop-shadow(0 0 16px #34D399) drop-shadow(0 0 24px rgba(250,204,21,.7)); }
-html[data-machine="poseidon"] .poseidon-stage-fx .psf-crest-emblem { filter: drop-shadow(0 0 16px rgba(52,211,153,.95)) drop-shadow(0 0 10px rgba(250,204,21,.85)); }
+html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt-3 { top: 4%; left: 12%; width: 30px; height: 56vmin; transform: rotate(-9deg); filter: drop-shadow(0 0 6px #E8FBFF) drop-shadow(0 0 16px #29f08a) drop-shadow(0 0 24px rgba(41,240,138,.7)); }
+html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt-4 { top: 8%; right: 8%; width: 28px; height: 50vmin; transform: rotate(12deg) scaleX(-1); filter: drop-shadow(0 0 6px #E8FBFF) drop-shadow(0 0 16px #29f08a) drop-shadow(0 0 24px rgba(41,240,138,.7)); }
+html[data-machine="poseidon"] .poseidon-stage-fx .psf-crest-emblem { filter: drop-shadow(0 0 16px rgba(41,240,138,.95)) drop-shadow(0 0 10px rgba(176,255,214,.85)); }
 html[data-machine="poseidon"] .app[data-stage="4"] ~ .poseidon-stage-fx .psf-4 { opacity: 1; visibility: visible; }
 html[data-machine="poseidon"] .app[data-stage="4"] ~ .poseidon-stage-fx .psf-frame { animation: psfFramePulse 1s ease-in-out infinite alternate; }
 html[data-machine="poseidon"] .app[data-stage="4"] ~ .poseidon-stage-fx .psf-thunder { animation: psfThunder 2.7s steps(1, end) infinite; }
@@ -548,24 +548,24 @@ html[data-machine="poseidon"] .poseidon-storm {
   z-index: 61; pointer-events: none;
 }
 
-/* 단계 색 = 번개 색: 1 주황 #ff8c1a · 2 크림슨 #ff2e3b · 3 일렉트릭 블루 #2eb8ff · 4 에메랄드 #29f08a · 5 황금 #ffd24a(+보라 #b44cff) */
-html[data-machine="poseidon"] .app[data-stage="1"] { --stage: #ff8c1a; --stage-hi: #ffd79a; }
-html[data-machine="poseidon"] .app[data-stage="2"] { --stage: #ff2e3b; --stage-hi: #ff9aa4; }
-html[data-machine="poseidon"] .app[data-stage="3"] { --stage: #2eb8ff; --stage-hi: #b8e8ff; }
+/* v37 — 단계 색 = 번개·테두리 전류 색과 100% 동일, 기준 슬롯 단계 색과 통일: 1 빨강 #ff2e3b · 2 주황 #ff8c1a · 3 노랑 #ffd23f · 4 초록 #29f08a · 5 파랑 #2eb8ff */
+html[data-machine="poseidon"] .app[data-stage="1"] { --stage: #ff2e3b; --stage-hi: #ff9aa4; }
+html[data-machine="poseidon"] .app[data-stage="2"] { --stage: #ff8c1a; --stage-hi: #ffd79a; }
+html[data-machine="poseidon"] .app[data-stage="3"] { --stage: #ffd23f; --stage-hi: #fff3a8; }
 html[data-machine="poseidon"] .app[data-stage="4"] { --stage: #29f08a; --stage-hi: #b0ffd6; }
-html[data-machine="poseidon"] .app[data-stage="5"] { --stage: #ffd24a; --stage-hi: #fff3c4; }
-html[data-machine="poseidon"] .app[data-stage="1"] .monitor::after { border-color: #ff8c1a; box-shadow: 0 0 12px 1px rgba(255,140,26,.42), 0 0 26px 4px rgba(255,140,26,.20), inset 0 0 10px rgba(255,140,26,.18); }
-html[data-machine="poseidon"] .app[data-stage="2"] .monitor::after { border-color: #ff2e3b; box-shadow: 0 0 16px 2px rgba(255,46,59,.46), 0 0 32px 6px rgba(255,46,59,.24), inset 0 0 12px rgba(255,46,59,.20); }
-html[data-machine="poseidon"] .app[data-stage="3"] .monitor::after { border-color: #2eb8ff; box-shadow: 0 0 20px 3px rgba(46,184,255,.52), 0 0 40px 8px rgba(46,184,255,.26), inset 0 0 14px rgba(46,184,255,.24); }
+html[data-machine="poseidon"] .app[data-stage="5"] { --stage: #2eb8ff; --stage-hi: #b8e8ff; }
+html[data-machine="poseidon"] .app[data-stage="1"] .monitor::after { border-color: #ff2e3b; box-shadow: 0 0 12px 1px rgba(255,46,59,.42), 0 0 26px 4px rgba(255,46,59,.20), inset 0 0 10px rgba(255,46,59,.18); }
+html[data-machine="poseidon"] .app[data-stage="2"] .monitor::after { border-color: #ff8c1a; box-shadow: 0 0 16px 2px rgba(255,140,26,.46), 0 0 32px 6px rgba(255,140,26,.24), inset 0 0 12px rgba(255,140,26,.20); }
+html[data-machine="poseidon"] .app[data-stage="3"] .monitor::after { border-color: #ffd23f; box-shadow: 0 0 20px 3px rgba(255,210,63,.52), 0 0 40px 8px rgba(255,210,63,.26), inset 0 0 14px rgba(255,210,63,.24); }
 html[data-machine="poseidon"] .app[data-stage="4"] .monitor::after { border-color: #29f08a; box-shadow: 0 0 26px 4px rgba(41,240,138,.58), 0 0 52px 10px rgba(41,240,138,.30), inset 0 0 16px rgba(41,240,138,.26); }
-html[data-machine="poseidon"] .app[data-stage="5"] .monitor::after { border-color: #ffd24a; box-shadow: 0 0 30px 5px rgba(255,210,74,.62), 0 0 60px 12px rgba(180,76,255,.40), inset 0 0 18px rgba(255,210,74,.30); }
+html[data-machine="poseidon"] .app[data-stage="5"] .monitor::after { border-color: #2eb8ff; box-shadow: 0 0 32px 5px rgba(46,184,255,.62), 0 0 64px 14px rgba(46,184,255,.36), inset 0 0 18px rgba(46,184,255,.30); }
 
-/* ● ON N단계 예시중... 점등 램프 — 번개 색과 동일 연동 */
-html[data-machine="poseidon"] .stage-demo-note[data-stage="1"] { --sdn-color: #ff8c1a; --sdn-glow: rgba(255,140,26,.95); color: #FFE8CC; border-color: #ff8c1a; background: rgba(32,16,2,.94); }
-html[data-machine="poseidon"] .stage-demo-note[data-stage="2"] { --sdn-color: #ff2e3b; --sdn-glow: rgba(255,46,59,.95); color: #FFE0E2; border-color: #ff2e3b; background: rgba(34,6,10,.94); }
-html[data-machine="poseidon"] .stage-demo-note[data-stage="3"] { --sdn-color: #2eb8ff; --sdn-glow: rgba(46,184,255,.95); color: #DDF3FF; border-color: #2eb8ff; background: rgba(4,22,40,.94); }
+/* ● ON N단계 예시중... 점등 램프 — 번개 색과 동일 연동 (1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑) */
+html[data-machine="poseidon"] .stage-demo-note[data-stage="1"] { --sdn-color: #ff2e3b; --sdn-glow: rgba(255,46,59,.95); color: #FFE0E2; border-color: #ff2e3b; background: rgba(34,6,10,.94); }
+html[data-machine="poseidon"] .stage-demo-note[data-stage="2"] { --sdn-color: #ff8c1a; --sdn-glow: rgba(255,140,26,.95); color: #FFE8CC; border-color: #ff8c1a; background: rgba(32,16,2,.94); }
+html[data-machine="poseidon"] .stage-demo-note[data-stage="3"] { --sdn-color: #ffd23f; --sdn-glow: rgba(255,210,63,.95); color: #FFF7CC; border-color: #ffd23f; background: rgba(30,24,4,.94); }
 html[data-machine="poseidon"] .stage-demo-note[data-stage="4"] { --sdn-color: #29f08a; --sdn-glow: rgba(41,240,138,.95); color: #D9FFEC; border-color: #29f08a; background: rgba(4,30,18,.94); }
-html[data-machine="poseidon"] .stage-demo-note[data-stage="5"] { --sdn-color: #ffd24a; --sdn-glow: rgba(180,76,255,.95); color: #FFF6D2; border-color: #ffd24a; background: rgba(26,10,42,.94); }
+html[data-machine="poseidon"] .stage-demo-note[data-stage="5"] { --sdn-color: #2eb8ff; --sdn-glow: rgba(46,184,255,.95); color: #DDF3FF; border-color: #2eb8ff; background: rgba(4,22,40,.94); }
 
 /* v34: 기존 CSS 클립패스 2D 지그재그 번개 조각은 숨김 — 같은 역할을 Canvas2D 3D 볼류메트릭 번개가 대신한다 */
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt,
