@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<title>[W] 레드마 멀티 슬롯 v34</title>
+<title>[W] 레드마 멀티 슬롯 v35</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
@@ -77,6 +77,11 @@
     background: linear-gradient(180deg, rgba(224,96,30,.62) 0%, rgba(142,26,18,.55) 100%);
     box-shadow: 0 0 12px rgba(255,150,40,.4), inset 0 1px 0 rgba(255,240,200,.25);
   }
+  .sbtn[data-machine="casino"].on {
+    color: #FFF8E6; border-color: rgba(255,224,150,.92);
+    background: linear-gradient(180deg, rgba(232,195,106,.58) 0%, rgba(142,26,34,.6) 100%);
+    box-shadow: 0 0 12px rgba(255,210,74,.42), inset 0 1px 0 rgba(255,240,200,.25);
+  }
   @media (max-width: 700px) {
     .msound { grid-column: 1 / -1; justify-self: center; flex-wrap: wrap; justify-content: center; }
     .mnote { display: none; }
@@ -95,10 +100,13 @@
   .mstage[data-count="1"] { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   /* v33: 3개 선택 시 모바일은 상하 3분할 */
   .mstage[data-count="3"] { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1fr; }
+  /* v35: 4대 전부 선택 시 모바일·PC 모두 2×2 4분할 */
+  .mstage[data-count="4"] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 4px; padding: 3px; }
   @media (min-width: 820px) {
     .mstage { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; gap: 6px; padding: 5px; }
     .mstage[data-count="1"] { grid-template-columns: 1fr; grid-template-rows: 1fr; }
     .mstage[data-count="3"] { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr; }
+    .mstage[data-count="4"] { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 6px; padding: 5px; }
   }
   .pane {
     position: relative; min-width: 0; min-height: 0; overflow: hidden;
@@ -114,6 +122,10 @@
     border-color: rgba(255,196,116,.55);
     box-shadow: 0 0 20px rgba(245,150,40,.18), inset 0 0 0 1px rgba(255,255,255,.03);
   }
+  .pane[data-machine="casino"] {
+    border-color: rgba(232,196,106,.6);
+    box-shadow: 0 0 20px rgba(232,195,106,.2), inset 0 0 0 1px rgba(255,255,255,.03);
+  }
   .pane iframe { display: block; width: 100%; height: 100%; border: 0; background: #05080f; }
   .pane-tag {
     position: absolute; top: 6px; left: 8px; z-index: 3; pointer-events: none;
@@ -123,6 +135,10 @@
   }
   .pane[data-machine="poseidon"] .pane-tag { color: #CFFAFE; border-color: rgba(125,240,255,.6); }
   .pane[data-machine="yain"] .pane-tag { color: #FFE6BE; border-color: rgba(255,196,116,.65); }
+  .pane[data-machine="casino"] .pane-tag { color: #FFE9B8; border-color: rgba(232,196,106,.68); }
+  /* v35 멀티 4분할 — 모바일 2×2 작은 패널에서도 타이틀·태그가 깔끔하게 */
+  .mstage[data-count="4"] .pane { border-radius: 12px; }
+  .mstage[data-count="4"] .pane-tag { font-size: 8.5px; padding: 1px 6px; top: 4px; left: 5px; }
 
   /* ---------------- 하단 고정 전체 SPIN ---------------- */
   .mfoot {
@@ -160,12 +176,13 @@
 <body>
   <header class="mbar">
     <button type="button" class="mback" id="btnBack">← 대기 창</button>
-    <h1 class="mtitle">REDMA MULTI SLOT <span class="mver">v34</span></h1>
+    <h1 class="mtitle">REDMA MULTI SLOT <span class="mver">v35</span></h1>
     <div class="msound" role="group" aria-label="머신별 소리 켜기/끄기">
       <span class="mnote">한 번에 한 머신만 소리 ON</span>
       <button type="button" class="sbtn" data-machine="redma" id="sndRedma" aria-pressed="false">🔇 적토마</button>
       <button type="button" class="sbtn" data-machine="poseidon" id="sndPoseidon" aria-pressed="false">🔇 포세이돈</button>
       <button type="button" class="sbtn" data-machine="yain" id="sndYain" aria-pressed="false">🔇 야인시대</button>
+      <button type="button" class="sbtn" data-machine="casino" id="sndCasino" aria-pressed="false">🔇 카지노 로열</button>
     </div>
   </header>
 
@@ -178,17 +195,18 @@
 <script>
 (function () {
   'use strict';
-  var V = 'v=34';
+  var V = 'v=35';
   var params = new URLSearchParams(location.search);
 
   /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 */
   var DEFS = {
-    redma:    { name: '적토마',   tag: '적토마',   src: 'index.html?' + V + '&embed=1' },
-    poseidon: { name: '포세이돈', tag: '포세이돈', src: 'index.html?theme=poseidon&' + V + '&embed=1' },
-    yain:     { name: '야인시대', tag: '야인시대', src: 'index.html?theme=yain&' + V + '&embed=1' }
+    redma:    { name: '적토마',     tag: '적토마',     src: 'index.html?' + V + '&embed=1' },
+    poseidon: { name: '포세이돈',   tag: '포세이돈',   src: 'index.html?theme=poseidon&' + V + '&embed=1' },
+    yain:     { name: '야인시대',   tag: '야인시대',   src: 'index.html?theme=yain&' + V + '&embed=1' },
+    casino:   { name: '카지노 로열', tag: '카지노 로열', src: 'index.html?theme=casino&' + V + '&embed=1' }
   };
   var order = String(params.get('m') || '').split(',').map(function (s) { return s.trim(); }).filter(function (id, i, arr) { return DEFS[id] && arr.indexOf(id) === i; });
-  if (!order.length) order = ['redma', 'poseidon', 'yain'];
+  if (!order.length) order = ['redma', 'poseidon', 'yain', 'casino'];
 
   var stage = document.getElementById('mstage');
   var frames = {};

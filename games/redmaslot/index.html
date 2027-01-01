@@ -8,9 +8,10 @@
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
-<link rel="stylesheet" href="style.css?v=34">
-<link rel="stylesheet" href="theme-poseidon.css?v=34">
-<link rel="stylesheet" href="theme-yain.css?v=34">
+<link rel="stylesheet" href="style.css?v=35">
+<link rel="stylesheet" href="theme-poseidon.css?v=35">
+<link rel="stylesheet" href="theme-yain.css?v=35">
+<link rel="stylesheet" href="theme-casino.css?v=35">
 <style>
 /* 버전 배지 — 클릭·레이아웃에 영향 없음 */
 .ver-badge{position:fixed;right:9px;bottom:9px;z-index:65;pointer-events:none;user-select:none;padding:2px 7px;border-radius:999px;font:700 10px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.05em;color:rgba(226,232,240,.72);background:rgba(5,8,15,.5);border:1px solid rgba(148,163,184,.28);opacity:.85}
@@ -29,23 +30,44 @@ html[data-embed="1"] .app{gap:clamp(4px,.8vh,6px);padding-top:4px}
 html[data-embed="1"] .monitor{width:min(100%,max(280px,calc(100dvh - 446px)))}
 html[data-embed="1"] .stage > .monitor{margin-bottom:12px}
 html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
+/* v35 멀티 4분할 — 모바일 2×2(패널 폭 ~190px)에서도 헤더·전광판·버튼이 줄바꿈 없이 깔끔하게 */
+@media (max-width: 250px){
+  html[data-embed="1"] .app{padding-left:5px;padding-right:5px}
+  html[data-embed="1"] .back-link{font-size:9.5px;padding:3px 4px;white-space:nowrap;overflow:hidden;max-width:74px}
+  html[data-embed="1"] .chip-btn{height:24px;padding:0 6px;font-size:9.5px;white-space:nowrap}
+  html[data-embed="1"] .chip-btn .qmark{display:none}
+  html[data-embed="1"] .brand-sub{display:none}
+  html[data-embed="1"] .brand-title{font-size:16px;white-space:nowrap;letter-spacing:0}
+  html[data-embed="1"] .title-ver{display:none}
+  html[data-embed="1"] .jp-marquee{padding-left:4px;padding-right:4px}
+  html[data-embed="1"] .jp-label{letter-spacing:.07em;font-size:9px}
+  html[data-embed="1"] .jp-amt{font-size:17px}
+  html[data-embed="1"] .jp-top{gap:2px}
+  html[data-embed="1"] .jp-spark{display:none}
+  html[data-embed="1"] .jp-crown{display:none}
+  html[data-embed="1"] .stage-demo-note{font-size:9.5px}
+  html[data-embed="1"] .ver-badge{display:none}
+  html[data-machine="casino"] .topbar::after{display:none}
+  html[data-embed="1"] .spin-btn{height:40px;font-size:17px}
+}
 </style>
 <meta name="robots" content="noindex, nofollow">
 <script>
-/* 첫 화면 깜빡임 방지: 허브(?embed=1&theme=light|dark) 테마 · 머신(?theme=poseidon|yain) 또는 저장 테마를 그리기 전에 먼저 반영 */
+/* 첫 화면 깜빡임 방지: 허브(?embed=1&theme=light|dark) 테마 · 머신(?theme=poseidon|yain|casino) 또는 저장 테마를 그리기 전에 먼저 반영 */
 (function () {
   try {
     var q = new URLSearchParams(location.search);
     var th = q.get('theme');
-    var poseidon = th === 'poseidon', yain = th === 'yain';
-    document.documentElement.setAttribute('data-machine', poseidon ? 'poseidon' : (yain ? 'yain' : 'redma'));
+    var poseidon = th === 'poseidon', yain = th === 'yain', casino = th === 'casino';
+    document.documentElement.setAttribute('data-machine', poseidon ? 'poseidon' : (yain ? 'yain' : (casino ? 'casino' : 'redma')));
     if (poseidon) document.title = '[W] 포세이돈 · 4×4 · 10라인';
     if (yain) document.title = '[W] 야인시대 · 4×4 · 10라인';
+    if (casino) document.title = '[W] 카지노 로열 · 4×4 · 10라인';
     if (q.get('embed') === '1') document.documentElement.setAttribute('data-embed', '1');
     var t = th;
     if (t !== 'light' && t !== 'dark') t = localStorage.getItem('redma_slot_theme_v1');
     if (t !== 'light' && t !== 'dark') t = 'dark';
-    if (poseidon || yain) t = 'dark';   /* v32/v33: 포세이돈·야인시대는 일러스트 고정 테마 */
+    if (poseidon || yain || casino) t = 'dark';   /* v32/v33/v35: 포세이돈·야인시대·카지노 로열은 일러스트 고정 테마 */
     document.documentElement.setAttribute('data-theme', t);
   } catch (e) {}
 })();
@@ -67,8 +89,8 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
     <div class="brand-row">
       <div class="brand-copy">
         <div class="eyebrow" aria-hidden="true"><i></i><i></i></div>
-        <h1 class="brand-title"><span class="bt-redma">REDMA SLOT</span><span class="bt-poseidon">POSEIDON SLOT</span><span class="bt-yain">야인시대</span> <span class="title-ver" id="titleVer" aria-label="버전 v34">v34</span></h1>
-        <p class="brand-sub"><span class="bs-redma">4×4 · 10 LINES</span><span class="bs-poseidon">포세이돈 · 4×4 · 10 LINES</span><span class="bs-yain">야인시대 · 4×4 · 10 LINES</span></p>
+        <h1 class="brand-title"><span class="bt-redma">REDMA SLOT</span><span class="bt-poseidon">POSEIDON SLOT</span><span class="bt-yain">야인시대</span><span class="bt-casino">카지노 로열</span> <span class="title-ver" id="titleVer" aria-label="버전 v35">v35</span></h1>
+        <p class="brand-sub"><span class="bs-redma">4×4 · 10 LINES</span><span class="bs-poseidon">포세이돈 · 4×4 · 10 LINES</span><span class="bs-yain">야인시대 · 4×4 · 10 LINES</span><span class="bs-casino">CASINO ROYAL · 4×4 · 10 LINES</span></p>
         <span class="demo-badge" id="demoBadge" hidden aria-live="polite">테스트 <b id="demoCourse">코스 1/6</b><span class="demo-hold" id="demoHold"> · 1단계 꽝</span> <span class="demo-prog">(<b id="demoStep">1</b>/<span id="demoTotal">10</span>)</span></span>
         <span class="stage-demo-note" id="stageDemoNote" hidden aria-live="polite"><i class="sdn-led" aria-hidden="true"></i><b class="sdn-on">ON</b><span class="sdn-text" id="stageDemoText">1단계 예시중...</span></span>
       </div>
@@ -230,6 +252,60 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
   </div>
 </div>
 
+<!-- v35 · 4호기 카지노 로열 전용: 1~5단계별 건배럴 조리개·레디저 십자 조준선·모서리 서치라이트 오버레이 (theme-casino.css + html[data-machine="casino"] 전용, 1·2·3호기 무영향) -->
+<div class="casino-stage-fx" id="casinoStageFx" aria-hidden="true">
+  <div class="csf csf-1">
+    <span class="csf-beam b1"></span><span class="csf-beam b2"></span><span class="csf-beam b3"></span><span class="csf-beam b4"></span>
+    <span class="csf-frame"></span>
+    <span class="csf-barrel"><i class="cb-outer"></i><i class="cb-grooves"></i><i class="cb-ring"></i><i class="cb-hole"></i><i class="cb-glint"></i></span>
+    <span class="csf-laser"><i class="cl-h"></i><i class="cl-v"></i><b class="cl-reticle"></b></span>
+    <span class="csf-flash"></span>
+  </div>
+  <div class="csf csf-2">
+    <span class="csf-beam b1"></span><span class="csf-beam b2"></span><span class="csf-beam b3"></span><span class="csf-beam b4"></span>
+    <span class="csf-frame"></span>
+    <span class="csf-barrel"><i class="cb-outer"></i><i class="cb-grooves"></i><i class="cb-ring"></i><i class="cb-hole"></i><i class="cb-glint"></i></span>
+    <span class="csf-laser"><i class="cl-h"></i><i class="cl-v"></i><b class="cl-reticle"></b></span>
+    <span class="csf-flash"></span>
+  </div>
+  <div class="csf csf-3">
+    <span class="csf-beam b1"></span><span class="csf-beam b2"></span><span class="csf-beam b3"></span><span class="csf-beam b4"></span>
+    <span class="csf-frame"></span>
+    <span class="csf-barrel"><i class="cb-outer"></i><i class="cb-grooves"></i><i class="cb-ring"></i><i class="cb-hole"></i><i class="cb-glint"></i></span>
+    <span class="csf-laser"><i class="cl-h"></i><i class="cl-v"></i><b class="cl-reticle"></b></span>
+    <span class="csf-flash"></span>
+  </div>
+  <div class="csf csf-4">
+    <span class="csf-beam b1"></span><span class="csf-beam b2"></span><span class="csf-beam b3"></span><span class="csf-beam b4"></span>
+    <span class="csf-frame"></span>
+    <span class="csf-barrel"><i class="cb-outer"></i><i class="cb-grooves"></i><i class="cb-ring"></i><i class="cb-hole"></i><i class="cb-glint"></i></span>
+    <span class="csf-laser"><i class="cl-h"></i><i class="cl-v"></i><b class="cl-reticle"></b></span>
+    <span class="csf-flash"></span>
+  </div>
+  <div class="csf csf-5">
+    <span class="csf-beam b1"></span><span class="csf-beam b2"></span><span class="csf-beam b3"></span><span class="csf-beam b4"></span>
+    <span class="csf-frame"></span>
+    <span class="csf-barrel"><i class="cb-outer"></i><i class="cb-grooves"></i><i class="cb-ring"></i><i class="cb-hole"></i><i class="cb-glint"></i></span>
+    <span class="csf-laser"><i class="cl-h"></i><i class="cl-v"></i><b class="cl-reticle"></b></span>
+    <span class="csf-flash"></span>
+  </div>
+</div>
+
+<!-- v35 · 4호기 카지노 로열 전용: 5단계 올 WILD(16칸) 잭팟 턱시도 요원 강림 컷인 + 다이아·VIP 칩·스페이드 에이스 대폭발 -->
+<div class="casino-jackpot-hero" id="casinoJackpotHero" aria-hidden="true" hidden>
+  <div class="cjh-flash"></div>
+  <div class="cjh-stage">
+    <span class="cjh-rays"></span>
+    <span class="cjh-aura"></span>
+    <span class="cjh-ring"></span><span class="cjh-ring cjh-ring-2"></span>
+    <span class="cjh-shard s1"></span><span class="cjh-shard s2"></span><span class="cjh-shard s3"></span><span class="cjh-shard s4"></span>
+    <span class="cjh-shard s5"></span><span class="cjh-shard s6"></span><span class="cjh-shard s7"></span><span class="cjh-shard s8"></span>
+    <span class="cjh-chip c1"></span><span class="cjh-chip c2"></span><span class="cjh-chip c3"></span><span class="cjh-chip c4"></span>
+    <span class="cjh-card k1">♠</span><span class="cjh-card k2">♠</span>
+    <img class="cjh-agent" src="icons-casino/agent.webp" alt="">
+  </div>
+</div>
+
 <!-- 배당표 모달 -->
 <div class="modal" id="payModal" hidden>
   <div class="modal-backdrop" data-close="1"></div>
@@ -273,11 +349,11 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
 </div>
 <canvas id="fxCanvas" aria-hidden="true"></canvas>
 <div class="toast" id="toast" hidden></div>
-<span class="ver-badge" id="verBadge" aria-label="버전 v34" title="레드마 슬롯 v34">v34</span>
+<span class="ver-badge" id="verBadge" aria-label="버전 v35" title="레드마 슬롯 v35">v35</span>
 <button type="button" class="audio-guide" id="audioGuide" hidden aria-label="소리가 멈췄습니다. 탭하여 소리 켜기"><span aria-hidden="true">🔇</span> 탭하여 소리 켜기</button>
 
 <script src="engine.js"></script>
-<script src="app.js?v=34"></script>
+<script src="app.js?v=35"></script>
 <script src="../_shared/daily-ranking.js" data-game="redmaslot"></script>
 </body>
 </html>

@@ -267,6 +267,52 @@
   }
   .card.yain .c-meta { color: #FFD9A0; }
   .card.yain .c-jp { color: #FFE08A; }
+  /* 4호기 카지노 로열 — 몬테카를로 블랙·골드·크림슨 카드 테마 (v35) */
+  .card.open.casino {
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgba(232,195,106,.26) 0%, transparent 55%),
+      linear-gradient(180deg, rgba(42,30,12,.97) 0%, rgba(12,9,6,.99) 100%);
+    border-color: #F2D488;
+    box-shadow:
+      inset 0 1px 0 rgba(255,240,200,.45),
+      0 8px 26px rgba(0,0,0,.62),
+      0 0 22px rgba(232,195,106,.32),
+      0 0 36px rgba(255,46,59,.26);
+  }
+  .card.open.casino:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255,240,200,.58),
+      0 10px 30px rgba(0,0,0,.7),
+      0 0 28px rgba(232,195,106,.44),
+      0 0 44px rgba(255,46,59,.36);
+  }
+  .card.open.casino.picked {
+    box-shadow:
+      inset 0 0 0 2px rgba(255,224,150,.72),
+      0 8px 26px rgba(0,0,0,.62),
+      0 0 30px rgba(255,210,74,.6),
+      0 0 46px rgba(255,46,59,.42);
+  }
+  .card.casino .pick input:checked + .pick-box {
+    background: linear-gradient(180deg, #FFE9A8 0%, #C2222E 100%);
+    border-color: #FFF7D6;
+    box-shadow: 0 0 12px rgba(255,210,74,.85), inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .card.casino .pick input:checked + .pick-box::after { color: #2A0A06; }
+  .card.casino .emblem {
+    border-radius: 18px;
+    border-color: rgba(255,224,150,.92);
+    box-shadow: 0 0 22px rgba(232,195,106,.55), 0 0 12px rgba(255,46,59,.45);
+  }
+  .card.casino .c-meta { color: #FFE6AE; }
+  .card.casino .c-jp { color: #FFD24A; }
+  .card.casino .btn-enter {
+    border-color: rgba(255,232,170,.82);
+    background: linear-gradient(180deg, #FFE39A 0%, #D9A23A 46%, #8E1A22 100%);
+    color: #FFF8E6;
+    text-shadow: 0 1px 0 rgba(60,8,8,.6);
+    box-shadow: 0 4px 14px rgba(170,30,26,.55), inset 0 1px 0 rgba(255,255,255,.4);
+  }
   .card.yain .btn-enter {
     border-color: rgba(255,224,160,.78);
     background: linear-gradient(180deg, #FFB14A 0%, #E0601E 52%, #8E1A12 100%);
@@ -404,16 +450,16 @@
     <header class="hdr">
       <div>
         <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
-        <h1 class="title">REDMA SLOT <span class="ver">v34</span></h1>
+        <h1 class="title">REDMA SLOT <span class="ver">v35</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
     </header>
 
-    <!-- v33 — 오픈 머신(적토마·포세이돈·야인시대) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
-    <section class="grand" id="grandBox" aria-label="오픈 머신 합산 그랜드 잭팟">
+    <!-- v35 — 오픈 머신 4대(적토마·포세이돈·야인시대·카지노 로열) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
+    <section class="grand" id="grandBox" aria-label="오픈 머신 4대 합산 그랜드 잭팟">
       <div class="grand-label"><span class="g-ico" aria-hidden="true">👑</span><span>GRAND JACKPOT</span><span class="g-ico" aria-hidden="true">👑</span></div>
-      <div class="grand-amt" id="grandAmt" aria-live="polite">18,000,000<span class="gunit">레드</span></div>
-      <div class="grand-sub" id="grandSub">3대 합산 · 적토마 + 포세이돈 + 야인시대</div>
+      <div class="grand-amt" id="grandAmt" aria-live="polite">24,000,000<span class="gunit">레드</span></div>
+      <div class="grand-sub" id="grandSub">4대 합산 · 적토마 + 포세이돈 + 야인시대 + 카지노 로열</div>
       <div class="ticker" id="ticker" aria-label="최근 잭팟 당첨 소식">
         <div class="ticker-track" id="tickerTrack">
           <span class="ticker-set" id="tickerSetA"></span><span class="ticker-set" id="tickerSetB" aria-hidden="true"></span>
@@ -466,13 +512,17 @@
         <button type="button" class="btn-enter" id="btnEnter3">입장하기</button>
       </article>
 
-      <article class="card soon" aria-label="4호기 준비중">
-        <label class="pick" title="준비중">
-          <input type="checkbox" disabled aria-label="4호기 준비중">
+      <article class="card open casino" id="machine4" data-machine="casino" role="button" tabindex="0" aria-label="카지노 로열 입장하기">
+        <label class="pick" title="멀티 슬롯에 포함">
+          <input type="checkbox" id="pickCasino" data-machine="casino" aria-label="카지노 로열 선택">
           <span class="pick-box" aria-hidden="true"></span>
         </label>
-        <div class="lock-ico" aria-hidden="true">🔒</div>
-        <div class="soon-label">4호기 준비중</div>
+        <img class="emblem" src="icons-casino/emblem.webp" alt="카지노 로열">
+        <div>
+          <h2 class="c-title">카지노 로열</h2>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp4">JACKPOT 6,000,000 레드</span></p>
+        </div>
+        <button type="button" class="btn-enter" id="btnEnter4">입장하기</button>
       </article>
     </main>
   </div>
@@ -482,20 +532,21 @@
 <script>
 (function () {
   'use strict';
-  var V = 'v=34';
+  var V = 'v=35';
 
   /* ============================================================
      잭팟 풀 · 최근 당첨 기록 (각 머신이 app.js 에서 쓰는 키 그대로 읽는다)
      · 적토마  : redmaslot_jp_pool_v1 / redmaslot_last_jackpot_v1
      · 포세이돈: redmaslot_jp_pool_poseidon_v1 / redmaslot_last_jackpot_poseidon_v1
      · 야인시대: redmaslot_jp_pool_yain_v1 / redmaslot_last_jackpot_yain_v1
-     · 4호기 준비중: open:false → 합산에서 제외(0). 오픈 시 open:true + 키만 넣으면 자동 합산된다.
+     · 카지노 로열: redmaslot_jp_pool_casino_v1 / redmaslot_last_jackpot_casino_v1
      ============================================================ */
   var JP_MAX = 6000000;
   var MACHINES = [
-    { id: 'redma',    name: '적토마',   poolKey: 'redmaslot_jp_pool_v1',            lastKey: 'redmaslot_last_jackpot_v1',            open: true },
-    { id: 'poseidon', name: '포세이돈', poolKey: 'redmaslot_jp_pool_poseidon_v1',   lastKey: 'redmaslot_last_jackpot_poseidon_v1',   open: true },
-    { id: 'yain',     name: '야인시대', poolKey: 'redmaslot_jp_pool_yain_v1',       lastKey: 'redmaslot_last_jackpot_yain_v1',       open: true }
+    { id: 'redma',    name: '적토마',     poolKey: 'redmaslot_jp_pool_v1',            lastKey: 'redmaslot_last_jackpot_v1',            open: true },
+    { id: 'poseidon', name: '포세이돈',   poolKey: 'redmaslot_jp_pool_poseidon_v1',   lastKey: 'redmaslot_last_jackpot_poseidon_v1',   open: true },
+    { id: 'yain',     name: '야인시대',   poolKey: 'redmaslot_jp_pool_yain_v1',       lastKey: 'redmaslot_last_jackpot_yain_v1',       open: true },
+    { id: 'casino',   name: '카지노 로열', poolKey: 'redmaslot_jp_pool_casino_v1',     lastKey: 'redmaslot_last_jackpot_casino_v1',     open: true }
   ];
 
   function readPool(m) {
@@ -516,9 +567,10 @@
   var lobbyJp1 = document.getElementById('lobbyJp1');
   var lobbyJp2 = document.getElementById('lobbyJp2');
   var lobbyJp3 = document.getElementById('lobbyJp3');
+  var lobbyJp4 = document.getElementById('lobbyJp4');
   var lastGrand = -1;
 
-  var jpEls = { redma: lobbyJp1, poseidon: lobbyJp2, yain: lobbyJp3 };
+  var jpEls = { redma: lobbyJp1, poseidon: lobbyJp2, yain: lobbyJp3, casino: lobbyJp4 };
   function renderJackpots() {
     var total = 0, openCount = 0, names = [];
     for (var i = 0; i < MACHINES.length; i++) {
@@ -543,7 +595,8 @@
     { machine: '적토마',   nick: '레드마킹',   amount: 6000000, time: '19:12' },
     { machine: '포세이돈', nick: '블루웨이브', amount: 6000000, time: '19:28' },
     { machine: '야인시대', nick: '종로의밤',   amount: 6000000, time: '19:45' },
-    { machine: '야인시대', nick: '우미관단골', amount: 6000000, time: '20:03' }
+    { machine: '야인시대', nick: '우미관단골', amount: 6000000, time: '20:03' },
+    { machine: '카지노 로열', nick: '007요원', amount: 6000000, time: '20:21' }
   ];
   var EMPTY_TICKER_TEXT = '✦ 첫 번째 잭팟의 주인공이 되어 보세요 · 당첨 즉시 실시간 공개 ✦';
 
@@ -604,23 +657,27 @@
   var URL_SINGLE = {
     redma: 'index.html?' + V,
     poseidon: 'index.html?theme=poseidon&' + V,
-    yain: 'index.html?theme=yain&' + V
+    yain: 'index.html?theme=yain&' + V,
+    casino: 'index.html?theme=casino&' + V
   };
   var picks = {
     redma: document.getElementById('pickRedma'),
     poseidon: document.getElementById('pickPoseidon'),
-    yain: document.getElementById('pickYain')
+    yain: document.getElementById('pickYain'),
+    casino: document.getElementById('pickCasino')
   };
   var cards = {
     redma: document.getElementById('machine1'),
     poseidon: document.getElementById('machine2'),
-    yain: document.getElementById('machine3')
+    yain: document.getElementById('machine3'),
+    casino: document.getElementById('machine4')
   };
   function selectedList() {
     var sel = [];
     if (picks.redma && picks.redma.checked) sel.push('redma');
     if (picks.poseidon && picks.poseidon.checked) sel.push('poseidon');
     if (picks.yain && picks.yain.checked) sel.push('yain');
+    if (picks.casino && picks.casino.checked) sel.push('casino');
     return sel;
   }
   function enterSingle(id) { window.location.href = URL_SINGLE[id]; }
@@ -653,6 +710,7 @@
   document.getElementById('btnEnter1').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('redma'); });
   document.getElementById('btnEnter2').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('poseidon'); });
   document.getElementById('btnEnter3').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('yain'); });
+  document.getElementById('btnEnter4').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('casino'); });
 
   var toastEl = document.getElementById('lobbyToast'), toastTimer = null;
   function toast(msg) {

@@ -17,25 +17,32 @@
   try { params = new URLSearchParams(location.search); } catch (e) { params = { get: function () { return null; } }; }
   var EMBED = params.get('embed') === '1';
   /* v32 — 2호기 포세이돈 / v33 — 3호기 야인시대: ?theme=poseidon|yain 하나로 테마 전환(engine.js·1~5단계 예시 음악·배율 로직 100% 공유) */
-  var MACHINE = (params.get('theme') === 'poseidon') ? 'poseidon' : (params.get('theme') === 'yain' ? 'yain' : 'redma');
+  /* v35 — 4호기 카지노 로열: ?theme=casino 추가 (1~3호기 코드 경로 100% 불변) */
+  var MACHINE = (params.get('theme') === 'poseidon') ? 'poseidon' : (params.get('theme') === 'yain' ? 'yain' : (params.get('theme') === 'casino' ? 'casino' : 'redma'));
   var IS_POSEIDON = MACHINE === 'poseidon';
   var IS_YAIN = MACHINE === 'yain';
-  var IS_THEMED = IS_POSEIDON || IS_YAIN;
-  var ICON_DIR = IS_POSEIDON ? 'icons-poseidon/' : (IS_YAIN ? 'icons-yain/' : 'icons/');
+  var IS_CASINO = MACHINE === 'casino';
+  var IS_THEMED = IS_POSEIDON || IS_YAIN || IS_CASINO;
+  var ICON_DIR = IS_POSEIDON ? 'icons-poseidon/' : (IS_YAIN ? 'icons-yain/' : (IS_CASINO ? 'icons-casino/' : 'icons/'));
   var FORCE_MUTE = params.get('mute') === '1';   /* v32 멀티 슬롯: 2호기 기본 음소거 */
   function MT(s) {
     s = String(s);
     if (IS_POSEIDON) return s.replace(/레드마/g, '포세이돈').replace(/REDMA/g, 'POSEIDON');
     if (IS_YAIN) return s.replace(/레드마/g, '김두한').replace(/REDMA/g, 'KIM DU-HAN').replace(/백마 4매치/g, '시라소니 4매치');
+    if (IS_CASINO) return s.replace(/레드마/g, '카지노 로열').replace(/REDMA/g, 'CASINO ROYAL');
     return s;
   }
   /* 2호기 포세이돈 · 3호기 야인시대 8종 심볼 이름 — Engine.NAMES/EN 배열을 그 자리에서 교체해 배당표·당첨 메시지가 자동 치환된다(engine.js 파일은 그대로 공유) */
   (function () {
-    if (!IS_POSEIDON && !IS_YAIN) return;
+    if (!IS_POSEIDON && !IS_YAIN && !IS_CASINO) return;
     var KN, KNE;
     if (IS_POSEIDON) {
       KN = ['진주 조개', '고대 닻', '에메랄드 불가사리', '소라 뿔나팔', '심해 보물상자', '해마 왕관', '황금 삼지창', '포세이돈 WILD'];
       KNE = ['PEARL SHELL', 'SEA ANCHOR', 'EMERALD STARFISH', 'CONCH HORN', 'SUNKEN TREASURE', 'ROYAL SEAHORSE', 'GOLDEN TRIDENT', 'POSEIDON WILD'];
+    } else if (IS_CASINO) {
+      /* v35 카지노 로열 — 엔진 슬롯 인덱스 그대로(배율·가중치 100% 동일): 0 VIP 카드 · 1 턱시도 보우타이 · 2 VIP 칩 케이스 · 3 마티니 · 4 크롬 피스톨 · 5 스켈레톤 시계 · 6 슈퍼카 · 7 WILD 건배럴 */
+      KN = ['블랙 VIP 카드 & 스페이드 에이스', '턱시도 보우타이 & 다이아 커프링크스', 'VIP 티타늄 포커 칩 케이스', '드라이 마티니 & 셰이커', '크롬 피스톨', '스위스 스켈레톤 명품 시계', '실버 그랜드 투어러 슈퍼카', 'WILD 건배럴 골드 메달리온'];
+      KNE = ['BLACK VIP CARD & SPADE ACE', 'TUXEDO BOW TIE & DIAMOND CUFFLINKS', 'VIP TITANIUM CHIP CASE', 'DRY MARTINI & SHAKER', 'CHROME PISTOL', 'SKELETON SWISS WATCH', 'SILVER GRAND TOURER SUPERCAR', 'WILD GUN BARREL GOLD MEDAL'];
     } else {
       /* v33 야인시대 — 엔진 슬롯 인덱스 그대로(배율·가중치 100% 동일): 0 일본 병사 · 1 신상사 · 2 쌍칼 · 3 구마적 · 4 하야시 · 5 이정재 · 6 시라소니 · 7 김두한 WILD */
       KN = ['일본 병사', '신상사', '쌍칼', '구마적', '하야시', '이정재', '시라소니', '김두한 WILD'];
@@ -234,8 +241,8 @@
     } catch (e) {}
   }
   /* v32 — 머신별 독립 잭팟 풀·최근 당첨 키 (대기 창 GRAND JACKPOT 합산은 이 키들을 그대로 읽는다) */
-  var LS_LAST_JP = IS_POSEIDON ? 'redmaslot_last_jackpot_poseidon_v1' : (IS_YAIN ? 'redmaslot_last_jackpot_yain_v1' : 'redmaslot_last_jackpot_v1');
-  var LS_JP_POOL = IS_POSEIDON ? 'redmaslot_jp_pool_poseidon_v1' : (IS_YAIN ? 'redmaslot_jp_pool_yain_v1' : 'redmaslot_jp_pool_v1');
+  var LS_LAST_JP = IS_POSEIDON ? 'redmaslot_last_jackpot_poseidon_v1' : (IS_YAIN ? 'redmaslot_last_jackpot_yain_v1' : (IS_CASINO ? 'redmaslot_last_jackpot_casino_v1' : 'redmaslot_last_jackpot_v1'));
+  var LS_JP_POOL = IS_POSEIDON ? 'redmaslot_jp_pool_poseidon_v1' : (IS_YAIN ? 'redmaslot_jp_pool_yain_v1' : (IS_CASINO ? 'redmaslot_jp_pool_casino_v1' : 'redmaslot_jp_pool_v1'));
   var JP_POOL_MAX = 6000000;
   var JP_POOL_STEP = 30000;   /* 200판 × 30,000 = 6,000,000 (유저 화면엔 판수 비노출 · 숫자만 실시간 상승) */
   var jpAmtEl = $('jpAmt');
@@ -1244,6 +1251,278 @@
     };
   }
 
+  /* ============================================================
+     v35 — 4호기 카지노 로열 전용 SFX (007 스파이 팝 · 카지노 로얄 · 빅밴드)
+     · 1호기(말발굽·경마) · 2호기(심해 사이버) · 3호기(1940 느와르) 계열과 완전히 다른 음색.
+     · 말발굽/물소리/극장 벨 0건. 같은 sfxBus · SFX_GATE · 천장 리미터(-4dB) 규칙을 그대로 공유한다.
+     ============================================================ */
+  /* 금속 "철컥" 래치 — 슬라이드/노리쇠/볼트 클릭 */
+  function casinoLatch(when, vol, f, dur) {
+    if (sfxBlock('casinoLatch')) return;
+    var w = when || 0, v = vol == null ? 0.1 : vol, fr = f || 1800, d = dur || 0.05;
+    noiseHit(d, v, w, 'bandpass', fr, fr * 0.46, 2.2);
+    tone(fr * 0.52, d * 0.9, 'triangle', v * 0.6, w, { to: fr * 0.28, attack: 0.0015 });
+    tone(fr * 1.9, d * 0.45, 'square', v * 0.18, w + 0.004, { to: fr * 1.1, attack: 0.0015 });
+  }
+  /* 스파이 빅밴드 브라스 — 소우 3성 디튠 + 로우패스 스윕 + 비브라토 */
+  function casinoBrass(freq, dur, vol, when, opt) {
+    if (sfxBlock('casinoBrass')) return;
+    var c = ac(); if (!c) return;
+    opt = opt || {};
+    if (!isFinite(freq) || freq <= 0 || !isFinite(dur) || dur <= 0) return;
+    var t0 = safeT0(c, when);
+    var out = c.createGain();
+    var v = Math.max(0.0002, vol == null ? 0.07 : vol);
+    out.gain.setValueAtTime(0.0002, t0);
+    eRamp(out.gain, v, t0 + (opt.attack == null ? 0.018 : opt.attack), c);
+    eRamp(out.gain, 0.0002, t0 + dur, c);
+    var flt = c.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = opt.q == null ? 2.2 : opt.q;
+    flt.frequency.setValueAtTime(Math.max(200, (opt.cut || 2600) * (opt.from || 1)), t0);
+    if (opt.sweep) eRamp(flt.frequency, opt.sweep, t0 + dur, c);
+    flt.connect(out); out.connect(sfxOut(c));
+    var dets = [0, 11, -8];
+    for (var i = 0; i < dets.length; i++) {
+      var o = c.createOscillator(); o.type = (i === 1 && opt.square) ? 'square' : 'sawtooth';
+      var f = Math.max(20, freq * Math.pow(2, dets[i] / 1200));
+      o.frequency.setValueAtTime(f, t0);
+      if (opt.to) eRamp(o.frequency, Math.max(20, opt.to), t0 + dur, c);
+      var lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.setValueAtTime(opt.vib || 5.6, t0);
+      var lg = c.createGain(); lg.gain.setValueAtTime(f * (opt.vibDepth == null ? 0.007 : opt.vibDepth), t0);
+      lfo.connect(lg); lg.connect(o.frequency);
+      var og = c.createGain(); og.gain.setValueAtTime(i === 0 ? 0.62 : 0.23, t0);
+      o.connect(og); og.connect(flt);
+      o.start(t0); o.stop(t0 + dur + 0.06); lfo.start(t0); lfo.stop(t0 + dur + 0.06);
+    }
+  }
+  /* 묵직한 사격 임팩트 — 서브 드롭 + 저역 발사 크랙 + 슬라이드 메탈 */
+  function casinoShot(when, s) {
+    if (sfxBlock('casinoShot')) return;
+    s = s == null ? 1 : s; var w = when || 0;
+    tone(148, 0.20, 'sine', 0.28 * s, w, { to: 34, attack: 0.002 });
+    tone(78, 0.16, 'triangle', 0.15 * s, w, { to: 40, attack: 0.003 });
+    noiseHit(0.10, 0.24 * s, w, 'lowpass', 1800, 180, 0.8);
+    noiseHit(0.028, 0.15 * s, w, 'highpass', 3600, 1800, 0.8);
+    casinoLatch(w + 0.06, 0.05 * s, 2600, 0.035);
+  }
+  /* 마티니 잔 "팅!" — 고역 유리 배음 3개 + 샴페인 스파클 */
+  function casinoTing(when, vol, base) {
+    if (sfxBlock('casinoTing')) return;
+    var w = when || 0, v = vol == null ? 0.075 : vol, f = base || 2093;
+    var parts = [[1, 1, 0.55], [1.52, 0.5, 0.38], [2.33, 0.28, 0.26], [3.11, 0.13, 0.18]];
+    for (var i = 0; i < parts.length; i++) tone(f * parts[i][0], parts[i][2], 'sine', v * parts[i][1], w + i * 0.004, { attack: 0.0015 });
+    noiseHit(0.05, v * 0.5, w, 'highpass', 6800, 0, 0.7);
+  }
+  /* 포커 칩 셔플 와르르 — 짧은 밴드패스 클릭 다발 */
+  function casinoChips(when, vol, n, spread) {
+    if (sfxBlock('casinoChips')) return;
+    var w = when || 0, v = vol == null ? 0.09 : vol, cnt = n || 12, sp = spread == null ? 0.42 : spread;
+    for (var i = 0; i < cnt; i++) {
+      var at = w + (cnt > 1 ? (i / (cnt - 1)) * sp * (0.75 + Math.random() * 0.4) : 0);
+      var f = 2400 + Math.random() * 3200;
+      noiseHit(0.018 + Math.random() * 0.018, v * (0.55 + Math.random() * 0.5), at, 'bandpass', f, f * 0.62, 2.6);
+      tone(f * 0.34, 0.02, 'triangle', v * 0.28 * (0.6 + Math.random() * 0.6), at, { to: f * 0.2, attack: 0.001 });
+    }
+  }
+  /* 건배럴 줌 라이저 — 강철 나선 회전 + 상승 톤 + 레이저 차지 */
+  function casinoBarrelRiser(dur, when, vol) {
+    if (sfxBlock('casinoBarrelRiser')) return;
+    var c = ac(); if (!c) return;
+    var d = dur || 0.9, w = when || 0, v = vol == null ? 0.09 : vol;
+    var t0 = safeT0(c, w);
+    /* 상승 소우 + 밴드패스 스윕 */
+    var o = c.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(70, t0); eRamp(o.frequency, 620, t0 + d, c);
+    var f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 3.2;
+    f.frequency.setValueAtTime(420, t0); eRamp(f.frequency, 3200, t0 + d, c);
+    var g = c.createGain(); g.gain.setValueAtTime(0.0002, t0);
+    eRamp(g.gain, v, t0 + d * 0.82, c); eRamp(g.gain, 0.0002, t0 + d + 0.06, c);
+    o.connect(f); f.connect(g); g.connect(sfxOut(c)); o.start(t0); o.stop(t0 + d + 0.1);
+    /* 철컥 철컥 — 회전 래칫 */
+    var steps = Math.max(3, Math.round(d / 0.09));
+    for (var i = 0; i < steps; i++) {
+      var at = w + (i / steps) * d * 0.92;
+      noiseHit(0.022, v * (0.36 + 0.5 * (i / steps)), at, 'bandpass', 1500 + i * 120, 820, 2.4);
+    }
+    /* 레이저 조준 고역 스윕 */
+    tone(2400, d * 0.9, 'sine', v * 0.34, w + d * 0.16, { to: 5200, attack: 0.08 });
+    tone(3600, d * 0.6, 'triangle', v * 0.16, w + d * 0.4, { to: 6100, attack: 0.06 });
+  }
+  /* 레이저 스캔 — 십자 조준선이 지나갈 때의 "삐빅" */
+  function casinoLaser(when, vol) {
+    if (sfxBlock('casinoLaser')) return;
+    var w = when || 0, v = vol == null ? 0.05 : vol;
+    tone(2860, 0.075, 'sine', v, w, { attack: 0.003 });
+    tone(3740, 0.06, 'sine', v * 0.7, w + 0.085, { attack: 0.003 });
+    tone(2860, 0.05, 'triangle', v * 0.45, w + 0.17, { attack: 0.003 });
+  }
+  if (IS_CASINO) {
+    /* UI 클릭 — 정밀 권총 슬라이드 "철컥" + 카지노 칩 클릭 */
+    sfx.click = function () {
+      if (sfxBlock('click')) return;
+      casinoLatch(0, 0.085, 1900, 0.045);
+      noiseHit(0.02, 0.05, 0.028, 'bandpass', 3600, 2200, 2.8);
+    };
+    /* 릴 틱 — 칩/노리쇠 짧은 딸깍 */
+    sfx.clop = function (when, strength, pitchMul) {
+      if (sfxBlock('clop')) return;
+      var s = strength == null ? 1 : strength, pm = pitchMul || 1, w = when || 0;
+      noiseHit(0.018, 0.055 * s, w, 'bandpass', 2300 * pm, 1300 * pm, 2.6);
+      tone(540 * pm, 0.025, 'triangle', 0.05 * s, w, { to: 300 * pm, attack: 0.0015 });
+    };
+    /* 스파이 비트 — 스네어 브러시 + 칩 클릭 4박 (007 베이스 기타 리듬감) */
+    sfx.gallop = function (period, speed, when) {
+      if (sfxBlock('gallop')) return;
+      var beat = Math.max(0.05, ((period || 300) / 1000) / (speed || 1));
+      var w = when || 0;
+      var hits = [[0, 1.0, 0], [0.33, 0.62, 1], [0.5, 0.82, 0], [0.75, 0.55, 1]];
+      for (var i = 0; i < hits.length; i++) {
+        var at = w + hits[i][0] * beat;
+        if (hits[i][2] === 0) { noiseHit(0.045, 0.05 * hits[i][1], at, 'bandpass', 1900, 950, 1.6); tone(196, 0.035, 'triangle', 0.045 * hits[i][1], at, { to: 130, attack: 0.002 }); }
+        else casinoLatch(at, 0.04 * hits[i][1], 2400 + i * 90, 0.02);
+      }
+    };
+    /* 릴 착지 — 묵직한 사격 임팩트 (열마다 피치 상승) */
+    sfx.stop = function (col, big) {
+      if (sfxBlock('stop')) return;
+      var b = clamp(big == null ? 1 : big, 0.4, 1.6), idx = clamp(col || 0, 0, 3);
+      tone(132 * Math.pow(1.05, idx), 0.15, 'sine', 0.20 * b, 0, { to: 40, attack: 0.003 });
+      noiseHit(0.055, 0.15 * b, 0, 'lowpass', 1900 + idx * 260, 220, 0.85);
+      noiseHit(0.03, 0.085 * b, 0, 'highpass', 3200 + idx * 200, 1400, 0.8);
+      casinoLatch(0.012, 0.06 * b, 1600 + idx * 160, 0.03);
+    };
+    /* 심장 박동 — 스파이 첩보 저음 펄스 두근 */
+    sfx.heart = function (when, strength) {
+      if (sfxBlock('heart')) return;
+      var s = strength == null ? 1 : strength, w = when || 0;
+      tone(66, 0.14, 'sine', 0.17 * s, w, { to: 36, attack: 0.006 });
+      tone(58, 0.12, 'sine', 0.125 * s, w + 0.15, { to: 34, attack: 0.006 });
+      tone(196, 0.12, 'triangle', 0.03 * s, w, { to: 147, attack: 0.008 });
+    };
+    /* 첩보 트레몰로 드론 */
+    sfx.drone = function (when) {
+      if (sfxBlock('drone')) return;
+      casinoBrass(55, 0.95, 0.07, when || 0, { cut: 480, attack: 0.09, vib: 6.4, vibDepth: 0.005, q: 1.3 });
+      tone(110, 0.9, 'triangle', 0.035, when || 0, { attack: 0.12 });
+    };
+    /* 뮤트 트럼펫 스타카토 */
+    sfx.pulse = function (when, f, vol) {
+      if (sfxBlock('pulse')) return;
+      casinoBrass(f || 622, 0.07, vol == null ? 0.05 : vol, when || 0, { cut: 1400, q: 3.4, attack: 0.006, vibDepth: 0.002 });
+    };
+    /* 건배럴 줌 라이저 */
+    sfx.riser = function (dur, when, vol) { if (sfxBlock('riser')) return; casinoBarrelRiser(dur || 0.7, when || 0, vol == null ? 0.075 : vol + 0.02); };
+    /* 일반(저배당) — 마티니 잔 "팅!" */
+    sfx.winLow = function () {
+      if (sfxBlock('winLow')) return;
+      casinoTing(0, 0.075, 2093);
+      casinoTing(0.075, 0.05, 2637);
+      noiseHit(0.03, 0.028, 0.16, 'highpass', 7200, 0, 0.8);
+    };
+    /* 중급 — 포커 칩 셔플 와르르 + 브라스 소품 */
+    sfx.winMid = function () {
+      if (sfxBlock('winMid')) return;
+      casinoChips(0, 0.095, 14, 0.46);
+      casinoBrass(392, 0.20, 0.05, 0.05, { cut: 2400 });
+      casinoBrass(493.9, 0.22, 0.05, 0.13, { cut: 2600 });
+      casinoBrass(587.3, 0.30, 0.055, 0.21, { cut: 3000 });
+      casinoTing(0.34, 0.055, 2093);
+    };
+    /* 고급 — 스파이 빅밴드 브라스 스팅 + 칩 샤워 */
+    sfx.winHigh = function () {
+      if (sfxBlock('winHigh')) return;
+      casinoShot(0, 0.8);
+      casinoBrass(138.6, 0.95, 0.085, 0.02, { cut: 1000, attack: 0.03, q: 1.8 });
+      var br = [261.6, 329.6, 392.0, 466.2];
+      for (var i = 0; i < br.length; i++) casinoBrass(br[i], 0.86, 0.058, 0.05 + i * 0.03, { cut: 2600, attack: 0.025 });
+      var arp = [523.3, 622.3, 784.0, 932.3, 1046.5, 1244.5];
+      for (var j = 0; j < arp.length; j++) casinoBrass(arp[j], 0.18, 0.055, 0.32 + j * 0.095, { cut: 3200, attack: 0.012 });
+      casinoChips(0.5, 0.07, 10, 0.5);
+      casinoTing(0.9, 0.06, 2093);
+    };
+    /* 잭팟 — 건배럴 줌 라이저 → 웅장한 스파이 브라스 팡파레 + 칩·다이아 폭포 */
+    sfx.jackpot = function () {
+      if (sfxBlock('jackpot')) return;
+      casinoBarrelRiser(0.85, 0, 0.085);
+      casinoShot(0.86, 1.0);
+      var roll = [0.2, 0.32, 0.42, 0.5, 0.58, 0.65, 0.72, 0.78];
+      for (var r = 0; r < roll.length; r++) casinoBrass(55 * (r % 2 ? 1.5 : 1), 0.09, 0.06 + r * 0.004, roll[r], { cut: 1400, attack: 0.01 });
+      var fan = [392.0, 466.2, 587.3, 784.0, 932.3, 1174.7, 1568.0];
+      for (var i = 0; i < fan.length; i++) {
+        casinoBrass(fan[i], 0.24, 0.064, 0.92 + i * 0.11, { cut: 3200, attack: 0.012 });
+        casinoBrass(fan[i] / 2, 0.24, 0.046, 0.92 + i * 0.11, { cut: 1300, attack: 0.014 });
+      }
+      casinoChips(1.7, 0.09, 16, 0.7);
+      casinoShot(1.72, 0.9);
+      var fin = [261.6, 392.0, 466.2, 587.3, 784.0, 1174.7];
+      for (var f = 0; f < fin.length; f++) casinoBrass(fin[f], 1.5, 0.052, 1.72, { cut: 2800, attack: 0.03 });
+      casinoChips(1.78, 0.075, 20, 1.2);
+      casinoTing(1.74, 0.075, 2093); casinoTing(2.1, 0.06, 2637);
+      noiseHit(1.3, 0.07, 1.72, 'highpass', 3600, 9500, 0.6);
+    };
+    /* 가로 3개 리치 — 권총 코킹 3연타 + 레이저 경고음 */
+    sfx.reachHit = function () {
+      if (sfxBlock('reachHit')) return;
+      casinoLatch(0, 0.085, 2100, 0.035); casinoLatch(0.05, 0.09, 2500, 0.032); casinoLatch(0.1, 0.1, 2900, 0.04);
+      tone(2860, 0.07, 'sine', 0.055, 0.16, { attack: 0.004 });
+      tone(3740, 0.14, 'sine', 0.06, 0.25, { attack: 0.004 });
+      tone(82, 0.28, 'sine', 0.17, 0, { to: 42, attack: 0.004 });
+    };
+    /* 리치 착지 — 대형 사격 임팩트 + 브라스 상승 */
+    sfx.reachLand = function (hit, weight) {
+      if (sfxBlock('reachLand')) return;
+      var w = weight == null ? 1 : weight;
+      casinoShot(0, 1.0 * w);
+      casinoLatch(0.02, 0.07 * w, 2300, 0.035);
+      if (hit) {
+        casinoBrass(466.2, 0.26, 0.06 * w, 0.07, { cut: 2600, attack: 0.015 });
+        casinoBrass(587.3, 0.32, 0.06 * w, 0.16, { cut: 2800, attack: 0.015 });
+        casinoBrass(784.0, 0.42, 0.06 * w, 0.25, { cut: 3200, attack: 0.015 });
+      }
+    };
+    /* 1~5단계 진입 순간 건배럴 회전 줌 + 레이저 스캔 (CasinoFx가 runDecisive로 호출) */
+    sfx.barrelZoom = function (stage) {
+      if (sfxBlock('barrelZoom')) return;
+      casinoLatch(0, 0.11, 1700, 0.05);
+      casinoBarrelRiser(0.62, 0.02, 0.065);
+      casinoLatch(0.56, 0.12, 1300, 0.05);
+      noiseHit(0.12, 0.09, 0.56, 'lowpass', 1400, 240, 0.9);
+      casinoLaser(0.62, 0.05);
+      if (stage === 5) { casinoBrass(196, 0.5, 0.06, 0.62, { cut: 1800, attack: 0.02 }); casinoBrass(261.6, 0.5, 0.06, 0.64, { cut: 2200, attack: 0.02 }); }
+    };
+  }
+  /* v35 — 4호기 카지노 로열: 기존 mp3 샘플(말울음 whinny·neigh / 경마 트럼펫 bugle)을 쓰지 않고
+     같은 호출 지점에서 스파이 빅밴드 음색(브라스 스팅·팡파레·칩 셔플)을 Web Audio로 직접 합성한다 */
+  function casinoSample(key, vol, delay) {
+    if (!state.sound) return;
+    var dec = decisiveDepth > 0;
+    if (!dec && sfxBlock('sample:' + key)) return;
+    var c = ac(); if (!c) return;
+    var w = delay || 0;
+    var g = clamp((vol == null ? 0.45 : vol) / 0.45, 0.25, 1.25);
+    if (key === 'whinny') {
+      /* 3단계 진입 — 스파이 빅밴드 브라스 스팅 + 레이저 */
+      casinoLatch(w, 0.085 * g, 2100, 0.04);
+      casinoBrass(233.1, 0.28, 0.062 * g, w + 0.02, { cut: 2200, attack: 0.012 });
+      casinoBrass(311.1, 0.28, 0.055 * g, w + 0.08, { cut: 2400, attack: 0.012 });
+      casinoBrass(466.2, 0.36, 0.058 * g, w + 0.14, { cut: 3000, attack: 0.012 });
+      casinoLaser(w + 0.3, 0.045 * g);
+    } else if (key === 'neigh') {
+      /* 4단계 진입 · BIG WIN — 긴장 고조 브라스 + 칩 셔플 */
+      casinoBrass(155.6, 0.5, 0.065 * g, w, { cut: 1400, attack: 0.02 });
+      casinoBrass(233.1, 0.42, 0.058 * g, w + 0.1, { cut: 2200, attack: 0.015, to: 311.1 });
+      casinoBrass(349.2, 0.42, 0.055 * g, w + 0.2, { cut: 2600, attack: 0.015 });
+      casinoChips(w + 0.05, 0.06 * g, 8, 0.36);
+    } else if (key === 'bugle') {
+      /* MEGA WIN · 잭팟 — 스파이 그랜드 브라스 팡파레 */
+      var seq = [392.0, 466.2, 587.3, 698.5, 784.0, 932.3, 1174.7];
+      for (var i = 0; i < seq.length; i++) {
+        casinoBrass(seq[i], 0.20, 0.054 * g, w + i * 0.105, { cut: 3200, attack: 0.012 });
+        casinoBrass(seq[i] / 2, 0.20, 0.04 * g, w + i * 0.105, { cut: 1400, attack: 0.014 });
+      }
+      casinoChips(w + 0.2, 0.065 * g, 12, 0.6);
+      casinoTing(w + 0.74, 0.06 * g, 2093);
+    }
+  }
   /* --- 말울음(히이잉!) · 경마장 트럼펫 팡파레 샘플 (레드마컵·고스톱 자산 재사용)
          v13: new Audio() 직접 출력 폐지 — decodeAudioData → AudioBufferSourceNode → gain(0.30~0.40) → 단일 그래프(mixSum) --- */
   var SAMPLES = { whinny: 'sfx/short-whinny.mp3', neigh: 'sfx/go-neigh.mp3', bugle: 'sfx/entry-bugle.mp3' };
@@ -1301,6 +1580,7 @@
   }
   function playSample(key, vol, delay) {
     if (IS_YAIN) { yainSample(key, vol, delay); return; }
+    if (IS_CASINO) { casinoSample(key, vol, delay); return; }
     if (!state.sound) return;
     var src = SAMPLES[key]; if (!src) return;
     var dec = decisiveDepth > 0;                /* v14 B안: 결정적 구간(runDecisive)에서 부른 샘플만 통과 */
@@ -2806,7 +3086,9 @@
         orange: ['#FED7AA', '#FDBA74', '#FB923C', '#F97316', '#EA580C', '#C2410C'],
         yellow: ['#FEF9C3', '#FDE68A', '#FACC15', '#EAB308', '#CA8A04', '#A16207'],
         green:  ['#BBF7D0', '#86EFAC', '#4ADE80', '#22C55E', '#16A34A', '#15803D'],
-        blue:   ['#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8']
+        blue:   ['#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8'],
+        /* v35 카지노 로열 5단계 — 황금·크림슨 교차 후광 */
+        gold:   ['#FFF7D6', '#FFE9A8', '#FFD24A', '#F5A623', '#E11D48', '#9F1239']
       },
       light: {
         'default': ['#0EA5A5', '#14B8A6', '#FB8A8A', '#FB7185', '#F43F5E', '#F43F5E'],
@@ -3170,6 +3452,7 @@
       /* 단계 색과 같은 무지개 순서: 1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑 (대기/일반 착지는 시안) */
       var color = st === 5 ? '#3B82F6' : st === 4 ? '#22C55E' : st === 3 ? '#FACC15' : st === 2 ? '#F97316' : st === 1 ? '#EF4444' : (th === 'light' ? '#0891B2' : '#67E8F9');
       if (IS_POSEIDON && st >= 1) color = st === 5 ? '#ffd24a' : st === 4 ? '#29f08a' : st === 3 ? '#2eb8ff' : st === 2 ? '#ff2e3b' : '#ff8c1a';
+      if (IS_CASINO && st >= 1) color = st === 5 ? '#ffd24a' : st === 4 ? '#29f08a' : st === 3 ? '#2eb8ff' : st === 2 ? '#ff2e3b' : '#ff8c1a';
       lands.push({ t0: performance.now(), color: color, strength: strength == null ? 1 : strength });
       waveCount++;
     }
@@ -3211,10 +3494,25 @@
       COLORS.amber = '#FFD98A';     /* 앰버 */
       COLORS.yellow = '#FFE08A';
     }
+    /* v35 — 4호기 카지노 로열: 블랙·골드·크림슨·샴페인 팔레트 (사이버 시안·마젠타·네온 치환) */
+    if (IS_CASINO) {
+      COLORS.cyan = '#FFD24A';      /* 골드 */
+      COLORS.magenta = '#FF2E3B';   /* 크림슨 */
+      COLORS.ice = '#F4F7FF';       /* 다이아 화이트 */
+      COLORS.gold = '#FFD24A';      /* VIP 골드 */
+      COLORS.white = '#FFF8E6';     /* 샴페인 */
+      COLORS.lime = '#E8C36A';      /* 샴페인 골드 */
+      COLORS.red = '#FF2E3B';       /* 크림슨 */
+      COLORS.violet = '#8E7A54';    /* 앤틱 골드 */
+      COLORS.orange = '#FFB13B';    /* 앰버 */
+      COLORS.amber = '#FFE9A8';     /* 샴페인 스파클 */
+      COLORS.yellow = '#FFF1C4';
+    }
 
     /* v12: 황금 레드마 동전 대폭발 · 15초 잭팟 피날레 스포트라이트 */
     var coinImg = new Image(); coinImg.src = ICON_DIR + 'wild.webp';
     var coinReady = false, coinSpriteCv = null, coinSpriteSilverCv = null;
+    var casinoChipCv = null, casinoGemCv = null, casinoCardCv = null;   /* v35 카지노 로열 전용 파티클 스프라이트 */
     coinImg.onload = function () { coinReady = true; coinSpriteCv = null; coinSpriteSilverCv = null; };
     var coinCount = 0, coinBursts = 0, megaBursts = 0, feverCount = 0, spotUntil = 0;
     /* v15 5단계 — 350° 회전 빔: 꽝 = 부드러운 네온 서치라이트(6줄기) / 잭팟 = 나이트 클럽 초고속 컬러 체인지 레이저 빔폭주 */
@@ -3430,8 +3728,111 @@
       if (silver) coinSpriteSilverCv = s; else coinSpriteCv = s;
       return s;
     }
+    /* ============================================================
+       v35 — 카지노 로열 전용 파티클: 블랙·골드 VIP 포커 칩 · 다이아몬드 결정 · 스페이드 에이스 카드
+       ============================================================ */
+    function casinoChipSprite() {
+      if (casinoChipCv) return casinoChipCv;
+      var s = document.createElement('canvas'); s.width = s.height = 128;
+      var g = s.getContext('2d');
+      var cx = 64, cy = 64;
+      /* ① 골드 림 */
+      g.beginPath(); g.arc(cx, cy, 60, 0, 6.2832);
+      var rim = g.createLinearGradient(14, 10, 114, 118);
+      rim.addColorStop(0, '#FFF7D6'); rim.addColorStop(0.28, '#F5C95C'); rim.addColorStop(0.58, '#B8860B'); rim.addColorStop(0.82, '#FFE08A'); rim.addColorStop(1, '#6E4A08');
+      g.fillStyle = rim; g.fill();
+      g.lineWidth = 2.2; g.strokeStyle = 'rgba(50,30,4,.95)'; g.stroke();
+      /* ② 골드 림 위 블랙 엣지 스팟 8개 */
+      for (var i = 0; i < 8; i++) {
+        var a = (i / 8) * 6.2832 + 0.39;
+        g.save(); g.translate(cx + Math.cos(a) * 53.5, cy + Math.sin(a) * 53.5); g.rotate(a + Math.PI / 2);
+        g.fillStyle = (i % 2 === 0) ? '#101018' : '#FFE9A8';
+        g.fillRect(-5.2, -4.2, 10.4, 8.4);
+        g.restore();
+      }
+      /* ③ 블랙 VIP 바디 */
+      g.beginPath(); g.arc(cx, cy, 49, 0, 6.2832);
+      var body = g.createRadialGradient(48, 42, 4, 64, 64, 52);
+      body.addColorStop(0, '#34343F'); body.addColorStop(0.55, '#16161D'); body.addColorStop(1, '#050508');
+      g.fillStyle = body; g.fill();
+      g.lineWidth = 2.6; g.strokeStyle = 'rgba(255,214,90,.95)'; g.stroke();
+      g.beginPath(); g.arc(cx, cy, 40.5, 0, 6.2832); g.lineWidth = 1.4; g.strokeStyle = 'rgba(255,224,140,.55)'; g.stroke();
+      /* ④ 중앙 스페이드 + VIP */
+      g.fillStyle = '#FFD24A';
+      g.beginPath();
+      g.moveTo(64, 28);
+      g.bezierCurveTo(52, 42, 41, 50, 41, 60); g.bezierCurveTo(41, 70, 54, 72, 60, 62);
+      g.bezierCurveTo(58, 72, 53, 78, 48, 82); g.lineTo(58, 82); g.lineTo(56, 90); g.lineTo(72, 90); g.lineTo(70, 82); g.lineTo(80, 82);
+      g.bezierCurveTo(75, 78, 70, 72, 68, 62); g.bezierCurveTo(74, 72, 87, 70, 87, 60); g.bezierCurveTo(87, 50, 76, 42, 64, 28);
+      g.closePath(); g.fill();
+      g.font = '900 15px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#FFF1C4'; g.fillText('VIP', 64, 104);
+      g.save(); g.globalCompositeOperation = 'lighter';
+      coinStar(g, 100, 26, 9, 'rgba(255,236,178,.95)'); coinStar(g, 100, 26, 4, 'rgba(255,255,255,.98)');
+      g.restore();
+      casinoChipCv = s; return s;
+    }
+    function casinoGemSprite() {
+      if (casinoGemCv) return casinoGemCv;
+      var s = document.createElement('canvas'); s.width = s.height = 64;
+      var g = s.getContext('2d');
+      g.translate(32, 32);
+      /* 다이아몬드 결정 — 왼쪽 포면 */
+      g.beginPath(); g.moveTo(0, -26); g.lineTo(-17, -10); g.lineTo(-26, 2); g.lineTo(-12, 22); g.lineTo(0, 28); g.closePath();
+      var gr2 = g.createLinearGradient(-16, -22, 4, 28); gr2.addColorStop(0, 'rgba(228,246,255,.96)'); gr2.addColorStop(0.5, 'rgba(120,196,248,.9)'); gr2.addColorStop(1, 'rgba(60,128,208,.88)');
+      g.fillStyle = gr2; g.fill(); g.lineWidth = 1.3; g.strokeStyle = 'rgba(240,252,255,.9)'; g.stroke();
+      /* 오른쪽 포면 */
+      g.beginPath(); g.moveTo(0, -26); g.lineTo(17, -10); g.lineTo(26, 2); g.lineTo(12, 22); g.lineTo(0, 28); g.closePath();
+      var gr = g.createLinearGradient(-8, -24, 16, 26); gr.addColorStop(0, 'rgba(255,255,255,.99)'); gr.addColorStop(0.45, 'rgba(176,232,255,.94)'); gr.addColorStop(1, 'rgba(96,170,232,.9)');
+      g.fillStyle = gr; g.fill(); g.lineWidth = 1.3; g.strokeStyle = 'rgba(255,255,255,.95)'; g.stroke();
+      g.beginPath(); g.moveTo(-17, -10); g.lineTo(17, -10); g.moveTo(0, -26); g.lineTo(0, 28); g.moveTo(-26, 2); g.lineTo(26, 2);
+      g.lineWidth = 1; g.strokeStyle = 'rgba(255,255,255,.65)'; g.stroke();
+      casinoGemCv = s; return s;
+    }
+    function casinoCardSprite() {
+      if (casinoCardCv) return casinoCardCv;
+      var s = document.createElement('canvas'); s.width = 64; s.height = 88;
+      var g = s.getContext('2d');
+      g.save(); g.translate(32, 44);
+      g.beginPath(); var w = 26, h = 38, r = 5;
+      g.moveTo(-w + r, -h); g.lineTo(w - r, -h); g.quadraticCurveTo(w, -h, w, -h + r); g.lineTo(w, h - r); g.quadraticCurveTo(w, h, w - r, h);
+      g.lineTo(-w + r, h); g.quadraticCurveTo(-w, h, -w, h - r); g.lineTo(-w, -h + r); g.quadraticCurveTo(-w, -h, -w + r, -h); g.closePath();
+      var cg = g.createLinearGradient(-w, -h, w, h); cg.addColorStop(0, '#FFFFFF'); cg.addColorStop(0.6, '#F4F1E8'); cg.addColorStop(1, '#D9CFB4');
+      g.fillStyle = cg; g.fill(); g.lineWidth = 2; g.strokeStyle = '#E8C36A'; g.stroke();
+      g.beginPath(); g.rect(-w + 4, -h + 4, 2 * w - 8, 2 * h - 8); g.lineWidth = 1.2; g.strokeStyle = 'rgba(184,134,11,.85)'; g.stroke();
+      /* 스페이드 */
+      g.fillStyle = '#0B0B10';
+      g.beginPath();
+      g.moveTo(0, -20);
+      g.bezierCurveTo(-8, -10, -15, -4, -15, 3); g.bezierCurveTo(-15, 10, -6, 11, -2, 5);
+      g.bezierCurveTo(-3, 11, -7, 15, -11, 18); g.lineTo(-4, 18); g.lineTo(-5, 23); g.lineTo(5, 23); g.lineTo(4, 18); g.lineTo(11, 18);
+      g.bezierCurveTo(7, 15, 3, 11, 2, 5); g.bezierCurveTo(6, 11, 15, 10, 15, 3); g.bezierCurveTo(15, -4, 8, -10, 0, -20);
+      g.closePath(); g.fill();
+      g.font = '900 10px Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#B8860B'; g.fillText('A', -17, -28);
+      g.restore();
+      casinoCardCv = s; return s;
+    }
+    function casinoGemBurst(x, y, n, power) {
+      var pw = power || 1, now = performance.now();
+      for (var i = 0; i < n; i++) {
+        var ang = Math.random() * Math.PI * 2, v = (3.4 + Math.random() * 8.2) * pw;
+        parts.push({ kind: 'gem', x: x + (Math.random() - 0.5) * 40, y: y + (Math.random() - 0.5) * 40, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - 2.0 * pw,
+          g: 0.34, drag: 0.988, size: 16 + Math.random() * 28, rot: Math.random() * 6.283, vr: (Math.random() - 0.5) * 0.42,
+          life: 1.6 + Math.random() * 1.5, age: 0, born: now + Math.random() * 110 });
+      }
+    }
+    function casinoCardBurst(x, y, n, power) {
+      var pw = power || 1, now = performance.now();
+      for (var i = 0; i < n; i++) {
+        var ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.5, v = (4.2 + Math.random() * 6.4) * pw;
+        parts.push({ kind: 'card', x: x + (Math.random() - 0.5) * 40, y: y + (Math.random() - 0.5) * 30, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v,
+          g: 0.20, drag: 0.982, size: 22 + Math.random() * 26, rot: Math.random() * 6.283, vr: (Math.random() - 0.5) * 0.34,
+          flip: Math.random() * 6.283, flipSpeed: 0.10 + Math.random() * 0.24, life: 1.9 + Math.random() * 1.7, age: 0, born: now + Math.random() * 130 });
+      }
+    }
     function coinSprite(theme) {
       if (IS_YAIN) return yainCoinSprite(theme);
+      if (IS_CASINO) return casinoChipSprite();
       var silver = theme === 'silver';
       if (!silver && coinSpriteCv) return coinSpriteCv;
       if (silver && coinSpriteSilverCv) return coinSpriteSilverCv;
@@ -3532,6 +3933,7 @@
       }
       if (silver) sparks(x, y, Math.max(4, Math.min(12, Math.round(n * 0.4))), 'ice');   /* 은빛·시안 스파클 */
       if (IS_YAIN) { emberBurst(x, y, Math.max(3, Math.round(n * 0.55)), 0.9 * power); if (Math.random() < 0.4) smokePuff(x, y, 1 + (n > 20 ? 1 : 0), 1); }
+      if (IS_CASINO) { casinoGemBurst(x, y, Math.max(1, Math.round(n * 0.30)), 0.9 * power); if (n >= 6) casinoCardBurst(x, y, Math.max(1, Math.round(n * 0.12)), 0.9 * power); sparks(x, y, Math.max(2, Math.min(8, Math.round(n * 0.2))), 'amber'); }
       coinBursts++;
       ensureLoop();
     }
@@ -3548,6 +3950,17 @@
       confettiBurst(window.innerWidth * 0.07, window.innerHeight * 0.16, 26, silver ? ['ice', 'white'] : ['red', 'gold']);
       confettiBurst(window.innerWidth * 0.93, window.innerHeight * 0.16, 26, silver ? ['white', 'ice'] : ['gold', 'red']);
       if (IS_YAIN) { emberBurst(cx, cy, 76, 1.55); emberBurst(r.left + r.width * 0.5, r.top, 40, 1.2); smokePuff(cx, cy + r.height * 0.18, 8, 1.35); }
+      if (IS_CASINO) {
+        /* v35 카지노 로열: 다이아몬드 결정 파편 + 스페이드 에이스 카드 + 황금 샴페인 스파클 대폭발 */
+        casinoGemBurst(cx, cy, 64, 1.35);
+        casinoCardBurst(cx, cy, 24, 1.3);
+        casinoCardBurst(r.left + r.width * 0.5, r.top + r.height * 0.3, 12, 1.15);
+        casinoGemBurst(window.innerWidth * 0.1, window.innerHeight * 0.24, 14, 1.0);
+        casinoGemBurst(window.innerWidth * 0.9, window.innerHeight * 0.24, 14, 1.0);
+        sparks(cx, cy, 46, 'amber'); sparks(cx, cy, 26, 'white');
+        sparks(window.innerWidth * 0.1, window.innerHeight * 0.22, 14, 'amber');
+        sparks(window.innerWidth * 0.9, window.innerHeight * 0.22, 14, 'amber');
+      }
       megaBursts++;
       ensureLoop();
     }
@@ -3572,9 +3985,9 @@
         var len = H * 1.35, half = 0.115;
         var x0 = cf[0], y0 = cf[1];
         var gr = ctx.createLinearGradient(x0, y0, x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
-        gr.addColorStop(0, (IS_YAIN ? 'rgba(255,200,112,' : 'rgba(255,241,190,') + ((IS_YAIN ? 0.36 : 0.30) * cf[3] * fade).toFixed(3) + ')');
-        gr.addColorStop(0.45, (IS_YAIN ? 'rgba(255,146,54,' : 'rgba(255,214,120,') + ((IS_YAIN ? 0.16 : 0.13) * cf[3] * fade).toFixed(3) + ')');
-        gr.addColorStop(1, (IS_YAIN ? 'rgba(255,146,54,0)' : 'rgba(255,214,120,0)'));
+        gr.addColorStop(0, (IS_CASINO ? 'rgba(255,224,140,' : (IS_YAIN ? 'rgba(255,200,112,' : 'rgba(255,241,190,')) + ((IS_CASINO ? 0.34 : (IS_YAIN ? 0.36 : 0.30)) * cf[3] * fade).toFixed(3) + ')');
+        gr.addColorStop(0.45, (IS_CASINO ? 'rgba(255,180,60,' : (IS_YAIN ? 'rgba(255,146,54,' : 'rgba(255,214,120,')) + ((IS_CASINO ? 0.16 : (IS_YAIN ? 0.16 : 0.13)) * cf[3] * fade).toFixed(3) + ')');
+        gr.addColorStop(1, (IS_CASINO ? 'rgba(255,180,60,0)' : (IS_YAIN ? 'rgba(255,146,54,0)' : 'rgba(255,214,120,0)')));
         ctx.fillStyle = gr;
         ctx.beginPath(); ctx.moveTo(x0, y0);
         ctx.lineTo(x0 + Math.cos(ang - half) * len, y0 + Math.sin(ang - half) * len);
@@ -3592,6 +4005,11 @@
     if (IS_YAIN) {
       BEAM_PAL = ['#FFB13B', '#FF7A18', '#FFD36B', '#E0452B', '#FFC24D', '#FFF1C4'];
       CLUB_PAL = ['#FFB13B', '#D93025', '#FFD36B', '#FF7A18', '#FFF1C4', '#C2281C', '#FFC24D', '#FF5A1F'];
+    }
+    /* v35 — 카지노 로열: 블랙·골드·크림슨·샴페인 서치라이트 */
+    if (IS_CASINO) {
+      BEAM_PAL = ['#FFD24A', '#FF2E3B', '#FFE9A8', '#C9962E', '#FFF1C4', '#B01A26'];
+      CLUB_PAL = ['#FFD24A', '#FF2E3B', '#FFE9A8', '#C9962E', '#FFF1C4', '#9F1239', '#FFB13B', '#F5C95C'];
     }
     /* v15(3D 빔) — 순수 Canvas2D 광학 렌더(이미지 파일 0)
        · 'stage5-bust'  : 보드 바깥 원형 궤도에서 나오는 6개의 넓은 입체 원뿔 서치라이트 (108°/s · sin(angle) 원근)
@@ -3865,6 +4283,12 @@
               if (Math.random() < 0.85) emberBurst(mr.left + mr.width * (0.08 + Math.random() * 0.84), mr.top + mr.height * (0.42 + Math.random() * 0.56), 3, 1.05);
               if (Math.random() < 0.22) smokePuff(mr.left + mr.width * (0.1 + Math.random() * 0.8), mr.top + mr.height * 0.86, 1, 1.15);
             }
+            if (IS_CASINO) {
+              /* v35 카지노 로열 15초 피날레 — VIP 칩·다이아몬드 결정·스페이드 카드·샴페인 스파클 폭포 */
+              if (Math.random() < 0.86) casinoGemBurst(mr.left + mr.width * (0.08 + Math.random() * 0.84), mr.top + mr.height * (0.18 + Math.random() * 0.66), 3, 0.95);
+              if (Math.random() < 0.5) casinoCardBurst(mr.left + mr.width * (0.1 + Math.random() * 0.8), mr.top + mr.height * (0.25 + Math.random() * 0.4), 1, 0.9);
+              if (Math.random() < 0.7) sparks(mr.left + mr.width * Math.random(), mr.top + mr.height * Math.random(), 2, Math.random() < 0.5 ? 'amber' : 'white');
+            }
           }
         }
       }
@@ -3941,6 +4365,25 @@
             ctx.globalCompositeOperation = 'source-over';
           }
           ctx.restore();
+        } else if (pt.kind === 'gem') {
+          /* v35 카지노 로열 — 반짝이는 다이아몬드 결정 파편 */
+          pt.rot += pt.vr * f;
+          ctx.globalAlpha = Math.min(1, lt * 2.6);
+          ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot);
+          var gtw = 0.55 + 0.45 * Math.sin(pt.age * 9 + pt.rot * 2);
+          ctx.shadowColor = 'rgba(150,220,255,' + (0.85 * gtw).toFixed(3) + ')'; ctx.shadowBlur = 12;
+          ctx.drawImage(casinoGemSprite(), -pt.size / 2, -pt.size / 2, pt.size, pt.size);
+          ctx.restore();
+        } else if (pt.kind === 'card') {
+          /* v35 카지노 로열 — 흩날리는 스페이드 에이스 카드 */
+          pt.rot += pt.vr * f; pt.flip += pt.flipSpeed * f;
+          var csx = 0.30 + 0.70 * Math.abs(Math.cos(pt.flip));
+          ctx.globalAlpha = Math.min(1, lt * 2.8);
+          ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot); ctx.scale(csx, 1);
+          if (pt.size > 34) { ctx.shadowColor = 'rgba(255,214,90,.7)'; ctx.shadowBlur = 7; }
+          var chh = pt.size * 88 / 64;
+          ctx.drawImage(casinoCardSprite(), -pt.size / 2, -chh / 2, pt.size, chh);
+          ctx.restore();
         } else if (pt.kind === 'ember') {
           /* v33 야인시대 불티 — 타오르며 위로 떠오르는 앰버 불꽃 */
           var emf = 0.5 + 0.5 * Math.abs(Math.sin(pt.age * 11 + pt.x * 0.07));
@@ -3975,10 +4418,10 @@
       ctx.clearRect(0, 0, W, H);
     }
     function status() {
-      var coins = 0, silverCoins = 0, goldCoins = 0;
-      for (var i = 0; i < parts.length; i++) if (parts[i].kind === 'coin') { coins++; if (parts[i].theme === 'silver') silverCoins++; else goldCoins++; }
+      var coins = 0, silverCoins = 0, goldCoins = 0, gems = 0, cards = 0;
+      for (var i = 0; i < parts.length; i++) { var k = parts[i].kind; if (k === 'coin') { coins++; if (parts[i].theme === 'silver') silverCoins++; else goldCoins++; } else if (k === 'gem') gems++; else if (k === 'card') cards++; }
       var now = performance.now();
-      return { parts: parts.length, coins: coins, silverCoins: silverCoins, goldCoins: goldCoins, coinTheme: coinThemeNow(), beams: beams.length, emitters: emitters.length, coinCount: coinCount, coinBursts: coinBursts, megaBursts: megaBursts, feverCount: feverCount, feverActive: now < spotUntil, feverRemain: Math.max(0, Math.round(spotUntil - now)), beamMode: beamMode, beamDeg: beamMode ? +(((now - beamStart) / 1000 * beamSpeedDeg()) % 360).toFixed(1) : 0, beamSpeed: beamSpeedDeg(), beamCones: beamMode ? (beamMode === 'jackpot-club' ? 10 : 6) : 0, beamStyle: 'volumetric3d' };
+      return { parts: parts.length, coins: coins, silverCoins: silverCoins, goldCoins: goldCoins, gems: gems, cards: cards, coinTheme: coinThemeNow(), beams: beams.length, emitters: emitters.length, coinCount: coinCount, coinBursts: coinBursts, megaBursts: megaBursts, feverCount: feverCount, feverActive: now < spotUntil, feverRemain: Math.max(0, Math.round(spotUntil - now)), beamMode: beamMode, beamDeg: beamMode ? +(((now - beamStart) / 1000 * beamSpeedDeg()) % 360).toFixed(1) : 0, beamSpeed: beamSpeedDeg(), beamCones: beamMode ? (beamMode === 'jackpot-club' ? 10 : 6) : 0, beamStyle: 'volumetric3d' };
     }
     /* 검증용 — 골드/실버 코인 스프라이트 실측(색 분포): 실버는 저채도 밀크·플래티넘 + 중앙 붉은 엠블럼 */
     function coinDebug() {
@@ -4141,6 +4584,64 @@
       c.save(); c.globalCompositeOperation = 'lighter'; c.fillStyle = eg; c.beginPath(); c.arc(ex, ey, 0.06, 0, 6.2832); c.fill(); c.restore();
     }
     c.restore();
+  }
+
+  /* v35 — 3D 실사 백상아리 스프라이트(icons-poseidon/shark-3d.webp, 오른쪽을 향하는 원본) — 포세이돈 5단계 전용
+     · 배경 서성이는 상어 + 1·2·3타 돌진 상어 모두 이 스프라이트로 그린다.
+     · 오른쪽→왼쪽 돌진(dir=-1)은 ctx.scale(-1,1) 좌우 반전 · 미세 사인파 헤엄 회전/스케일 + 푸른 물거품 후광. */
+  var poseidonSharkImg = new Image();
+  poseidonSharkImg.src = 'icons-poseidon/shark-3d.webp';
+  var poseidonSharkReady = false;
+  poseidonSharkImg.onload = function () { poseidonSharkReady = true; };
+  function poseidonSharkSpriteDraw(c, cx, cy, len, dir, o) {
+    o = o || {};
+    var alpha = o.alpha == null ? 1 : o.alpha;
+    if (alpha <= 0.004 || len <= 0) return;
+    if (!poseidonSharkReady) { poseidonSharkDraw(c, cx, cy, len, dir, o); return; }
+    var img = poseidonSharkImg;
+    var aspect = (img.naturalHeight || 574) / (img.naturalWidth || 1093);
+    var h = len * aspect;
+    var phase = o.phase || 0;
+    var jaw = o.jaw || 0;
+    var bright = o.bright == null ? 0.6 : o.bright;
+    var tilt = o.tilt || 0;
+    /* 물거품 후광 — 심해 속에서도 실사 상어 윤곽이 살아나도록(돌진 중 더 밝게) */
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    c.globalAlpha = Math.min(1, alpha * (0.42 + 0.30 * bright + 0.22 * jaw));
+    var halo = c.createRadialGradient(cx, cy, len * 0.04, cx, cy, len * 0.62);
+    halo.addColorStop(0, 'rgba(96,196,244,.30)');
+    halo.addColorStop(0.5, 'rgba(54,150,220,.13)');
+    halo.addColorStop(1, 'rgba(30,110,190,0)');
+    c.fillStyle = halo;
+    c.beginPath(); c.ellipse(cx, cy, len * 0.62, h * 0.78, 0, 0, 6.2832); c.fill();
+    c.restore();
+    /* 미세 사인파 헤엄 — 몸통이 물결 따라 살짝 기울고 늘어난다 */
+    var swimRot = Math.sin(phase * 1.15) * 0.030 + Math.sin(phase * 2.2 + 0.9) * 0.010;
+    var swimStretch = 1 + Math.sin(phase * 2.3 + 0.7) * 0.016;
+    var chomp = 1 + jaw * 0.040;
+    c.save();
+    c.translate(cx, cy); c.rotate(tilt); c.scale(dir, 1);   /* dir=-1 → 좌우 반전(오른쪽에서 왼쪽 돌진) */
+    c.rotate(swimRot);
+    c.scale(swimStretch * chomp, (1 + Math.cos(phase * 1.15) * 0.012));
+    c.globalAlpha = alpha;
+    try {
+      var b = Math.max(0.45, Math.min(1.28, 0.60 + bright * 0.52));
+      c.filter = 'brightness(' + b.toFixed(2) + ') saturate(1.08) contrast(1.04) drop-shadow(0 0 ' + Math.round(len * 0.032) + 'px rgba(120,220,255,.55))';
+    } catch (e) {}
+    c.drawImage(img, -len * 0.5, -h * 0.5, len, h);
+    try { c.filter = 'none'; } catch (e2) {}
+    c.restore();
+    /* 물거품 스트림(꽁무니) — 유영 방향 뒤로 옅은 거품 줄기 */
+    if (bright > 0.62) {
+      c.save(); c.globalCompositeOperation = 'lighter';
+      var bx = cx - dir * len * 0.46, by = cy + Math.sin(phase * 1.3) * len * 0.02;
+      var bg = c.createRadialGradient(bx, by, 0, bx, by, len * 0.20);
+      bg.addColorStop(0, 'rgba(190,240,255,' + (0.22 * alpha).toFixed(3) + ')');
+      bg.addColorStop(1, 'rgba(120,210,250,0)');
+      c.fillStyle = bg; c.beginPath(); c.arc(bx, by, len * 0.20, 0, 6.2832); c.fill();
+      c.restore();
+    }
   }
 
   var Sea = (function () {
@@ -4476,7 +4977,7 @@
         var cy = r.y + r.h / 2 + Math.sin(now / 1500) * 5;
         var sa = shark.a * (0.86 + 0.14 * shark.jaw);
         if (shark.lunge) cy += shark.lunge.side === 'left' ? 6 : -6;
-        poseidonSharkDraw(ctx, shark.x, cy, len, shark.dir, { bend: 0.105, phase: shark.phase, jaw: shark.jaw, alpha: 0.97 * sa, bright: 0.5 + 0.3 * shark.jaw, tilt: shark.tilt });
+        poseidonSharkSpriteDraw(ctx, shark.x, cy, len, shark.dir, { bend: 0.105, phase: shark.phase, jaw: shark.jaw, alpha: 0.97 * sa, bright: 0.5 + 0.3 * shark.jaw, tilt: shark.tilt });
         /* 심해 속에서도 윤곽이 보이도록 은은한 생물 발광 후광 */
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         for (var gi = 0; gi < 5; gi++) {
@@ -4488,8 +4989,8 @@
           ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx2, cy, gr2, 0, 6.2832); ctx.fill();
         }
         ctx.restore();
-        /* 눈빛 */
-        var ex = shark.x + shark.dir * len * 0.365, ey = cy - len * 0.038;
+        /* 눈빛 — 3D 스프라이트 실사 눈 위치(몸통 앞쪽 상단) */
+        var ex = shark.x + shark.dir * len * 0.302, ey = cy - len * 0.092;
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         var egR = len * (0.075 + 0.06 * shark.jaw);
         var eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, egR);
@@ -4525,7 +5026,7 @@
         enabled: true, canvas: { cls: cv.className, w: cv.width, h: cv.height, z: getComputedStyle(cv).zIndex, display: getComputedStyle(cv).display },
         fish: { far: counts[0], mid: counts[1], near: counts[2], total: fish.length, sample: fish.length ? { x: +fish[0].x.toFixed(1), y: +fish[0].y.toFixed(1), size: +fish[0].size.toFixed(1), speed: +fish[0].speed.toFixed(1) } : null },
         bubbles: bubbles.length, motes: motes.length, rays: 9, fogBands: 2, waterReady: waterReady,
-        shark: { on: shark.on, alpha: +shark.a.toFixed(3), x: Math.round(shark.x), dir: shark.dir, jaw: +shark.jaw.toFixed(2), lunge: shark.lunge ? { side: shark.lunge.side, tHitIn: Math.round(shark.lunge.tHit - performance.now()) } : null, len: Math.round(sharkLen()) },
+        shark: { on: shark.on, alpha: +shark.a.toFixed(3), x: Math.round(shark.x), dir: shark.dir, jaw: +shark.jaw.toFixed(2), lunge: shark.lunge ? { side: shark.lunge.side, tHitIn: Math.round(shark.lunge.tHit - performance.now()) } : null, len: Math.round(sharkLen()), sprite3d: poseidonSharkReady, spriteSrc: 'icons-poseidon/shark-3d.webp' },
         par: { x: +par.x.toFixed(2), y: +par.y.toFixed(2) }
       };
     }
@@ -5192,9 +5693,9 @@
           else { var q3 = Math.min(1, age / 620); var e4 = 1 - Math.pow(1 - q3, 2); nx = tHitX + (xEn - tHitX) * e4; }
           alpha = age < -300 ? Math.min(1, (age + 460) / 160) : (age > 420 ? Math.max(0, 1 - (age - 420) / 300) : 1);
           jaw = age < -80 ? Math.min(1, (age + 460) / 280) : (age < 300 ? 1 : Math.max(0, 1 - (age - 300) / 260));
-          poseidonSharkDraw(ctx, nx - len * 0.5, cy, len, 1, { bend: 0.10, phase: now / 70, jaw: jaw, alpha: alpha, bright: 1, tilt: 0.08 });
+          poseidonSharkSpriteDraw(ctx, nx - len * 0.5, cy, len, 1, { bend: 0.10, phase: now / 70, jaw: jaw, alpha: alpha, bright: 1, tilt: 0.08 });
           /* 눈빛 */
-          ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffe9b0', nx - len * 0.135, cy - len * 0.038, len * 0.085, 0.55 * alpha); ctx.restore();
+          ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffe9b0', nx - len * 0.20, cy - len * 0.092, len * 0.085, 0.55 * alpha); ctx.restore();
           continue;
         }
         if (age < -400 || age > 900) continue;
@@ -5228,8 +5729,8 @@
           ctx.beginPath(); ctx.moveTo(cx - dir * len * 0.12, sy); ctx.lineTo(cx - dir * len * (0.58 + st * 0.09), sy); ctx.stroke();
         }
         ctx.restore();
-        poseidonSharkDraw(ctx, cx, cy, len, dir, { bend: 0.085, phase: now / 95, jaw: jaw, alpha: alpha, bright: 1, tilt: dir * 0.10 });
-        ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffe9b0', nx - dir * len * 0.135, cy - len * 0.038, len * 0.085, 0.55 * alpha); ctx.restore();
+        poseidonSharkSpriteDraw(ctx, cx, cy, len, dir, { bend: 0.085, phase: now / 95, jaw: jaw, alpha: alpha, bright: 1, tilt: dir * 0.10 });
+        ctx.save(); ctx.globalCompositeOperation = 'lighter'; drawGlow('#ffe9b0', nx - dir * len * 0.20, cy - len * 0.092, len * 0.085, 0.55 * alpha); ctx.restore();
       }
     }
     function spawnHitSparks(pt, n, power) {
@@ -5587,6 +6088,15 @@
     renderStageDemoNote(level);
     if (level === 0) { app.removeAttribute('data-stage'); Mood.reset(); return; }
     app.setAttribute('data-stage', String(level));
+    if (IS_CASINO) {
+      /* v35 카지노 로열 — 1 주황 · 2 빨강 · 3 파랑 · 4 초록 · 5 황금·크림슨 교차 */
+      if (level === 1) Mood.set({ palette: 'orange', halo: 1.25, dual: 0 });
+      else if (level === 2) Mood.set({ palette: 'red', halo: 1.55, dual: 0 });
+      else if (level === 3) Mood.set({ palette: 'blue', halo: 1.95, dual: 1 });
+      else if (level === 4) Mood.set({ palette: 'green', halo: 2.35, dual: 1 });
+      else if (level === 5) Mood.set({ palette: 'gold', halo: 2.75, dual: 1 });
+      return;
+    }
     if (level === 1) Mood.set({ palette: 'red', halo: 1.25, dual: 0 });
     else if (level === 2) Mood.set({ palette: 'orange', halo: 1.55, dual: 0 });
     else if (level === 3) Mood.set({ palette: 'yellow', halo: 1.95, dual: 1 });
@@ -5606,7 +6116,15 @@
       else if (lv === 0) Storm.off();
       else if (lv >= 1) Storm.setStage(lv);
     }
+    /* v35 — 4호기 카지노 로열 전용: 단계 진입 건배럴·레이저 스캔 + 서치라이트 (다른 머신은 no-op) */
+    if (IS_CASINO) {
+      if (lv === 0) { CasinoFx.off(); casinoHeroHide(); }
+      else if (lv > prev) CasinoFx.setStage(lv, prev);
+      else if (lv === curStageForFx) CasinoFx.sync();
+      curStageForFx = lv;
+    }
   }
+  var curStageForFx = 0;
   function enterStage(n) {
     if (n < 1 || n > 5) return;
     /* 색 점등은 오름차순으로만 — 이미 켜진 상위 단계 색은 낮은 예고에 덮이지 않는다 */
@@ -6387,6 +6905,7 @@
   }
   function poseidonHeroHide() {
     if (!IS_POSEIDON || !poseidonHeroEl || poseidonHeroEl.hidden) return;
+    if (poseidonHeroHideTimer) return;   /* v35: 중복 호출(테스트 바 등)로 숨김 타이머가 겹쳐 새 강림을 덮지 않게 */
     poseidonHeroEl.classList.add('is-out');
     poseidonHeroHideTimer = setTimeout(function () {
       poseidonHeroHideTimer = null;
@@ -6410,6 +6929,7 @@
   }
   function yainHeroHide() {
     if (!IS_YAIN || !yainHeroEl || yainHeroEl.hidden) return;
+    if (yainHeroHideTimer) return;
     yainHeroEl.classList.add('is-out');
     yainHeroHideTimer = setTimeout(function () {
       yainHeroHideTimer = null;
@@ -6417,6 +6937,82 @@
       yainHeroEl.classList.remove('show', 'is-out');
     }, 900);
   }
+  /* ---------- v35 — 4호기 카지노 로열 전용: 5단계 잭팟 턱시도 요원 강림 + 다이아·VIP 칩·스페이드 에이스 폭발 ----------
+     · html[data-machine="casino"]에서만 동작(1·2·3호기 영향 0) · CSS: theme-casino.css .casino-jackpot-hero */
+  var casinoHeroEl = $('casinoJackpotHero');
+  var casinoHeroHideTimer = null;
+  function casinoHeroShow() {
+    if (!IS_CASINO || !casinoHeroEl) return;
+    if (casinoHeroHideTimer) { clearTimeout(casinoHeroHideTimer); casinoHeroHideTimer = null; }
+    casinoHeroEl.classList.remove('is-out');
+    casinoHeroEl.hidden = false;
+    void casinoHeroEl.offsetWidth;
+    casinoHeroEl.classList.add('show');
+  }
+  function casinoHeroHide() {
+    if (!IS_CASINO || !casinoHeroEl || casinoHeroEl.hidden) return;
+    if (casinoHeroHideTimer) return;
+    casinoHeroEl.classList.add('is-out');
+    casinoHeroHideTimer = setTimeout(function () {
+      casinoHeroHideTimer = null;
+      casinoHeroEl.hidden = true;
+      casinoHeroEl.classList.remove('show', 'is-out');
+    }, 900);
+  }
+  /* ---------- v35 — 4호기 카지노 로열 전용: 1~5단계 건배럴 조리개 + 십자 레이저 스캔 + 4모서리 3D 서치라이트 ----------
+     · html[data-machine="casino"]에서만 동작(1·2·3호기 무영향) · DOM: index.html #casinoStageFx · CSS: theme-casino.css
+     · 단계 진입 순간: 금속 총구 조리개가 철컥! 회전하며 줌 → 십자 레이저 조준선이 릴판을 쓱 스캔 (CSS 1회 애니메이션)
+     · 예시 유지 중: 릴판 네 모서리에서 단계 색 3D 볼류메트릭 서치라이트 + 레이저 프레임 교차 회전
+     · 예시 종료(setActiveStage(0)): 즉시 소등 */
+  var CasinoFx = (function () {
+    var el = $('casinoStageFx');
+    var cur = 0, enters = 0, lastEnterAt = 0;
+    function noop() {}
+    if (!IS_CASINO || !el) return { setStage: noop, off: noop, status: function () { return { enabled: false }; }, sync: noop };
+    var varsEl = el;
+    function sync() {
+      try {
+        var mr = monitorEl.getBoundingClientRect();
+        varsEl.style.setProperty('--mx', mr.left.toFixed(1) + 'px');
+        varsEl.style.setProperty('--my', mr.top.toFixed(1) + 'px');
+        varsEl.style.setProperty('--mw', mr.width.toFixed(1) + 'px');
+        varsEl.style.setProperty('--mh', mr.height.toFixed(1) + 'px');
+        varsEl.style.setProperty('--mcx', (mr.left + mr.width / 2).toFixed(1) + 'px');
+        varsEl.style.setProperty('--mcy', (mr.top + mr.height / 2).toFixed(1) + 'px');
+      } catch (e) {}
+    }
+    function enter(n) {
+      sync();
+      cur = n; enters++; lastEnterAt = performance.now();
+      el.classList.remove('is-on'); el.removeAttribute('data-stage');
+      void el.offsetWidth;   /* 같은 단계 재진입도 애니메이션을 처음부터 재시작 */
+      el.setAttribute('data-stage', String(n));
+      el.setAttribute('data-enter', '1');
+      el.classList.add('is-on');
+      try { runDecisive(function () { if (sfx.barrelZoom) sfx.barrelZoom(n); else sfx.riser(0.6, 0, 0.06); }, 'casino-barrel-stage' + n); } catch (e) {}
+      setTimeout(sync, 60);
+    }
+    function off() {
+      cur = 0;
+      el.classList.remove('is-on'); el.removeAttribute('data-stage'); el.removeAttribute('data-enter');
+    }
+    function setStage(lv, prev) {
+      if (lv === 0) { off(); return; }
+      if (lv >= 1 && lv > (prev || 0) && lv !== cur) enter(lv);
+      else if (lv !== cur) enter(lv);
+      else sync();
+    }
+    window.addEventListener('resize', function () { if (cur) sync(); });
+    function status() {
+      var cs = el ? window.getComputedStyle(el) : null;
+      return {
+        enabled: true, stage: cur, on: !!(el && el.classList.contains('is-on')), enters: enters, lastEnterAt: Math.round(lastEnterAt),
+        opacity: cs ? +(+cs.opacity).toFixed(3) : 0, display: cs ? cs.display : 'none',
+        vars: { mx: el ? el.style.getPropertyValue('--mx') : '', my: el ? el.style.getPropertyValue('--my') : '', mw: el ? el.style.getPropertyValue('--mw') : '', mh: el ? el.style.getPropertyValue('--mh') : '' }
+      };
+    }
+    return { setStage: setStage, off: off, sync: sync, status: status };
+  })();
   function animateFeverAccum(from, to, total, ms, sub) {
     if (accumRaf) { cancelAnimationFrame(accumRaf); accumRaf = 0; }
     var t0 = performance.now();
@@ -6528,6 +7124,7 @@
     if (IS_POSEIDON) { try { await Storm.sharkSmash({ deferFinale: true }); } catch (e) {} }   /* v34 포세이돈: 상어 3연타 → 유리 파쇄 직후 잭팟 폭발·포세이돈 강림 */
     poseidonHeroShow();                             /* v32: 포세이돈 전용 잭팟 히어로 컷인 등장 (다른 머신은 무동작) */
     yainHeroShow();                                 /* v33: 야인시대 — 김두한 강림 연출 등장 (다른 머신은 무동작) */
+    casinoHeroShow();                               /* v35: 카지노 로열 — 턱시도 요원 강림 컷인 (다른 머신은 무동작) */
     markWildAura(1); markWildAura(2); markWildAura(3);
     stopStageSfx(); stopHoof();
     flash(); bigShake();
@@ -6617,6 +7214,7 @@
     FX.setBeamMode(null);                            /* v15: 클럽 빔 OFF */
     poseidonHeroHide();                             /* v32: 피날레 종료 → 히어로 페이드아웃 */
     yainHeroHide();                                 /* v33: 야인시대 김두한 강림 페이드아웃 */
+    casinoHeroHide();                               /* v35: 카지노 로열 요원 강림 페이드아웃 */
     hideFeverBar();
     hideCelebrate();
     clearWinVisuals();
@@ -7111,7 +7709,7 @@
     var isDark = t === 'dark';
     themeIco.textContent = isDark ? '☀' : '🌙';
     themeTxt.textContent = isDark ? '라이트' : '다크';
-    if (metaTheme) metaTheme.setAttribute('content', isDark ? (IS_POSEIDON ? '#02121F' : (IS_YAIN ? '#170C06' : '#05080F')) : '#F4F6FA');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? (IS_POSEIDON ? '#02121F' : (IS_YAIN ? '#170C06' : (IS_CASINO ? '#0A0910' : '#05080F'))) : '#F4F6FA');
     Mood.refresh && Mood.refresh();
   }
   btnTheme.addEventListener('click', function () {
@@ -7139,7 +7737,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_THEMED) { window.location.href = 'lobby.html?v=34'; return; }
+    if (IS_THEMED) { window.location.href = 'lobby.html?v=35'; return; }
     location.href = '../../index.html#redgame';
   });
 
@@ -7243,18 +7841,72 @@
       var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
       var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v34');
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v35');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_YAIN) {
       document.title = '[W] 야인시대 · 4×4 · 10라인';
       var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
       var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
-      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v34');
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v35');
+      if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
+    } else if (IS_CASINO) {
+      document.title = '[W] 카지노 로열 · 4×4 · 10라인';
+      var payT3 = $('payTitle'); if (payT3) payT3.textContent = '카지노 로열 배당표';
+      if (monitorEl) monitorEl.setAttribute('aria-label', '카지노 로열 4×4 릴');
+      var ft3 = $('feverTitle'); if (ft3) ft3.textContent = '올 카지노 로열 잭팟!';
+      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v35');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     }
     /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
     if (tt) tt.style.display = 'none';
+  }
+  /* ---------- v35 — ?test=1 전용 플로팅 미리보기 바 (4개 머신 공통 · 일반 접속에는 DOM 생성 0 · position:fixed라 릴판 좌표 무영향) ---------- */
+  function testJackpot() {
+    if (IS_POSEIDON) {
+      /* 포세이돈: 5단계 진입 → 번개·상어 3연타·유리 파쇄 → 포세이돈 강림 피날레 */
+      enterStage(5); setActiveStage(5);
+      return;
+    }
+    enterStage(5); setActiveStage(5);
+    app.setAttribute('data-jackpot', '1');
+    try { flash(); bigShake(); } catch (e) {}
+    try { casinoHeroShow(); yainHeroShow(); } catch (e) {}
+    try { FX.coinMegaBurst(); FX.setBeamMode('jackpot-club'); FX.jackpotFever(6000, { skipMega: true, delayMs: 900 }); } catch (e) {}
+  }
+  function testClear() {
+    try { FX.clear(); } catch (e) {}
+    try { poseidonHeroHide(); yainHeroHide(); casinoHeroHide(); } catch (e) {}
+    try { Storm.off(); } catch (e) {}
+    try { CasinoFx.off(); } catch (e) {}
+    try { stopStageSfx(); stopHoof(); } catch (e) {}
+    app.removeAttribute('data-jackpot');
+    app.removeAttribute('data-live');
+    setActiveStage(0); applyStageVisual(0);
+    if (stageChip) stageChip.hidden = true;
+    if (finalBadge) finalBadge.hidden = true;
+  }
+  function buildTestBar() {
+    if (params.get('test') !== '1' || document.getElementById('redmaTestBar')) return;
+    var bar = document.createElement('div');
+    bar.id = 'redmaTestBar';
+    bar.setAttribute('aria-label', '테스트 미리보기');
+    bar.style.cssText = 'position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:95;display:flex;gap:3px;padding:3px 5px;border-radius:999px;background:rgba(6,10,20,.86);border:1px solid rgba(148,163,184,.45);box-shadow:0 6px 18px -8px rgba(0,0,0,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap';
+    var labels = [['1', '1단계'], ['2', '2단계'], ['3', '3단계'], ['4', '4단계'], ['5', '5단계'], ['JP', '잭팟 미리보기'], ['✕', '해제']];
+    labels.forEach(function (p) {
+      var b = document.createElement('button'); b.type = 'button'; b.textContent = p[0]; b.setAttribute('aria-label', p[1]); b.setAttribute('data-test-act', p[0]);
+      b.style.cssText = 'min-width:26px;height:26px;padding:0 7px;border-radius:999px;border:1px solid rgba(255,214,120,.55);background:rgba(20,26,40,.9);color:#FFE9A8;font:800 12px/1 system-ui,sans-serif;cursor:pointer';
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation(); ev.preventDefault();
+        if (p[0] === '✕') { testClear(); return; }
+        if (p[0] === 'JP') { testJackpot(); return; }
+        var n = parseInt(p[0], 10);
+        if (n >= 1 && n <= 5) { enterStage(n); if (n === 5) setActiveStage(5); }
+      });
+      bar.appendChild(b);
+    });
+    ['pointerdown', 'mousedown', 'touchstart'].forEach(function (t) { bar.addEventListener(t, function (e) { e.stopPropagation(); }, true); });
+    document.body.appendChild(bar);
   }
   function init() {
     applyMachineUI();
@@ -7272,6 +7924,7 @@
     /* 초기 레이아웃 확정 후 한 번 더 측정 (폰트 로드 영향) */
     setTimeout(layout, 250);
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { layout(); }).catch(function () {}); }
+    buildTestBar();
   }
   init();
 
@@ -7406,6 +8059,15 @@
     poseidonStorm: function () { return Storm.status(); },
     poseidonStormInk: function () { return Storm.ink(); },
     poseidonSea: function () { return Sea.status(); },
+    casinoFx: function () { return CasinoFx.status(); },
+    casinoHero: function () {
+      var el = casinoHeroEl;
+      if (!el) return null;
+      var cs = window.getComputedStyle(el);
+      return { hidden: !!el.hidden, show: el.classList.contains('show'), out: el.classList.contains('is-out'), display: cs.display, opacity: +(+cs.opacity).toFixed(3) };
+    },
+    testJackpot: testJackpot,
+    testClear: testClear,
     poseidonSharkSmash: function (opt) { return Storm.sharkSmash(opt || { auto: true }); },
     poseidonHoldSmash: function () { Storm.holdAutoSmash(); },
     yainHero: function () {
