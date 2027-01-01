@@ -585,11 +585,23 @@
     rec.tex = t;
     return rec;
   }
-  /* 마번 원형 칩 옆에 붙는 캡슐 이름표 (번호 + 경주마 이름) — PC 주행·결승 리플레이 전용 */
+  /* 마번 원형 칩 옆에 붙는 캡슐 이름표 (경주마 이름만) — PC 주행·결승 리플레이 전용.
+     v59: 마번은 헬멧 위 원형 칩 하나만 남긴다 — 이름표 안에 같은 번호가 또 있어 공간만 차지하던 번호 원을 삭제하고,
+     캡슐 폭도 이름 길이에 맞춰 줄인다(이름은 캡슐 가운데 정렬). */
   function makeNamePlateTexture(no, name, bodyColor) {
-    var W = 400, H = 144;
+    var H = 144, FONT = 64, padX = 38;
+    var probe = makeCanvas(16, 16).getContext('2d');
+    probe.font = '900 ' + FONT + 'px "Pretendard Variable", Pretendard, sans-serif';
+    var tw = 0;
+    try { tw = probe.measureText(String(name)).width || 0; } catch (e) { tw = 0; }
+    if (!tw) tw = String(name).length * FONT;
+    var W = Math.max(168, Math.min(420, Math.ceil(tw + padX * 2)));
+    var fs = FONT;
+    if (tw + padX * 2 > W) fs = Math.max(40, Math.floor(FONT * (W - padX * 2) / tw));
     var c = makeCanvas(W, H), g = c.getContext('2d');
-    var rec = { canvas: c, ctx: g, tex: null, no: no, name: name, bodyColor: bodyColor };
+    var rec = { canvas: c, ctx: g, tex: null, no: no, name: name, bodyColor: bodyColor, w: W, h: H };
+    /* 월드 크기 — 예전 400×144 캡슐(1.55 × 0.56)과 같은 픽셀 밀도(1px = 1.55/400 월드) 유지 */
+    rec.worldW = W * (1.55 / 400); rec.worldH = H * (1.55 / 400);
     function pill(x, y, w, h, r) {
       g.beginPath();
       g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.quadraticCurveTo(x + w, y, x + w, y + r);
@@ -602,22 +614,12 @@
       pill(7, 12, W - 14, H - 24, (H - 24) / 2);
       g.fillStyle = 'rgba(9,15,28,0.88)'; g.fill();
       g.lineWidth = 7; g.strokeStyle = bodyColor || '#FFFFFF'; g.stroke();
-      g.beginPath(); g.arc(68, H / 2, 43, 0, Math.PI * 2);
-      g.fillStyle = bodyColor || '#1D4ED8'; g.fill();
-      g.lineWidth = 6; g.strokeStyle = 'rgba(255,255,255,0.95)'; g.stroke();
-      var ink = chipInk(bodyColor);
-      g.font = '900 50px "Pretendard Variable", Pretendard, sans-serif';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.lineJoin = 'round'; g.lineWidth = 6; g.strokeStyle = ink.edge;
-      g.strokeText(String(no), 68, H / 2 + 3);
-      g.fillStyle = ink.fill;
-      g.fillText(String(no), 68, H / 2 + 3);
-      g.textAlign = 'left';
-      g.font = '900 64px "Pretendard Variable", Pretendard, sans-serif';
-      g.lineWidth = 8; g.strokeStyle = 'rgba(9,15,28,0.92)'; g.lineJoin = 'round';
-      g.strokeText(name, 124, H / 2 + 4);
+      g.font = '900 ' + fs + 'px "Pretendard Variable", Pretendard, sans-serif';
+      g.lineJoin = 'round'; g.lineWidth = 8; g.strokeStyle = 'rgba(9,15,28,0.92)';
+      g.strokeText(name, W / 2, H / 2 + 4);
       g.fillStyle = '#FFFFFF';
-      g.fillText(name, 124, H / 2 + 4);
+      g.fillText(name, W / 2, H / 2 + 4);
       if (rec.tex) rec.tex.needsUpdate = true;
     }
     draw();
@@ -953,12 +955,12 @@
     redraws.push(function () { drawChip(chipLo); drawChip(chipHi); });
 
     /* ---- 결승 프리즈 — 1·2·3착 지면 링 + 말 위 배지 (프리즈 때 차례로 등장) ---- */
-    /* ---- 캡슐 이름표 (번호 + 경주마 이름) — PC 전용, 겹치면 자동 생략 ---- */
+    /* ---- 캡슐 이름표 (경주마 이름만 — 번호는 헬멧 위 원형 칩 하나만) — PC 전용, 겹치면 자동 생략 ---- */
     var plateRec = makeNamePlateTexture(e.no, e.horse.name, silk.body);
     var plateMat = new THREE.SpriteMaterial({ map: plateRec.tex, transparent: true, depthWrite: false, fog: false });
     var plate = new THREE.Sprite(plateMat);
     plate.position.set(0, 2.76, 0);
-    plate.scale.set(1.55, 0.56, 1);
+    plate.scale.set(plateRec.worldW, plateRec.worldH, 1);
     plate.visible = false;
     root.add(plate);
     redraws.push(function () { try { plateRec.draw(); } catch (err) {} });
@@ -2432,16 +2434,34 @@
       var clip = set.meta && set.meta.clips[key];
       var src = set.tex[key];
       if (!clip || !src) return null;
-      var cv = document.createElement('canvas');
-      cv.width = clip.frameW; cv.height = clip.frameH;
-      var g = cv.getContext('2d');
-      var tex = new THREE.CanvasTexture(cv);
-      tex.encoding = THREE.sRGBEncoding;
-      tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
-      tex.generateMipmaps = false;
-      tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
-      var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: 0.015, side: THREE.DoubleSide, fog: false });
-      var view = { kind: kind, clip: clip, cv: cv, g: g, tex: tex, mat: mat, frame: -1, flip: null, tint: null, set: set };
+      var view = { kind: kind, clip: clip, set: set, frame: -1, flip: null, tint: null, ss: 1, cv: null, g: null, tex: null, mat: null };
+      function makeSurface(ss) {
+        var cv = document.createElement('canvas');
+        cv.width = clip.frameW * ss; cv.height = clip.frameH * ss;
+        var g = cv.getContext('2d');
+        var tex = new THREE.CanvasTexture(cv);
+        tex.encoding = THREE.sRGBEncoding;
+        tex.minFilter = THREE.LinearFilter; tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = false;
+        tex.wrapS = THREE.ClampToEdgeWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+        var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, alphaTest: 0.015, side: THREE.DoubleSide, fog: false });
+        return { cv: cv, g: g, tex: tex, mat: mat };
+      }
+      /* v59 ⛶ 최대화 대응 — 화면에 그려지는 말이 스프라이트 원본 픽셀보다 커지면(확대율 > 1) 합성 캔버스를 2배(초해상도)로
+         다시 잡는다. 전에는 238~251px 프레임 텍스처를 WebGL 이 최대 2.7~3.4배로 늘려 그려 가장자리가 블록·계단으로 깨졌다.
+         배율이 바뀔 때는 캔버스 크기를 바꿔 재사용하지 않고 새 캔버스·새 텍스처·새 머티리얼로 통째로 교체한다
+         (캔버스 크기를 바꿔 같은 텍스처를 갱신하면 Chrome 캔버스→텍스처 경로가 옛 크기에 복사하려다 GL 오류·탭 크래시). */
+      view.setSs = function (s) {
+        s = (s >= 2) ? 2 : 1;
+        if (view.cv && view.ss === s) return;
+        var oldMat = view.mat, oldTex = view.tex;
+        var sf = makeSurface(s);
+        view.ss = s; view.cv = sf.cv; view.g = sf.g; view.tex = sf.tex; view.mat = sf.mat;
+        view.frame = -1; view.flip = null; view.tint = null;   /* 새 캔버스는 비어 있으니 다음 표시 때 다시 합성 */
+        if (oldMat) { try { oldMat.dispose(); } catch (e) {} }
+        if (oldTex) { try { oldTex.dispose(); } catch (e2) {} }
+      };
+      view.setSs(1);
       cy.views[vk] = view;
       return view;
     }
@@ -2458,9 +2478,10 @@
 
     function drawCyberView(view, frame, flip, no, coat, tint) {
       var clip = view.clip, g = view.g, W = clip.frameW, H = clip.frameH;
+      var S = view.ss || 1;                       /* v59: 초해상도 배율(1 또는 2) — 논리 좌표는 그대로, 캔버스 픽셀만 S배 */
       var src = view.set.tex[clip.coat + '_' + clip.kind];
       var img = src && src.image;
-      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.setTransform(S, 0, 0, S, 0, 0);
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, W, H);
       if (img) {
@@ -2468,21 +2489,21 @@
         var col = frame % clip.cols, row = Math.floor(frame / clip.cols);
         g.save();
         if (flip) { g.translate(W, 0); g.scale(-1, 1); }
-        g.imageSmoothingEnabled = true;
+        g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
         g.drawImage(img, col * cellW + clip.pad, row * cellH + clip.pad, clip.frameW, clip.frameH, 0, 0, W, H);
         g.restore();
         /* 🏟 서울 클래식 전용 — 해당 말 번호의 마번 배지 색(실크 색)으로 헬멧·안장포·기수 상의 착색 */
         var mtec = view.set.mtex && view.set.mtex[clip.kind];
         var mimg = mtec && mtec.image;
         if (tint && mimg) {
-          var tg = getTintScratch(W, H);
+          var tg = getTintScratch(W * S, H * S);
           var sx = col * cellW + clip.pad, sy = row * cellH + clip.pad;
-          tg.setTransform(1, 0, 0, 1, 0, 0);
+          tg.setTransform(S, 0, 0, S, 0, 0);
           tg.globalCompositeOperation = 'source-over';
           tg.clearRect(0, 0, W, H);
           tg.save();
           if (flip) { tg.translate(W, 0); tg.scale(-1, 1); }
-          tg.imageSmoothingEnabled = true;
+          tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high';
           tg.drawImage(mimg, sx, sy, clip.frameW, clip.frameH, 0, 0, W, H);
           tg.restore();
           tg.globalCompositeOperation = 'multiply';
@@ -2491,10 +2512,11 @@
           tg.globalCompositeOperation = 'destination-in';
           tg.save();
           if (flip) { tg.translate(W, 0); tg.scale(-1, 1); }
+          tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high';
           tg.drawImage(mimg, sx, sy, clip.frameW, clip.frameH, 0, 0, W, H);
           tg.restore();
           tg.globalCompositeOperation = 'source-over';
-          g.drawImage(tg.canvas, 0, 0);
+          g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(tg.canvas, 0, 0); g.restore();   /* 착색 스크래치는 이미 W×S 픽셀 */
         }
       }
       /* v4.7 — 말 몸통·기수 헬멧에 찍던 마번 각인 제거(원본 아트 그대로). 마번은 머리 위 원형 배지·이름표에만 표기 */
@@ -2526,6 +2548,7 @@
     }
 
     var _cyRight = new THREE.Vector3();
+    var _ssNDC = new THREE.Vector3();
     var _cyFwd = new THREE.Vector3();
     var _cyMat = new THREE.Matrix4(), _cyX = new THREE.Vector3(), _cyY = new THREE.Vector3(), _cyZ = new THREE.Vector3();
     var CYBER_TOP_PITCH = 30;      /* 이보다 높게 내려다보는 카메라(전체 조망 ≈54° · 헬기 부감 ≈75°)는 지면 눕힘 모드 */
@@ -2624,6 +2647,32 @@
         var flip = topMode ? false : (sLat < 0);
         /* 🏟 서울 클래식 — 글자 그대로 現 마번 배지 색(e.horse.silk.body · 출전표 번호 칩과 같은 색)을 헬멧·안장포·기수 상의(실크)에 착색 */
         var tintHex = (isClassic && e.horse && e.horse.silk) ? e.horse.silk.body : null;
+        /* v59 ⛶ 최대화 대응 — 화면에 그려질 말의 높이(px)가 스프라이트 원본 프레임 높이보다 크면(확대율 ≥ 1.25)
+           합성 캔버스를 2배(초해상도)로 바꾸고, 1.0배 아래로 내려가면 원본 크기로 되돌린다.
+           경계에서 매 프레임 1↔2 를 오가지 않도록 히스테리시스 + 전환 최소 간격(1.2s)을 둔다.
+           한 마리에 한 종류(현재 표시 중인 클립)만 초해상도로 유지해 텍스처 메모리를 아낀다. */
+        var ssCur = view.ss || 1, ssWant = ssCur;
+        {
+          var ssH = (CYBER_H[kind] || CYBER_H.run) * (topMode ? CYBER_FLAT_ACROSS : 1);
+          var ssDep = (hm.root.position.x - camera.position.x) * _cyFwd.x + (ssH * 0.5 - camera.position.y) * _cyFwd.y + (hm.root.position.z - camera.position.z) * _cyFwd.z;
+          if (ssDep > 0.5) {
+            var ssPxH = ssH * (H / 2) / (Math.tan(camera.fov * Math.PI / 360) * ssDep);
+            var ssRatio = ssPxH / (m.frameH || 238);
+            /* 화면 안에 보이는 말만 — 카메라 옆·뒤에 있어 화면 밖인 말(투영 높이만 큰)까지 초해상도로 만들지 않는다 */
+            _ssNDC.set(hm.root.position.x, ssH * 0.5, hm.root.position.z).project(camera);
+            var ssOn = _ssNDC.x > -1.15 && _ssNDC.x < 1.15 && _ssNDC.y > -1.15 && _ssNDC.y < 1.15;
+            if (ssOn) {
+              if (ssCur < 2 && ssRatio >= 1.25) ssWant = 2;
+              else if (ssCur === 2 && ssRatio < 1.0) ssWant = 1;
+            }
+          }
+        }
+        if (ssWant !== ssCur) {
+          var ssNow = (window.performance && performance.now) ? performance.now() : Date.now();
+          if (ssNow - (cy._ssAt || 0) < 1200) ssWant = ssCur;      /* 전환 최소 간격 1.2s — 잦은 재할당 방지 */
+          else { cy._ssAt = ssNow; view.setSs(ssWant); }
+        }
+        for (var ssK in cy.views) { var ssV = cy.views[ssK]; if (ssV !== view && ssV.setSs && ssV.ss !== 1) ssV.setSs(1); }
         if (view.frame !== frame || view.flip !== flip || view.no !== e.no || view.tint !== tintHex) drawCyberView(view, frame, flip, e.no, cy.coat, tintHex);
         if (cy.mesh.material !== view.mat) cy.mesh.material = view.mat;
         /* 🏟 서울 클래식 — 야간 경주에서는 조명 아래처럼 살짝 어둡고 서늘하게(낮 경주는 원색 그대로) */
@@ -3107,7 +3156,7 @@
     var _dummy = new THREE.Object3D();
     var _npA = new THREE.Vector3(), _npB = new THREE.Vector3();
 
-    /* 주행 중 이름표 캡슐 — PC 전에만 · 번호+마명.
+    /* 주행 중 이름표 캡슐 — PC 전에만 · 마명만(v59: 번호 원 삭제 — 마번은 헬멧 위 칩 하나만).
        경주 중에는 상위 5두 후보, 결승 리플레이·결과는 1·2·3착 후보.
        화면에 투영한 사각형이 겹치거나 화면 밖으로 나가면 자동으로 생략(겹침 0). */
     function updateNamePlates(st, phase, list, podArr) {
@@ -3124,7 +3173,7 @@
       camera.updateMatrixWorld();
       var rects = [];
       var tanH = Math.tan(camera.fov * Math.PI / 360);
-      var PLATE_W = 1.55, PLATE_H = 0.56, GAP = 0.10;
+      var PLATE_W = 1.55, PLATE_H = 0.56, GAP = 0.10;   /* PLATE_W·PLATE_H 는 기본값 — 실제 캡슐 폭·높이는 말별 이름 길이에 맞춘 hm.plateRec.worldW/worldH(v59) */
       /* 모든 말의 마번 원형 칩 화면 위치 — 이름표가 다른 말의 마번을 가리지 않게 */
       var chipRects = [];
       for (var hc = 0; hc < horses.length; hc++) {
@@ -3156,7 +3205,9 @@
             var pxw = (H / 2) / (tanH * depth);
             var chipPx = cs * pxw;
             var psc = (phase === 'replay' || phase === 'result') ? 1.4 : 1;   /* 결승 리플레이·결과는 더 선명하게 */
-            var pw = PLATE_W * psc * pxw, ph = PLATE_H * psc * pxw;
+            var baseW = (hm.plateRec && hm.plateRec.worldW) || PLATE_W;
+            var baseH = (hm.plateRec && hm.plateRec.worldH) || PLATE_H;
+            var pw = baseW * psc * pxw, ph = baseH * psc * pxw;
             if (ph >= 9.5) {
               var gapPx = GAP * pxw;
               /* 오른쪽 우선 → 넘치면 왼쪽 → 그래도 안 되면 반대쪽 재시도 */
@@ -3187,7 +3238,7 @@
                 var off = (chipPx / 2 + gapPx + pw / 2) / pw;
                 hm.plate.center.x = side > 0 ? (0.5 - off) : (0.5 + off);
                 hm.plate.position.set(0, hm.chip.position.y, 0);
-                hm.plate.scale.set(PLATE_W * psc, PLATE_H * psc, 1);
+                hm.plate.scale.set(baseW * psc, baseH * psc, 1);
                 rect = { no: e.no, name: e.horse.name, l: Math.round(left), t: Math.round(top), r: Math.round(left + pw), b: Math.round(top + ph), side: side };
               }
             }
@@ -3583,6 +3634,11 @@
       /* 6-b) 주행 중 이름표 캡슐 (PC 전용 · 상위 5두 / 1·2·3착, 겹치면 자동 생략) */
       updateNamePlates(st, phase, list, podArr);
 
+      var ss2Views = 0;
+      for (var ssi = 0; ssi < horses.length; ssi++) {
+        var ssv = horses[ssi].hm && horses[ssi].hm.cyber && horses[ssi].hm.cyber.views;
+        for (var ssk in ssv) if (ssv[ssk].ss === 2) ss2Views++;
+      }
       lastDebug = {
         phase: phase, stage: camName, p: Math.round(raceP * 1000) / 1000,
         camMode: st.camMode || 'auto', camSet: themeIdx, lighting: st.lighting || 'day',
@@ -3604,6 +3660,7 @@
         padSubj: ctx.padSubj ? { idx: ctx.padSubj.idx, no: ctx.padSubj.no } : null,
         fieldN: fieldN, plates: lastPlates.slice(), gateN: gateBuiltN, plateChips: lastChips.slice(),
         themeCount: THEMES.length, cyberTheme: !!(THEMES[themeIdx] && THEMES[themeIdx].cyber),
+        ss2Views: ss2Views,
         classicTheme: !!(THEMES[themeIdx] && THEMES[themeIdx].classic),
         headroom: lastHeadroom,
         cyberSprite: { loaded: cyber.ready, count: cyber.loaded, failed: !!cyber.failed, active: !!(cyberVehicle && THEMES[themeIdx] && THEMES[themeIdx].cyber), horses: lastCyber },

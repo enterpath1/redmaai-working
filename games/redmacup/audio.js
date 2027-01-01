@@ -60,7 +60,7 @@ window.REDMA_CUP_AUDIO = (function () {
     'x_finish_nose', 'x_finish_200', 'x_finish_whip', 'x_finish_drama', 'x_finish_sweat', 'x_finish_photo'];
   /* v5 예시장 힌트 드립(d_*) · 관전 포인트 요약(s_*) 클립 */
   var D_KEYS = ['d_fav', 'd_form', 'd_press', 'd_combo', 'd_dark', 'd_quant', 'd_gate', 'd_strong', 'd_pop', 'd_odds', 'd_front', 'd_stalker', 'd_closer', 'd_speed', 'd_kick', 'd_stay', 'd_cond'];
-  var S_KEYS = ['s_point', 's_ai', 's_top', 's_lead', 's_close', 's_form', 's_formend', 's_drive'];
+  var S_KEYS = ['s_point', 's_ai', 's_top', 's_lead', 's_close', 's_form', 's_formend', 's_drive', 's_select'];
   var V_KEYS = [];
   (function () {
     var i;
@@ -185,7 +185,8 @@ window.REDMA_CUP_AUDIO = (function () {
   var S_TEXT = {
     s_point: '오늘의 관전 포인트입니다!', s_ai: '레드마 AI 적합도 1순위는', s_top: '최고의 기대주입니다!',
     s_lead: '오늘 초반 주도권은', s_close: '막판 추격전은', s_form: '오늘 폼이 가장 좋은 말은',
-    s_formend: '상승세가 가장 돋보입니다!', s_drive: '두 말의 경쟁이 뜨겁겠는데요!'
+    s_formend: '상승세가 가장 돋보입니다!', s_drive: '두 말의 경쟁이 뜨겁겠는데요!',
+    s_select: '선택을 시작해 주세요!'
   };
   function keyText(key) {
     if (key.charAt(0) === 'x') return key.charAt(1) === '_' ? (X_TEXT[key] || '') : (Number(key.slice(1)) + '번!');
@@ -285,7 +286,7 @@ window.REDMA_CUP_AUDIO = (function () {
     return loading;
   }
 
-  /* 해설 팩(성우 폴더) 지연 로드 — 현재 경주 성우의 84클립 전수 */
+  /* 해설 팩(성우 폴더) 지연 로드 — 현재 경주 성우의 V_KEYS 전 클립 (v60 s_select 포함) */
   function loadPack(pack) {
     if (narr.packLoaded[pack]) return Promise.resolve({ ok: narr.loaded[pack] || 0, errors: narr.errors[pack] || 0 });
     if (narr.loading[pack]) return narr.loading[pack];

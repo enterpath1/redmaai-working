@@ -1141,7 +1141,7 @@
   /* ============================================================
      v5 예시장(파독) — 한 마리 한 마리 7종 분석 힌트 드립 + 관전 포인트 요약
      · 데이터(레드마AI·폼·예상지·궁합·전개·기대값·게이트·배당·각질·능력치)와 100% 일치하는 힌트만
-     · 말별 음성은 onended 완주 후 호흡 간격 → 다음 말 / 관전 포인트 요약 → 시간 남으면 라운드 반복
+     · 말별 음성은 onended 완주 후 호흡 간격 → 다음 말 / 관전 포인트 요약 → "선택을 시작해 주세요!" → 끝(v60: 1회만, 반복 없음)
      · 게이트 입장 시각(endsAt - GATE_MS)에 맞춰 예시장이 자연스럽게 끝난다
   ============================================================ */
   function analysisByKey(key) {
@@ -1233,30 +1233,32 @@
     if (!sec) sec = seg.kind === 'horse' ? 5.5 : 3.5;
     return Math.max(PADDOCK_WIN_MIN, Math.round(sec * 1000 + PADDOCK_BREATH_MS + 140));
   }
+  /* v59: 예시장 해설은 경주당 딱 1회 — [전 두수 한 번씩 말 소개] → [관전 포인트 요약] → 끝(예측 선택 대기).
+     예전에는 게이트 입장까지 시간이 남으면 말 소개 라운드(round 1·2…)를 다시 돌아, 관전 포인트 요약 뒤에
+     "1번 하늘의 왕자 …" 식의 말 소개가 또 시작됐다(같은 말을 힌트만 바꿔 2~4번 반복).
+     소개 → 요약이 끝나면 예시장을 종료하고 출발 전까지 예측 선택 화면으로 대기한다. */
   function buildPaddockPlan() {
     var F = state.field || [], n = F.length;
     if (!n) return [];
-    var hints = {};
-    var maxHints = 0;
-    F.forEach(function (e) { hints[e.idx] = horseHintKeys(e); if (hints[e.idx].length > maxHints) maxHints = hints[e.idx].length; });
-    var remainToGate = Math.max(10000, (state.endsAt || (Date.now() + 150000)) - Date.now() - GATE_MS - PADDOCK_END_BUFFER_MS);
-    var plan = [], est = 0, round = 0;
-    while (round < maxHints && est < remainToGate + 8000) {
-      for (var i = 0; i < n; i++) {
-        var e = F[i], hs = hints[e.idx];
-        if (round >= hs.length) continue;              /* 이 말의 남은 힌트가 없으면 다시 부르지 않는다(같은 힌트 반복 금지) */
-        var hk = hs[round];
-        var seg = { kind: 'horse', idx: e.idx, hint: hk, round: round, tag: 'pad:r' + round + ':h' + e.no + ':' + hk.slice(3) };
-        seg.est = paddockSegEstMs(seg);
-        plan.push(seg); est += seg.est;
-      }
-      if (round === 0) {
-        /* 관전 포인트 요약은 경주당 딱 한 번 — 라운드 0 소개 직후 */
-        var sums = summarySegments(0);
-        for (var s = 0; s < sums.length; s++) { sums[s].est = paddockSegEstMs(sums[s]); plan.push(sums[s]); est += sums[s].est; }
-      }
-      round++;
+    var plan = [];
+    for (var i = 0; i < n; i++) {
+      var e = F[i], hs = horseHintKeys(e);
+      if (!hs || !hs.length) continue;
+      var hk = hs[0];
+      var seg = { kind: 'horse', idx: e.idx, hint: hk, round: 0, tag: 'pad:r0:h' + e.no + ':' + hk.slice(3) };
+      seg.est = paddockSegEstMs(seg);
+      plan.push(seg);
     }
+    /* 관전 포인트 요약은 경주당 딱 한 번 — 말 소개 직후 */
+    var sums = summarySegments(0);
+    for (var s = 0; s < sums.length; s++) { sums[s].est = paddockSegEstMs(sums[s]); plan.push(sums[s]); }
+    /* v60: 마무리 멘트 "선택을 시작해 주세요!" — 경주당 딱 1회, 끝나면(호흡 뒤) 예측 선택(betting) 화면으로 */
+    var lastFocus = null;
+    for (var q = sums.length - 1; q >= 0; q--) { if (sums[q].focusIdx != null) { lastFocus = sums[q].focusIdx; break; } }
+    if (lastFocus == null && plan.length) lastFocus = (plan[plan.length - 1].idx != null) ? plan[plan.length - 1].idx : plan[plan.length - 1].focusIdx;
+    var tail = { kind: 'summary', type: 'select', focusIdx: lastFocus, tag: 'pad:s0:select', tokens: ['sh:select'] };
+    tail.est = paddockSegEstMs(tail);
+    plan.push(tail);
     return plan;
   }
   function paddockTotalSec() {
@@ -1582,7 +1584,7 @@
     if (state.phase !== 'opening') return;
     state.phase = 'paddock';
     state.paddockStart = Date.now();
-    state.padPlan = buildPaddockPlan();           /* v5: 전 두수 소개 + 7종 힌트 드립(중복 0) + 관전 포인트 요약 1회 */
+    state.padPlan = buildPaddockPlan();           /* v60: 전 두수 소개 1회 + 관전 포인트 요약 1회 + '선택을 시작해 주세요!' 1회 — 끝나면 예측 선택 대기 */
     state.padSegI = -1;
     state.paddockTotal = paddockTotalSec();
     state.paddockEnds = state.paddockStart + Math.round(state.paddockTotal * 1000);
