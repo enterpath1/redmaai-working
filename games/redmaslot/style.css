@@ -143,7 +143,7 @@ body {
 .chip-btn.off { color: var(--dim); }
 .snd-ico { font-size: 12px; line-height: 1; }
 
-.brand-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.brand-row { position: relative; z-index: 25; display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
 .brand-copy { min-width: 0; }
 .eyebrow { display: flex; gap: 4px; margin-bottom: 7px; }
 .eyebrow i { display: block; height: 2.5px; border-radius: 2px; }
@@ -806,22 +806,24 @@ html[data-theme="light"] .fb-sub { color: #9A3412; }
    · 상단 brand-copy 안, 테스트 코스 배지(demoBadge) 옆에 인라인으로 흐르며 좁은 화면에서는 자연스럽게 줄바꿈 — 겹침 0
    ============================================================ */
 .stage-demo-note {
+  position: relative; z-index: 30;
   display: inline-flex; align-items: center; gap: 5px; margin: 5px 0 0 6px;
-  padding: 2px 10px 3px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 800; letter-spacing: .04em; line-height: 1.2;
-  color: #FDE68A; background: rgba(251,191,36,.13); border: 1px solid rgba(251,191,36,.48);
-  animation: stageDemoPulse 1.6s ease-in-out infinite;
+  padding: 3px 11px 3px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; letter-spacing: .04em; line-height: 1.25;
+  color: #FEF3C7; background: rgba(15,23,42,.92); border: 1.5px solid rgba(251,191,36,.85);
+  box-shadow: 0 2px 10px rgba(0,0,0,.55), 0 0 12px var(--sdn-glow, rgba(251,113,133,.55));
+  animation: stageDemoPulse 1.5s ease-in-out infinite;
 }
 .stage-demo-note[hidden] { display: none; }
-.stage-demo-note .sdn-led { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sdn-color, #FB7185); box-shadow: 0 0 6px 1.5px var(--sdn-glow, rgba(251,113,133,.85)); }
-.stage-demo-note .sdn-on { font-weight: 900; font-size: 10px; letter-spacing: .06em; }
+.stage-demo-note .sdn-led { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sdn-color, #FB7185); box-shadow: 0 0 8px 2px var(--sdn-glow, rgba(251,113,133,.95)); }
+.stage-demo-note .sdn-on { font-weight: 900; font-size: 10.5px; letter-spacing: .06em; }
 .stage-demo-note .sdn-text { font-weight: 800; }
-.stage-demo-note[data-stage="1"] { --sdn-color: #FB7185; --sdn-glow: rgba(251,113,133,.85); color: #FECDD3; border-color: rgba(251,113,133,.55); background: rgba(251,113,133,.14); }
-.stage-demo-note[data-stage="2"] { --sdn-color: #FB923C; --sdn-glow: rgba(251,146,60,.85); color: #FED7AA; border-color: rgba(251,146,60,.55); background: rgba(251,146,60,.14); }
-.stage-demo-note[data-stage="3"] { --sdn-color: #FACC15; --sdn-glow: rgba(250,204,21,.85); color: #FEF08A; border-color: rgba(250,204,21,.55); background: rgba(250,204,21,.13); }
-.stage-demo-note[data-stage="4"] { --sdn-color: #4ADE80; --sdn-glow: rgba(74,222,128,.85); color: #BBF7D0; border-color: rgba(74,222,128,.55); background: rgba(74,222,128,.13); }
-.stage-demo-note[data-stage="5"] { --sdn-color: #60A5FA; --sdn-glow: rgba(96,165,250,.9); color: #BFDBFE; border-color: rgba(96,165,250,.58); background: rgba(96,165,250,.15); }
-@keyframes stageDemoPulse { 0%, 100% { opacity: 1; } 50% { opacity: .42; } }
+.stage-demo-note[data-stage="1"] { --sdn-color: #FB7185; --sdn-glow: rgba(251,113,133,.9); color: #FFE4E6; border-color: #FB7185; background: rgba(30,10,18,.94); }
+.stage-demo-note[data-stage="2"] { --sdn-color: #FB923C; --sdn-glow: rgba(251,146,60,.9); color: #FFEDD5; border-color: #FB923C; background: rgba(32,16,8,.94); }
+.stage-demo-note[data-stage="3"] { --sdn-color: #FACC15; --sdn-glow: rgba(250,204,21,.9); color: #FEF9C3; border-color: #FACC15; background: rgba(30,24,6,.94); }
+.stage-demo-note[data-stage="4"] { --sdn-color: #4ADE80; --sdn-glow: rgba(74,222,128,.9); color: #DCFCE7; border-color: #4ADE80; background: rgba(8,28,16,.94); }
+.stage-demo-note[data-stage="5"] { --sdn-color: #60A5FA; --sdn-glow: rgba(96,165,250,.95); color: #DBEAFE; border-color: #60A5FA; background: rgba(8,20,38,.94); }
+@keyframes stageDemoPulse { 0%, 100% { opacity: 1; } 50% { opacity: .68; } }
 html[data-theme="light"] .stage-demo-note[data-stage="1"] { color: #9F1239; background: rgba(251,113,133,.16); border-color: rgba(225,29,72,.45); }
 html[data-theme="light"] .stage-demo-note[data-stage="2"] { color: #9A3412; background: rgba(251,146,60,.16); border-color: rgba(234,88,12,.45); }
 html[data-theme="light"] .stage-demo-note[data-stage="3"] { color: #854D0E; background: rgba(250,204,21,.18); border-color: rgba(202,138,4,.5); }
