@@ -451,6 +451,170 @@ export function buildBigRoad(history = []) {
   return { rows, cols: usedMaxCol + 1, cells };
 }
 
+/* ----------------------------------------------------------- Bead Plate -- */
+/**
+ * Bead Plate (원판 출목표) builder — exact round-by-round history.
+ *   · One cell per round, filled top → bottom, then left → right (6 rows).
+ *   · Blue = Player, Red = Banker, Green = Tie. Pair flags ride on the cell.
+ * @param {Array<{winner:string, playerPair?:boolean, bankerPair?:boolean}>} history
+ * @returns {{rows:number, cols:number, cells:Array<{col:number,row:number,type:'P'|'B'|'T',pPair:boolean,bPair:boolean,seq:number}>}}
+ */
+export function buildBeadPlate(history = []) {
+  const rows = BIG_ROAD_ROWS;
+  const cells = [];
+  (history || []).forEach((round, i) => {
+    const w = round && round.winner;
+    if (w !== 'player' && w !== 'banker' && w !== 'tie') return;
+    cells.push({
+      col: Math.floor(i / rows),
+      row: i % rows,
+      type: w === 'player' ? 'P' : w === 'banker' ? 'B' : 'T',
+      pPair: !!round.playerPair,
+      bPair: !!round.bankerPair,
+      seq: i,
+    });
+  });
+  const cols = cells.length ? cells[cells.length - 1].col + 1 : 0;
+  return { rows, cols, cells };
+}
+
+/* ------------------------------------------------------- Derived Roads --- */
+/**
+ * The three "Chinese derived roads" (중국점 3종), computed authentically from
+ * the Big Road structure, exactly as a Macau scoreboard draws them:
+ *   · Big Eye Boy      (n = 1) — compares with the column 1 step back
+ *   · Small Road       (n = 2) — compares with the column 2 steps back
+ *   · Cockroach Pig    (n = 3) — compares with the column 3 steps back
+ *
+ * For each non-tie round (ties add nothing to derived roads):
+ *   · If the round STARTS A NEW Big Road column: compare the depth (run length)
+ *     of the two columns n steps apart ending just before the new column —
+ *     same depth → red (trend repeats), different → blue (choppy).
+ *   · If the round CONTINUES the current column: look n columns to the left at
+ *     the same row, then at the cell directly above it. Same occupancy/type
+ *     (both filled by the same side, or both blank) → red, otherwise → blue.
+ * A derived road only starts once the Big Road has a marker at (column n+1,
+ * row 2) or (column n+2, row 1) — the classic "first hand after the first
+ * entry in column n+1" threshold. Marks are then placed on their own grid
+ * with the same column → dragon-tail rules as the Big Road.
+ *
+ * @param {Array<{winner:string}>} history
+ * @returns {{bigEyeBoy:object, smallRoad:object, cockroachPig:object}} each {rows, cols, cells:[{col,row,color:'R'|'B',seq}]}
+ */
+export const DERIVED_ROAD_DEFS = [
+  { key: 'bigEyeBoy', n: 1, label: 'Big Eye Boy', ko: '빅아이보이' },
+  { key: 'smallRoad', n: 2, label: 'Small Road', ko: '스몰로드' },
+  { key: 'cockroachPig', n: 3, label: 'Cockroach Pig', ko: '코크로치' },
+];
+
+export function buildDerivedRoads(history = []) {
+  const rows = BIG_ROAD_ROWS;
+  // Replay the Big Road once, recording each non-tie step in order.
+  const grid = new Map(); // "col,row" → 'P'|'B'
+  const columns = []; // streaks: { type, baseCol, len }
+  let usedMaxCol = -1;
+  let current = null;
+  const steps = [];
+
+  for (const round of history || []) {
+    const w = round && round.winner;
+    if (w !== 'player' && w !== 'banker') continue; // ties are ignored
+    const type = w === 'player' ? 'P' : 'B';
+    let col;
+    let row;
+    let startedCol = false;
+    let streakIdx;
+    if (current && current.type === type) {
+      const k = current.len;
+      if (k < rows) {
+        col = current.baseCol;
+        row = k;
+      } else {
+        col = current.baseCol + (k - rows + 1); // dragon tail along the bottom row
+        row = rows - 1;
+      }
+      current.len += 1;
+      streakIdx = columns.length - 1;
+      if (col > usedMaxCol) usedMaxCol = col;
+    } else {
+      const baseCol = usedMaxCol + 1;
+      current = { type, baseCol, len: 1 };
+      columns.push(current);
+      usedMaxCol = baseCol;
+      col = baseCol;
+      row = 0;
+      startedCol = true;
+      streakIdx = columns.length - 1;
+    }
+    grid.set(`${col},${row}`, type);
+    steps.push({ type, col, row, startedCol, streakIdx, grid: new Map(grid), columns: columns.map((c) => c.len) });
+  }
+
+  const out = {};
+  for (const def of DERIVED_ROAD_DEFS) out[def.key] = emptyDerived(rows);
+
+  for (let s = 0; s < steps.length; s++) {
+    const st = steps[s];
+    for (const def of DERIVED_ROAD_DEFS) {
+      const n = def.n;
+      // Start threshold: Big Road has a marker at (col n+1, row 2) or (col n+2, row 1)
+      const ready = st.grid.has(`${n},1`) || st.grid.has(`${n + 1},0`);
+      if (!ready) continue;
+
+      let red;
+      if (st.startedCol) {
+        // compare depth of the two columns n apart before the new column
+        const k = st.streakIdx;
+        const a = k - 1;
+        const b = k - 1 - n;
+        if (a < 0 || b < 0) red = false;
+        else red = st.columns[a] === st.columns[b];
+      } else {
+        // continue: compare the cell n columns left at this row with the cell above it
+        const lc = st.col - n;
+        const here = lc >= 0 ? st.grid.get(`${lc},${st.row}`) || null : null;
+        const above = lc >= 0 ? st.grid.get(`${lc},${st.row - 1}`) || null : null;
+        red = here === above;
+      }
+      placeDerived(out[def.key], red ? 'R' : 'B', rows);
+    }
+  }
+
+  for (const def of DERIVED_ROAD_DEFS) {
+    const rd = out[def.key];
+    rd.cols = rd.usedMaxCol + 1;
+    delete rd.usedMaxCol;
+  }
+  return out;
+}
+
+function emptyDerived(rows) {
+  return { rows, cols: 0, usedMaxCol: -1, current: null, cells: [] };
+}
+
+function placeDerived(rd, color, rows) {
+  let col;
+  let row;
+  if (rd.current && rd.current.color === color) {
+    const k = rd.current.len;
+    if (k < rows) {
+      col = rd.current.baseCol;
+      row = k;
+    } else {
+      col = rd.current.baseCol + (k - rows + 1);
+      row = rows - 1;
+    }
+    rd.current.len += 1;
+  } else {
+    const baseCol = rd.usedMaxCol + 1;
+    rd.current = { color, baseCol, len: 1 };
+    col = baseCol;
+    row = 0;
+  }
+  if (col > rd.usedMaxCol) rd.usedMaxCol = col;
+  rd.cells.push({ col, row, color, seq: rd.cells.length });
+}
+
 /* ------------------------------------------------------------ helpers ---- */
 /** 1000000 → "1,000,000" */
 export function formatRed(n) {

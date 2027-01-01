@@ -27,7 +27,7 @@ import {
   SHOE_SIZE,
   CUT_CARD_OFFSET,
   MAX_SEATS,
-} from './engine.js?v=6';
+} from './engine.js?v=7';
 
 export const STORAGE_KEY = 'redmaresort_baccarat_v1';
 // v5 — test bankroll: 100,000,000 레드 start, every refill tops up +100,000,000 (capped at 9B).
@@ -443,6 +443,9 @@ export class LocalTableAdapter extends TransportAdapter {
           payouts: round.payouts.map((p) => ({ ...p })),
         };
         st.phase = 'betting';
+        // v7 — the finished hand leaves the table; the next round is dealt fresh
+        // (DEAL_OPENING pre-deals 4 face-down cards for the next betting round).
+        st.round = null;
 
         // Cut card reached → reshuffle for the next round.
         if (this.shoe.remaining <= CUT_CARD_OFFSET) {

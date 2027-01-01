@@ -5,10 +5,26 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, formatRed, cardValue, BET_SPOTS } from './engine.js?v=6';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=6';
-import { BaccaratAudio } from './audio.js?v=6';
-import { CARD_DEFS_SVG, cardFaceHTML, cardBackSVG, allCardFaceSrcs, chipSVG, betStackHTML, bigRoadSVG, CHIP_COLORS } from './cards.js?v=6';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=7';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=7';
+import { BaccaratAudio } from './audio.js?v=7';
+import {
+  CARD_DEFS_SVG,
+  cardFaceHTML,
+  cardBackSVG,
+  allCardFaceSrcs,
+  chipSVG,
+  betStackHTML,
+  CHIP_COLORS,
+  betBoardSVG,
+  BOARD_ZONES,
+  BOARD_R_MID,
+  arcPoint,
+  beadPlateSVG,
+  bigRoadSVG,
+  derivedRoadSVG,
+  superellipsePath,
+} from './cards.js?v=7';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -47,10 +63,22 @@ const els = {
   menuBtn: $('menuBtn'),
   balanceBtn: $('balanceBtn'),
   balanceValue: $('balanceValue'),
+  betPill: $('betPill'),
+  betPillValue: $('betPillValue'),
   modeBtns: Array.from(document.querySelectorAll('.mode-btn')),
   stage: $('stage'),
   feltWrap: $('feltWrap'),
   feltBox: $('feltBox'),
+  tableZone: $('tableZone'),
+  tableArt: $('tableArt'),
+  artRail: $('artRail'),
+  artRailShinePath: $('artRailShinePath'),
+  artRailSeam: $('artRailSeam'),
+  artRailClipPath: $('artRailClipPath'),
+  artFelt: $('artFelt'),
+  artFeltEdge: $('artFeltEdge'),
+  artFeltClipPath: $('artFeltClipPath'),
+  artGold: $('artGold'),
   cardsLayer: $('cardsLayer'),
   badgePlayer: $('badgePlayer'),
   badgeBanker: $('badgeBanker'),
@@ -62,7 +90,7 @@ const els = {
   bannerSeats: $('bannerSeats'),
   quickOpen: $('quickOpen'),
   squeezeHint: $('squeezeHint'),
-  tableControls: $('tableControls'),
+  betBoard: $('betBoard'),
   feltBetPlayer: $('feltBetPlayer'),
   feltBetBanker: $('feltBetBanker'),
   openPrompt: $('openPrompt'),
@@ -75,19 +103,27 @@ const els = {
   openBtn: $('openBtn'),
   squeezeBtn: $('squeezeBtn'),
   bankValue: $('bankValue'),
-  bankBet: $('bankBet'),
   bankBetValue: $('bankBetValue'),
+  beadPanel: $('beadPanel'),
+  beadBox: $('beadBox'),
   bigroadPanel: $('bigroadPanel'),
-  bigroadSvg: $('bigroadSvg'),
-  bigroadScroll: $('bigroadScroll'),
-  vipRoad: $('vipRoad'),
-  vrScroll: $('vrScroll'),
-  vrSvg: $('vrSvg'),
-  vrExpand: $('vrExpand'),
+  bigroadBox: $('bigroadBox'),
+  derBeb: $('derBeb'),
+  derSrt: $('derSrt'),
+  derCoq: $('derCoq'),
+  pctP: $('pctP'),
+  pctB: $('pctB'),
+  pctT: $('pctT'),
   roadModal: $('roadModal'),
   roadModalClose: $('roadModalClose'),
-  brModalScroll: $('brModalScroll'),
-  brModalSvg: $('brModalSvg'),
+  mBead: $('mBead'),
+  mBigroad: $('mBigroad'),
+  mBeb: $('mBeb'),
+  mSrt: $('mSrt'),
+  mCoq: $('mCoq'),
+  mPctP: $('mPctP'),
+  mPctB: $('mPctB'),
+  mPctT: $('mPctT'),
   scaleDownBtn: $('scaleDownBtn'),
   scaleUpBtn: $('scaleUpBtn'),
   scaleValue: $('scaleValue'),
@@ -170,13 +206,12 @@ function render(s) {
   els.balanceValue.textContent = formatRed(activeSeat.balance);
   els.balanceBtn.classList.toggle('is-low', activeSeat.balance < MIN_CHIP && s.phase === 'betting');
 
-  // bottom dock bank readout (active seat balance + current wager)
+  // bottom dock bank readout + header BET pill
+  const tableBet = s.seats.reduce((sum, seat) => sum + (seat.totalBet || 0), 0);
   if (els.bankValue) els.bankValue.textContent = formatRed(activeSeat.balance);
-  if (els.bankBet) {
-    const wagered = activeSeat.totalBet > 0;
-    els.bankBet.hidden = !wagered;
-    if (wagered && els.bankBetValue) els.bankBetValue.textContent = formatRed(activeSeat.totalBet);
-  }
+  if (els.bankBetValue) els.bankBetValue.textContent = formatRed(activeSeat.totalBet);
+  if (els.betPillValue) els.betPillValue.textContent = formatRed(tableBet);
+  if (els.betPill) els.betPill.classList.toggle('is-zero', tableBet <= 0);
 
   // sound state
   els.soundBtn.setAttribute('aria-pressed', audio.isMuted() ? 'true' : 'false');
@@ -213,8 +248,8 @@ function render(s) {
   // shoe counter + round
   els.shoeInfo.textContent = `SHOE ${s.shoe.remaining}/${s.shoe.total} · R ${s.roundNo}`;
 
-  // big road (inline mobile strip + desktop panel + open modal)
-  renderBigRoad(s);
+  // white-grid roadmaps (Bead Plate · Big Road · 3 derived roads + P/B/T %)
+  renderRoads(s);
 
   // menu refill caption
   if (els.menuRefillNote) {
@@ -227,25 +262,28 @@ function render(s) {
 
 function renderMarkers(s) {
   for (const spot of BET_SPOTS) {
-    const box = els.tableControls.querySelector(`[data-chips="${spot}"]`);
-    const pill = els.tableControls.querySelector(`[data-bet="${spot}"]`);
-    if (!box || !pill) continue;
+    const zone = els.betBoard.querySelector(`.zone-g[data-bet="${spot}"]`);
+    const box = els.betBoard.querySelector(`[data-markers="${spot}"]`);
+    if (!zone || !box) continue;
     const prev = box._seatAmounts || [];
     const amounts = s.seats.map((seat) => seat.bets[spot] || 0);
     const sig = amounts.join('|');
     const hasAny = amounts.some((a) => a > 0);
-    pill.classList.toggle('has-bet', hasAny);
+    zone.classList.toggle('has-bet', hasAny);
+    box.classList.toggle('is-empty', !hasAny);
     if (box.dataset.sig === sig) continue;
     box.dataset.sig = sig;
     let html = '';
     s.seats.forEach((seat, i) => {
       const amt = amounts[i];
-      if (amt > 0) html += betStackHTML(amt, seat.color, i, { drop: prev[i] !== amt });
+      if (amt > 0) {
+        html += `<div class="seat-stack"><div class="stack-rot">${betStackHTML(amt, seat.color, i, { drop: prev[i] !== amt, showPill: false })}</div><span class="amount-pill">${formatRed(amt)}</span></div>`;
+      }
     });
     box.innerHTML = html;
     box._seatAmounts = amounts;
   }
-  // big felt PLAYER / BANKER zones light up softly while a bet sits on them
+  // big felt PLAYER / BANKER labels light up softly while a bet sits on them
   for (const zone of [els.feltBetPlayer, els.feltBetBanker]) {
     if (!zone) continue;
     zone.classList.toggle('is-bet', s.seats.some((seat) => (seat.bets[zone.dataset.bet] || 0) > 0));
@@ -285,70 +323,60 @@ function roadCounts(history) {
   return out;
 }
 
-/** Paint one Big Road surface: `minCols` columns fill the box width exactly (no stray scroll);
- *  when history grows past them the fixed-size grid scrolls to the latest column on the right. */
-function paintRoadSurface(svgEl, scrollEl, road, { minCols = 12, targetCell = null } = {}) {
-  if (!svgEl || !scrollEl) return false;
-  const cs = getComputedStyle(scrollEl);
-  const usable = scrollEl.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
-  if (!(usable > 20)) return false;
-  let cols = minCols;
-  if (targetCell) cols = Math.max(cols, Math.ceil(usable / targetCell));
-  const baseCols = (road.cols || 0) + 1;
-  const totalCols = Math.max(cols, baseCols);
-  const cellPx = usable / cols;
-  const { svg } = bigRoadSVG(road, { visibleCols: totalCols });
-  const wpx = Math.floor(totalCols * cellPx);
-  const hpx = Math.round(72 * (cellPx / 12));
-  svgEl.setAttribute('viewBox', `0 0 ${totalCols * 12} 72`);
-  svgEl.setAttribute('width', String(wpx));
-  svgEl.setAttribute('height', String(hpx));
-  svgEl.style.width = `${wpx}px`;
-  svgEl.style.height = `${hpx}px`;
-  svgEl.innerHTML = svg;
-  requestAnimationFrame(() => {
-    scrollEl.scrollLeft = totalCols > cols ? scrollEl.scrollWidth : 0;
-  });
-  return true;
+/** How many 6-row columns fit inside a roadmap box (square cells, no letterbox). */
+function colsForBox(box, minCols = 6, maxCols = 30) {
+  const w = box.clientWidth;
+  const h = box.clientHeight;
+  if (!(w > 8) || !(h > 4)) return minCols;
+  return clamp(Math.floor((w / h) * 6), minCols, maxCols);
 }
 
-function renderBigRoad(s) {
+function renderRoads(s) {
+  const bead = buildBeadPlate(s.history);
   const road = buildBigRoad(s.history);
+  const derived = buildDerivedRoads(s.history);
   const stats = roadCounts(s.history);
-
-  // stat pills (inline mobile strip, desktop right panel, expand modal)
-  for (const el of document.querySelectorAll('[data-br]')) {
-    const k = el.dataset.br;
-    if (k in stats) el.textContent = String(stats[k]);
-  }
+  const total = stats.total;
+  const pctOf = (n) => (total > 0 ? Math.round((n / total) * 100) : 0);
+  const pp = `${pctOf(stats.p)}%`;
+  const pb = `${pctOf(stats.b)}%`;
+  const pt = `${pctOf(stats.t)}%`;
+  if (els.pctP) els.pctP.textContent = pp;
+  if (els.pctB) els.pctB.textContent = pb;
+  if (els.pctT) els.pctT.textContent = pt;
+  if (els.mPctP) els.mPctP.textContent = pp;
+  if (els.mPctB) els.mPctB.textContent = pb;
+  if (els.mPctT) els.mPctT.textContent = pt;
   for (const el of document.querySelectorAll('[data-brtotal]')) el.textContent = `총 ${stats.total}판`;
 
-  const mobile = isMobile();
   const key = [
     s.history.length,
-    mobile ? 'm' : 'd',
+    isMobile() ? 'm' : 'd',
     view.roadModalOpen ? 'o' : 'c',
-    els.vrScroll ? els.vrScroll.clientWidth : 0,
-    els.bigroadScroll ? els.bigroadScroll.clientHeight : 0,
-    els.brModalScroll ? els.brModalScroll.clientWidth : 0,
+    els.beadBox.clientWidth, els.beadBox.clientHeight,
+    els.bigroadBox.clientWidth, els.bigroadBox.clientHeight,
+    els.derBeb.clientWidth, els.derBeb.clientHeight,
+    view.roadModalOpen ? els.mBead.clientWidth : 0,
+    view.roadModalOpen ? els.mBigroad.clientHeight : 0,
+    view.roadModalOpen ? els.mBeb.clientWidth : 0,
   ].join('|');
   if (key === view.roadKey) return;
   view.roadKey = key;
 
-  if (mobile) {
-    // enlarged inline strip in the bottom dock — 6 rows fill the strip height (~16px cells)
-    const h = els.bigroadScroll.clientHeight || 96;
-    paintRoadSurface(els.bigroadSvg, els.bigroadScroll, road, { minCols: 10, targetCell: h / 6 });
-  } else {
-    // VIP right-hand panel — 12 columns fill the panel width → big crisp cells
-    paintRoadSurface(els.vrSvg, els.vrScroll, road, { minCols: 12 });
-  }
+  els.beadBox.innerHTML = beadPlateSVG(bead, { cols: colsForBox(els.beadBox, 8, 24) });
+  els.bigroadBox.innerHTML = bigRoadSVG(road, { cols: colsForBox(els.bigroadBox, 8, 26) });
+  const dCols = colsForBox(els.derBeb, 5, 18);
+  els.derBeb.innerHTML = derivedRoadSVG(derived.bigEyeBoy, { cols: dCols, kind: 'bigEyeBoy' });
+  els.derSrt.innerHTML = derivedRoadSVG(derived.smallRoad, { cols: dCols, kind: 'smallRoad' });
+  els.derCoq.innerHTML = derivedRoadSVG(derived.cockroachPig, { cols: dCols, kind: 'cockroachPig' });
 
   if (view.roadModalOpen) {
-    paintRoadSurface(els.brModalSvg, els.brModalScroll, road, {
-      minCols: isMobile() ? 8 : 16,
-      targetCell: isMobile() ? 38 : 52,
-    });
+    els.mBead.innerHTML = beadPlateSVG(bead, { cols: colsForBox(els.mBead, 12, 44) });
+    els.mBigroad.innerHTML = bigRoadSVG(road, { cols: colsForBox(els.mBigroad, 12, 44) });
+    const mc = colsForBox(els.mBeb, 8, 24);
+    els.mBeb.innerHTML = derivedRoadSVG(derived.bigEyeBoy, { cols: mc, kind: 'bigEyeBoy' });
+    els.mSrt.innerHTML = derivedRoadSVG(derived.smallRoad, { cols: mc, kind: 'smallRoad' });
+    els.mCoq.innerHTML = derivedRoadSVG(derived.cockroachPig, { cols: mc, kind: 'cockroachPig' });
   }
 }
 
@@ -357,7 +385,7 @@ function openRoadModal() {
   view.roadModalOpen = true;
   els.roadModal.hidden = false;
   view.roadKey = '';
-  renderBigRoad(adapter.getSnapshot());
+  renderRoads(adapter.getSnapshot());
   if (!audio.isMuted()) audio.play('click');
 }
 
@@ -543,21 +571,24 @@ function startRound(round) {
  * table — auto-deal the remaining 3 face-down cards in authentic alternating
  * order: B1 → P2 (P1 glides into the horizontal row) → B2. Zero clicks needed.
  */
-async function runOpeningDealSequence(round) {
+async function runOpeningDealSequence(round, { withAnchor = true } = {}) {
   const token = view.seq;
   const slots = view.slots;
-  const p1Card = slotEl('p1').querySelector('.card');
-  if (p1Card) {
-    p1Card.classList.remove('anchor-pulse');
-    void p1Card.offsetWidth;
-    p1Card.classList.add('anchor-pulse');
-    setTimeout(() => p1Card.classList.remove('anchor-pulse'), 620);
+  if (withAnchor) {
+    const p1Card = slotEl('p1').querySelector('.card');
+    if (p1Card) {
+      p1Card.classList.remove('anchor-pulse');
+      void p1Card.offsetWidth;
+      p1Card.classList.add('anchor-pulse');
+      setTimeout(() => p1Card.classList.remove('anchor-pulse'), 620);
+    }
+    audio.play('chipStack');
+    await wait(190);
+    if (token !== view.seq) return;
   }
-  audio.play('chipStack');
-  await wait(190);
-  if (token !== view.seq) return;
 
-  for (const idx of [1, 2, 3]) {
+  const order = withAnchor ? [1, 2, 3] : [0, 1, 2, 3];
+  for (const idx of order) {
     if (token !== view.seq) return;
     const item = slots[idx];
     if (!item) continue;
@@ -567,9 +598,9 @@ async function runOpeningDealSequence(round) {
     card.classList.add('is-dealing');
     setTimeout(() => card.classList.remove('is-dealing'), 420);
     // PLAYER's 2nd card lands → the movie anchor glides into its row slot
-    if (item.key === 'p2' && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
+    if (withAnchor && item.key === 'p2' && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
     audio.play('card');
-    await wait(255);
+    await wait(withAnchor ? 255 : 215);
   }
   await wait(220);
 }
@@ -585,6 +616,23 @@ async function autoDealOpeningHand() {
   startRound(round);
   render(adapter.getSnapshot());
   await runOpeningDealSequence(round);
+  view.busy = false;
+  render(adapter.getSnapshot());
+}
+
+/** v7 — every following round: fresh 4 face-down cards (P1 → B1 → P2 → B2) land on
+ *  the clean emerald table before betting, exactly like the opening hand. */
+async function dealNextOpeningHand() {
+  if (!view.introDone || view.busy || view.squeeze) return;
+  const s = adapter.getSnapshot();
+  if (s.phase !== 'betting' || s.round != null) return;
+  const res = adapter.sendAction({ type: 'DEAL_OPENING' });
+  if (!res.ok) return;
+  const round = adapter.getSnapshot().round;
+  view.busy = true;
+  startRound(round);
+  render(adapter.getSnapshot());
+  await runOpeningDealSequence(round, { withAnchor: false });
   view.busy = false;
   render(adapter.getSnapshot());
 }
@@ -910,7 +958,16 @@ function hideBanner() {
     clearTimeout(view.bannerTimer);
     view.bannerTimer = null;
   }
+  const wasShown = !els.banner.hidden;
   els.banner.hidden = true;
+  // v7 — after a settled hand's result banner closes, the clean table gets the
+  // next round's 4 face-down cards (P1 → B1 → P2 → B2) before the next bets.
+  if (wasShown && view.introDone && !view.busy && !view.squeeze) {
+    setTimeout(() => {
+      const s = adapter.getSnapshot();
+      if (s.phase === 'betting' && s.round == null && !view.busy && view.introDone) dealNextOpeningHand();
+    }, 80);
+  }
 }
 
 /* ============================================================================
@@ -1114,10 +1171,11 @@ async function finishIntro(reason) {
 }
 
 /* ============================================================================
- * DESKTOP TABLE FIT — 2/3 game stage | 1/3 VIP Big Road panel
- * The 16:9 felt fits inside the left stage; the scale control (85–115%) resizes
- * it around the stage centre (clipped by the pane, never touching the panel).
- * The opening film frame sits on the exact 100% felt rect → seamless match cut.
+ * DESKTOP TABLE FIT — full-widescreen 16:9 emerald VIP canvas (1344×756 mockup)
+ * The canvas fills the viewport when 16:9 (1280×720) and is contained otherwise;
+ * the top bar overlays its top edge. − / + zoom scales only the table/board via
+ * the .zoom-layer transform. The opening film frame sits on the exact canvas
+ * rect → seamless match cut.
  * ========================================================================== */
 function layoutBox() {
   if (isMobile()) {
@@ -1130,19 +1188,16 @@ function layoutBox() {
   const stageW = stage.width || window.innerWidth;
   const stageH = stage.height || window.innerHeight;
   const aspect = 1344 / 756;
-  const scale = view.introState === 'live' ? view.scale : 1; // match-cut always at 100%
-  const bw0 = Math.min(stageW, stageH * aspect);
-  const bh0 = bw0 / aspect;
-  const bw = bw0 * scale;
-  const bh = bh0 * scale;
+  const bw = Math.min(stageW, stageH * aspect);
+  const bh = bw / aspect;
   const bx = (stageW - bw) / 2;
-  const by = (stageH - bh) / 2;
+  const by = Math.max(0, (stageH - bh) * 0.3);
   els.feltBox.style.width = `${bw}px`;
   els.feltBox.style.height = `${bh}px`;
   els.feltBox.style.left = `${bx}px`;
   els.feltBox.style.top = `${by}px`;
   els.feltBox.style.transform = 'none';
-  const fills = scale === 1 && Math.abs(bw - stageW) < 1 && Math.abs(bh - stageH) < 1;
+  const fills = Math.abs(bw - stageW) < 1 && Math.abs(bh - stageH) < 1 && by < 1;
   els.app.dataset.fit = fills ? 'fill' : 'fit';
   if (els.openingFrame) {
     els.openingFrame.style.left = `${stage.left + bx}px`;
@@ -1262,14 +1317,15 @@ function pulseBalance() {
   els.balanceValue.classList.add('bump');
 }
 
-/* shared bet placement for the betting pills AND the big felt PLAYER/BANKER zones */
-function flashFeltZone(zone) {
+/* shared bet placement for the curved 5-zone board + felt PLAYER/BANKER labels */
+function flashBetZone(spot) {
+  const zone = els.betBoard.querySelector(`.zone-g[data-bet="${spot}"]`);
   if (!zone) return;
   zone.classList.remove('is-flash');
-  void zone.offsetWidth;
+  void els.betBoard.getBoundingClientRect();
   zone.classList.add('is-flash');
   if (zone._flashTimer) clearTimeout(zone._flashTimer);
-  zone._flashTimer = setTimeout(() => zone.classList.remove('is-flash'), 460);
+  zone._flashTimer = setTimeout(() => zone.classList.remove('is-flash'), 420);
 }
 
 function placeBetFrom(spot, sourceEl) {
@@ -1279,14 +1335,7 @@ function placeBetFrom(spot, sourceEl) {
   const res = adapter.sendAction({ type: 'PLACE_BET', bet: spot });
   if (res.ok) {
     audio.play('chip');
-    const pill = els.tableControls.querySelector(`.pill[data-bet="${spot}"]`);
-    if (pill) {
-      pill.classList.remove('pop');
-      void pill.offsetWidth;
-      pill.classList.add('pop');
-    }
-    if (sourceEl && sourceEl.classList.contains('felt-bet')) flashFeltZone(sourceEl);
-    else if (spot === 'player' || spot === 'banker') flashFeltZone(spot === 'player' ? els.feltBetPlayer : els.feltBetBanker);
+    flashBetZone(spot);
   } else if (res.reason === 'insufficient') {
     audio.play('error');
     toast('잔액이 부족합니다 — 상단 + 로 리필하세요');
@@ -1417,17 +1466,30 @@ function bindEvents() {
     adapter.sendAction({ type: 'SELECT_SEAT', index: Number(tab.dataset.seat) });
   });
 
-  // betting pills
-  els.tableControls.addEventListener('click', (e) => {
-    const pill = e.target.closest('.pill[data-bet]');
-    if (!pill) return;
-    placeBetFrom(pill.dataset.bet, pill);
+  // curved 5-zone glass betting board (SVG zones) → bet at the zone's spot
+  els.betBoard.addEventListener('click', (e) => {
+    const zone = e.target && e.target.closest ? e.target.closest('.zone-g[data-bet]') : null;
+    if (!zone) return;
+    placeBetFrom(zone.dataset.bet, zone);
+  });
+  els.betBoard.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const zone = e.target && e.target.closest ? e.target.closest('.zone-g[data-bet]') : null;
+    if (!zone) return;
+    e.preventDefault();
+    placeBetFrom(zone.dataset.bet, zone);
   });
 
-  // big felt PLAYER / BANKER label zones (v4) → same bet action as the pills
+  // big felt PLAYER / BANKER labels (bonus bet targets)
   for (const zone of [els.feltBetPlayer, els.feltBetBanker]) {
     if (!zone) continue;
     zone.addEventListener('click', () => placeBetFrom(zone.dataset.bet, zone));
+    zone.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        placeBetFrom(zone.dataset.bet, zone);
+      }
+    });
   }
 
   els.cancelBtn.addEventListener('click', () => {
@@ -1475,18 +1537,18 @@ function bindEvents() {
   });
   document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
 
-  // Big Road: tap/click the inline box (mobile strip or desktop panel) → expand modal
+  // Roadmaps: tap/click the Bead Plate or Big Road panel → expand VIP modal
   const openRoad = () => openRoadModal();
-  if (els.bigroadPanel) {
-    els.bigroadPanel.addEventListener('click', openRoad);
-    els.bigroadPanel.addEventListener('keydown', (e) => {
+  for (const panel of [els.beadPanel, els.bigroadPanel]) {
+    if (!panel) continue;
+    panel.addEventListener('click', openRoad);
+    panel.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         openRoad();
       }
     });
   }
-  if (els.vipRoad) els.vipRoad.addEventListener('click', openRoad);
   if (els.roadModalClose) els.roadModalClose.addEventListener('click', closeRoadModal);
   if (els.roadModal) {
     els.roadModal.addEventListener('click', (e) => {
@@ -1582,23 +1644,75 @@ function bindEvents() {
   });
 
   window.addEventListener('resize', () => {
+    syncLayoutMode();
     layoutBox();
     view.roadKey = '';
     render(adapter.getSnapshot());
   });
-  window.addEventListener('orientationchange', () => setTimeout(layoutBox, 60));
+  window.addEventListener('orientationchange', () => setTimeout(() => {
+    syncLayoutMode();
+    layoutBox();
+    view.roadKey = '';
+    render(adapter.getSnapshot());
+  }, 60));
   if (mqMobile.addEventListener) {
     mqMobile.addEventListener('change', () => {
-      view.roadKey = '';
+      syncLayoutMode();
       layoutBox();
+      view.roadKey = '';
       render(adapter.getSnapshot());
     });
   }
 }
 
 /* ============================================================================
+ * TABLE ART (superellipse emerald oval · leather rail · champagne gold arc)
+ * ========================================================================== */
+function buildTableArt() {
+  const rail = superellipsePath(672, 380, 728, 352, 2.5);
+  const seam = superellipsePath(672, 380, 704, 336, 2.5);
+  const felt = superellipsePath(672, 380, 690, 325, 2.5);
+  const gold = superellipsePath(672, 380, 650, 314, 2.9);
+  els.artRail.setAttribute('d', rail);
+  els.artRailShinePath.setAttribute('d', rail);
+  els.artRailClipPath.setAttribute('d', rail);
+  els.artRailSeam.setAttribute('d', seam);
+  els.artFelt.setAttribute('d', felt);
+  els.artFeltClipPath.setAttribute('d', felt);
+  els.artFeltEdge.setAttribute('d', felt);
+  els.artGold.setAttribute('d', gold);
+}
+
+/* ============================================================================
+ * CURVED 5-ZONE GLASS BETTING BOARD (SVG + live chip markers)
+ * ========================================================================== */
+let boardCompact = null;
+function buildBetBoard() {
+  const compact = isMobile();
+  boardCompact = compact;
+  const vb = compact ? { x: 16, y: -6, w: 1312, h: 330 } : { x: 0, y: -8, w: 1344, h: 348 };
+  const markers = BOARD_ZONES.map((z) => {
+    const mid = (z.a1 + z.a2) / 2;
+    const p = arcPoint(mid, BOARD_R_MID + z.mr);
+    const left = (((p.x - vb.x) / vb.w) * 100).toFixed(3);
+    const top = (((p.y - vb.y) / vb.h) * 100).toFixed(3);
+    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:${top}%;--rot:${mid.toFixed(2)}deg"></div>`;
+  }).join('');
+  els.betBoard.innerHTML = betBoardSVG({ compact }) + markers;
+}
+
+function syncLayoutMode() {
+  if (boardCompact !== isMobile()) {
+    buildBetBoard();
+    renderMarkers(adapter.getSnapshot());
+  }
+}
+
+/* ============================================================================
  * BOOT
  * ========================================================================== */
+buildTableArt();
+buildBetBoard();
 buildChipRack();
 bindEvents();
 applyScale(loadScalePercent(), { persist: false });
@@ -1626,6 +1740,13 @@ view.introState = 'intro';
 (async function boot() {
   if (params.get('skipintro') === '1') {
     els.opening.classList.add('is-hidden');
+    // don't waste 16MB fetching the opening film when it is skipped
+    try {
+      els.video.removeAttribute('src');
+      els.video.load();
+    } catch (_e) {
+      /* ignore */
+    }
     finishIntro('skip');
     return;
   }
