@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=7';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=7';
-import { BaccaratAudio } from './audio.js?v=7';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=8';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=8';
+import { BaccaratAudio } from './audio.js?v=8';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -17,6 +17,7 @@ import {
   betStackHTML,
   CHIP_COLORS,
   betBoardSVG,
+  betBoardMobileHTML,
   BOARD_ZONES,
   BOARD_R_MID,
   arcPoint,
@@ -24,7 +25,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=7';
+} from './cards.js?v=8';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -94,6 +95,12 @@ const els = {
   feltBetPlayer: $('feltBetPlayer'),
   feltBetBanker: $('feltBetBanker'),
   openPrompt: $('openPrompt'),
+  promptHost: $('promptHost'),
+  betTimer: $('betTimer'),
+  btFill: $('btFill'),
+  btLabel: $('btLabel'),
+  btSub: $('btSub'),
+  menuTimerState: $('menuTimerState'),
   shoeInfo: $('shoeInfo'),
   chips: $('chips'),
   cancelBtn: $('cancelBtn'),
@@ -182,6 +189,14 @@ const view = {
   scaleFlashTimer: null,
   relayoutTimer: null,
   roadModalOpen: false,
+  // v8 — 20s Evolution-style betting countdown
+  timerEnabled: true,
+  timerRoundId: null,
+  timerLockedId: null,
+  timerDeadline: 0,
+  timerRaf: 0,
+  timerRunning: false,
+  timerLastSec: null,
 };
 
 /* ============================================================================
@@ -229,7 +244,8 @@ function render(s) {
 
   // opening hand: 4 cards are already face-down on the table → CTA splits into 오픈 | 스퀴즈
   const openingReady = !!(s.round && s.round.predealt && !s.round.resolved);
-  const betting = s.phase === 'betting' && view.introDone && !view.busy;
+  const timerLockedNow = !!(s.round && view.timerLockedId != null && view.timerLockedId === s.round.id);
+  const betting = s.phase === 'betting' && view.introDone && !view.busy && !timerLockedNow;
   const anyBet = s.seats.some((st) => st.totalBet > 0);
   // v4 — a hand ready to reveal shows TWO buttons: 오픈 (instant) · 스퀴즈 (3D peel)
   const splitVisible = view.introDone && (openingReady || anyBet);
@@ -243,13 +259,17 @@ function render(s) {
   els.cancelBtn.disabled = !(betting && activeSeat.totalBet > 0);
   els.rebetBtn.disabled = !(betting && totalOf(activeSeat.lastBets) > 0);
 
-  if (els.openPrompt) els.openPrompt.hidden = !(openingReady && betting);
+  const totalBetNow = s.seats.reduce((t, st) => t + (st.totalBet || 0), 0);
+  if (els.openPrompt) els.openPrompt.hidden = !(openingReady && betting && totalBetNow === 0);
 
   // shoe counter + round
   els.shoeInfo.textContent = `SHOE ${s.shoe.remaining}/${s.shoe.total} · R ${s.roundNo}`;
 
   // white-grid roadmaps (Bead Plate · Big Road · 3 derived roads + P/B/T %)
   renderRoads(s);
+
+  // v8 — 20s betting countdown bar (starts with every fresh betting hand, hides on reveal/banner)
+  syncBetTimer(s);
 
   // menu refill caption
   if (els.menuRefillNote) {
@@ -1331,6 +1351,11 @@ function flashBetZone(spot) {
 function placeBetFrom(spot, sourceEl) {
   if (!spot || !view.introDone || view.busy) return;
   if (snap.phase !== 'betting') return;
+  if (snap.round && view.timerLockedId != null && view.timerLockedId === snap.round.id) {
+    toast('베팅 마감!');
+    audio.play('error');
+    return;
+  }
   audio.unlock();
   const res = adapter.sendAction({ type: 'PLACE_BET', bet: spot });
   if (res.ok) {
@@ -1398,6 +1423,10 @@ function onMenuAction(name, btn) {
     } else {
       toast('지금은 리필할 수 없습니다');
     }
+    closeMenu();
+  } else if (name === 'timer') {
+    setBetTimerEnabled(!view.timerEnabled, { announce: true });
+    audio.play('click');
     closeMenu();
   } else if (name === 'replay') {
     closeMenu();
@@ -1690,7 +1719,14 @@ let boardCompact = null;
 function buildBetBoard() {
   const compact = isMobile();
   boardCompact = compact;
-  const vb = compact ? { x: 16, y: -6, w: 1312, h: 330 } : { x: 0, y: -8, w: 1344, h: 348 };
+  if (compact) {
+    // v8 mobile: crisp two-row Evolution grid (big thumb targets, zero overlap)
+    els.betBoard.classList.add('is-grid');
+    els.betBoard.innerHTML = betBoardMobileHTML();
+    return;
+  }
+  els.betBoard.classList.remove('is-grid');
+  const vb = { x: 0, y: -8, w: 1344, h: 348 };
   const markers = BOARD_ZONES.map((z) => {
     const mid = (z.a1 + z.a2) / 2;
     const p = arcPoint(mid, BOARD_R_MID + z.mr);
@@ -1698,10 +1734,21 @@ function buildBetBoard() {
     const top = (((p.y - vb.y) / vb.h) * 100).toFixed(3);
     return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:${top}%;--rot:${mid.toFixed(2)}deg"></div>`;
   }).join('');
-  els.betBoard.innerHTML = betBoardSVG({ compact }) + markers;
+  els.betBoard.innerHTML = betBoardSVG({ compact: false }) + markers;
+}
+
+const promptHome = els.openPrompt ? els.openPrompt.parentElement : null;
+const promptNext = els.openPrompt ? els.openPrompt.nextElementSibling : null;
+function syncPromptHost() {
+  if (!els.openPrompt) return;
+  const host = isMobile() ? els.promptHost : promptHome;
+  if (!host || els.openPrompt.parentElement === host) return;
+  if (isMobile()) host.appendChild(els.openPrompt);
+  else host.insertBefore(els.openPrompt, promptNext && promptNext.parentElement === host ? promptNext : null);
 }
 
 function syncLayoutMode() {
+  syncPromptHost();
   if (boardCompact !== isMobile()) {
     buildBetBoard();
     renderMarkers(adapter.getSnapshot());
@@ -1709,10 +1756,178 @@ function syncLayoutMode() {
 }
 
 /* ============================================================================
+ * v8 — EVOLUTION-STYLE 20s BETTING COUNTDOWN (horizontal bar above the board)
+ *  · 20→10s emerald #2ecc71 · 9→6s amber #f1c40f · 5→0s crimson #ff4d4d + pulse + tick
+ *  · at 0: lock bets → auto-open when a bet sits, otherwise skip to a fresh hand
+ *  · menu toggle 「베팅 타이머 (20초) ON/OFF」 (localStorage, default ON)
+ * ========================================================================== */
+const BET_TIMER_KEY = 'redmaresort_bet_timer_v8';
+const BET_SECONDS = 20;
+const BET_MS = BET_SECONDS * 1000;
+
+function loadBetTimerEnabled() {
+  try {
+    const st = safeStorage();
+    return st ? st.getItem(BET_TIMER_KEY) !== '0' : true;
+  } catch (_e) {
+    return true;
+  }
+}
+
+function updateMenuTimer() {
+  if (!els.menuTimerState) return;
+  els.menuTimerState.textContent = view.timerEnabled ? 'ON' : 'OFF';
+  els.menuTimerState.classList.toggle('is-on', view.timerEnabled);
+  els.menuTimerState.classList.toggle('is-off', !view.timerEnabled);
+}
+
+function setBetTimerEnabled(on, { announce = false } = {}) {
+  view.timerEnabled = !!on;
+  try {
+    const st = safeStorage();
+    if (st) st.setItem(BET_TIMER_KEY, view.timerEnabled ? '1' : '0');
+  } catch (_e) {
+    /* ignore */
+  }
+  updateMenuTimer();
+  if (!view.timerEnabled) {
+    stopBetTimer();
+    if (els.betTimer) els.betTimer.hidden = true;
+    if (els.app) els.app.dataset.timerLocked = '0';
+    view.timerRoundId = null;
+  } else {
+    view.timerRoundId = null;
+    view.timerLockedId = null;
+    syncBetTimer(adapter.getSnapshot());
+  }
+  if (announce) toast(view.timerEnabled ? '베팅 타이머 (20초) 켜짐' : '베팅 타이머 꺼짐');
+}
+
+/** round id while a face-down opening hand is open for betting, else null */
+function betTimerRoundId(s) {
+  if (!s || s.phase !== 'betting' || !s.round) return null;
+  if (!s.round.predealt || s.round.resolved) return null;
+  return s.round.id;
+}
+
+function stopBetTimer() {
+  if (view.timerRaf) cancelAnimationFrame(view.timerRaf);
+  view.timerRaf = 0;
+  view.timerRunning = false;
+}
+
+function paintBetTimer(remMs) {
+  const sec = Math.max(0, Math.min(BET_SECONDS, Math.ceil(remMs / 1000)));
+  const ratio = Math.max(0, Math.min(1, remMs / BET_MS));
+  const zone = remMs <= 0 ? 'red' : sec >= 10 ? 'green' : sec >= 6 ? 'amber' : 'red';
+  if (els.betTimer) els.betTimer.dataset.zone = zone;
+  if (els.btFill) els.btFill.style.width = `${(ratio * 100).toFixed(2)}%`;
+  if (els.btLabel) els.btLabel.textContent = remMs <= 0 ? '베팅 마감!' : `베팅 시간 · ${sec}`;
+  if (els.btSub) els.btSub.textContent = remMs <= 0 ? 'BETS CLOSED' : 'PLACE YOUR BETS';
+  if (view.timerLastSec !== sec) {
+    view.timerLastSec = sec;
+    if (remMs > 0 && sec <= 5) audio.play('tick');
+  }
+}
+
+function startBetTimer(roundId) {
+  stopBetTimer();
+  view.timerRoundId = roundId;
+  view.timerLockedId = null;
+  view.timerClosed = false;
+  view.timerDeadline = performance.now() + BET_MS;
+  view.timerLastSec = null;
+  view.timerRunning = true;
+  if (els.app) els.app.dataset.timerLocked = '0';
+  if (els.betTimer) els.betTimer.hidden = false;
+  paintBetTimer(BET_MS);
+  const step = () => {
+    if (!view.timerRunning) return;
+    const rem = Math.max(0, view.timerDeadline - performance.now());
+    paintBetTimer(rem);
+    if (rem <= 0) {
+      onBetTimerUp();
+      return;
+    }
+    view.timerRaf = requestAnimationFrame(step);
+  };
+  view.timerRaf = requestAnimationFrame(step);
+}
+
+function syncBetTimer(s) {
+  const rid = betTimerRoundId(s);
+  const eligible = view.timerEnabled && view.introDone && !view.busy && !view.squeeze && rid != null;
+  if (!eligible) {
+    if (view.timerRunning) stopBetTimer();
+    if (els.betTimer) els.betTimer.hidden = true;
+    if (els.app && !(view.timerLockedId != null && rid === view.timerLockedId)) els.app.dataset.timerLocked = '0';
+    if (rid == null && view.timerLockedId !== view.timerRoundId) {
+      view.timerRoundId = null;
+      view.timerLockedId = null;
+    }
+    return;
+  }
+  if (view.timerLockedId === rid) return; // expired → 「베팅 마감!」 holds until open/skip starts
+  if (view.timerRoundId !== rid || !view.timerRunning) startBetTimer(rid);
+}
+
+function onBetTimerUp() {
+  stopBetTimer();
+  const s = adapter.getSnapshot();
+  const rid = betTimerRoundId(s);
+  if (rid == null) {
+    if (els.betTimer) els.betTimer.hidden = true;
+    return;
+  }
+  view.timerLockedId = rid;
+  if (els.app) els.app.dataset.timerLocked = '1';
+  paintBetTimer(0);
+  audio.play('timeup');
+  toast('베팅 마감!');
+  render(s);
+  const anyBet = s.seats.some((st) => (st.totalBet || 0) > 0);
+  if (anyBet) {
+    // bet placed → auto-reveal (오픈) right away
+    setTimeout(() => {
+      if (view.squeeze || view.busy) return;
+      onDealClick('open', els.openBtn);
+    }, 450);
+  } else {
+    // no bet → skip cleanly to the next fresh hand + fresh 20s timer
+    setTimeout(() => {
+      if (view.squeeze || view.busy) return;
+      skipEmptyRound();
+    }, 650);
+  }
+}
+
+/** v8 — zero-bet timeout: discard the face-down hand and deal the next one cleanly. */
+async function skipEmptyRound() {
+  if (!view.introDone || view.busy || view.squeeze) return;
+  const res = adapter.sendAction({ type: 'SKIP_ROUND' });
+  if (!res.ok) return;
+  view.busy = true;
+  render(adapter.getSnapshot());
+  await wait(220);
+  const deal = adapter.sendAction({ type: 'DEAL_OPENING' });
+  if (deal.ok) {
+    const round = adapter.getSnapshot().round;
+    startRound(round);
+    render(adapter.getSnapshot());
+    await runOpeningDealSequence(round, { withAnchor: false });
+  }
+  view.busy = false;
+  render(adapter.getSnapshot());
+}
+
+/* ============================================================================
  * BOOT
  * ========================================================================== */
+view.timerEnabled = loadBetTimerEnabled();
+updateMenuTimer();
 buildTableArt();
 buildBetBoard();
+syncPromptHost();
 buildChipRack();
 bindEvents();
 applyScale(loadScalePercent(), { persist: false });

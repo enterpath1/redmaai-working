@@ -232,6 +232,18 @@ export class BaccaratAudio {
         this._tone(t + 0.06, 784, 0.22, { type: 'triangle', peak: 0.06, attack: 0.006 });
         break;
       }
+      case 'tick': {
+        // v8 — betting countdown tick (last 5 seconds): crisp clock blip.
+        this._tone(t, 1480, 0.045, { type: 'square', peak: 0.028, attack: 0.002, freqEnd: 1180 });
+        this._noise(t, 0.02, { type: 'highpass', freq: 3200, q: 0.6, peak: 0.02, attack: 0.002 });
+        break;
+      }
+      case 'timeup': {
+        // v8 — betting closed: two-tone low bell.
+        this._tone(t, 660, 0.16, { type: 'triangle', peak: 0.07, attack: 0.004 });
+        this._tone(t + 0.12, 440, 0.3, { type: 'triangle', peak: 0.075, attack: 0.004 });
+        break;
+      }
       default:
         break;
     }

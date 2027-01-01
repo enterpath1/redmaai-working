@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -204,8 +204,20 @@
             </div>
           </div>
 
+          <!-- v8 — EVOLUTION-STYLE 20s BETTING COUNTDOWN (horizontal bar, directly above the board) -->
+          <div id="betTimer" class="bet-timer hud" hidden role="timer" aria-label="베팅 남은 시간">
+            <div class="bt-top">
+              <span class="bt-label"><i class="bt-dot" aria-hidden="true"></i><span id="btLabel">베팅 시간 · 20</span></span>
+              <span id="btSub" class="bt-sub">PLACE YOUR BETS</span>
+            </div>
+            <div class="bt-track"><i id="btFill" class="bt-fill"></i></div>
+          </div>
+
           <!-- ── CURVED 5-ZONE GLASS BETTING BOARD ── -->
           <div id="betBoard" class="bet-board hud" role="group" aria-label="베팅 보드 — P. PAIR · PLAYER · TIE · BANKER · B. PAIR"></div>
+
+          <!-- v8 — mobile in-flow host: the open prompt sits BELOW the board, never over it -->
+          <div id="promptHost" class="prompt-host"></div>
 
         </div>
 
@@ -337,6 +349,7 @@
   <!-- ═══════════ MENU ═══════════ -->
   <div id="menu" class="menu" role="menu" hidden>
     <button type="button" role="menuitem" data-menu="refill">＋ 리필 <small id="menuRefillNote">현재 좌석 → +100,000,000 레드</small></button>
+    <button type="button" role="menuitem" data-menu="timer" id="menuTimer">베팅 타이머 (20초) <small id="menuTimerState">ON</small></button>
     <button type="button" role="menuitem" data-menu="replay">▶ 오프닝 다시보기</button>
     <button type="button" role="menuitem" data-menu="clearhistory">출목표 지우기</button>
     <button type="button" role="menuitem" data-menu="resetall" id="menuResetAll">전체 초기화 <small>잔액 · 출목표</small></button>
@@ -346,6 +359,6 @@
   <div id="scaleFlash" class="scale-flash" aria-hidden="true">100%</div>
 </div>
 
-<script type="module" src="app.js?v=7"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

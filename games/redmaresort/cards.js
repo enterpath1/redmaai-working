@@ -260,6 +260,20 @@ function glassPath(r1, r2, a1, a2, round) {
 }
 
 /**
+ * v8 — mobile Evolution-style two-row betting grid (HTML, not SVG).
+ * Row 1: PLAYER 1:1 · TIE 8:1 · BANKER 0.95:1 (large thumb targets)
+ * Row 2: P. PAIR 11:1 · B. PAIR 11:1
+ * Keeps the same `.zone-g[data-bet]` + `.zone-markers[data-markers]` hooks the
+ * desktop SVG board uses, so betting / chips / 2P seats all work unchanged.
+ */
+export function betBoardMobileHTML() {
+  return BOARD_ZONES.map((z) => `<div class="zone-g mb-zone ${z.cls}" data-bet="${z.bet}" role="button" tabindex="0" aria-label="${z.label} 베팅">
+      <span class="z-labels"><span class="z-title">${z.title}</span><span class="z-odds">${z.odds}</span></span>
+      <span class="zone-markers is-empty" data-markers="${z.bet}"></span>
+    </div>`).join('\n');
+}
+
+/**
  * Build the complete board SVG markup.
  * @param {{compact?: boolean}} [opts] — compact = mobile layout (identical arc,
  *   tighter viewBox and larger relative type so labels stay crisp at ~370px).

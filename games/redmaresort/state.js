@@ -27,7 +27,7 @@ import {
   SHOE_SIZE,
   CUT_CARD_OFFSET,
   MAX_SEATS,
-} from './engine.js?v=7';
+} from './engine.js?v=8';
 
 export const STORAGE_KEY = 'redmaresort_baccarat_v1';
 // v5 — test bankroll: 100,000,000 레드 start, every refill tops up +100,000,000 (capped at 9B).
@@ -391,6 +391,18 @@ export class LocalTableAdapter extends TransportAdapter {
         round.shoeRemainingAfter = this.shoe.remaining;
         st.phase = 'dealing';
         st.shoeReshuffled = false;
+        res = { ok: true };
+        break;
+      }
+
+      // v8 — 20s betting timer expired with zero bets: discard the face-down
+      // hand cleanly (no balance / roadmap change) so the next hand is dealt.
+      case 'SKIP_ROUND': {
+        if (st.phase !== 'betting' || !st.round || !st.round.predealt || st.round.resolved) {
+          res = { ok: false, reason: 'no-round' };
+          break;
+        }
+        st.round = null;
         res = { ok: true };
         break;
       }
