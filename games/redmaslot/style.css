@@ -550,7 +550,7 @@ html[data-theme="light"] { --sb-thumb: rgba(100,116,139,.32); --sb-thumb-hover: 
 .modal-x:hover { border-color: var(--accent); color: var(--text); }
 .modal-body { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 12px 16px 18px; display: flex; flex-direction: column; gap: 13px; }
 .modal-body > * { flex: none; }
-.pay-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* v11: RTP 카드 삭제 → 3장 균형 3열 */
+.pay-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* v11: 첫 요약 카드 삭제 → 3장 균형 3열 */
 @media (max-width: 600px) { .pay-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } }
 .ps-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 11px; border-radius: 13px; border: 1px solid var(--line); background: var(--th-bg); min-width: 0; }
 .ps-item span { font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
