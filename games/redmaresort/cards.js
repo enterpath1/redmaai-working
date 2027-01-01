@@ -1,7 +1,10 @@
 /* ============================================================================
- * REDMA RESORT · 바카라 v1 — cards.js
- * Crisp vector SVG builders (no images, no dependencies):
- *   · card face (ivory paper, authentic pips, serif corner indices)
+ * REDMA RESORT · 바카라 v2 — cards.js
+ * Card faces are an AUTHENTIC classic casino deck (52 real faces, MIT):
+ *   assets/cards/{A,2..10,J,Q,K}{S,H,D,C}.png — rasterised at 444×645 from the
+ *   classic vector playing cards (hayeah/playing-cards-assets, MIT; see
+ *   assets/cards/LICENSE.md). Bundled locally → zero CDN / CORS dependency.
+ * Still vector / procedural:
  *   · luxury gold-and-white patterned card back (matches the opening film)
  *   · clay chips (rack) & seat chip markers (betting pills)
  *   · Big Road (출목표) scoreboard SVG
@@ -11,20 +14,39 @@ export const CARD_W = 210;
 export const CARD_H = 293;
 export const CARD_ASPECT = CARD_W / CARD_H; // 0.7167 — matches the opening film's card
 
-const BLACK = '#17181c';
-const RED = '#b3182a';
-const SUIT_COLOR = { S: BLACK, C: BLACK, H: RED, D: RED };
+/* ---------------------------------------------------- authentic deck ----- */
+export const CARD_FACE_DIR = 'assets/cards/';
+export const CARD_RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+export const CARD_SUITS = ['S', 'H', 'D', 'C'];
+const SUIT_GLYPH = { S: '♠', H: '♥', D: '♦', C: '♣' };
+
+/** 'AS' style file mapping: {r:'10', s:'H'} → assets/cards/10H.png */
+export function cardFaceSrc(card) {
+  return `${CARD_FACE_DIR}${card.r}${card.s}.png`;
+}
+
+/** All 52 front-face URLs (used to preload the deck at boot). */
+export function allCardFaceSrcs() {
+  const out = [];
+  for (const r of CARD_RANKS) for (const s of CARD_SUITS) out.push(cardFaceSrc({ r, s }));
+  return out;
+}
+
+/**
+ * Real playing-card face for a card object {r,s} (r: 'A'..'K', s: 'S'|'H'|'D'|'C').
+ * Rendered as a plain <img> so it stays crisp in the flip and under the 3D
+ * corner-peel squeeze layer.
+ */
+export function cardFaceHTML(card) {
+  const { r, s } = card;
+  return `<img class="card-face-img" src="${cardFaceSrc(card)}" alt="${r}${SUIT_GLYPH[s] || s}" draggable="false" decoding="sync">`;
+}
 
 /* ------------------------------------------------------------- defs ----- */
 /** Shared gradients / symbols. Injected once into the document body. */
 export const CARD_DEFS_SVG = `
 <svg id="rf-defs" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true" focusable="false">
   <defs>
-    <linearGradient id="rf-face-grad" x1="0" y1="0" x2="0.35" y2="1">
-      <stop offset="0" stop-color="#fdfbf5"/>
-      <stop offset="0.55" stop-color="#f6f2e7"/>
-      <stop offset="1" stop-color="#e9e3d3"/>
-    </linearGradient>
     <linearGradient id="rf-gold-line" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#e9d29c"/>
       <stop offset="0.5" stop-color="#c39a54"/>
@@ -55,99 +77,8 @@ export const CARD_DEFS_SVG = `
       <circle cx="18" cy="18" r="0.9" fill="#b8914c" opacity="0.6"/>
     </pattern>
 
-    <symbol id="rf-suit-S" viewBox="0 0 100 100">
-      <path d="M50 5 C50 5 90 33 90 55 C90 70 78 78 67 78 C59 78 54 74 52 69 C52 79 58 87 65 94 L35 94 C42 87 48 79 48 69 C46 74 41 78 33 78 C22 78 10 70 10 55 C10 33 50 5 50 5 Z"/>
-    </symbol>
-    <symbol id="rf-suit-H" viewBox="0 0 100 100">
-      <path d="M50 90 C50 90 8 62 8 36 C8 20 21 10 34 10 C42 10 48 15 50 22 C52 15 58 10 66 10 C79 10 92 20 92 36 C92 62 50 90 50 90 Z"/>
-    </symbol>
-    <symbol id="rf-suit-D" viewBox="0 0 100 100">
-      <path d="M50 4 L88 50 L50 96 L12 50 Z"/>
-    </symbol>
-    <symbol id="rf-suit-C" viewBox="0 0 100 100">
-      <circle cx="50" cy="27" r="20"/>
-      <circle cx="27" cy="58" r="20"/>
-      <circle cx="73" cy="58" r="20"/>
-      <path d="M44 60 C44 78 38 88 28 96 L72 96 C62 88 56 78 56 60 Z"/>
-    </symbol>
   </defs>
 </svg>`;
-
-/* -------------------------------------------------------------- pips ---- */
-const PIP_SIZE = {
-  '2': 58,
-  '3': 54,
-  '4': 56,
-  '5': 50,
-  '6': 54,
-  '7': 48,
-  '8': 46,
-  '9': 46,
-  '10': 40,
-  A: 94,
-};
-
-const PIPS = {
-  '2': [[105, 92], [105, 204]],
-  '3': [[105, 82], [105, 148], [105, 214]],
-  '4': [[72, 90], [138, 90], [72, 206], [138, 206]],
-  '5': [[72, 90], [138, 90], [105, 148], [72, 206], [138, 206]],
-  '6': [[72, 84], [138, 84], [72, 148], [138, 148], [72, 212], [138, 212]],
-  '7': [[72, 84], [138, 84], [105, 116], [72, 148], [138, 148], [72, 212], [138, 212]],
-  '8': [[72, 84], [138, 84], [105, 116], [72, 148], [138, 148], [105, 180], [72, 212], [138, 212]],
-  '9': [[72, 76], [138, 76], [72, 124], [138, 124], [105, 148], [72, 172], [138, 172], [72, 220], [138, 220]],
-  '10': [[72, 78], [138, 78], [72, 124], [138, 124], [105, 101], [105, 193], [72, 170], [138, 170], [72, 216], [138, 216]],
-  A: [[105, 148]],
-};
-
-function suitUse(suit, cx, cy, size, color, extra = '') {
-  return `<use href="#rf-suit-${suit}" x="${(cx - size / 2).toFixed(2)}" y="${(cy - size / 2).toFixed(2)}" width="${size}" height="${size}" fill="${color}" ${extra}/>`;
-}
-
-function cornerIndex(rank, suit, color) {
-  const isTen = rank === '10';
-  const fs = isTen ? 34 : 40;
-  const rankY = isTen ? 40 : 42;
-  const suitY = isTen ? 47 : 50;
-  return `
-    <text x="17" y="${rankY}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="${fs}" fill="${color}">${rank}</text>
-    ${suitUse(suit, 17, suitY + 14, 26, color)}
-  `;
-}
-
-function faceCardArt(rank, suit, color) {
-  return `
-    <rect x="58" y="68" width="94" height="160" rx="10" fill="rgba(201,163,92,0.10)" stroke="#c9a35c" stroke-width="1.4"/>
-    <rect x="63" y="73" width="84" height="150" rx="7" fill="none" stroke="#d9bd86" stroke-width="0.9"/>
-    ${suitUse(suit, 105, 100, 34, color)}
-    <text x="105" y="176" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="70" fill="${color}">${rank}</text>
-    <g transform="rotate(180 105 205)">${suitUse(suit, 105, 205, 34, color)}</g>
-    <path d="M67 84 q10 -6 20 0 M123 84 q10 -6 20 0" fill="none" stroke="#c9a35c" stroke-width="1.1" opacity="0.8"/>
-  `;
-}
-
-/**
- * Crisp vector face for a card object {r,s} (r: 'A'..'K', s: 'S'|'H'|'D'|'C').
- */
-export function cardFaceSVG(card) {
-  const { r, s } = card;
-  const color = SUIT_COLOR[s] || BLACK;
-  let art = '';
-  if (r === 'J' || r === 'Q' || r === 'K') {
-    art = faceCardArt(r, s, color);
-  } else {
-    const pips = PIPS[r] || [];
-    const size = PIP_SIZE[r] || 46;
-    art = pips.map(([cx, cy]) => suitUse(s, cx, cy, size, color)).join('');
-  }
-  return `<svg class="card-svg card-face-svg" viewBox="0 0 ${CARD_W} ${CARD_H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${r}${s}">
-    <rect x="1.6" y="1.6" width="206.8" height="289.8" rx="18" fill="url(#rf-face-grad)" stroke="#d5cbb2" stroke-width="1.4"/>
-    <rect x="7.5" y="7.5" width="195" height="278" rx="13" fill="none" stroke="rgba(176,152,108,0.30)" stroke-width="1"/>
-    ${art}
-    ${cornerIndex(r, s, color)}
-    <g transform="rotate(180 105 146.5)">${cornerIndex(r, s, color)}</g>
-  </svg>`;
-}
 
 /**
  * Luxury white-and-gold patterned card back — the target of the opening

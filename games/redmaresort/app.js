@@ -8,7 +8,7 @@
 import { buildBigRoad, formatRed, shortRed, cardValue, BET_SPOTS } from './engine.js';
 import { LocalTableAdapter, CHIPS, MIN_CHIP, totalOf } from './state.js';
 import { BaccaratAudio } from './audio.js';
-import { CARD_DEFS_SVG, cardFaceSVG, cardBackSVG, chipSVG, markerSVG, bigRoadSVG, CHIP_COLORS } from './cards.js';
+import { CARD_DEFS_SVG, cardFaceHTML, cardBackSVG, allCardFaceSrcs, chipSVG, markerSVG, bigRoadSVG, CHIP_COLORS } from './cards.js';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -102,6 +102,7 @@ const view = {
   toastTimer: null,
   resetArmed: false,
   resetTimer: null,
+  anchorSlideTimer: null,
 };
 
 /* ============================================================================
@@ -219,16 +220,47 @@ function slotEl(key) {
   return els.cardsLayer.querySelector(`[data-slot="${key}"]`);
 }
 
+const SLOT_KEYS = ['p1', 'p2', 'p3', 'b1', 'b2', 'b3'];
+
 function createCardEl(card) {
   const el = document.createElement('div');
   el.className = 'card is-down';
   el.innerHTML = `
-    <div class="card-face-layer">${card ? cardFaceSVG(card) : ''}</div>
+    <div class="card-face-layer">${card ? cardFaceHTML(card) : ''}</div>
     <div class="card-curl"></div>
     <div class="card-back-layer">${cardBackSVG()}</div>
     <div class="card-flap">${cardBackSVG()}</div>
     <div class="card-sheen"></div>`;
   return el;
+}
+
+/** Warm the browser cache with all 52 card faces (instant flips, no pop-in). */
+function preloadCardFaces() {
+  for (const src of allCardFaceSrcs()) {
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = src;
+  }
+}
+
+/**
+ * Desktop (landscape ≥761px): the opening film's anchor card is “parked” on the
+ * exact movie-frame rect (39.218% / 40%) while PLAYER's 1st card is still alone.
+ * Release it (with a slide) the moment PLAYER's 2nd card is dealt.
+ */
+function setAnchorParked(on) {
+  const want = on ? '1' : '0';
+  if (els.cardsLayer.dataset.parked !== want) els.cardsLayer.dataset.parked = want;
+}
+
+function slideAnchorIntoRow() {
+  if (view.anchorSlideTimer) clearTimeout(view.anchorSlideTimer);
+  els.cardsLayer.classList.add('is-anchor-sliding');
+  els.cardsLayer.dataset.parked = '0';
+  view.anchorSlideTimer = setTimeout(() => {
+    els.cardsLayer.classList.remove('is-anchor-sliding');
+    view.anchorSlideTimer = null;
+  }, 700);
 }
 
 /** The opening film's card: crisp game back + real photographic layer on top. */
@@ -241,6 +273,7 @@ function ensureAnchorCard() {
   card.insertAdjacentHTML('beforeend', `<img class="anchor-photo" src="assets/opening-card-real.png" alt="" draggable="false">`);
   slot.innerHTML = '';
   slot.appendChild(card);
+  setAnchorParked(true);
   return card;
 }
 
@@ -321,16 +354,20 @@ function startRound(round) {
   const keepAnchor = view.anchorActive && !!anchorEl && view.slots[0] && view.slots[0].key === 'p1';
   view.anchorInSlot = keepAnchor;
 
-  for (const item of view.slots) {
-    const sl = slotEl(item.key);
-    if (keepAnchor && item.key === 'p1') continue;
-    sl.innerHTML = '';
+  for (const key of SLOT_KEYS) {
+    if (keepAnchor && key === 'p1') continue;
+    const sl = slotEl(key);
+    if (sl) sl.innerHTML = '';
   }
   if (keepAnchor) {
     // Reuse the SAME anchor element in place — it becomes PLAYER's 1st card.
-    anchorEl.querySelector('.card-face-layer').innerHTML = cardFaceSVG(round.dealOrder[0].card);
+    anchorEl.querySelector('.card-face-layer').innerHTML = cardFaceHTML(round.dealOrder[0].card);
     anchorEl.classList.remove('has-photo', 'is-morphing', 'is-up', 'is-squeezing', 'is-dealing');
     anchorEl.style.removeProperty('--peel');
+    // stays on the exact movie-frame rect until PLAYER's 2nd card is dealt
+    setAnchorParked(true);
+  } else {
+    setAnchorParked(false);
   }
   view.anchorActive = false;
 
@@ -378,6 +415,8 @@ async function runDealSequence(round) {
     slot.appendChild(card);
     card.classList.add('is-dealing');
     setTimeout(() => card.classList.remove('is-dealing'), 420);
+    // PLAYER's 2nd card has landed → the anchor glides left into the row
+    if (i === 2 && item.side === 'P' && item.idx === 2 && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
     audio.play('card');
     await wait(215);
   }
@@ -924,6 +963,9 @@ function onMenuAction(name, btn) {
       view.squeeze = null;
       view.roadKey = '';
       hideBanner();
+      if (view.anchorSlideTimer) clearTimeout(view.anchorSlideTimer);
+      els.cardsLayer.classList.remove('is-anchor-sliding');
+      els.cardsLayer.dataset.parked = '0';
       els.cardsLayer.dataset.pcount = '0';
       els.cardsLayer.dataset.bcount = '0';
       els.cardsLayer.querySelectorAll('.slot').forEach((sl) => {
@@ -1109,6 +1151,7 @@ buildChipRack();
 bindEvents();
 layoutBox();
 adapter.subscribe(render);
+preloadCardFaces();
 
 // debug / automation handle (read + actions only — same actions the UI sends)
 window.__redmaBaccarat = {

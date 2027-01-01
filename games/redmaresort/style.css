@@ -280,12 +280,8 @@ button:disabled { cursor: default; }
 .cards-layer { position: absolute; inset: 0; pointer-events: none; }
 
 .slot { position: absolute; aspect-ratio: 210 / 293; }
-.slot-p1 { left: 39.218%; top: 40.0%; width: 8.515%; z-index: 4; }
-.slot-p2 { left: 38.474%; top: 29.947%; width: 8.515%; z-index: 3; }
-.slot-p3 { left: 37.730%; top: 19.894%; width: 8.515%; z-index: 2; }
-.slot-b1 { left: 51.671%; top: 40.0%; width: 8.515%; z-index: 4; }
-.slot-b2 { left: 52.415%; top: 29.947%; width: 8.515%; z-index: 3; }
-.slot-b3 { left: 53.158%; top: 19.894%; width: 8.515%; z-index: 2; }
+/* slot geometry is per breakpoint: DESKTOP CARD SPREAD (below) for landscape ≥761px,
+   MOBILE card zone at the end of this file. */
 .slot.is-squeeze-slot { z-index: 30; }
 
 .card {
@@ -298,6 +294,7 @@ button:disabled { cursor: default; }
   transition: transform 0.28s var(--ease-out), filter 0.28s var(--ease-out);
 }
 .card-face-layer { position: absolute; inset: 0; z-index: 1; }
+.card-face-layer img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; -webkit-user-drag: none; }
 .card-face-layer svg,
 .card-back-layer svg,
 .card-flap svg { width: 100%; height: 100%; display: block; }
@@ -424,6 +421,50 @@ button:disabled { cursor: default; }
   0% { opacity: 1; }
   86% { opacity: 1; }
   100% { opacity: 0; }
+}
+
+/* ══════════════════════════ DESKTOP CARD SPREAD (landscape ≥761px) ══════════════════════════
+ * Cards lie side by side in a neat horizontal row above each felt label (not stacked):
+ *   · 2 cards → crisp hairline gap (p1 left · p2 right)
+ *   · 3 cards → 3rd card tucks in with a gentle ~23% overlap; the right card sits on
+ *     top so every card's corner index stays readable
+ *   · the opening film's anchor card keeps the EXACT movie-frame rect (39.218% / 40%,
+ *     upright 0°) through the match cut and morph; it glides into the row the moment
+ *     PLAYER's 2nd card is dealt (data-parked 1 → 0, .is-anchor-sliding)
+ * The rows are centred on the baked-in PLAYER (cx 335px) and BANKER (cx 1004px) labels
+ * of the 1344×756 felt, in the clear band between the title and the labels. */
+@media (orientation: landscape) and (min-width: 761px) {
+  .cards-layer {
+    --band-top: 12.25cqw;      /* 164.6px on the felt — centred between title (↓143) and labels (↑346) */
+    --anchor-left: 39.218cqw;  /* movie-frame card: left 39.218% = 527.1px */
+    --anchor-top: 22.5cqw;     /* movie-frame card: top 40% of 756 = 302.4px */
+  }
+  .slot { top: var(--band-top); width: 8.515cqw; }
+
+  /* PLAYER row — centred on the PLAYER label */
+  .cards-layer .slot-p1 { left: 16.135cqw; z-index: 4; }
+  .cards-layer .slot-p2 { left: 25.201cqw; z-index: 5; }
+  .cards-layer[data-pcount="3"] .slot-p1 { left: 14.118cqw; }
+  .cards-layer[data-pcount="3"] .slot-p2 { left: 20.668cqw; }
+  .cards-layer[data-pcount="3"] .slot-p3 { left: 27.218cqw; z-index: 6; }
+  .cards-layer .slot-p3 { left: 27.218cqw; z-index: 2; } /* unused-slot default (never at x=0) */
+
+  /* BANKER row — centred on the BANKER label */
+  .cards-layer .slot-b1 { left: 65.912cqw; z-index: 4; }
+  .cards-layer .slot-b2 { left: 74.978cqw; z-index: 5; }
+  .cards-layer[data-bcount="3"] .slot-b1 { left: 63.895cqw; }
+  .cards-layer[data-bcount="3"] .slot-b2 { left: 70.442cqw; }
+  .cards-layer[data-bcount="3"] .slot-b3 { left: 76.990cqw; z-index: 6; }
+  .cards-layer .slot-b3 { left: 76.990cqw; z-index: 2; } /* unused-slot default (never at x=0) */
+
+  /* lone anchor before the first DEAL (intro, match cut, morph, betting) */
+  .cards-layer[data-pcount="0"] .slot-p1 { left: var(--anchor-left); top: var(--anchor-top); z-index: 25; }
+
+  /* anchor hand: the parked anchor keeps the movie-frame rect until PLAYER's 2nd card lands */
+  .cards-layer[data-parked="1"] .slot-p1 { left: var(--anchor-left); top: var(--anchor-top); z-index: 25; }
+  .cards-layer.is-anchor-sliding .slot-p1 { transition: left 0.55s var(--ease-out), top 0.55s var(--ease-out); }
+
+  .cards-layer .slot.is-squeeze-slot { z-index: 30; }
 }
 
 /* ══════════════════════════ SCORE BADGES ══════════════════════════ */
