@@ -5,10 +5,10 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, formatRed, cardValue, BET_SPOTS } from './engine.js';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js';
-import { BaccaratAudio } from './audio.js';
-import { CARD_DEFS_SVG, cardFaceHTML, cardBackSVG, allCardFaceSrcs, chipSVG, betStackHTML, bigRoadSVG, CHIP_COLORS } from './cards.js';
+import { buildBigRoad, formatRed, cardValue, BET_SPOTS } from './engine.js?v=6';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=6';
+import { BaccaratAudio } from './audio.js?v=6';
+import { CARD_DEFS_SVG, cardFaceHTML, cardBackSVG, allCardFaceSrcs, chipSVG, betStackHTML, bigRoadSVG, CHIP_COLORS } from './cards.js?v=6';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
