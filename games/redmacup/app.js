@@ -1816,8 +1816,9 @@
 
   /* ============================================================
      v5 라이브 해설 디렉터 — 발화 시작 시점의 실제 순위를 그대로 호명
-     v62 경기 중(racing) 해설은 마명 클립을 부르지 않는다 — 마번(n/xn) + 해설 멘트(+ 기수명)만 이어 붙여 이음새가 매끄럽게
-       · 예시장(paddock) 말 소개·관전 포인트의 마명 호명은 그대로 유지
+     v62 경기 중(racing) 해설은 마명 클립을 부르지 않는다 — 마번(n/xn) + 해설 멘트만 이어 붙여 이음새가 매끄럽게
+     v63 경기 중 선두 콜·결승선 통과 콜에서 기수명(jNN)도 뺀다 — 마번만 호명 (기수명은 예시장 단독 소개에서만)
+       · 예시장(paddock) 말 소개·관전 포인트의 마명·기수명 호명은 그대로 유지
      · 모든 큐는 builder 함수로 넘겨져 '실제 발화가 시작되는 순간(startSeq)'에
        현재 화면과 같은 raceOrder()·히스토리 스냅샷을 다시 읽어 번호를 고른다
      · 큐 깊이 1(최신 1개) + replace — 진행률이 다음 구간으로 넘어가면 낡은 대기 멘트 폐기
@@ -2038,8 +2039,7 @@
         var nnS = numNameTokens(S);
         tokens = nnS ? ['ph:duel', nnL[0], nnS[0]] : ['ph:' + ph, nnL[0]];   /* v62: 경기 중 해설은 마명 클립 제외 — 마번만 */
       } else {
-        tokens = ['ph:' + ph, nnL[0]];
-        if (cue.jockey !== false) { var jtL = jockeyTok(L); if (jtL) tokens.push(jtL); }
+        tokens = ['ph:' + ph, nnL[0]];   /* v63: 선두 콜 기수명 제외 — 마번만 ("선두는 3번") */
       }
       if (stg) { var s1 = stageLineTok(stg); if (s1) { tokens.push(s1); markStage(stg); } }
       tag = cue.key + ':' + L.no; targetNo = L.no;
@@ -2386,14 +2386,12 @@
           if (!state.finishOrder) state.finishOrder = [];
           state.finishOrder.push(e.idx);
           var fplace = state.finishOrder.length;
-          /* 결승 호명 — 1착·2착·3착 실제 순서 그대로 (말번호 + 기수명) */
+          /* 결승 호명 — 1착·2착·3착 실제 순서 그대로 (말번호만, v63 기수명 제외) */
           if (fplace <= 3 && AUDIO && AUDIO.narrSay) {
             /* 1착 통과 순간 — 대기 중인 주행 큐는 폐기하고 결승 호명으로 넘어간다 */
             if (fplace === 1 && AUDIO.clearPending) { try { AUDIO.clearPending('finish'); } catch (e) {} }
             var fph = fplace === 1 ? 'ph:win' : fplace === 2 ? 'ph:second' : 'ph:third';
-            var ftoks = [fph, 'n:' + e.no];
-            var fjt = jockeyTok(e);
-            if (fjt) ftoks.push(fjt);
+            var ftoks = [fph, 'n:' + e.no];   /* v63: 결승 통과 콜 기수명 제외 — 마번만 ("결승선 통과! 1착은 3번") */
             AUDIO.narrSay(ftoks, {
               rate: fplace === 1 ? 1.20 : fplace === 2 ? 1.10 : 1.05,
               tag: 'finish' + fplace + ':' + e.no, gap: 0.05
