@@ -1,6 +1,6 @@
 /* ============================================================
    레드마 슬롯 (REDMA SLOT) — 4×4 · 10 LINES · 가상 레드 전용
-   · 확률·배당은 engine.js (표준형 RTP 95.01% · 16칸 독립 가중 추첨)
+   · 확률·배당은 engine.js (표준형 · 16칸 독립 가중 추첨)
    · 연출: 1~5단계 에스컬레이션 예고(결과 등급에 정확히 매핑 — 헛티저 0%)
    · 당첨 이펙트: 일반(딩동팡) · 중급(사이버 폭죽) · 고급(레이저 빔) · 잭팟(풀 연출)
    ============================================================ */
@@ -23,14 +23,14 @@
   var LS_THEME = 'redma_slot_theme_v1';
   var SYMS = Engine.SYMBOLS;
 
-  /* ★ 테스트 체험 모드 (스위치 한 줄) — true: 1→5단계 잭팟 쇼케이스 순환 / false: 기존 순수 확률(RTP 95.01%) 그대로 */
+  /* ★ 테스트 체험 모드 (스위치 한 줄) — true: 1→5단계 잭팟 쇼케이스 순환 / false: 기존 순수 확률 그대로 */
   var TEST_DEMO_CYCLE = true;
   /* 예고 단계 지속(hold) — 한 단계 색은 최소 10판 ~ 최대 20판(매번 랜덤) 유지 */
   var STAGE_HOLD_MIN = 10;
   var STAGE_HOLD_MAX = 20;
   /* 1단계 전 리드인(기본 시안) 3~5판 */
   var DEMO_LEAD_MIN = 3, DEMO_LEAD_MAX = 5;
-  /* 1단계(빨강) 예고 문턱 — 4×4·10라인 시뮬레이션 60만 스핀 실측: total ≥ 2,400 & < 3,500 = 6.30% (약 15.9스핀에 1번 · 10~20스핀 구간). RTP·배당은 0줄 변경 */
+  /* 1단계(빨강) 예고 문턱 — 4×4·10라인 시뮬레이션 60만 스핀 실측: total ≥ 2,400 & < 3,500 = 6.30% (약 15.9스핀에 1번 · 10~20스핀 구간). 배당은 0줄 변경 */
   var STAGE_1_MIN = 2400;
   /* 단계 진입 대본 그리드 — 1~4단계는 각 단계 진입 판, 5는 잭팟 판 */
   var DEMO_GRIDS = {
@@ -86,13 +86,57 @@
      ============================================================ */
   var AC = null, noiseBuf = null;
   var audioRecoverCount = 0, audioRecoverLast = '', audioRecovering = false;
-  var audioWatchdog = null;
+  var audioWatchdog = null, bgmStallWatch = null;
+  var audioGuideEl = null, audioGuideShown = false, guideShowTimer = null;
+  var gestureRetryTimer = null, stallProbeTimer = null;
+  var stallN16 = -1, stallN16At = 0, stallRmsAt = 0, bgmRebindAt = 0, bgmRebindCount = 0;
+
+  /* ============================================================
+     오디오 v11 — interrupted에서 close() 금지 · 강제 복구 · 안내 배지
+     · interrupted = OS 오디오 포커스 일시 강탈 → 절대 close()/폐기하지 않고 브라우저 자동 재개를 기다린다
+     · closed 일 때만 새 AudioContext를 만든다
+     · 소리 ON인데 컨텍스트가 멈춰 있으면 "🔇 탭하여 소리 켜기" 배지를 띄운다(탭 = 즉시 복귀)
+     ============================================================ */
+
+  /* "🔇 탭하여 소리 켜기" 안내 배지 — 소리 ON인데 AudioContext가 interrupted/suspended/closed로 멈춘 경우에만 표시.
+     resume 직후의 짧은 suspended 상태로 깜빡이지 않도록 0.8초 이상 이어질 때만 띄운다. */
+  function updateAudioGuide(hideNow) {
+    if (!audioGuideEl) audioGuideEl = $('audioGuide');
+    if (!audioGuideEl) return;
+    var want = hideNow ? false : (state.sound && !!AC && AC.state !== 'running' && !document.hidden);
+    if (!want) {
+      if (guideShowTimer) { clearTimeout(guideShowTimer); guideShowTimer = null; }
+      if (audioGuideShown) { audioGuideShown = false; audioGuideEl.setAttribute('hidden', ''); }
+      return;
+    }
+    if (audioGuideShown || guideShowTimer) return;
+    guideShowTimer = setTimeout(function () {
+      guideShowTimer = null;
+      if (!(state.sound && !!AC && AC.state !== 'running' && !document.hidden)) return;
+      audioGuideShown = true;
+      audioGuideEl.removeAttribute('hidden');
+    }, 800);
+  }
+  function bindAudioGuide() {
+    if (!audioGuideEl) audioGuideEl = $('audioGuide');
+    if (!audioGuideEl || audioGuideEl.__v11bound) return;
+    audioGuideEl.__v11bound = true;
+    audioGuideEl.addEventListener('click', function (ev) {
+      try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {}
+      wakeAudio();
+      updateAudioGuide(true);          /* 탭 즉시 숨김 — 복구가 안 되면 250ms 뒤·watchdog이 다시 띄운다 */
+    });
+  }
+
   function attachACWatch(c) {
     if (!c || !c.addEventListener) return;
     var onState = function () {
       try {
         if (c !== AC) return;
-        if (c.state === 'interrupted' || c.state === 'closed') recoverAudioContext('statechange:' + c.state);
+        /* v11: interrupted는 close하지 않고 자동 재개를 기다린다. closed일 때만 새 컨텍스트로 복구. */
+        if (c.state === 'closed') { recoverAudioContext('statechange:closed'); return; }
+        if (c.state === 'running') { resetBgmStall(); scheduleStallProbe(); }
+        updateAudioGuide();
       } catch (e) {}
     };
     try { c.__redmaSlotWatch = onState; c.addEventListener('statechange', onState); } catch (e) {}
@@ -105,13 +149,45 @@
     AC = c;
     noiseBuf = null;                        /* 새 컨텍스트에서 다시 생성 */
     sfxBusNode = null; sfxBusCtx = null;    /* 효과음 버스도 새 컨텍스트에 다시 연결 */
+    resetBgmStall();
     attachACWatch(c);
     return c;
   }
-  /* OS·브라우저가 컨텍스트를 interrupted/closed로 끊었을 때 — 죽은 컨텍스트는 버리고
-     새로 만들어 BGM 스트립·마스터 게인과 효과음 버스를 다시 연결해 소리를 이어 살린다 */
+  /* 같은 컨텍스트에 resume()만 시도 — InvalidStateError가 나도 closed일 때만 새로 만들고 interrupted는 닫지 않는다 */
+  function tryResumeAC(c, reason) {
+    if (!c) return;
+    try {
+      var pr = c.resume();
+      if (pr && pr.catch) pr.catch(function (err) {
+        if (err && err.name === 'InvalidStateError' && c === AC && c.state === 'closed') {
+          setTimeout(function () { if (state.sound && AC === c) recoverAudioContext('resume-invalid'); }, 60);
+        }
+      });
+    } catch (e) {
+      if (e && e.name === 'InvalidStateError' && c === AC && c.state === 'closed') {
+        setTimeout(function () { if (state.sound && AC === c) recoverAudioContext('resume-throw'); }, 60);
+      }
+    }
+  }
+  /* v11 컨텍스트 회복 원칙
+     · interrupted → 절대 close()/폐기하지 않고 resume() 시도 + 자동 재개 대기
+     · suspended   → 같은 컨텍스트에 resume()만 시도
+     · closed      → 죽은 컨텍스트만 버리고 새 컨텍스트를 만들어 BGM 스트립·마스터 게인·효과음 버스를 다시 연결
+     · running     → 할 일 없음 (BGM 정체는 checkBgmStall이 따로 본다) */
   function recoverAudioContext(reason) {
     if (!state.sound) return null;
+    if (AC && AC.state === 'interrupted') {
+      audioRecoverLast = 'interrupted-wait:' + String(reason || '');
+      tryResumeAC(AC, reason);
+      updateAudioGuide();
+      return AC;
+    }
+    if (AC && AC.state === 'suspended') {
+      tryResumeAC(AC, reason);
+      updateAudioGuide();
+      return AC;
+    }
+    if (AC && AC.state === 'running') { updateAudioGuide(); return AC; }
     if (audioRecovering) return AC;
     audioRecovering = true;
     try {
@@ -119,34 +195,18 @@
       AC = null;
       noiseBuf = null;
       sfxBusNode = null; sfxBusCtx = null;
+      resetBgmStall();
       if (dead) {
         try { if (dead.__redmaSlotWatch) dead.removeEventListener('statechange', dead.__redmaSlotWatch); } catch (e) {}
         try { dead.__redmaSlotWatch = null; } catch (e) {}
-        try {
-          if (dead.state !== 'closed' && dead.close) {
-            var cp = dead.close();
-            if (cp && cp.catch) cp.catch(function () {});
-          }
-        } catch (e) {}
+        /* 여기까지 오는 컨텍스트는 closed 뿐 — close()는 부르지 않는다(interrupted는 위에서 이미 반환) */
       }
       var c = makeAC();
-      if (!c) return null;
+      if (!c) { updateAudioGuide(); return null; }
       audioRecoverCount++; audioRecoverLast = String(reason || 'manual');
       try { Bgm.rebind(c); } catch (e) {}
-      if (c.state !== 'running') {
-        try {
-          var pr = c.resume();
-          if (pr && pr.catch) pr.catch(function (err) {
-            if (err && err.name === 'InvalidStateError' && c === AC && (c.state === 'closed' || c.state === 'interrupted')) {
-              setTimeout(function () { if (state.sound && AC === c) recoverAudioContext('resume-invalid'); }, 60);
-            }
-          });
-        } catch (e) {
-          if (e && e.name === 'InvalidStateError' && c === AC) {
-            setTimeout(function () { if (state.sound && AC === c) recoverAudioContext('resume-throw'); }, 60);
-          }
-        }
-      }
+      if (c.state !== 'running') tryResumeAC(c, reason);
+      updateAudioGuide();
       return c;
     } finally {
       setTimeout(function () { audioRecovering = false; }, 80);
@@ -155,55 +215,97 @@
   function ac() {
     if (!state.sound) return null;
     if (!AC) makeAC();
-    else if (AC.state === 'interrupted' || AC.state === 'closed') recoverAudioContext('ac-' + AC.state);
+    else if (AC.state === 'closed') recoverAudioContext('ac-closed');
+    else if (AC.state !== 'running') tryResumeAC(AC, 'ac-' + AC.state);   /* interrupted는 close 없이 resume만 */
     if (!AC) return null;
-    /* 모바일 브라우저가 백그라운드·통화·절전 후 컨텍스트를 멈춰도 모든 제스처에서 즉시 재개 */
-    if (AC.state !== 'running') {
-      try {
-        var pr = AC.resume();
-        if (pr && pr.catch) pr.catch(function (err) {
-          if (err && err.name === 'InvalidStateError') recoverAudioContext('resume-invalid');
-        });
-      } catch (e) {
-        if (e && e.name === 'InvalidStateError') recoverAudioContext('resume-throw');
-      }
-    }
+    updateAudioGuide();
     return AC;
   }
-  /* 소리 ON 상태에서만 2.5초마다 가볍게 확인 — 컨텍스트가 죽었으면 조용히 복구, 멈춰 있으면 재개 */
+  function resetBgmStall() { stallN16 = -1; stallN16At = 0; stallRmsAt = 0; }
+  /* state는 running인데 BGM이 기대 상태(active·재생 중)인데도 스케줄러(n16)·출력(rms)이 1초 이상 멈춘 경우
+     → Bgm.rebind로 스트립을 다시 묶는다 (v11) */
+  function checkBgmStall() {
+    if (!state.sound || !AC || AC.state !== 'running' || document.hidden) { resetBgmStall(); return false; }
+    var bs = null;
+    try { bs = Bgm.status(); } catch (e) {}
+    if (!bs) return false;
+    if (!bs.active || bs.playing < 0) { resetBgmStall(); return false; }
+    var now = (window.performance && performance.now) ? performance.now() : Date.now();
+    if (stallN16At <= 0) { stallN16 = bs.n16; stallN16At = now; stallRmsAt = now; return false; }
+    if (bs.n16 !== stallN16) { stallN16 = bs.n16; stallN16At = now; }
+    if (bs.rms > 0.00001) stallRmsAt = now;
+    if ((now - stallN16At) >= 1000 && (now - stallRmsAt) >= 1000 && (now - bgmRebindAt) > 3000) {
+      bgmRebindAt = now; bgmRebindCount++;
+      audioRecoverLast = 'bgm-rebind:' + Math.round(now - stallN16At) + 'ms';
+      resetBgmStall();
+      stallN16 = bs.n16; stallN16At = now; stallRmsAt = now;
+      try { Bgm.rebind(AC); } catch (e) {}
+      return true;
+    }
+    return false;
+  }
+  function scheduleStallProbe() {
+    if (stallProbeTimer) clearTimeout(stallProbeTimer);
+    stallProbeTimer = setTimeout(function () { stallProbeTimer = null; checkBgmStall(); }, 1200);
+  }
+  /* 소리 ON 상태에서만 2.5초마다 확인 — v11:
+     interrupted → close 금지·대기(안내 버튼만) · suspended → resume() · closed → 새 컨텍스트 복구
+     running인데 BGM이 1초 이상 멈춘 경우 → Bgm.rebind (checkBgmStall · 1초 폴링) */
   function ensureAudioWatchdog() {
     if (audioWatchdog) return;
     audioWatchdog = setInterval(function () {
-      if (!state.sound || !AC) return;
-      if (AC.state === 'interrupted' || AC.state === 'closed') {
-        recoverAudioContext('watchdog:' + AC.state);
-        return;
-      }
-      if (AC.state !== 'running' && !document.hidden) {
-        try {
-          var p = AC.resume();
-          if (p && p.catch) p.catch(function (err) {
-            if (err && err.name === 'InvalidStateError') recoverAudioContext('watchdog-resume-invalid');
-          });
-        } catch (e) {
-          if (e && e.name === 'InvalidStateError') recoverAudioContext('watchdog-resume-throw');
-        }
-      }
+      if (!state.sound) { updateAudioGuide(); return; }
+      if (!AC) { updateAudioGuide(); return; }
+      var st = AC.state;
+      if (st === 'closed') { recoverAudioContext('watchdog:closed'); updateAudioGuide(); return; }
+      if (st === 'interrupted') { updateAudioGuide(); return; }      /* 자동 재개 대기 — 닫지 않는다 */
+      if (st !== 'running') { tryResumeAC(AC, 'watchdog:' + st); updateAudioGuide(); return; }
+      checkBgmStall();
+      updateAudioGuide();
     }, 2500);
+    if (!bgmStallWatch) bgmStallWatch = setInterval(function () { checkBgmStall(); }, 1000);
   }
-  /* 이미 소리가 나고 있는 상태에서는 같은 제스처가 여러 번 들어와도 Bgm.start()를 다시 부르지 않는다 */
+  /* 사용자 제스처(클릭·터치·키) — v11: '이미 돌고 있으면 조기 return'을 없앴다.
+     무조건 resume() + Bgm.start() 확인, 250ms 뒤에도 running이 아니면 recoverAudioContext('gesture')를 강제 실행
+     → 한 번 탭하면 반드시 복귀한다. */
   function wakeAudio() {
-    if (!state.sound) return;
-    var wasRunning = AC && AC.state === 'running';
-    ac();
-    var bs = Bgm.status();
-    if (wasRunning && bs && bs.active && bs.playing >= 0) return;
-    Bgm.start();
+    if (!state.sound) { updateAudioGuide(); return; }
+    var c = ac();
+    if (c) {
+      if (c.state !== 'running') tryResumeAC(c, 'gesture');
+      Bgm.start();                       /* active면 목표 게인으로 페이드 복원, 멈춰 있으면 시작 */
+      if (c.state === 'running') { resetBgmStall(); checkBgmStall(); }
+    }
+    if (gestureRetryTimer) { clearTimeout(gestureRetryTimer); gestureRetryTimer = null; }
+    gestureRetryTimer = setTimeout(function () {
+      gestureRetryTimer = null;
+      if (!state.sound) { updateAudioGuide(); return; }
+      if (AC && AC.state === 'running') { Bgm.start(); checkBgmStall(); updateAudioGuide(); return; }
+      var rc = recoverAudioContext('gesture');       /* closed → 새 컨텍스트 · interrupted → close 없이 resume 재시도 */
+      if (rc && rc.state === 'running') { Bgm.start(); resetBgmStall(); checkBgmStall(); }
+      updateAudioGuide();
+    }, 250);
   }
   window.addEventListener('pointerdown', wakeAudio, { passive: true });
   window.addEventListener('touchstart', wakeAudio, { passive: true });
   window.addEventListener('click', wakeAudio, true);
   window.addEventListener('keydown', wakeAudio, true);
+
+  /* 탭 복귀(pageshow·focus·visibilitychange) — 컨텍스트 상태 확인·보강 (v11) */
+  function auditAudioOnReturn(reason) {
+    if (!state.sound) { updateAudioGuide(); return; }
+    if (!AC) return;                        /* 아직 시작 전 — 다음 제스처가 시작한다 */
+    if (AC.state === 'closed') { recoverAudioContext(reason); return; }
+    if (AC.state !== 'running') tryResumeAC(AC, reason);
+    var bs = null;
+    try { bs = Bgm.status(); } catch (e) {}
+    if (bs && !document.hidden && (!bs.active || bs.playing < 0)) Bgm.start();   /* 복귀 시 BGM이 멈춰 있으면 재시작 */
+    checkBgmStall();
+    updateAudioGuide();
+  }
+  window.addEventListener('pageshow', function () { auditAudioOnReturn('pageshow'); });
+  window.addEventListener('focus', function () { auditAudioOnReturn('focus'); });
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) auditAudioOnReturn('visibilitychange'); });
 
   /* 효과음 합산 마스터 버스 — 왜곡(WaveShaper)·압축(DynamicsCompressor) 없이 깨끗한 선형 게인만 사용.
      0.40 게인으로 여유를 두어 BGM·말발굽·말울음·착지음·잭팟이 겹쳐도 피크가 0.88을 넘지 않는다. */
@@ -2745,6 +2847,7 @@
     sndTxt.textContent = state.sound ? '소리 ON' : '소리 OFF';
     btnSound.classList.toggle('off', !state.sound);
     btnSound.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
+    updateAudioGuide();       /* 소리 OFF면 "탭하여 소리 켜기" 배지도 즉시 숨김 (v11) */
   }
 
   /* ---------------- 테마 ---------------- */
@@ -2786,11 +2889,10 @@
   function buildPaytable() {
     var E = Engine;
     var probs = E.lineProbs();
-    var rtpPct = (E.RTP * 100).toFixed(2);
     var gradeTxt = ['저배당', '저배당', '저배당', '저배당', '중배당', '중배당', '고배당', '특수'];
     var html = '';
+    /* v11: 배당표 요약은 '당첨 빈도'부터 3장만 — 수익률·정책 문구는 표시하지 않는다 */
     html += '<div class="pay-summary">' +
-      '<div class="ps-item"><span>RTP (환수율)</span><strong>' + rtpPct + '%</strong><em>하우스 엣지 ' + (100 - Number(rtpPct)).toFixed(2) + '%</em></div>' +
       '<div class="ps-item"><span>당첨 빈도</span><strong>71.4%</strong><em>약 1.4스핀마다</em></div>' +
       '<div class="ps-item"><span>1스핀 베팅</span><strong>' + fmt(E.BET) + '<i>레드</i></strong><em>10라인 × ' + E.LINE_BET + '</em></div>' +
       '<div class="ps-item"><span>잭팟</span><strong>' + fmt(E.PAY4[7]) + '<i>레드</i></strong><em>WILD×4 · 4,167스핀마다</em></div>' +
@@ -2828,7 +2930,7 @@
       '<li><b>3매치 소당첨</b> — 라인 안의 3칸 창(1-2-3 · 2-3-4)에서 3칸이 같은 심볼이면 지급.</li>' +
       '<li><b>잭팟</b> — 한 라인에 레드마 WILD 4개 = <b>' + fmt(E.PAY4[7]) + ' 레드</b>.</li>' +
       '<li><b>지급</b> — 한 라인에서는 가장 높은 배당 1개만 지급하고, 여러 라인이 동시에 맞으면 모두 합산합니다.</li>' +
-      '<li><b>RTP ' + rtpPct + '%</b> · 하우스 엣지 ' + (100 - Number(rtpPct)).toFixed(2) + '% · 당첨 빈도 71.4% · 4매치 5.5스핀마다 · 백마 4매치 806스핀마다</li>' +
+      '<li><b>당첨 빈도 71.4%</b> · 4매치 5.5스핀마다 · 백마 4매치 806스핀마다</li>' +
       '</ul>';
 
     /* 예시 단계 비주얼 가이드 — 그림·색상·한 줄 타이틀만 (금액·확률 스포일러 없음) */
@@ -2880,6 +2982,7 @@
     updateActions();
     layout();
     renderDemoBadge(demoStep);
+    bindAudioGuide();
     ensureAudioWatchdog();
     Mood.start();
     /* 초기 레이아웃 확정 후 한 번 더 측정 (폰트 로드 영향) */
@@ -2899,7 +3002,9 @@
     fireWinFx: fireWinFx,
     sfx: sfx,
     audioState: function () { return AC ? AC.state : 'none'; },
-    audioRecoverInfo: function () { return { count: audioRecoverCount, last: audioRecoverLast, state: AC ? AC.state : 'none', watchdog: !!audioWatchdog, sfxMaster: SFX_MASTER_GAIN }; },
+    audioRecoverInfo: function () { return { count: audioRecoverCount, last: audioRecoverLast, state: AC ? AC.state : 'none', watchdog: !!audioWatchdog, sfxMaster: SFX_MASTER_GAIN, guide: audioGuideShown, bgmRebinds: bgmRebindCount, stallWatch: !!bgmStallWatch }; },
+    wakeAudio: wakeAudio,
+    checkBgmStall: checkBgmStall,
     recoverAudioContext: recoverAudioContext,
     bgm: Bgm,
     mood: Mood,

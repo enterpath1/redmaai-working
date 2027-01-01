@@ -550,13 +550,18 @@ html[data-theme="light"] { --sb-thumb: rgba(100,116,139,.32); --sb-thumb-hover: 
 .modal-x:hover { border-color: var(--accent); color: var(--text); }
 .modal-body { overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; padding: 12px 16px 18px; display: flex; flex-direction: column; gap: 13px; }
 .modal-body > * { flex: none; }
-.pay-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-@media (max-width: 600px) { .pay-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pay-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }   /* v11: RTP 카드 삭제 → 3장 균형 3열 */
+@media (max-width: 600px) { .pay-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; } }
 .ps-item { display: flex; flex-direction: column; gap: 2px; padding: 10px 11px; border-radius: 13px; border: 1px solid var(--line); background: var(--th-bg); min-width: 0; }
 .ps-item span { font-size: 10.5px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
 .ps-item strong { font-size: clamp(14px, 3.4vw, 18px); font-weight: 900; color: var(--text); line-height: 1.15; white-space: nowrap; }
 .ps-item strong i { font-style: normal; font-size: .62em; font-weight: 800; color: var(--accent); margin-left: 2px; }
 .ps-item em { font-style: normal; font-size: 10.5px; color: var(--dim); font-weight: 600; white-space: nowrap; }
+@media (max-width: 600px) {
+  .ps-item { padding: 8px 7px; }
+  .ps-item strong { font-size: clamp(12px, 3.5vw, 16px); }
+  .ps-item em { font-size: 9.5px; white-space: normal; line-height: 1.25; word-break: keep-all; }
+}
 .pay-h { margin: 2px 0 -4px; font-size: 13px; font-weight: 800; color: var(--text); letter-spacing: -.005em; }
 .pay-table-wrap { overflow-x: hidden; border-radius: 13px; border: 1px solid var(--line); }
 .pay-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-variant-numeric: tabular-nums; }
@@ -662,7 +667,6 @@ html[data-theme="light"] .toast { background: #0F172A; }
 @media (max-width: 600px) {
   .winbar { min-height: 47px; }
   .winbar.win .wb-main { font-size: clamp(19px, 5vw, 22px); }
-  .pay-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .modal { padding: 8px; }
   .modal-card { width: 96vw; max-width: 96vw; max-height: 92dvh; }
   .modal-body { padding: 10px 8px 16px; gap: 11px; }
@@ -685,7 +689,6 @@ html[data-theme="light"] .toast { background: #0F172A; }
   .brand-title { letter-spacing: .1em; }
   .bet-pill { padding: 0 9px; font-size: 11px; }
   .auto-btn, .recharge-btn { padding: 0 8px; font-size: 10.5px; }
-  .pay-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .line-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 }
 @media (max-height: 700px) and (min-width: 700px) {
