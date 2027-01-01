@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<title>[W] 레드마 멀티 슬롯 v32</title>
+<title>[W] 레드마 멀티 슬롯 v33</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
@@ -72,9 +72,13 @@
     background: linear-gradient(180deg, rgba(8,145,178,.45) 0%, rgba(14,116,144,.35) 100%);
     box-shadow: 0 0 12px rgba(34,211,238,.32), inset 0 1px 0 rgba(255,255,255,.2);
   }
+  .sbtn[data-machine="yain"].on {
+    color: #FFF3D6; border-color: rgba(255,208,138,.9);
+    background: linear-gradient(180deg, rgba(224,96,30,.62) 0%, rgba(142,26,18,.55) 100%);
+    box-shadow: 0 0 12px rgba(255,150,40,.4), inset 0 1px 0 rgba(255,240,200,.25);
+  }
   @media (max-width: 700px) {
-    .mbar { grid-template-columns: auto 1fr; }
-    .msound { grid-column: 1 / -1; justify-self: center; }
+    .msound { grid-column: 1 / -1; justify-self: center; flex-wrap: wrap; justify-content: center; }
     .mnote { display: none; }
   }
 
@@ -89,9 +93,12 @@
       #04070d;
   }
   .mstage[data-count="1"] { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+  /* v33: 3개 선택 시 모바일은 상하 3분할 */
+  .mstage[data-count="3"] { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr 1fr; }
   @media (min-width: 820px) {
     .mstage { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr; gap: 6px; padding: 5px; }
     .mstage[data-count="1"] { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+    .mstage[data-count="3"] { grid-template-columns: repeat(3, 1fr); grid-template-rows: 1fr; }
   }
   .pane {
     position: relative; min-width: 0; min-height: 0; overflow: hidden;
@@ -103,6 +110,10 @@
     border-color: rgba(125,240,255,.5);
     box-shadow: 0 0 20px rgba(34,211,238,.16), inset 0 0 0 1px rgba(255,255,255,.03);
   }
+  .pane[data-machine="yain"] {
+    border-color: rgba(255,196,116,.55);
+    box-shadow: 0 0 20px rgba(245,150,40,.18), inset 0 0 0 1px rgba(255,255,255,.03);
+  }
   .pane iframe { display: block; width: 100%; height: 100%; border: 0; background: #05080f; }
   .pane-tag {
     position: absolute; top: 6px; left: 8px; z-index: 3; pointer-events: none;
@@ -111,6 +122,7 @@
     box-shadow: 0 2px 8px rgba(0,0,0,.5);
   }
   .pane[data-machine="poseidon"] .pane-tag { color: #CFFAFE; border-color: rgba(125,240,255,.6); }
+  .pane[data-machine="yain"] .pane-tag { color: #FFE6BE; border-color: rgba(255,196,116,.65); }
 
   /* ---------------- 하단 고정 전체 SPIN ---------------- */
   .mfoot {
@@ -148,11 +160,12 @@
 <body>
   <header class="mbar">
     <button type="button" class="mback" id="btnBack">← 대기 창</button>
-    <h1 class="mtitle">REDMA MULTI SLOT <span class="mver">v32</span></h1>
+    <h1 class="mtitle">REDMA MULTI SLOT <span class="mver">v33</span></h1>
     <div class="msound" role="group" aria-label="머신별 소리 켜기/끄기">
       <span class="mnote">한 번에 한 머신만 소리 ON</span>
-      <button type="button" class="sbtn" data-machine="redma" id="sndRedma" aria-pressed="false">🔇 1호기 적토마</button>
-      <button type="button" class="sbtn" data-machine="poseidon" id="sndPoseidon" aria-pressed="false">🔇 2호기 포세이돈</button>
+      <button type="button" class="sbtn" data-machine="redma" id="sndRedma" aria-pressed="false">🔇 적토마</button>
+      <button type="button" class="sbtn" data-machine="poseidon" id="sndPoseidon" aria-pressed="false">🔇 포세이돈</button>
+      <button type="button" class="sbtn" data-machine="yain" id="sndYain" aria-pressed="false">🔇 야인시대</button>
     </div>
   </header>
 
@@ -165,16 +178,17 @@
 <script>
 (function () {
   'use strict';
-  var V = 'v=31';
+  var V = 'v=33';
   var params = new URLSearchParams(location.search);
 
   /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 */
   var DEFS = {
-    redma:    { name: '1호기 적토마',   tag: '1호기 적토마',   src: 'index.html?' + V + '&embed=1' },
-    poseidon: { name: '2호기 포세이돈', tag: '2호기 포세이돈', src: 'index.html?theme=poseidon&' + V + '&embed=1' }
+    redma:    { name: '적토마',   tag: '적토마',   src: 'index.html?' + V + '&embed=1' },
+    poseidon: { name: '포세이돈', tag: '포세이돈', src: 'index.html?theme=poseidon&' + V + '&embed=1' },
+    yain:     { name: '야인시대', tag: '야인시대', src: 'index.html?theme=yain&' + V + '&embed=1' }
   };
   var order = String(params.get('m') || '').split(',').map(function (s) { return s.trim(); }).filter(function (id, i, arr) { return DEFS[id] && arr.indexOf(id) === i; });
-  if (!order.length) order = ['redma', 'poseidon'];
+  if (!order.length) order = ['redma', 'poseidon', 'yain'];
 
   var stage = document.getElementById('mstage');
   var frames = {};

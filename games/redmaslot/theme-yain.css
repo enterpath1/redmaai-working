@@ -1,0 +1,766 @@
+/* ============================================================
+   야인시대 (YAIN SIDAE) — 3호기 전용 1940년대 종로 느와르 테마 (v33)
+   · index.html?theme=yain → html[data-machine="yain"] 에서만 동작
+   · 1호기 적토마(data-machine="redma") · 2호기 포세이돈(data-machine="poseidon")에는 어떤 규칙도 걸리지 않는다
+   · style.css 뒤에 로드되어 색 토큰·장식만 덮어쓴다 (engine.js·app.js·audio 100% 공유)
+   · ★ 레이아웃 불변 원칙: 헤더 글꼴 크기·여백, .jp-marquee, .monitor / .screen / .reels 의
+     padding·border 두께·크기를 바꾸지 않는다 → 3개 게임 4×4 릴판 getBoundingClientRect() 픽셀 일치
+   · ★ 정면 램프(우미관 네온 간판 + 릴판 둘레 극장 전구)가 1~5단계 색상으로 직접 바뀐다:
+       대기 #f5b84d · 1단계 #ff8c1a · 2단계 #ff2e3b · 3단계 #2eb8ff · 4단계 #29f08a · 5단계 황금·붉은 풀컬러 고속 체이싱
+   ============================================================ */
+
+/* 제목: 머신별 문구 1개만 표시 (첫 페인트부터 깜빡임 0) */
+html:not([data-machine="yain"]) .bt-yain,
+html:not([data-machine="yain"]) .bs-yain { display: none; }
+html[data-machine="yain"] .bt-redma,
+html[data-machine="yain"] .bs-redma { display: none; }
+html[data-machine="yain"] .bt-poseidon,
+html[data-machine="yain"] .bs-poseidon { display: none; }
+
+/* 야인시대 전용 오버레이·간판·램프는 다른 머신에서 항상 숨김 */
+.umigwan-sign { display: none; }
+.yain-board-bulbs { display: none; }
+.yain-jackpot-hero { display: none; }
+.yain-stage-fx { display: none; }
+
+/* ---------------- 1940 종로 느와르 색 토큰 (고정 다크 — data-theme=dark 유지) ---------------- */
+html[data-machine="yain"] {
+  --bg0: #150C07; --bg1: #23130A;
+  --text: #FFF6E6; --muted: #D9B994; --dim: #A8845F;
+  --accent: #F5A623; --accent2: #E0452B;
+  --line: rgba(245,196,116,.20); --line2: rgba(245,196,116,.32);
+  --chip-bg: rgba(42,22,10,.78); --chip-line: rgba(245,196,116,.50); --chip-text: #FFE2AE;
+  --back-text: #F4D9AE;
+  --panel-a: #3E2412; --panel-b: #1B0F08; --panel-line: rgba(245,196,116,.55);
+  --panel-shadow: 0 18px 40px -22px rgba(0,0,0,.88);
+  --bezel-a: #E7B968; --bezel-b: #5E3714; --bezel-line: rgba(255,214,150,.85);
+  --screen-a: #2A1509; --screen-b: #160B05; --screen-line: rgba(245,180,100,.34);
+  --cell-a: #3A2413; --cell-b: #1D1109; --cell-line: rgba(245,190,120,.28);
+  --cell-sheen: rgba(255,236,200,.10);
+  --icon-shadow: drop-shadow(0 5px 7px rgba(0,0,0,.62));
+  --wallet-label: #D9B994; --wallet-value: #FFF1D6;
+  --pill-bg: rgba(62,24,10,.86); --pill-line: rgba(245,166,35,.62); --pill-text: #FFD9A0;
+  --grid-line: rgba(245,200,130,.04);
+  --spin-a: #FF9A3D; --spin-b: #A81A1A; --spin-line: #FFE0A0;
+  --spin-shadow: 0 18px 38px -14px rgba(190,60,20,.62);
+  --spin-ink: #FFF8E6; --spin-ink-shadow: rgba(90,10,8,.6);
+  --auto-bg: rgba(42,24,12,.78); --auto-line: rgba(245,196,116,.5); --auto-text: #FFE2AE;
+  --recharge-bg: rgba(62,32,10,.8); --recharge-line: rgba(245,166,35,.58); --recharge-text: #FFDCA0;
+  --ring-base: rgba(245,190,110,.5);
+  --winbar-bg: rgba(30,16,8,.62); --winbar-line: rgba(245,196,116,.3);
+  --modal-bg: #24140A; --modal-line: rgba(245,196,116,.3);
+  --th-bg: rgba(245,190,110,.08);
+  --stage-chip-bg: rgba(20,11,6,.9);
+  --scan-a: rgba(255,166,60,.14); --scan-b: rgba(255,90,40,.10); --scan-line: rgba(255,200,120,.15);
+  --flash: rgba(255,236,196,.95);
+  --glow1: rgba(245,166,35,.16); --glow2: rgba(200,80,30,.14);
+  --sb-thumb: rgba(245,200,140,.36); --sb-thumb-hover: rgba(245,200,140,.6);
+}
+
+/* ============================================================
+   ★ 정면 램프 단계별 색 (사용자 확정)
+     대기 황동 앰버 #f5b84d → 1 주황 #ff8c1a → 2 크림슨 #ff2e3b → 3 시안블루 #2eb8ff → 4 에메랄드 #29f08a → 5 황금·붉은 풀컬러 고속 체이싱
+   .app 에서 상속되는 --ylamp 하나로 우미관 간판 + 릴판 둘레 전구가 함께 바뀐다.
+   ============================================================ */
+html[data-machine="yain"] .app { --stage: #f5b84d; --stage-hi: #FFE9B8; --ylamp: #f5b84d; --ylamp-hi: #FFF6DD; --ylamp-glow: rgba(245,184,77,.88); --ybulb-speed: .95s; }
+html[data-machine="yain"] .app[data-stage="1"] { --stage: #ff8c1a; --stage-hi: #FFC98A; --ylamp: #ff8c1a; --ylamp-hi: #FFE6C4; --ylamp-glow: rgba(255,140,26,.92); --ybulb-speed: .62s; }
+html[data-machine="yain"] .app[data-stage="2"] { --stage: #ff2e3b; --stage-hi: #FFA3A8; --ylamp: #ff2e3b; --ylamp-hi: #FFD4D6; --ylamp-glow: rgba(255,46,59,.92); --ybulb-speed: .5s; }
+html[data-machine="yain"] .app[data-stage="3"] { --stage: #2eb8ff; --stage-hi: #A6DCFF; --ylamp: #2eb8ff; --ylamp-hi: #D8F1FF; --ylamp-glow: rgba(46,184,255,.92); --ybulb-speed: .42s; }
+html[data-machine="yain"] .app[data-stage="4"] { --stage: #29f08a; --stage-hi: #A5F7CC; --ylamp: #29f08a; --ylamp-hi: #D8FFEA; --ylamp-glow: rgba(41,240,138,.92); --ybulb-speed: .34s; }
+html[data-machine="yain"] .app[data-stage="5"] { --stage: #ffd24a; --stage-hi: #FFF0B8; --ylamp: #ffd24a; --ylamp-hi: #FFF8E0; --ylamp-glow: rgba(255,196,74,.96); --ybulb-speed: .2s; }
+
+/* ---------------- 1940년대 종로 밤거리 배경 (우미관 극장 · 비 젖은 돌길) ---------------- */
+html[data-machine="yain"] body {
+  background:
+    linear-gradient(180deg, rgba(10,6,4,.70) 0%, rgba(12,7,5,.40) 15%, rgba(12,7,5,.20) 36%, rgba(14,8,5,.42) 62%, rgba(10,6,4,.74) 100%),
+    radial-gradient(120% 82% at 50% 46%, rgba(8,4,2,.56) 0%, rgba(8,4,2,.24) 56%, transparent 78%),
+    url('icons-yain/bg.webp') 50% 0 / cover no-repeat fixed,
+    #140b06;
+}
+html[data-machine="yain"] .bg-fx { display: none; }
+
+/* ---------------- 헤더 ---------------- */
+html[data-machine="yain"] .eyebrow i:nth-child(1) { background: #F5B84D; }
+html[data-machine="yain"] .eyebrow i:nth-child(2) { background: #D93025; }
+html[data-machine="yain"] .brand-title {
+  /* ★ 크기·행간은 style.css 그대로 유지 (릴판 y좌표 일치) — 색·광택만 바꾼다 */
+  color: #FBE08C;
+  background: linear-gradient(180deg, #FFFBE8 0%, #FFE9A8 32%, #E8B04A 62%, #A6661C 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  text-shadow: none;
+  letter-spacing: .06em;
+  filter: drop-shadow(0 2px 7px rgba(12,6,3,.92)) drop-shadow(0 0 16px rgba(245,166,35,.36));
+}
+html[data-machine="yain"] .brand-title .title-ver {
+  color: #FFE2AE; background: rgba(30,15,8,.8); border-color: rgba(245,196,116,.55);
+  -webkit-text-fill-color: #FFE2AE;
+  filter: none;
+}
+html[data-machine="yain"] .brand-sub {
+  color: #FFD79A;
+  text-shadow: 0 1px 6px rgba(12,6,3,.92), 0 0 12px rgba(245,166,35,.4);
+  letter-spacing: .12em;
+}
+html[data-machine="yain"] .back-link { text-shadow: 0 1px 5px rgba(10,5,2,.85); }
+html[data-machine="yain"] .chip-btn {
+  color: #FFE2AE;
+  box-shadow: 0 2px 10px rgba(10,5,2,.45), inset 0 1px 0 rgba(255,243,200,.16);
+}
+html[data-machine="yain"] .chip-btn .qmark { color: #2A1405; }
+html[data-machine="yain"] .theme-toggle { display: none; }
+
+/* ============================================================
+   우미관 네온 간판 — 헤더 오른쪽 빈자리(상단 좁은 영역), 릴판이 절대 가리지 않음
+   전구 테두리와 '우미관' 네온 글자 모두 --ylamp(단계별 정면 램프 색)로 직접 변한다.
+   ============================================================ */
+html[data-machine="yain"] .umigwan-sign {
+  position: relative; flex: none; margin-left: auto; margin-top: 4px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: clamp(108px, 30vw, 148px); height: clamp(36px, 9.6vw, 44px);
+  border-radius: 7px;
+  background:
+    radial-gradient(120% 150% at 50% 50%, color-mix(in srgb, var(--ylamp) 22%, transparent) 0%, transparent 64%),
+    linear-gradient(180deg, #5A1C11 0%, #3A100B 55%, #250A07 100%);
+  border: 1.5px solid var(--ylamp);
+  box-shadow:
+    0 0 0 2px rgba(22,9,5,.92),
+    0 0 14px var(--ylamp-glow),
+    0 0 28px color-mix(in srgb, var(--ylamp) 38%, transparent),
+    inset 0 1px 0 rgba(255,240,200,.28),
+    inset 0 0 12px rgba(0,0,0,.55);
+  transition: border-color .35s ease, box-shadow .35s ease;
+  overflow: hidden;
+}
+html[data-machine="yain"] .us-frame {
+  position: absolute; inset: 4px 5px; border-radius: 4px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--ylamp) 52%, transparent);
+  box-shadow: inset 0 0 8px color-mix(in srgb, var(--ylamp) 28%, transparent);
+  transition: border-color .35s ease;
+}
+html[data-machine="yain"] .us-name {
+  position: relative; z-index: 1;
+  font-size: clamp(19px, 5.5vw, 24px); font-weight: 900; line-height: 1;
+  letter-spacing: .17em; text-indent: .17em;
+  color: color-mix(in srgb, var(--ylamp) 30%, #FFFAF0);
+  text-shadow:
+    0 0 3px var(--ylamp-hi),
+    0 0 9px var(--ylamp),
+    0 0 18px var(--ylamp-glow),
+    0 0 32px var(--ylamp-glow);
+  transition: color .35s ease, text-shadow .35s ease;
+  animation: yainNeonFlicker 4.6s linear infinite;
+}
+@keyframes yainNeonFlicker {
+  0%, 100% { opacity: 1; } 47% { opacity: 1; } 48% { opacity: .72; } 49% { opacity: 1; }
+  71% { opacity: 1; } 72% { opacity: .82; } 73% { opacity: 1; }
+}
+html[data-machine="yain"] .us-bulbs {
+  position: absolute; left: 7px; right: 7px; height: 4px; z-index: 2;
+  background-image: radial-gradient(circle at 50% 50%, var(--ylamp-hi) 0 26%, var(--ylamp) 40% 58%, transparent 70%);
+  background-size: 10px 4px; background-repeat: repeat-x;
+  filter: drop-shadow(0 0 2px var(--ylamp)) drop-shadow(0 0 5px var(--ylamp-glow));
+  animation: ybChaseX var(--ybulb-speed, .8s) linear infinite;
+}
+html[data-machine="yain"] .us-bulbs-top { top: 1.5px; }
+html[data-machine="yain"] .us-bulbs-bot { bottom: 1.5px; animation-direction: reverse; }
+@keyframes ybChaseX { from { background-position-x: 0; } to { background-position-x: 10px; } }
+
+/* 5단계 — 간판 전구 풀컬러 고속 체이싱 + 네온 글자 황금·붉은 점멸 */
+html[data-machine="yain"] .app[data-stage="5"] .us-bulbs {
+  background-image: linear-gradient(90deg, #ff3b30 0%, #ffd24a 25%, #ff7a18 50%, #fff1c4 75%, #ff3b30 100%);
+  background-size: 60px 100%;
+  -webkit-mask-image: radial-gradient(circle 1.9px at 5px 50%, #000 92%, transparent 100%);
+  mask-image: radial-gradient(circle 1.9px at 5px 50%, #000 92%, transparent 100%);
+  -webkit-mask-size: 10px 100%; mask-size: 10px 100%;
+  -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x;
+  filter: drop-shadow(0 0 3px #FFD24A) drop-shadow(0 0 6px #FF3B30);
+  animation: yainSignMask5 .26s linear infinite;
+}
+@keyframes yainSignMask5 {
+  from { -webkit-mask-position-x: 0; mask-position-x: 0; }
+  to { -webkit-mask-position-x: 10px; mask-position-x: 10px; }
+}
+html[data-machine="yain"] .app[data-stage="5"] .us-name {
+  color: #FFF6D2;
+  animation: yainNeon5 .34s steps(1, end) infinite;
+}
+@keyframes yainNeon5 {
+  0%   { text-shadow: 0 0 4px #FFF8E0, 0 0 12px #FFD24A, 0 0 24px #FF3B30, 0 0 40px #FF3B30; }
+  33%  { text-shadow: 0 0 4px #FFF8E0, 0 0 12px #FF7A18, 0 0 24px #FFD24A, 0 0 40px #FF3B30; }
+  66%  { text-shadow: 0 0 4px #FFF8E0, 0 0 14px #FF3B30, 0 0 26px #FFD24A, 0 0 46px #FF7A18; }
+}
+
+/* ---------------- JACKPOT 전광판 — 놋쇠 테두리 · 붉은 극장 마퀴 ---------------- */
+html[data-machine="yain"] .jp-marquee {
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(58,24,12,.96) 0%, rgba(24,11,6,.98) 100%);
+  border-color: rgba(245,196,116,.92);
+  box-shadow:
+    inset 0 1px 0 rgba(255,240,200,.4),
+    inset 0 0 0 1px rgba(217,48,37,.18),
+    0 4px 16px rgba(0,0,0,.62),
+    0 0 20px rgba(245,166,35,.26),
+    0 0 30px rgba(217,48,37,.2);
+}
+html[data-machine="yain"] .jp-marquee::before {
+  background: linear-gradient(110deg, transparent 20%, rgba(255,210,130,.16) 48%, transparent 72%);
+}
+html[data-machine="yain"] .jp-label {
+  color: #FFE2AE;
+  text-shadow: 0 0 10px rgba(245,166,35,.85), 0 0 2px rgba(217,48,37,.6);
+  letter-spacing: .14em;
+}
+html[data-machine="yain"] .jp-amt {
+  color: #FFF3D6;
+  text-shadow: 0 0 12px rgba(255,176,60,.9), 0 0 22px rgba(217,48,37,.5);
+}
+html[data-machine="yain"] .jp-crown { font-size: 0; }
+html[data-machine="yain"] .jp-crown::after { content: "⭐"; font-size: 13px; color: initial; text-shadow: none; letter-spacing: 0; }
+html[data-machine="yain"] .jp-spark { color: #FFB347; }
+html[data-machine="yain"] .jp-winner { border-top-color: rgba(245,196,116,.26); color: #FFE6C4; }
+html[data-machine="yain"] .jp-dot { background: #F5A623; box-shadow: 0 0 6px 1px rgba(245,166,35,.9); }
+html[data-machine="yain"] .jp-winner.has-win .jp-dot { background: #FF3B30; box-shadow: 0 0 8px 2px rgba(255,59,48,.95); }
+
+/* ---------------- 4×4 모니터 — 앤티크 놋쇠 베젤 + 따뜻한 호박 스크린 ---------------- */
+html[data-machine="yain"] .monitor {
+  /* ★ padding·border 두께는 style.css 그대로 (8px / 1.5px) — 3개 게임 릴판 좌표·크기 일치 */
+  border-radius: 26px;
+  background:
+    linear-gradient(145deg, #F6D48A 0%, #C8913F 12%, #7A4E18 26%, #3B2410 42%, #2A180C 56%, #7A531F 72%, #E0B463 88%, #A87830 100%);
+}
+html[data-machine="yain"] .monitor::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 0;
+  background:
+    radial-gradient(circle at 0% 0%, rgba(255,224,150,.95) 0 2px, transparent 3px),
+    radial-gradient(circle at 100% 0%, rgba(255,224,150,.95) 0 2px, transparent 3px),
+    radial-gradient(circle at 0% 100%, rgba(255,224,150,.95) 0 2px, transparent 3px),
+    radial-gradient(circle at 100% 100%, rgba(255,224,150,.95) 0 2px, transparent 3px);
+}
+html[data-machine="yain"] .monitor::after { border-color: var(--ylamp); box-shadow: 0 0 14px 1px var(--ylamp-glow), 0 0 30px 4px color-mix(in srgb, var(--ylamp) 30%, transparent), inset 0 0 10px color-mix(in srgb, var(--ylamp) 20%, transparent); }
+html[data-machine="yain"] .app[data-stage] .monitor::after {
+  border-color: var(--ylamp);
+  box-shadow:
+    0 0 16px 2px var(--ylamp-glow),
+    0 0 34px 6px color-mix(in srgb, var(--ylamp) 34%, transparent),
+    inset 0 0 12px color-mix(in srgb, var(--ylamp) 24%, transparent);
+}
+html[data-machine="yain"] .screen {
+  border-radius: 20px;
+  border-color: rgba(245,196,116,.55);
+  box-shadow: inset 0 14px 30px -18px rgba(0,0,0,.6), inset 0 0 0 2px rgba(245,180,100,.12), inset 0 1px 0 rgba(255,255,255,.08);
+}
+html[data-machine="yain"] .reel-strip { background: transparent; }
+
+/* ---------------- 릴판 정면 극장 전구 램프 (.yain-board-bulbs) ----------------
+   릴판(모니터) 베젤을 따라 네 변을 달리는 전구 — --ylamp 색 + 체이싱 속도가 단계마다 빨라진다 */
+html[data-machine="yain"] .yain-board-bulbs {
+  display: block; position: absolute; inset: 0; z-index: 3; pointer-events: none; border-radius: inherit;
+}
+html[data-machine="yain"] .yain-board-bulbs .yb { position: absolute; display: block; }
+html[data-machine="yain"] .yain-board-bulbs .yb-top,
+html[data-machine="yain"] .yain-board-bulbs .yb-bottom {
+  left: 18px; right: 18px; height: 6px;
+  background-image: radial-gradient(circle at 50% 50%, var(--ylamp-hi) 0 26%, var(--ylamp) 40% 56%, transparent 68%);
+  background-size: 15px 6px; background-repeat: repeat-x;
+  filter: drop-shadow(0 0 3px var(--ylamp)) drop-shadow(0 0 6px var(--ylamp-glow));
+  animation: ybChaseX15 var(--ybulb-speed, .8s) linear infinite;
+}
+html[data-machine="yain"] .yain-board-bulbs .yb-top { top: 1px; }
+html[data-machine="yain"] .yain-board-bulbs .yb-bottom { bottom: 1px; animation-direction: reverse; }
+html[data-machine="yain"] .yain-board-bulbs .yb-left,
+html[data-machine="yain"] .yain-board-bulbs .yb-right {
+  top: 18px; bottom: 18px; width: 6px;
+  background-image: radial-gradient(circle at 50% 50%, var(--ylamp-hi) 0 26%, var(--ylamp) 40% 56%, transparent 68%);
+  background-size: 6px 15px; background-repeat: repeat-y;
+  filter: drop-shadow(0 0 3px var(--ylamp)) drop-shadow(0 0 6px var(--ylamp-glow));
+  animation: ybChaseY15 var(--ybulb-speed, .8s) linear infinite;
+}
+html[data-machine="yain"] .yain-board-bulbs .yb-left { left: 1px; }
+html[data-machine="yain"] .yain-board-bulbs .yb-right { right: 1px; animation-direction: reverse; }
+@keyframes ybChaseX15 { from { background-position-x: 0; } to { background-position-x: 15px; } }
+@keyframes ybChaseY15 { from { background-position-y: 0; } to { background-position-y: 15px; } }
+html[data-machine="yain"] .yain-board-bulbs .ybc {
+  position: absolute; width: 7px; height: 7px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, var(--ylamp-hi) 0 30%, var(--ylamp) 52% 74%, transparent 80%);
+  filter: drop-shadow(0 0 3px var(--ylamp)) drop-shadow(0 0 7px var(--ylamp-glow));
+  animation: ybCorner var(--ybulb-speed, .8s) steps(2, end) infinite;
+}
+html[data-machine="yain"] .yain-board-bulbs .ybc-tl { top: 0; left: 0; }
+html[data-machine="yain"] .yain-board-bulbs .ybc-tr { top: 0; right: 0; animation-delay: calc(var(--ybulb-speed, .8s) * -0.5); }
+html[data-machine="yain"] .yain-board-bulbs .ybc-bl { bottom: 0; left: 0; animation-delay: calc(var(--ybulb-speed, .8s) * -0.5); }
+html[data-machine="yain"] .yain-board-bulbs .ybc-br { bottom: 0; right: 0; }
+@keyframes ybCorner { 0%, 49% { opacity: 1; } 50%, 100% { opacity: .35; } }
+
+/* 5단계 — 전구가 우미관 간판~릴판을 따라 풀컬러로 강렬하게 회전·점멸 */
+html[data-machine="yain"] .app[data-stage="5"] .yain-board-bulbs .yb-top,
+html[data-machine="yain"] .app[data-stage="5"] .yain-board-bulbs .yb-bottom {
+  background-image: linear-gradient(90deg, #ff3b30 0%, #ffd24a 22%, #ff7a18 44%, #fff1c4 66%, #ff3b30 88%, #ffd24a 100%);
+  background-size: 120px 100%;
+  -webkit-mask-image: radial-gradient(circle 2.7px at 7.5px 50%, #000 94%, transparent 100%);
+  mask-image: radial-gradient(circle 2.7px at 7.5px 50%, #000 94%, transparent 100%);
+  -webkit-mask-size: 15px 100%; mask-size: 15px 100%;
+  -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x;
+  filter: drop-shadow(0 0 4px #FFD24A) drop-shadow(0 0 8px #FF3B30);
+  animation: ybMask5X .28s linear infinite;
+}
+html[data-machine="yain"] .app[data-stage="5"] .yain-board-bulbs .yb-left,
+html[data-machine="yain"] .app[data-stage="5"] .yain-board-bulbs .yb-right {
+  background-image: linear-gradient(180deg, #ff3b30 0%, #ffd24a 22%, #ff7a18 44%, #fff1c4 66%, #ff3b30 88%, #ffd24a 100%);
+  background-size: 100% 120px;
+  -webkit-mask-image: radial-gradient(circle 2.7px at 50% 7.5px, #000 94%, transparent 100%);
+  mask-image: radial-gradient(circle 2.7px at 50% 7.5px, #000 94%, transparent 100%);
+  -webkit-mask-size: 100% 15px; mask-size: 100% 15px;
+  -webkit-mask-repeat: repeat-y; mask-repeat: repeat-y;
+  filter: drop-shadow(0 0 4px #FFD24A) drop-shadow(0 0 8px #FF3B30);
+  animation: ybMask5Y .28s linear infinite;
+}
+@keyframes ybMask5X { from { -webkit-mask-position-x: 0; mask-position-x: 0; } to { -webkit-mask-position-x: 15px; mask-position-x: 15px; } }
+@keyframes ybMask5Y { from { -webkit-mask-position-y: 0; mask-position-y: 0; } to { -webkit-mask-position-y: 15px; mask-position-y: 15px; } }
+html[data-machine="yain"] .app[data-stage="5"] .yain-board-bulbs .ybc { animation-duration: .12s; background: radial-gradient(circle at 50% 50%, #FFF8E0 0 30%, #FFD24A 50% 70%, #FF3B30 82% 90%, transparent 94%); }
+
+/* 심볼별 앰버/브라스 후광 */
+html[data-machine="yain"] .cell[data-sym="horseshoe"],
+html[data-machine="yain"] .cell[data-sym="whip"],
+html[data-machine="yain"] .cell[data-sym="saddle"],
+html[data-machine="yain"] .cell[data-sym="carrot"] { --acc: #E8A54B; --acc2: #FFE2AE; }
+html[data-machine="yain"] .cell[data-sym="trophy"] { --acc: #F5B84D; --acc2: #FFF3D0; }
+html[data-machine="yain"] .cell[data-sym="goldsilk"] { --acc: #D98A3C; --acc2: #FFE9C4; }
+html[data-machine="yain"] .cell[data-sym="champion"] { --acc: #FFD24A; --acc2: #FFFBE8; }
+html[data-machine="yain"] .cell[data-sym="wild"] { --acc: #FF7A18; --acc2: #FFD24A; }
+/* 야인시대 타일은 자체 금테 프레임이 있어 90% 크기로 꽉 차게 (릴판 좌표·크기 불변) */
+html[data-machine="yain"] .cell img {
+  width: 90%; height: 90%;
+  filter: drop-shadow(0 5px 7px rgba(0,0,0,.62)) drop-shadow(0 0 10px color-mix(in srgb, var(--acc) 40%, transparent));
+}
+html[data-machine="yain"] .cell img.slip-seq { width: 90%; left: 5%; }
+html[data-machine="yain"] .cell img.slip-in { width: 90%; }
+
+/* ---------------- 당첨 바 · 지갑 · 컨트롤 ---------------- */
+html[data-machine="yain"] .winbar { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+html[data-machine="yain"] .gem { filter: hue-rotate(-22deg) saturate(1.15) brightness(1.05) drop-shadow(0 0 8px rgba(245,166,35,.55)); }
+html[data-machine="yain"] .auto-btn.active {
+  background: linear-gradient(180deg, #FFD98A, #B8741F);
+  border-color: rgba(255,236,190,.9);
+  color: #2A1400;
+  box-shadow: 0 6px 14px -6px rgba(245,166,35,.55);
+}
+
+/* ---------------- SPIN — 불타는 앰버·크림슨 + 놋쇠 금테 ---------------- */
+html[data-machine="yain"] .spin-btn {
+  background: linear-gradient(180deg, #FFB14A 0%, #E0601E 44%, #8E1A12 100%);
+  border: 2px solid #FFE0A0;
+  box-shadow: 0 18px 38px -14px rgba(190,70,20,.68), 0 0 22px rgba(245,166,35,.34), inset 0 1px 0 rgba(255,255,255,.5), inset 0 -8px 18px rgba(80,10,6,.45);
+  color: #FFF6DC;
+}
+html[data-machine="yain"] .spin-btn .spin-label { text-shadow: 0 3px 0 rgba(90,12,8,.6), 0 0 14px rgba(255,220,140,.6); }
+html[data-machine="yain"] .spin-btn.is-stop {
+  background: linear-gradient(180deg, #7A3E22, #3A1A10);
+  border-color: rgba(245,210,160,.6);
+  box-shadow: 0 12px 26px -14px rgba(0,0,0,.6);
+}
+
+/* ---------------- 축하 배너 · 피버 배너 · 진입 배너 (브라스 네온 + 붉은 인장 + 극장 전구) ---------------- */
+html[data-machine="yain"] .celebrate {
+  background:
+    radial-gradient(64% 48% at 50% 50%, rgba(20,8,4,.86) 0%, rgba(20,8,4,.42) 62%, transparent 100%);
+}
+html[data-machine="yain"] .cb-kicker { color: #FFD79A; text-shadow: 0 0 10px rgba(245,166,35,.8); letter-spacing: .2em; }
+html[data-machine="yain"] .cb-title {
+  background-image: linear-gradient(180deg, #FFFBE8 0%, #FFE08A 30%, #F0A63A 58%, #C2281C 100%);
+  filter: drop-shadow(0 0 14px rgba(255,150,40,.6)) drop-shadow(0 2px 0 rgba(70,10,6,.7));
+  letter-spacing: .02em;
+}
+html[data-machine="yain"] [data-cb-tier="2"] .cb-title { background-image: linear-gradient(180deg, #FFFBE8 0%, #FFD98A 30%, #FF9A3D 58%, #D93025 100%); }
+html[data-machine="yain"] [data-cb-tier="3"] .cb-title { background-image: linear-gradient(180deg, #FFFBE8 0%, #FFE9A8 26%, #FFB13B 52%, #E0452B 80%, #8E1A12 100%); }
+html[data-machine="yain"] [data-cb-tier="4"] .cb-title { background-image: linear-gradient(180deg, #FFFDE7 0%, #FFE9A8 24%, #FFC24D 48%, #FF5A1F 74%, #C2281C 100%); }
+html[data-machine="yain"] .cb-amount { color: #FFF3D6; text-shadow: 0 0 16px rgba(255,170,60,.6); }
+html[data-machine="yain"] [data-cb-tier="4"] .cb-amount { color: #FFE08A; }
+
+html[data-machine="yain"] .entry-banner {
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(255,150,40,.22) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(52,20,10,.97) 0%, rgba(20,9,5,.98) 100%);
+  border-color: #FFD24A;
+  box-shadow:
+    inset 0 1px 0 rgba(255,240,200,.45),
+    0 12px 36px rgba(0,0,0,.82),
+    0 0 28px rgba(245,166,35,.6),
+    0 0 48px rgba(217,48,37,.46);
+}
+html[data-machine="yain"] .eb-crown { filter: drop-shadow(0 0 8px rgba(255,176,60,.9)); }
+html[data-machine="yain"] .eb-title { color: #FFE08A; text-shadow: 0 0 16px rgba(245,150,30,.95), 0 2px 6px rgba(0,0,0,.9); }
+html[data-machine="yain"] .eb-sub { text-shadow: 0 0 10px rgba(255,120,40,.8), 0 1px 4px rgba(0,0,0,.9); }
+
+html[data-machine="yain"] .fever-banner {
+  background: linear-gradient(180deg, rgba(58,22,10,.92), rgba(24,10,5,.9));
+  border-color: rgba(255,210,74,.85);
+  box-shadow: 0 0 22px rgba(245,150,30,.42), inset 0 0 18px rgba(217,48,37,.24);
+}
+html[data-machine="yain"] .fb-kicker { color: #FFE08A; text-shadow: 0 0 12px rgba(255,170,60,.85); }
+html[data-machine="yain"] .fever-banner[data-mode="jackpot"] .fb-kicker {
+  background: linear-gradient(90deg, #FFF7CC, #FFC24D, #FF7A18, #D93025, #FFC24D, #FFF7CC);
+  background-size: 200% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+}
+html[data-machine="yain"] .fb-title { color: #FFF8E6; text-shadow: 0 0 14px rgba(255,170,60,.65); }
+html[data-machine="yain"] .fb-accum { color: #FFE08A; text-shadow: 0 0 16px rgba(255,176,60,.8); }
+html[data-machine="yain"] .fb-sub { color: #FFD0B0; }
+html[data-machine="yain"] .fb-bar { background: rgba(255,240,210,.16); }
+html[data-machine="yain"] .fb-bar i { background: linear-gradient(90deg, #FFE08A, #FF9A3D, #D93025); box-shadow: 0 0 10px rgba(255,150,40,.8); }
+html[data-machine="yain"] .pay-table tr[data-sym="wild"] td { background: rgba(255,150,40,.10); }
+
+/* ---------------- 당첨 칸·라인 하이라이트 (브라스 네온 + 만화풍 충격파) ---------------- */
+html[data-machine="yain"] .cell.win { animation: yainCellWin .78s cubic-bezier(.3,1.5,.4,1) infinite alternate; }
+@keyframes yainCellWin {
+  from { box-shadow: inset 0 0 0 1.5px rgba(255,210,110,.6), 0 0 12px rgba(255,150,40,.4); transform: scale(1); }
+  to { box-shadow: inset 0 0 0 2.5px #FFF0C4, 0 0 22px rgba(255,176,60,.7), 0 0 36px rgba(217,48,37,.45); transform: scale(1.045); }
+}
+html[data-machine="yain"] .reel.spot::before {
+  background: linear-gradient(180deg, rgba(255,220,150,.36) 0%, rgba(255,170,70,.14) 34%, rgba(255,170,70,.02) 70%, transparent 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(255,224,160,.8), inset 0 0 26px rgba(255,166,35,.4), 0 0 22px rgba(255,150,40,.4);
+}
+
+/* 1~5단계 외곽 프레임·스캔라인 색을 램프 색과 통일 */
+html[data-machine="yain"] .app[data-stage="1"] .scanlines { --scan-a: rgba(255,140,26,.13); --scan-b: rgba(255,140,26,.08); --scan-line: rgba(255,190,120,.15); }
+html[data-machine="yain"] .app[data-stage="2"] .scanlines { --scan-a: rgba(255,46,59,.14); --scan-b: rgba(255,46,59,.09); --scan-line: rgba(255,150,156,.15); }
+html[data-machine="yain"] .app[data-stage="3"] .scanlines { --scan-a: rgba(46,184,255,.13); --scan-b: rgba(46,184,255,.08); --scan-line: rgba(150,220,255,.15); }
+html[data-machine="yain"] .app[data-stage="4"] .scanlines { --scan-a: rgba(41,240,138,.13); --scan-b: rgba(41,240,138,.08); --scan-line: rgba(160,250,205,.15); }
+html[data-machine="yain"] .app[data-stage="5"] .scanlines { --scan-a: rgba(255,196,74,.16); --scan-b: rgba(255,90,40,.11); --scan-line: rgba(255,228,160,.18); }
+
+/* ● ON N단계 예시중... 점등 램프 색도 정면 램프와 동일하게 연동 */
+html[data-machine="yain"] .stage-demo-note { --sdn-color: #f5b84d; --sdn-glow: rgba(245,184,77,.9); color: #FFE9B8; border-color: #f5b84d; background: rgba(30,15,8,.94); }
+html[data-machine="yain"] .stage-demo-note[data-stage="1"] { --sdn-color: #ff8c1a; --sdn-glow: rgba(255,140,26,.92); color: #FFE0C0; border-color: #ff8c1a; background: rgba(34,17,8,.94); }
+html[data-machine="yain"] .stage-demo-note[data-stage="2"] { --sdn-color: #ff2e3b; --sdn-glow: rgba(255,46,59,.92); color: #FFD6D8; border-color: #ff2e3b; background: rgba(38,10,12,.94); }
+html[data-machine="yain"] .stage-demo-note[data-stage="3"] { --sdn-color: #2eb8ff; --sdn-glow: rgba(46,184,255,.92); color: #D8F1FF; border-color: #2eb8ff; background: rgba(8,24,38,.94); }
+html[data-machine="yain"] .stage-demo-note[data-stage="4"] { --sdn-color: #29f08a; --sdn-glow: rgba(41,240,138,.92); color: #D8FFEA; border-color: #29f08a; background: rgba(6,30,18,.94); }
+html[data-machine="yain"] .stage-demo-note[data-stage="5"] { --sdn-color: #ffd24a; --sdn-glow: rgba(255,180,60,.96); color: #FFF8E0; border-color: #ffd24a; background: rgba(38,16,8,.94); box-shadow: 0 0 14px rgba(255,196,74,.5), 0 0 22px rgba(217,48,37,.4); }
+
+/* 야인시대 배당표: 긴 심볼명(일본 병사 · 김두한 WILD 등)이 잘리지 않게 2줄 허용 */
+html[data-machine="yain"] .pay-table td.pt-sym { white-space: normal; overflow: visible; text-overflow: clip; }
+html[data-machine="yain"] .pt-sym b { line-height: 1.08; word-break: keep-all; }
+
+/* ============================================================
+   v33 — 야인시대 전용: 1~5단계별 연출 오버레이 (.yain-stage-fx)
+   · html[data-machine="yain"] 전용 — 다른 머신에서는 .yain-stage-fx{display:none} 로 완전 무영향
+   · #app[data-stage="1"~"5"] 형제 선택자로 그 단계가 켜져 있는 동안만 표시 (점점 더 웅장하게)
+   · 색은 정면 램프 단계 색과 동일: 1 주황 불티 / 2 크림슨 스포트라이트 / 3 시안블루 회전 광선 / 4 에메랄드 안개·프레임 / 5 황금·붉은 불길
+   ============================================================ */
+html[data-machine="yain"] .yain-stage-fx {
+  display: block; position: fixed; inset: 0; z-index: 58; pointer-events: none; overflow: hidden;
+}
+html[data-machine="yain"] .yain-stage-fx .ysf { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .35s ease; }
+html[data-machine="yain"] .yain-stage-fx .ysf-crest,
+html[data-machine="yain"] .yain-stage-fx .ysf-emblem,
+html[data-machine="yain"] .yain-stage-fx .ysf-ember,
+html[data-machine="yain"] .yain-stage-fx .ysf-goldray,
+html[data-machine="yain"] .yain-stage-fx .ysf-goldburst,
+html[data-machine="yain"] .yain-stage-fx .ysf-spot,
+html[data-machine="yain"] .yain-stage-fx .ysf-frame,
+html[data-machine="yain"] .yain-stage-fx .ysf-fog,
+html[data-machine="yain"] .yain-stage-fx .ysf-smog,
+html[data-machine="yain"] .yain-stage-fx .ysf-streetglow,
+html[data-machine="yain"] .yain-stage-fx .ysf-firewall { pointer-events: none; }
+
+/* 공통 — 단계 문양은 야인시대에서는 쓰지 않는다 (우미관 간판을 가리지 않도록) — 연출은 램프·불티·불길·컷인이 담당 */
+html[data-machine="yain"] .yain-stage-fx .ysf-crest { display: none; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember {
+  position: absolute; bottom: -24px; width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle, #FFF8E0 0 18%, #FFB13B 38% 58%, rgba(217,48,37,.55) 72%, transparent 80%);
+  filter: drop-shadow(0 0 6px #FF9A3D) drop-shadow(0 0 14px rgba(217,48,37,.7));
+  opacity: 0;
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e1 { left: 8%; animation-delay: 0s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e2 { left: 32%; width: 7px; height: 7px; animation-delay: .7s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e3 { left: 71%; animation-delay: 1.3s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e4 { left: 14%; width: 12px; height: 12px; animation-delay: .2s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e5 { left: 48%; animation-delay: .9s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e6 { left: 84%; width: 9px; height: 9px; animation-delay: 1.5s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e7 { left: 6%; width: 13px; height: 13px; animation-delay: 0s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e8 { left: 38%; width: 9px; height: 9px; animation-delay: .55s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e9 { left: 80%; width: 12px; height: 12px; animation-delay: 1.1s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e10 { left: 10%; width: 14px; height: 14px; animation-delay: .1s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e11 { left: 55%; width: 11px; height: 11px; animation-delay: .6s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e12 { left: 88%; width: 10px; height: 10px; animation-delay: 1.2s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e13 { left: 4%; width: 16px; height: 16px; animation-delay: 0s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e14 { left: 46%; width: 12px; height: 12px; animation-delay: .4s; }
+html[data-machine="yain"] .yain-stage-fx .ysf-ember.e15 { left: 86%; width: 15px; height: 15px; animation-delay: .8s; }
+@keyframes ysfEmberRise {
+  0% { transform: translate3d(0, 0, 0) scale(.6); opacity: 0; }
+  14% { opacity: .95; }
+  70% { opacity: .8; }
+  100% { transform: translate3d(26px, -108vh, 0) scale(1.25); opacity: 0; }
+}
+
+/* ───────── 1단계 · 주황(#ff8c1a) — 종로 골목의 불티와 연기 ------------------------ */
+html[data-machine="yain"] .yain-stage-fx .ysf-1 {
+  background:
+    radial-gradient(118% 68% at 50% 112%, rgba(255,140,26,.30) 0%, rgba(255,140,26,.08) 44%, transparent 72%),
+    linear-gradient(180deg, rgba(255,150,40,.12) 0%, transparent 26%);
+  mix-blend-mode: screen;
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-1 .ysf-fog {
+  position: absolute; left: -10%; right: -10%; bottom: -6%; height: 34vh;
+  background: radial-gradient(60% 100% at 30% 100%, rgba(255,170,90,.22) 0%, transparent 70%), radial-gradient(50% 100% at 76% 100%, rgba(255,140,26,.18) 0%, transparent 72%);
+  filter: blur(6px);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-1 .ysf-crest { filter: drop-shadow(0 0 12px rgba(255,140,26,.85)); }
+html[data-machine="yain"] .app[data-stage="1"] ~ .yain-stage-fx .ysf-1 { opacity: 1; visibility: visible; }
+html[data-machine="yain"] .app[data-stage="1"] ~ .yain-stage-fx .ysf-1 .ysf-ember { animation: ysfEmberRise 3.2s linear infinite; }
+html[data-machine="yain"] .app[data-stage="1"] ~ .yain-stage-fx .ysf-1 .ysf-fog { animation: ysfFog 3.4s ease-in-out infinite alternate; }
+html[data-machine="yain"] .app[data-stage="1"] ~ .yain-stage-fx .ysf-1 .ysf-crest { animation: ysfCrest 2.4s ease-in-out infinite alternate; }
+@keyframes ysfFog { from { opacity: .55; transform: translateX(-2%); } to { opacity: 1; transform: translateX(2%); } }
+@keyframes ysfCrest {
+  from { opacity: .88; transform: translateY(0) scale(.96) rotate(-2deg); }
+  to { opacity: 1; transform: translateY(-5px) scale(1.05) rotate(2deg); }
+}
+
+/* ───────── 2단계 · 크림슨(#ff2e3b) — 붉은 스포트라이트 두 줄기 + 테두리 점등 ------ */
+html[data-machine="yain"] .yain-stage-fx .ysf-2 {
+  background: linear-gradient(180deg, rgba(255,46,59,.14) 0%, transparent 30%, transparent 60%, rgba(255,46,59,.22) 100%);
+  mix-blend-mode: screen;
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-2::after {
+  content: ""; position: absolute; inset: 0; opacity: .7;
+  box-shadow: inset 0 0 0 2px rgba(255,46,59,.5), inset 0 0 70px rgba(255,46,59,.32);
+  animation: ysfPulse2 1.15s ease-in-out infinite alternate;
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-2 .ysf-spot {
+  position: absolute; bottom: -8vh; width: 46vw; height: 112vh; opacity: 0;
+  background: linear-gradient(0deg, rgba(255,70,80,.42) 0%, rgba(255,46,59,.22) 34%, rgba(255,46,59,0) 78%);
+  filter: blur(2px);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-2 .ysf-spot-a { left: -4vw; transform-origin: 50% 100%; }
+html[data-machine="yain"] .yain-stage-fx .ysf-2 .ysf-spot-b { right: -4vw; transform-origin: 50% 100%; }
+html[data-machine="yain"] .yain-stage-fx .ysf-2 .ysf-crest { filter: drop-shadow(0 0 14px rgba(255,46,59,.9)); }
+html[data-machine="yain"] .app[data-stage="2"] ~ .yain-stage-fx .ysf-2 { opacity: 1; visibility: visible; }
+html[data-machine="yain"] .app[data-stage="2"] ~ .yain-stage-fx .ysf-2 .ysf-ember { animation: ysfEmberRise 2.6s linear infinite; }
+html[data-machine="yain"] .app[data-stage="2"] ~ .yain-stage-fx .ysf-2 .ysf-spot-a { animation: ysfSpotA 2.6s ease-in-out infinite alternate; }
+html[data-machine="yain"] .app[data-stage="2"] ~ .yain-stage-fx .ysf-2 .ysf-spot-b { animation: ysfSpotB 2.2s ease-in-out infinite alternate; }
+html[data-machine="yain"] .app[data-stage="2"] ~ .yain-stage-fx .ysf-2 .ysf-crest { animation: ysfCrest 2.1s ease-in-out infinite alternate; }
+@keyframes ysfPulse2 { from { opacity: .45; } to { opacity: 1; } }
+@keyframes ysfSpotA { from { opacity: .45; transform: rotate(-20deg) scaleY(.9); } to { opacity: .95; transform: rotate(-8deg) scaleY(1.08); } }
+@keyframes ysfSpotB { from { opacity: .55; transform: rotate(15deg) scaleY(1.04); } to { opacity: .95; transform: rotate(26deg) scaleY(.92); } }
+
+/* ───────── 3단계 · 시안블루(#2eb8ff) — 가로등 푸른 빛무리 + 회전 광선 ------------ */
+html[data-machine="yain"] .yain-stage-fx .ysf-3 {
+  background: radial-gradient(76% 48% at 50% 0%, rgba(46,184,255,.30) 0%, rgba(46,184,255,.12) 44%, transparent 72%);
+  mix-blend-mode: screen;
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-streetglow {
+  position: absolute; left: 50%; top: 8%; width: 62vw; height: 62vw; margin-left: -31vw; border-radius: 50%;
+  background: radial-gradient(circle, rgba(150,224,255,.42) 0%, rgba(46,184,255,.20) 38%, transparent 70%);
+  filter: blur(4px);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-goldray {
+  position: absolute; left: 50%; top: 44%; width: 170vmax; height: 170vmax; margin: -85vmax 0 0 -85vmax;
+  border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(from 0deg,
+    transparent 0deg 12deg, rgba(190,235,255,.34) 12deg 15deg, rgba(46,184,255,.20) 15deg 17deg, transparent 17deg 30deg);
+  -webkit-mask: radial-gradient(circle, transparent 16%, #000 34%, transparent 66%);
+  mask: radial-gradient(circle, transparent 16%, #000 34%, transparent 66%);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-3 .ysf-crest { filter: drop-shadow(0 0 14px rgba(46,184,255,.9)) drop-shadow(0 0 8px rgba(190,235,255,.8)); }
+html[data-machine="yain"] .app[data-stage="3"] ~ .yain-stage-fx .ysf-3 { opacity: 1; visibility: visible; }
+html[data-machine="yain"] .app[data-stage="3"] ~ .yain-stage-fx .ysf-goldray { animation: ysfSpin 13s linear infinite; opacity: 1; }
+html[data-machine="yain"] .app[data-stage="3"] ~ .yain-stage-fx .ysf-streetglow { animation: ysfPulse2 1.3s ease-in-out infinite alternate; }
+html[data-machine="yain"] .app[data-stage="3"] ~ .yain-stage-fx .ysf-3 .ysf-ember { animation: ysfEmberRise 2.1s linear infinite; }
+html[data-machine="yain"] .app[data-stage="3"] ~ .yain-stage-fx .ysf-3 .ysf-crest { animation: ysfCrest 1.8s ease-in-out infinite alternate; }
+@keyframes ysfSpin { to { transform: rotate(360deg); } }
+
+/* ───────── 4단계 · 에메랄드(#29f08a) — 짙은 안개 + 2중 네온 프레임 + 불티 ---------- */
+html[data-machine="yain"] .yain-stage-fx .ysf-4 {
+  background: radial-gradient(122% 104% at 50% 50%, transparent 32%, rgba(2,14,8,.58) 100%);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-frame {
+  position: absolute; inset: 0; opacity: 0;
+  box-shadow:
+    inset 0 0 0 3px rgba(120,255,190,.9),
+    inset 0 0 0 6px rgba(41,240,138,.55),
+    inset 0 0 56px rgba(41,240,138,.48),
+    inset 0 0 120px rgba(41,240,138,.22);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-smog {
+  position: absolute; inset: 0; opacity: 0;
+  background:
+    radial-gradient(44% 30% at 22% 78%, rgba(120,255,190,.20) 0%, transparent 70%),
+    radial-gradient(40% 28% at 78% 86%, rgba(41,240,138,.18) 0%, transparent 72%),
+    radial-gradient(36% 26% at 52% 30%, rgba(120,255,190,.12) 0%, transparent 72%);
+  filter: blur(3px);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-crest-emblem { filter: drop-shadow(0 0 16px rgba(41,240,138,.95)) drop-shadow(0 0 10px rgba(255,214,120,.8)); }
+html[data-machine="yain"] .app[data-stage="4"] ~ .yain-stage-fx .ysf-4 { opacity: 1; visibility: visible; }
+html[data-machine="yain"] .app[data-stage="4"] ~ .yain-stage-fx .ysf-frame { animation: ysfFramePulse .9s ease-in-out infinite alternate; }
+html[data-machine="yain"] .app[data-stage="4"] ~ .yain-stage-fx .ysf-smog { animation: ysfSmog 4.2s ease-in-out infinite alternate; }
+html[data-machine="yain"] .app[data-stage="4"] ~ .yain-stage-fx .ysf-4 .ysf-ember { animation: ysfEmberRise 1.7s linear infinite; }
+html[data-machine="yain"] .app[data-stage="4"] ~ .yain-stage-fx .ysf-4 .ysf-crest { animation: ysfCrest 1.4s ease-in-out infinite alternate; }
+@keyframes ysfFramePulse { from { opacity: .55; } to { opacity: 1; } }
+@keyframes ysfSmog { from { opacity: .5; transform: translate3d(-2%, 1%, 0) scale(1); } to { opacity: 1; transform: translate3d(2%, -2%, 0) scale(1.08); } }
+
+/* ───────── 5단계 · 황금·붉은 불길(#ffd24a/#ff3b30) — 초대형 컷인 + 불길 + 폭발 광채 -- */
+html[data-machine="yain"] .yain-stage-fx .ysf-5 {
+  background: radial-gradient(78% 60% at 50% 42%, rgba(255,210,74,.34) 0%, rgba(255,110,36,.22) 44%, rgba(217,48,37,.12) 62%, transparent 80%);
+  mix-blend-mode: screen;
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-goldburst {
+  position: absolute; left: 50%; top: 42%; width: 190vmax; height: 190vmax; margin: -95vmax 0 0 -95vmax;
+  border-radius: 50%; opacity: 0;
+  background: repeating-conic-gradient(from 0deg,
+    transparent 0deg 8deg, rgba(255,224,140,.44) 8deg 11deg, rgba(255,90,40,.28) 11deg 13deg, transparent 13deg 24deg);
+  -webkit-mask: radial-gradient(circle, transparent 14%, #000 30%, transparent 64%);
+  mask: radial-gradient(circle, transparent 14%, #000 30%, transparent 64%);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-firewall {
+  position: absolute; left: -6%; right: -6%; bottom: -10%; height: 52vh; opacity: 0;
+  background:
+    radial-gradient(56% 100% at 24% 100%, rgba(255,224,140,.62) 0%, rgba(255,140,40,.42) 34%, rgba(217,48,37,.18) 62%, transparent 82%),
+    radial-gradient(48% 100% at 62% 100%, rgba(255,150,44,.55) 0%, rgba(217,48,37,.32) 40%, transparent 78%),
+    radial-gradient(44% 100% at 86% 100%, rgba(255,210,74,.55) 0%, rgba(255,110,36,.32) 36%, transparent 76%);
+  filter: blur(4px);
+}
+html[data-machine="yain"] .yain-stage-fx .ysf-emblem {
+  position: absolute; left: 50%; top: 42%; width: min(72vw, 300px); aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%); border-radius: 12%; object-fit: cover;
+  border: 3px solid #FFD98A; opacity: 0;
+  box-shadow: 0 0 26px rgba(255,150,40,.88), 0 0 64px rgba(255,90,40,.62), 0 0 110px rgba(217,48,37,.55);
+}
+html[data-machine="yain"] .app[data-stage="5"] ~ .yain-stage-fx .ysf-5 { opacity: 1; visibility: visible; }
+html[data-machine="yain"] .app[data-stage="5"] ~ .yain-stage-fx .ysf-goldburst { animation: ysfSpin 8.5s linear infinite; opacity: 1; }
+html[data-machine="yain"] .app[data-stage="5"] ~ .yain-stage-fx .ysf-firewall { animation: ysfFire 1.05s ease-in-out infinite alternate; opacity: 1; }
+html[data-machine="yain"] .app[data-stage="5"] ~ .yain-stage-fx .ysf-5 .ysf-ember { animation: ysfEmberRise 1.35s linear infinite; }
+html[data-machine="yain"] .app[data-stage="5"] ~ .yain-stage-fx .ysf-5 .ysf-emblem { animation: ysfHeroCut 9s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes ysfFire { from { opacity: .55; transform: scaleY(.9); } to { opacity: 1; transform: scaleY(1.1); } }
+@keyframes ysfHeroCut {
+  0%   { left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.2); opacity: 0; filter: brightness(2.2) blur(5px); }
+  6%   { left: 50%; top: 42%; transform: translate(-50%, -50%) scale(1.14); opacity: 1; filter: brightness(1.3) blur(0); }
+  12%  { left: 50%; top: 42%; transform: translate(-50%, -50%) scale(1); filter: brightness(1.05); }
+  34%  { left: 50%; top: 42%; transform: translate(-50%, -50%) scale(1.04); filter: brightness(1.08); opacity: 1; }
+  /* 컷인 후에는 서서히 검열되어 사라진다 — 우미관 간판·전광판·릴판 어느 것도 가리지 않는다 */
+  46%  { left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.86); opacity: 0; filter: brightness(1); }
+  100% { left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.86); opacity: 0; }
+}
+/* 올 김두한 잭팟(runAllRedmaJackpot) 중에는 전용 강림 히어로(.yain-jackpot-hero)가 담당 → 중복 엠블럼 숨김 */
+html[data-machine="yain"] .app[data-jackpot="1"] ~ .yain-stage-fx .ysf-5 .ysf-emblem { animation: none; opacity: 0; }
+
+/* ============================================================
+   v33 — 5단계 올 김두한(16칸) 잭팟 '김두한 강림' (.yain-jackpot-hero)
+   · 중절모·트렌치코트 김두한(불타는 앰버 아우라)이 중앙에 웅장하게 강림 →
+     15초 JACKPOT FEVER 동안 우측 상단 메달리온으로 내려앉아 위엄 유지 → 피날레 종료 시 페이드아웃
+   ============================================================ */
+html[data-machine="yain"] .yain-jackpot-hero {
+  display: block; position: fixed; inset: 0; z-index: 66; pointer-events: none; overflow: hidden;
+  opacity: 0; transition: opacity .85s ease;
+}
+html[data-machine="yain"] .yain-jackpot-hero.show { opacity: 1; }
+html[data-machine="yain"] .yain-jackpot-hero.is-out { opacity: 0; }
+html[data-machine="yain"] .yain-jackpot-hero .yjh-flash {
+  position: absolute; inset: 0; opacity: 0;
+  background: radial-gradient(58% 46% at 50% 44%, rgba(255,244,214,.88) 0%, rgba(255,150,40,.36) 34%, rgba(217,48,37,.16) 56%, transparent 76%);
+}
+html[data-machine="yain"] .yain-jackpot-hero.show .yjh-flash { animation: yjhFlash 1.3s ease-out both; }
+@keyframes yjhFlash { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
+html[data-machine="yain"] .yain-jackpot-hero .yjh-stage {
+  position: absolute; left: 50%; top: 44%;
+  width: min(76vw, 340px); aspect-ratio: 1 / 1;
+  transform: translate(-50%, -50%);
+  will-change: top, transform, filter, opacity;
+}
+html[data-machine="yain"] .yain-jackpot-hero.show .yjh-stage { animation: yjhCutin 15.5s cubic-bezier(.2,.75,.25,1) both; }
+@keyframes yjhCutin {
+  0%   { left: 50%; top: 44%; transform: translate(-50%,-50%) scale(.16) rotate(-9deg); opacity: 0; filter: brightness(2.6) blur(7px); }
+  6%   { left: 50%; top: 44%; transform: translate(-50%,-50%) scale(1.2) rotate(0deg); opacity: 1; filter: brightness(1.4) blur(0); }
+  11%  { left: 50%; top: 44%; transform: translate(-50%,-50%) scale(1); filter: brightness(1.05); }
+  22%  { left: 50%; top: 44%; transform: translate(-50%,-50%) scale(1.05); filter: brightness(1.1); }
+  30%  { left: 50%; top: 44%; transform: translate(-50%,-50%) scale(1); filter: brightness(1.02); opacity: 1; }
+  /* 강림 컷인 후에는 서서히 검열되어 사라진다 — 우미관 간판·전광판을 가리지 않음 (피날레는 램프·빔·동전·불티가 이어간다) */
+  42%  { left: 50%; top: 44%; transform: translate(-50%,-50%) scale(.82); opacity: 0; filter: brightness(1); }
+  100% { left: 50%; top: 44%; transform: translate(-50%,-50%) scale(.82); opacity: 0; }
+}
+html[data-machine="yain"] .yjh-rays {
+  position: absolute; inset: -58%; border-radius: 50%; z-index: 0;
+  background: conic-gradient(from 0deg,
+    transparent 0deg 8deg, rgba(255,210,110,.38) 12deg 16deg, transparent 20deg 38deg,
+    rgba(255,110,40,.32) 42deg 47deg, transparent 51deg 74deg,
+    rgba(255,210,110,.36) 78deg 83deg, transparent 87deg 112deg,
+    rgba(255,110,40,.32) 116deg 121deg, transparent 125deg 150deg,
+    rgba(255,210,110,.36) 154deg 158deg, transparent 162deg 196deg,
+    rgba(255,110,40,.30) 200deg 205deg, transparent 209deg 240deg,
+    rgba(255,210,110,.36) 244deg 249deg, transparent 253deg 288deg,
+    rgba(255,110,40,.32) 292deg 297deg, transparent 301deg 330deg,
+    rgba(255,210,110,.34) 334deg 338deg, transparent 342deg 360deg);
+  -webkit-mask: radial-gradient(circle, #000 26%, rgba(0,0,0,.65) 46%, transparent 70%);
+  mask: radial-gradient(circle, #000 26%, rgba(0,0,0,.65) 46%, transparent 70%);
+  filter: drop-shadow(0 0 18px rgba(255,150,40,.55));
+  animation: yjhRays 13s linear infinite;
+}
+@keyframes yjhRays { to { transform: rotate(360deg); } }
+html[data-machine="yain"] .yjh-aura {
+  position: absolute; inset: -14%; border-radius: 50%; z-index: 1; pointer-events: none;
+  background:
+    radial-gradient(closest-side, rgba(255,190,90,.55) 0%, rgba(255,110,36,.42) 44%, rgba(217,48,37,.28) 68%, transparent 84%);
+  filter: blur(10px);
+  animation: yjhAura 1.1s ease-in-out infinite alternate;
+}
+@keyframes yjhAura { from { opacity: .72; transform: scale(.96); } to { opacity: 1; transform: scale(1.06); } }
+html[data-machine="yain"] .yjh-ring {
+  position: absolute; inset: 2%; border-radius: 50%; z-index: 1; pointer-events: none;
+  border: 2.5px solid rgba(255,224,140,.92);
+  box-shadow: 0 0 22px rgba(255,180,60,.75), 0 0 44px rgba(217,48,37,.55), inset 0 0 26px rgba(255,150,40,.5);
+  animation: yjhRing 2.2s ease-out infinite;
+}
+html[data-machine="yain"] .yjh-ring-2 { animation-delay: 1.1s; border-color: rgba(255,120,60,.88); }
+@keyframes yjhRing { 0% { transform: scale(.86); opacity: .95; } 100% { transform: scale(1.36); opacity: 0; } }
+html[data-machine="yain"] .yjh-emblem {
+  position: absolute; inset: 6%; width: 88%; height: 88%; z-index: 2;
+  object-fit: cover; border-radius: 12%;
+  border: 3px solid #FFD98A;
+  box-shadow:
+    0 0 26px rgba(255,170,50,.9),
+    0 0 64px rgba(255,90,36,.66),
+    0 0 110px rgba(217,48,37,.56),
+    inset 0 0 30px rgba(20,8,4,.7);
+  animation: yjhFloat 2.4s ease-in-out 1.2s infinite alternate;
+}
+@keyframes yjhFloat {
+  from { transform: scale(1) translateY(0); filter: brightness(1); }
+  to   { transform: scale(1.035) translateY(-1.2%); filter: brightness(1.12); }
+}
+html[data-machine="yain"] .yjh-ember {
+  position: absolute; z-index: 3; width: 12px; height: 12px; border-radius: 50%; opacity: 0;
+  background: radial-gradient(circle, #FFF8E0 0 18%, #FFB13B 38% 58%, rgba(217,48,37,.6) 72%, transparent 80%);
+  filter: drop-shadow(0 0 6px #FF9A3D) drop-shadow(0 0 14px rgba(217,48,37,.75));
+  animation: yjhEmber 2.2s linear infinite;
+}
+html[data-machine="yain"] .yjh-ember.ya { left: 4%; bottom: 2%; animation-delay: 0s; }
+html[data-machine="yain"] .yjh-ember.yb { left: 30%; bottom: -4%; width: 9px; height: 9px; animation-delay: .5s; }
+html[data-machine="yain"] .yjh-ember.yc { left: 58%; bottom: -2%; width: 14px; height: 14px; animation-delay: 1.0s; }
+html[data-machine="yain"] .yjh-ember.yd { left: 82%; bottom: 0%; width: 10px; height: 10px; animation-delay: 1.5s; }
+html[data-machine="yain"] .yjh-ember.ye { left: 94%; bottom: 6%; width: 8px; height: 8px; animation-delay: 1.8s; }
+@keyframes yjhEmber {
+  0% { transform: translate3d(0, 0, 0) scale(.5); opacity: 0; }
+  16% { opacity: .95; }
+  72% { opacity: .8; }
+  100% { transform: translate3d(18px, -110%, 0) scale(1.3); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-machine="yain"] .us-name,
+  html[data-machine="yain"] .us-bulbs,
+  html[data-machine="yain"] .yain-board-bulbs .yb,
+  html[data-machine="yain"] .yain-board-bulbs .ybc,
+  html[data-machine="yain"] .yain-stage-fx .ysf-goldray,
+  html[data-machine="yain"] .yain-stage-fx .ysf-goldburst,
+  html[data-machine="yain"] .yain-stage-fx .ysf-firewall,
+  html[data-machine="yain"] .yain-stage-fx .ysf-fog,
+  html[data-machine="yain"] .yain-stage-fx .ysf-smog,
+  html[data-machine="yain"] .yain-stage-fx .ysf-spot,
+  html[data-machine="yain"] .yain-stage-fx .ysf-ember,
+  html[data-machine="yain"] .yain-jackpot-hero .yjh-rays,
+  html[data-machine="yain"] .yain-jackpot-hero .yjh-aura,
+  html[data-machine="yain"] .yain-jackpot-hero .yjh-ring,
+  html[data-machine="yain"] .yain-jackpot-hero .yjh-ember,
+  html[data-machine="yain"] .yain-jackpot-hero .yjh-emblem { animation: none !important; }
+  html[data-machine="yain"] .yain-stage-fx .ysf-goldray,
+  html[data-machine="yain"] .yain-stage-fx .ysf-goldburst,
+  html[data-machine="yain"] .yain-stage-fx .ysf-firewall { opacity: .9; }
+  html[data-machine="yain"] .yain-stage-fx .ysf-emblem { animation: none !important; opacity: 0; }
+}

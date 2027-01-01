@@ -226,6 +226,52 @@
       0 0 30px rgba(34,211,238,.6),
       0 0 46px rgba(250,204,21,.4);
   }
+  /* 3호기 야인시대 — 1940 종로 느와르 앰버 · 브라스 · 크림슨 카드 테마 (v33) */
+  .card.open.yain {
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgba(255,166,35,.26) 0%, transparent 55%),
+      linear-gradient(180deg, rgba(64,28,12,.97) 0%, rgba(24,11,6,.99) 100%);
+    border-color: #FFD08A;
+    box-shadow:
+      inset 0 1px 0 rgba(255,240,200,.42),
+      0 8px 26px rgba(0,0,0,.62),
+      0 0 22px rgba(245,166,35,.30),
+      0 0 36px rgba(217,48,37,.28);
+  }
+  .card.open.yain:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255,240,200,.55),
+      0 10px 30px rgba(0,0,0,.7),
+      0 0 28px rgba(245,166,35,.42),
+      0 0 44px rgba(217,48,37,.38);
+  }
+  .card.open.yain.picked {
+    box-shadow:
+      inset 0 0 0 2px rgba(255,214,130,.7),
+      0 8px 26px rgba(0,0,0,.62),
+      0 0 30px rgba(255,150,40,.6),
+      0 0 46px rgba(217,48,37,.42);
+  }
+  .card.yain .pick input:checked + .pick-box {
+    background: linear-gradient(180deg, #FFD98A 0%, #E0601E 100%);
+    border-color: #FFF7D6;
+    box-shadow: 0 0 12px rgba(245,166,35,.85), inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .card.yain .pick input:checked + .pick-box::after { color: #3A1600; }
+  .card.yain .emblem {
+    border-radius: 18px;
+    border-color: rgba(255,214,130,.92);
+    box-shadow: 0 0 22px rgba(245,166,35,.55), 0 0 12px rgba(217,48,37,.5);
+  }
+  .card.yain .c-meta { color: #FFD9A0; }
+  .card.yain .c-jp { color: #FFE08A; }
+  .card.yain .btn-enter {
+    border-color: rgba(255,224,160,.78);
+    background: linear-gradient(180deg, #FFB14A 0%, #E0601E 52%, #8E1A12 100%);
+    color: #FFF6DC;
+    text-shadow: 0 1px 0 rgba(90,12,8,.6);
+    box-shadow: 0 4px 14px rgba(190,70,20,.55), inset 0 1px 0 rgba(255,255,255,.4);
+  }
   .badge-open {
     position: absolute; top: 10px; left: 10px;
     padding: 2px 8px; border-radius: 999px;
@@ -356,16 +402,16 @@
     <header class="hdr">
       <div>
         <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
-        <h1 class="title">REDMA SLOT <span class="ver">v32</span></h1>
+        <h1 class="title">REDMA SLOT <span class="ver">v33</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
     </header>
 
-    <!-- v32 — 오픈된 머신(1호기·2호기) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
+    <!-- v33 — 오픈 머신(적토마·포세이돈·야인시대) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
     <section class="grand" id="grandBox" aria-label="오픈 머신 합산 그랜드 잭팟">
       <div class="grand-label"><span class="g-ico" aria-hidden="true">👑</span><span>GRAND JACKPOT</span><span class="g-ico" aria-hidden="true">👑</span></div>
-      <div class="grand-amt" id="grandAmt" aria-live="polite">12,000,000</div>
-      <div class="grand-sub" id="grandSub">1호기 + 2호기 합산</div>
+      <div class="grand-amt" id="grandAmt" aria-live="polite">18,000,000</div>
+      <div class="grand-sub" id="grandSub">3대 합산 · 적토마 + 포세이돈 + 야인시대</div>
       <div class="ticker" id="ticker" aria-label="최근 잭팟 당첨 소식">
         <div class="ticker-track" id="tickerTrack">
           <span class="ticker-set" id="tickerSetA"></span><span class="ticker-set" id="tickerSetB" aria-hidden="true"></span>
@@ -379,54 +425,52 @@
     </div>
 
     <main class="grid" aria-label="슬롯 머신 대기 창">
-      <article class="card open redma" id="machine1" data-machine="redma" role="button" tabindex="0" aria-label="1호기 적토마 입장하기">
-        <span class="badge-open">OPEN</span>
+      <article class="card open redma" id="machine1" data-machine="redma" role="button" tabindex="0" aria-label="적토마 입장하기">
         <label class="pick" title="멀티 슬롯에 포함">
-          <input type="checkbox" id="pickRedma" data-machine="redma" aria-label="1호기 적토마 선택">
+          <input type="checkbox" id="pickRedma" data-machine="redma" aria-label="적토마 선택">
           <span class="pick-box" aria-hidden="true"></span>
         </label>
         <img class="emblem" src="icons/wild.webp" alt="적토마">
         <div>
-          <span class="c-no">1호기</span>
           <h2 class="c-title">적토마</h2>
           <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp1">JACKPOT 6,000,000</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter1">입장하기</button>
       </article>
 
-      <article class="card open poseidon" id="machine2" data-machine="poseidon" role="button" tabindex="0" aria-label="2호기 포세이돈 입장하기">
-        <span class="badge-open">OPEN</span>
+      <article class="card open poseidon" id="machine2" data-machine="poseidon" role="button" tabindex="0" aria-label="포세이돈 입장하기">
         <label class="pick" title="멀티 슬롯에 포함">
-          <input type="checkbox" id="pickPoseidon" data-machine="poseidon" aria-label="2호기 포세이돈 선택">
+          <input type="checkbox" id="pickPoseidon" data-machine="poseidon" aria-label="포세이돈 선택">
           <span class="pick-box" aria-hidden="true"></span>
         </label>
         <img class="emblem" src="icons-poseidon/emblem.webp" alt="포세이돈">
         <div>
-          <span class="c-no">2호기</span>
           <h2 class="c-title">포세이돈</h2>
           <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp2">JACKPOT 6,000,000</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter2">입장하기</button>
       </article>
 
-      <article class="card soon" aria-label="준비중 3호기">
-        <label class="pick" title="준비중">
-          <input type="checkbox" disabled aria-label="3호기 준비중">
+      <article class="card open yain" id="machine3" data-machine="yain" role="button" tabindex="0" aria-label="야인시대 입장하기">
+        <label class="pick" title="멀티 슬롯에 포함">
+          <input type="checkbox" id="pickYain" data-machine="yain" aria-label="야인시대 선택">
           <span class="pick-box" aria-hidden="true"></span>
         </label>
-        <div class="lock-ico" aria-hidden="true">🔒</div>
-        <div class="soon-label">준비중 · 3호기</div>
-        <div class="soon-tag">COMING SOON</div>
+        <img class="emblem" src="icons-yain/emblem.webp" alt="야인시대">
+        <div>
+          <h2 class="c-title">야인시대</h2>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp3">JACKPOT 6,000,000</span></p>
+        </div>
+        <button type="button" class="btn-enter" id="btnEnter3">입장하기</button>
       </article>
 
-      <article class="card soon" aria-label="준비중 4호기">
+      <article class="card soon" aria-label="4호기 준비중">
         <label class="pick" title="준비중">
           <input type="checkbox" disabled aria-label="4호기 준비중">
           <span class="pick-box" aria-hidden="true"></span>
         </label>
         <div class="lock-ico" aria-hidden="true">🔒</div>
-        <div class="soon-label">준비중 · 4호기</div>
-        <div class="soon-tag">COMING SOON</div>
+        <div class="soon-label">4호기 준비중</div>
       </article>
     </main>
   </div>
@@ -436,18 +480,20 @@
 <script>
 (function () {
   'use strict';
-  var V = 'v=31';
+  var V = 'v=33';
 
   /* ============================================================
      잭팟 풀 · 최근 당첨 기록 (각 머신이 app.js 에서 쓰는 키 그대로 읽는다)
-     · 1호기 적토마  : redmaslot_jp_pool_v1 / redmaslot_last_jackpot_v1
-     · 2호기 포세이돈: redmaslot_jp_pool_poseidon_v1 / redmaslot_last_jackpot_poseidon_v1
-     · 3·4호기 준비중: open:false → 합산에서 제외(0). 오픈 시 open:true + 키만 넣으면 자동 합산된다.
+     · 적토마  : redmaslot_jp_pool_v1 / redmaslot_last_jackpot_v1
+     · 포세이돈: redmaslot_jp_pool_poseidon_v1 / redmaslot_last_jackpot_poseidon_v1
+     · 야인시대: redmaslot_jp_pool_yain_v1 / redmaslot_last_jackpot_yain_v1
+     · 4호기 준비중: open:false → 합산에서 제외(0). 오픈 시 open:true + 키만 넣으면 자동 합산된다.
      ============================================================ */
   var JP_MAX = 6000000;
   var MACHINES = [
     { id: 'redma',    name: '적토마',   poolKey: 'redmaslot_jp_pool_v1',            lastKey: 'redmaslot_last_jackpot_v1',            open: true },
-    { id: 'poseidon', name: '포세이돈', poolKey: 'redmaslot_jp_pool_poseidon_v1',   lastKey: 'redmaslot_last_jackpot_poseidon_v1',   open: true }
+    { id: 'poseidon', name: '포세이돈', poolKey: 'redmaslot_jp_pool_poseidon_v1',   lastKey: 'redmaslot_last_jackpot_poseidon_v1',   open: true },
+    { id: 'yain',     name: '야인시대', poolKey: 'redmaslot_jp_pool_yain_v1',       lastKey: 'redmaslot_last_jackpot_yain_v1',       open: true }
   ];
 
   function readPool(m) {
@@ -467,9 +513,10 @@
   var grandSub = document.getElementById('grandSub');
   var lobbyJp1 = document.getElementById('lobbyJp1');
   var lobbyJp2 = document.getElementById('lobbyJp2');
+  var lobbyJp3 = document.getElementById('lobbyJp3');
   var lastGrand = -1;
 
-  var jpEls = { redma: lobbyJp1, poseidon: lobbyJp2 };
+  var jpEls = { redma: lobbyJp1, poseidon: lobbyJp2, yain: lobbyJp3 };
   function renderJackpots() {
     var total = 0, openCount = 0, names = [];
     for (var i = 0; i < MACHINES.length; i++) {
@@ -493,8 +540,8 @@
   var DEMO_TICKER_SAMPLES = [   /* working 흐름 확인용 샘플 — 실제 당첨 기록이 아님 (운영 시 TICKER_DEMO_ON=false) */
     { machine: '적토마',   nick: '레드마킹',   amount: 6000000, time: '19:12' },
     { machine: '포세이돈', nick: '블루웨이브', amount: 6000000, time: '19:28' },
-    { machine: '적토마',   nick: '골드러너',   amount: 6000000, time: '19:45' },
-    { machine: '포세이돈', nick: '오션스타',   amount: 6000000, time: '20:03' }
+    { machine: '야인시대', nick: '종로의밤',   amount: 6000000, time: '19:45' },
+    { machine: '야인시대', nick: '우미관단골', amount: 6000000, time: '20:03' }
   ];
   var EMPTY_TICKER_TEXT = '✦ 첫 번째 잭팟의 주인공이 되어 보세요 · 당첨 즉시 실시간 공개 ✦';
 
@@ -554,20 +601,24 @@
   /* ---------------- 선택 체크박스 → 단일/멀티 입장 ---------------- */
   var URL_SINGLE = {
     redma: 'index.html?' + V,
-    poseidon: 'index.html?theme=poseidon&' + V
+    poseidon: 'index.html?theme=poseidon&' + V,
+    yain: 'index.html?theme=yain&' + V
   };
   var picks = {
     redma: document.getElementById('pickRedma'),
-    poseidon: document.getElementById('pickPoseidon')
+    poseidon: document.getElementById('pickPoseidon'),
+    yain: document.getElementById('pickYain')
   };
   var cards = {
     redma: document.getElementById('machine1'),
-    poseidon: document.getElementById('machine2')
+    poseidon: document.getElementById('machine2'),
+    yain: document.getElementById('machine3')
   };
   function selectedList() {
     var sel = [];
     if (picks.redma && picks.redma.checked) sel.push('redma');
     if (picks.poseidon && picks.poseidon.checked) sel.push('poseidon');
+    if (picks.yain && picks.yain.checked) sel.push('yain');
     return sel;
   }
   function enterSingle(id) { window.location.href = URL_SINGLE[id]; }
@@ -599,6 +650,7 @@
   });
   document.getElementById('btnEnter1').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('redma'); });
   document.getElementById('btnEnter2').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('poseidon'); });
+  document.getElementById('btnEnter3').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('yain'); });
 
   var toastEl = document.getElementById('lobbyToast'), toastTimer = null;
   function toast(msg) {

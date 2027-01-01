@@ -16,17 +16,31 @@
   var params;
   try { params = new URLSearchParams(location.search); } catch (e) { params = { get: function () { return null; } }; }
   var EMBED = params.get('embed') === '1';
-  /* v32 — 2호기 포세이돈: ?theme=poseidon 하나로 테마 전환(engine.js·app.js·audio 100% 공유) */
-  var MACHINE = (params.get('theme') === 'poseidon') ? 'poseidon' : 'redma';
+  /* v32 — 2호기 포세이돈 / v33 — 3호기 야인시대: ?theme=poseidon|yain 하나로 테마 전환(engine.js·1~5단계 예시 음악·배율 로직 100% 공유) */
+  var MACHINE = (params.get('theme') === 'poseidon') ? 'poseidon' : (params.get('theme') === 'yain' ? 'yain' : 'redma');
   var IS_POSEIDON = MACHINE === 'poseidon';
-  var ICON_DIR = IS_POSEIDON ? 'icons-poseidon/' : 'icons/';
+  var IS_YAIN = MACHINE === 'yain';
+  var IS_THEMED = IS_POSEIDON || IS_YAIN;
+  var ICON_DIR = IS_POSEIDON ? 'icons-poseidon/' : (IS_YAIN ? 'icons-yain/' : 'icons/');
   var FORCE_MUTE = params.get('mute') === '1';   /* v32 멀티 슬롯: 2호기 기본 음소거 */
-  function MT(s) { return IS_POSEIDON ? String(s).replace(/레드마/g, '포세이돈').replace(/REDMA/g, 'POSEIDON') : String(s); }
-  /* 포세이돈 8종 심볼 이름 — Engine.NAMES/EN 배열을 그 자리에서 교체해 배당표·당첨 메시지가 자동 치환된다(engine.js 파일은 그대로 공유) */
+  function MT(s) {
+    s = String(s);
+    if (IS_POSEIDON) return s.replace(/레드마/g, '포세이돈').replace(/REDMA/g, 'POSEIDON');
+    if (IS_YAIN) return s.replace(/레드마/g, '김두한').replace(/REDMA/g, 'KIM DU-HAN').replace(/백마 4매치/g, '시라소니 4매치');
+    return s;
+  }
+  /* 2호기 포세이돈 · 3호기 야인시대 8종 심볼 이름 — Engine.NAMES/EN 배열을 그 자리에서 교체해 배당표·당첨 메시지가 자동 치환된다(engine.js 파일은 그대로 공유) */
   (function () {
-    if (!IS_POSEIDON) return;
-    var KN = ['진주 조개', '고대 닻', '에메랄드 불가사리', '소라 뿔나팔', '심해 보물상자', '해마 왕관', '황금 삼지창', '포세이돈 WILD'];
-    var KNE = ['PEARL SHELL', 'SEA ANCHOR', 'EMERALD STARFISH', 'CONCH HORN', 'SUNKEN TREASURE', 'ROYAL SEAHORSE', 'GOLDEN TRIDENT', 'POSEIDON WILD'];
+    if (!IS_POSEIDON && !IS_YAIN) return;
+    var KN, KNE;
+    if (IS_POSEIDON) {
+      KN = ['진주 조개', '고대 닻', '에메랄드 불가사리', '소라 뿔나팔', '심해 보물상자', '해마 왕관', '황금 삼지창', '포세이돈 WILD'];
+      KNE = ['PEARL SHELL', 'SEA ANCHOR', 'EMERALD STARFISH', 'CONCH HORN', 'SUNKEN TREASURE', 'ROYAL SEAHORSE', 'GOLDEN TRIDENT', 'POSEIDON WILD'];
+    } else {
+      /* v33 야인시대 — 엔진 슬롯 인덱스 그대로(배율·가중치 100% 동일): 0 일본 병사 · 1 신상사 · 2 쌍칼 · 3 구마적 · 4 하야시 · 5 이정재 · 6 시라소니 · 7 김두한 WILD */
+      KN = ['일본 병사', '신상사', '쌍칼', '구마적', '하야시', '이정재', '시라소니', '김두한 WILD'];
+      KNE = ['JAPANESE SOLDIER', 'SANG-SA', 'SSANG-KAL', 'KUMAJEOK', 'HAYASHI', 'LEE JUNG-JAE', 'SIRASONI', 'KIM DU-HAN WILD'];
+    }
     for (var i = 0; i < Engine.NAMES.length; i++) { Engine.NAMES[i] = KN[i]; Engine.EN[i] = KNE[i]; }
   })();
   var START_BALANCE = 1000000;
@@ -219,9 +233,9 @@
       }
     } catch (e) {}
   }
-  /* v32 — 머신별 독립 잭팟 풀·최근 당첨 키 (대기 창 GRAND JACKPOT 합산은 두 키를 그대로 읽는다) */
-  var LS_LAST_JP = IS_POSEIDON ? 'redmaslot_last_jackpot_poseidon_v1' : 'redmaslot_last_jackpot_v1';
-  var LS_JP_POOL = IS_POSEIDON ? 'redmaslot_jp_pool_poseidon_v1' : 'redmaslot_jp_pool_v1';
+  /* v32 — 머신별 독립 잭팟 풀·최근 당첨 키 (대기 창 GRAND JACKPOT 합산은 이 키들을 그대로 읽는다) */
+  var LS_LAST_JP = IS_POSEIDON ? 'redmaslot_last_jackpot_poseidon_v1' : (IS_YAIN ? 'redmaslot_last_jackpot_yain_v1' : 'redmaslot_last_jackpot_v1');
+  var LS_JP_POOL = IS_POSEIDON ? 'redmaslot_jp_pool_poseidon_v1' : (IS_YAIN ? 'redmaslot_jp_pool_yain_v1' : 'redmaslot_jp_pool_v1');
   var JP_POOL_MAX = 6000000;
   var JP_POOL_STEP = 30000;   /* 200판 × 30,000 = 6,000,000 (유저 화면엔 판수 비노출 · 숫자만 실시간 상승) */
   var jpAmtEl = $('jpAmt');
@@ -923,6 +937,224 @@
     }
   };
 
+  /* ============================================================
+     v33 — 3호기 야인시대 전용 SFX (1940년대 종로 느와르 · 주먹 액션 · 옛 극장)
+     · 1호기(말발굽·경마 트럼펫) · 2호기(심해 사이버 신스) 계열과 완전히 다른 음색.
+     · 같은 sfxBus · SFX_GATE(1~5단계 음악 중 잔효과음 차단 · 결정적 효과음 통과) 규칙을 그대로 공유한다.
+     ============================================================ */
+  /* 금관 브라스 — 디튠 소우 3성 + 로우패스 + 비브라토 (1940 스윙 밴드) */
+  function yainBrass(freq, dur, vol, when, opt) {
+    if (sfxBlock('yainBrass')) return;
+    var c = ac(); if (!c) return;
+    opt = opt || {};
+    if (!isFinite(freq) || freq <= 0 || !isFinite(dur) || dur <= 0) return;
+    var t0 = safeT0(c, when);
+    var out = c.createGain();
+    var v = Math.max(0.0002, vol == null ? 0.07 : vol);
+    out.gain.setValueAtTime(0.0002, t0);
+    eRamp(out.gain, v, t0 + (opt.attack == null ? 0.022 : opt.attack), c);
+    eRamp(out.gain, 0.0002, t0 + dur, c);
+    var flt = c.createBiquadFilter(); flt.type = 'lowpass'; flt.Q.value = opt.q == null ? 2.4 : opt.q;
+    flt.frequency.setValueAtTime(Math.max(200, (opt.cut || 2400) * (opt.from || 1)), t0);
+    if (opt.sweep) eRamp(flt.frequency, opt.sweep, t0 + dur, c);
+    flt.connect(out); out.connect(sfxOut(c));
+    var dets = [0, 9, -7];
+    for (var i = 0; i < dets.length; i++) {
+      var o = c.createOscillator(); o.type = (i === 1 && opt.square) ? 'square' : 'sawtooth';
+      var f = Math.max(20, freq * Math.pow(2, dets[i] / 1200));
+      o.frequency.setValueAtTime(f, t0);
+      if (opt.to) eRamp(o.frequency, Math.max(20, opt.to), t0 + dur, c);
+      var lfo = c.createOscillator(); lfo.type = 'sine'; lfo.frequency.setValueAtTime(opt.vib || 5.2, t0);
+      var lg = c.createGain(); lg.gain.setValueAtTime(f * (opt.vibDepth == null ? 0.006 : opt.vibDepth), t0);
+      lfo.connect(lg); lg.connect(o.frequency);
+      var og = c.createGain(); og.gain.setValueAtTime(i === 0 ? 0.64 : 0.24, t0);
+      o.connect(og); og.connect(flt);
+      o.start(t0); o.stop(t0 + dur + 0.06);
+      lfo.start(t0); lfo.stop(t0 + dur + 0.06);
+    }
+  }
+  /* 주먹 임팩트 '쾅!' — 서브 드롭 + 저역 크랙 + 너클 스냅 */
+  function yainPunch(when, s) {
+    if (sfxBlock('yainPunch')) return;
+    s = s == null ? 1 : s;
+    var w = when || 0;
+    tone(165, 0.24, 'sine', 0.28 * s, w, { to: 38, attack: 0.003 });
+    tone(92, 0.20, 'triangle', 0.13 * s, w, { to: 44, attack: 0.004 });
+    noiseHit(0.11, 0.20 * s, w, 'lowpass', 1500, 200, 0.9);
+    noiseHit(0.035, 0.11 * s, w, 'bandpass', 880, 560, 1.5);
+  }
+  /* 옛 극장 벨·징 — 비조화 배음(2.76 · 5.40 · 8.93배)의 종소리 */
+  function yainBell(freq, dur, vol, when) {
+    if (sfxBlock('yainBell')) return;
+    var f = freq || 1174.7, d = dur || 0.5, v = vol == null ? 0.07 : vol, w = when || 0;
+    var parts = [[1, 1], [2.76, 0.44], [5.40, 0.22], [8.93, 0.10]];
+    for (var i = 0; i < parts.length; i++) tone(f * parts[i][0], d * (i ? 0.55 : 1), 'sine', v * parts[i][1], w, { attack: 0.002 });
+  }
+  /* 심벌즈 · 브러시 스월 */
+  function yainCymbal(when, vol, dur) {
+    if (sfxBlock('yainCymbal')) return;
+    var w = when || 0, v = vol == null ? 0.07 : vol, d = dur || 0.5;
+    noiseHit(d, v, w, 'highpass', 5200, 2400, 0.7);
+    noiseHit(d * 0.62, v * 0.6, w, 'bandpass', 7600, 3800, 0.9);
+  }
+  /* 스네어 브러시 (스윙 스낵) */
+  function yainSnare(when, vol, pitch) {
+    if (sfxBlock('yainSnare')) return;
+    var w = when || 0, v = vol == null ? 0.09 : vol, p = pitch || 1;
+    noiseHit(0.085, v, w, 'bandpass', 1750 * p, 880 * p, 0.95);
+    tone(205 * p, 0.055, 'triangle', v * 0.66, w, { to: 140 * p, attack: 0.002 });
+  }
+  /* 우드블록 · 가죽 장화 발소리 '똑' */
+  function yainWood(when, vol, f) {
+    if (sfxBlock('yainWood')) return;
+    var w = when || 0, v = vol == null ? 0.06 : vol, fr = f || 640;
+    tone(fr, 0.045, 'triangle', v, w, { to: fr * 0.58, attack: 0.002 });
+    noiseHit(0.022, v * 0.7, w, 'bandpass', fr * 2.1, fr * 1.2, 2.0);
+  }
+  /* 팀파니 · 극장 베이스 드럼 */
+  function yainTimpani(freq, when, vol) {
+    if (sfxBlock('yainTimpani')) return;
+    var f = Math.max(28, freq || 78), w = when || 0, v = vol == null ? 0.20 : vol;
+    tone(f, 0.42, 'sine', v, w, { to: f * 0.56, attack: 0.004 });
+    tone(f * 2.02, 0.16, 'triangle', v * 0.26, w, { to: f * 1.1, attack: 0.004 });
+    noiseHit(0.07, v * 0.25, w, 'lowpass', 320, 130, 0.8);
+  }
+  if (IS_YAIN) {
+    /* UI 클릭 — 극장 티켓 펀치 '짝' */
+    sfx.click = function () {
+      if (sfxBlock('click')) return;
+      noiseHit(0.03, 0.055, 0, 'bandpass', 2400, 1100, 1.8);
+      tone(520, 0.035, 'triangle', 0.04, 0, { to: 290, attack: 0.002 });
+    };
+    /* 릴·슬립 틱 — 가죽 장화 '쿵똑' (말발굽 아님) */
+    sfx.clop = function (when, strength, pitchMul) {
+      if (sfxBlock('clop')) return;
+      var s = strength == null ? 1 : strength, pm = pitchMul || 1, w = when || 0;
+      tone(232 * pm, 0.06, 'triangle', 0.085 * s, w, { to: 138 * pm, attack: 0.002 });
+      noiseHit(0.03, 0.055 * s, w, 'bandpass', 760 * pm, 420, 1.5);
+    };
+    /* 1940 스윙 워크 리듬 — 스네어 브러시 + 우드블록 '따닥 따닥' (4박) */
+    sfx.gallop = function (period, speed, when) {
+      if (sfxBlock('gallop')) return;
+      var beat = Math.max(0.05, ((period || 300) / 1000) / (speed || 1));
+      var w = (when || 0);
+      var hits = [[0, 1.0, 0], [0.33, 0.66, 1], [0.52, 0.88, 0], [0.75, 0.56, 1]];
+      for (var i = 0; i < hits.length; i++) {
+        var at = w + hits[i][0] * beat;
+        if (hits[i][2] === 0) yainSnare(at, 0.075 * hits[i][1], 1 + i * 0.03);
+        else yainWood(at, 0.06 * hits[i][1], 700 + i * 40);
+      }
+    };
+    /* 릴 착지 — 극장 북 '둥!' + 스네어 크랙 (열마다 피치 상승) */
+    sfx.stop = function (col, big) {
+      if (sfxBlock('stop')) return;
+      var b = clamp(big == null ? 1 : big, 0.4, 1.6), idx = clamp(col || 0, 0, 3);
+      tone(104 * Math.pow(1.06, idx), 0.17, 'sine', 0.21 * b, 0, { to: 47, attack: 0.004 });
+      tone(208 * Math.pow(1.06, idx), 0.09, 'triangle', 0.06 * b, 0, { to: 130, attack: 0.003 });
+      noiseHit(0.05, 0.11 * b, 0, 'bandpass', 1000 + idx * 140, 520, 1.1);
+      yainWood(0, 0.07 * b, 620 + idx * 55);
+    };
+    /* 심장 박동 — 극장 베이스 드럼 두근 */
+    sfx.heart = function (when, strength) {
+      if (sfxBlock('heart')) return;
+      var s = strength == null ? 1 : strength, w = when || 0;
+      tone(62, 0.15, 'sine', 0.175 * s, w, { to: 35, attack: 0.006 });
+      tone(54, 0.13, 'sine', 0.13 * s, w + 0.15, { to: 33, attack: 0.006 });
+      noiseHit(0.05, 0.03 * s, w, 'lowpass', 240, 110, 0.9);
+    };
+    /* 콘트라베이스 드론 */
+    sfx.drone = function (when) {
+      if (sfxBlock('drone')) return;
+      yainBrass(49, 1.0, 0.075, when || 0, { cut: 520, attack: 0.09, vib: 3.4, vibDepth: 0.003, q: 1.2 });
+      tone(98, 0.95, 'triangle', 0.045, when || 0, { attack: 0.1 });
+    };
+    /* 뮤트 트럼펫 스타카토 */
+    sfx.pulse = function (when, f, vol) {
+      if (sfxBlock('pulse')) return;
+      yainBrass(f || 622, 0.075, vol == null ? 0.05 : vol, when || 0, { cut: 1250, q: 3.6, attack: 0.008, vibDepth: 0.002 });
+    };
+    /* 트롬본 슬라이드 상승 */
+    sfx.riser = function (dur, when, vol) {
+      if (sfxBlock('riser')) return;
+      var d = dur || 0.7;
+      yainBrass(150, d, vol == null ? 0.06 : vol + 0.01, when || 0, { to: 470, cut: 900, sweep: 2600, attack: 0.05, vib: 6.2, q: 2.8 });
+      yainTimpani(66, when || 0, 0.10);
+    };
+    /* 일반(저배당) — 옛 극장 벨 딩동 + 엽전 몇 닢 와르르 */
+    sfx.winLow = function () {
+      if (sfxBlock('winLow')) return;
+      yainBell(1318.5, 0.36, 0.065, 0);
+      yainBell(1760, 0.30, 0.05, 0.085);
+      noiseHit(0.032, 0.035, 0.03, 'highpass', 6200, 0, 0.8);
+      noiseHit(0.028, 0.032, 0.12, 'bandpass', 5200, 3600, 1.4);
+      noiseHit(0.03, 0.03, 0.21, 'highpass', 7000, 0, 0.8);
+      yainWood(0.26, 0.05, 660);
+    };
+    /* 중급 — 스윙 브라스 3화음 + 스네어 필 */
+    sfx.winMid = function () {
+      if (sfxBlock('winMid')) return;
+      yainSnare(0, 0.06, 1.05); yainSnare(0.075, 0.045, 1.12);
+      var chord = [349.2, 440.0, 523.3, 622.3];
+      for (var i = 0; i < chord.length; i++) yainBrass(chord[i], 0.26, 0.055, 0.08 + i * 0.028, { cut: 2100, q: 2.0 });
+      yainBrass(174.6, 0.5, 0.06, 0.10, { cut: 900, q: 1.4 });
+      yainCymbal(0.30, 0.045, 0.42);
+      yainPunch(0.06, 0.55);
+    };
+    /* 고급 — 웅장한 브라스 + 팀파니 롤 + 주먹 임팩트 */
+    sfx.winHigh = function () {
+      if (sfxBlock('winHigh')) return;
+      yainTimpani(73.4, 0, 0.20);
+      yainPunch(0.02, 0.85);
+      yainBrass(130.8, 1.05, 0.085, 0.03, { cut: 1100, attack: 0.03, q: 1.8 });
+      var br = [261.6, 329.6, 392.0, 466.2];
+      for (var i = 0; i < br.length; i++) yainBrass(br[i], 0.92, 0.058, 0.06 + i * 0.03, { cut: 2400, attack: 0.03 });
+      var arp = [523.3, 622.3, 784.0, 932.3, 1046.5];
+      for (var j = 0; j < arp.length; j++) yainBrass(arp[j], 0.20, 0.052, 0.34 + j * 0.105, { cut: 2800, attack: 0.012 });
+      yainCymbal(0.62, 0.07, 0.7);
+      yainTimpani(73.4, 0.9, 0.16);
+    };
+    /* 잭팟 — 1940 느와르 그랜드 팡파레 (팀파니 롤 → 주먹 쾅 → 스윙 브라스 → 심벌 피날레) */
+    sfx.jackpot = function () {
+      if (sfxBlock('jackpot')) return;
+      var roll = [0, 0.11, 0.21, 0.30, 0.38, 0.45];
+      for (var r = 0; r < roll.length; r++) yainTimpani(73.4, roll[r], 0.12 + r * 0.024);
+      yainPunch(0.50, 1.0);
+      var fan = [392.0, 466.2, 587.3, 784.0, 932.3, 1174.7, 1568.0];
+      for (var i = 0; i < fan.length; i++) {
+        yainBrass(fan[i], 0.24, 0.062, 0.56 + i * 0.115, { cut: 3000, attack: 0.012 });
+        yainBrass(fan[i] / 2, 0.24, 0.045, 0.56 + i * 0.115, { cut: 1200, attack: 0.014 });
+      }
+      yainSnare(1.36, 0.07, 1.02); yainSnare(1.44, 0.06, 1.08); yainSnare(1.50, 0.07, 1.12);
+      yainPunch(1.58, 1.0);
+      var fin = [261.6, 392.0, 466.2, 587.3, 784.0, 1174.7];
+      for (var f = 0; f < fin.length; f++) yainBrass(fin[f], 1.55, 0.05, 1.58, { cut: 2600, attack: 0.03 });
+      yainTimpani(73.4, 1.58, 0.20);
+      yainCymbal(1.58, 0.085, 1.2);
+      yainTimpani(61.7, 2.28, 0.16);
+    };
+    /* 가로 3개 리치 — 극장 긴장 벨 + 스네어 롤 */
+    sfx.reachHit = function () {
+      if (sfxBlock('reachHit')) return;
+      yainBell(1568, 0.55, 0.075, 0);
+      yainBell(1174.7, 0.5, 0.05, 0.06);
+      for (var i = 0; i < 9; i++) yainSnare(0.05 + i * 0.052, 0.032 + i * 0.0045, 1 + i * 0.012);
+      yainTimpani(73.4, 0, 0.16);
+    };
+    /* 리치 착지 — 대형 주먹 충격 '쾅!' + 심벌 + (4매치 완성 시) 브라스 상승 */
+    sfx.reachLand = function (hit, weight) {
+      if (sfxBlock('reachLand')) return;
+      var w = weight == null ? 1 : weight;
+      yainPunch(0, 1.05 * w);
+      yainCymbal(0.01, 0.06 * w, 0.55);
+      yainTimpani(73.4, 0.02, 0.17 * w);
+      if (hit) {
+        yainBrass(466.2, 0.28, 0.06 * w, 0.06, { cut: 2600, attack: 0.015 });
+        yainBrass(587.3, 0.34, 0.06 * w, 0.15, { cut: 2800, attack: 0.015 });
+        yainBrass(784.0, 0.44, 0.06 * w, 0.24, { cut: 3200, attack: 0.015 });
+      }
+    };
+  }
+
   /* --- 말울음(히이잉!) · 경마장 트럼펫 팡파레 샘플 (레드마컵·고스톱 자산 재사용)
          v13: new Audio() 직접 출력 폐지 — decodeAudioData → AudioBufferSourceNode → gain(0.30~0.40) → 단일 그래프(mixSum) --- */
   var SAMPLES = { whinny: 'sfx/short-whinny.mp3', neigh: 'sfx/go-neigh.mp3', bugle: 'sfx/entry-bugle.mp3' };
@@ -948,7 +1180,38 @@
     sampleDecode[key] = p;
     return p;
   }
+  /* v33 — 3호기 야인시대: 기존 mp3 샘플(말울음 whinny·neigh / 경마 트럼펫 bugle)을 쓰지 않고
+     같은 호출 지점에서 1940 느와르 음색(극장 종 · 브라스 스팅 · 스윙 팡파레)을 Web Audio로 직접 합성한다 */
+  function yainSample(key, vol, delay) {
+    if (!state.sound) return;
+    var dec = decisiveDepth > 0;
+    if (!dec && sfxBlock('sample:' + key)) return;
+    var c = ac(); if (!c) return;
+    var w = delay || 0;
+    var g = clamp((vol == null ? 0.45 : vol) / 0.45, 0.25, 1.25);
+    if (key === 'whinny') {
+      /* 3단계 진입 — 옛 극장 종소리(징) + 팀파니 */
+      yainBell(880, 0.95, 0.07 * g, w);
+      yainBell(1174.7, 0.72, 0.048 * g, w + 0.14);
+      yainTimpani(65.4, w, 0.13 * g);
+    } else if (key === 'neigh') {
+      /* 4단계 진입 · BIG WIN — 브라스 스팅 + 스네어 필 */
+      yainBrass(233.1, 0.30, 0.065 * g, w, { cut: 2000, attack: 0.012, to: 261.6 });
+      yainBrass(349.2, 0.30, 0.055 * g, w + 0.06, { cut: 2200, attack: 0.012 });
+      yainSnare(w, 0.06 * g, 1.0); yainSnare(w + 0.1, 0.05 * g, 1.08);
+    } else if (key === 'bugle') {
+      /* MEGA WIN · 잭팟 — 1940 스윙 브라스 팡파레 */
+      var seq = [392.0, 466.2, 587.3, 698.5, 784.0, 932.3, 1174.7];
+      for (var i = 0; i < seq.length; i++) {
+        yainBrass(seq[i], 0.20, 0.052 * g, w + i * 0.105, { cut: 3000, attack: 0.012 });
+        yainBrass(seq[i] / 2, 0.20, 0.038 * g, w + i * 0.105, { cut: 1300, attack: 0.014 });
+      }
+      yainCymbal(w + 0.74, 0.07 * g, 0.9);
+      yainTimpani(73.4, w + 0.74, 0.16 * g);
+    }
+  }
   function playSample(key, vol, delay) {
+    if (IS_YAIN) { yainSample(key, vol, delay); return; }
     if (!state.sound) return;
     var src = SAMPLES[key]; if (!src) return;
     var dec = decisiveDepth > 0;                /* v14 B안: 결정적 구간(runDecisive)에서 부른 샘플만 통과 */
@@ -2835,6 +3098,20 @@
     var running = false, rafId = 0, last = 0;
     var sprites = {};
     var COLORS = { cyan: '#22D3EE', gold: '#FBBF24', magenta: '#F472B6', ice: '#93C5FD', white: '#FFFFFF', lime: '#A3E635', red: '#FB7185', violet: '#A78BFA', orange: '#FB923C', amber: '#FDE68A' };
+    /* v33 — 3호기 야인시대: 1940 종로 느와르 팔레트 — 사이버 시안·마젠타·네온을 전부 앰버·브라스·크림슨·횃불 주황으로 치환 */
+    if (IS_YAIN) {
+      COLORS.cyan = '#FFB347';      /* 앰버 브라스 */
+      COLORS.magenta = '#E0452B';   /* 크림슨 */
+      COLORS.ice = '#FFE3A8';       /* 따뜻한 전구빛 */
+      COLORS.gold = '#FFC24D';      /* 황금 */
+      COLORS.white = '#FFF6E0';     /* 종이 크림 */
+      COLORS.lime = '#F2B84B';      /* 놋쇠 */
+      COLORS.red = '#D93025';       /* 인장 붉은빛 */
+      COLORS.violet = '#B4532A';    /* 구리 */
+      COLORS.orange = '#FF8A2B';    /* 불티 주황 */
+      COLORS.amber = '#FFD98A';     /* 앰버 */
+      COLORS.yellow = '#FFE08A';
+    }
 
     /* v12: 황금 레드마 동전 대폭발 · 15초 잭팟 피날레 스포트라이트 */
     var coinImg = new Image(); coinImg.src = ICON_DIR + 'wild.webp';
@@ -2843,7 +3120,7 @@
     var coinCount = 0, coinBursts = 0, megaBursts = 0, feverCount = 0, spotUntil = 0;
     /* v15 5단계 — 350° 회전 빔: 꽝 = 부드러운 네온 서치라이트(6줄기) / 잭팟 = 나이트 클럽 초고속 컬러 체인지 레이저 빔폭주 */
     var beamMode = null, beamStart = 0;   /* null | 'stage5-bust' | 'jackpot-club' */
-    function beamSpeedDeg() { return beamMode === 'jackpot-club' ? 288 : (beamMode === 'stage5-bust' ? 108 : 0); }   /* 도/초 — 클럽 = 꽝의 2.67배속 */
+    function beamSpeedDeg() { return beamMode === 'jackpot-club' ? (IS_YAIN ? 204 : 288) : (beamMode === 'stage5-bust' ? (IS_YAIN ? 96 : 108) : 0); }   /* 도/초 — 클럽 = 꽝의 2.67배속 (야인시대는 앰버 빔을 조금 더 웅장하게) */
     function setBeamMode(mode) {
       var m = (mode === 'stage5-bust' || mode === 'jackpot-club') ? mode : null;
       if (m === beamMode) return beamMode;
@@ -2960,9 +3237,102 @@
     }
 
     /* ============================================================
+       v33 — 3호기 야인시대 전용 파티클: 불티(ember · 위로 피어오르는 앰버 불꽃) · 연기(smoke)
+       ============================================================ */
+    function emberBurst(x, y, n, power) {
+      var pw = power || 1, now = performance.now();
+      for (var i = 0; i < n; i++) {
+        var ang = Math.random() * Math.PI * 2, v = (0.6 + Math.random() * 3.4) * pw;
+        parts.push({
+          kind: 'ember', x: x + (Math.random() - 0.5) * 48, y: y + (Math.random() - 0.5) * 48,
+          vx: Math.cos(ang) * v, vy: Math.sin(ang) * v - (0.8 + Math.random() * 1.8) * pw,
+          g: -(0.02 + Math.random() * 0.035), drag: 0.985, size: 4 + Math.random() * 9,
+          color: Math.random() < 0.32 ? 'red' : (Math.random() < 0.5 ? 'orange' : 'amber'),
+          life: 1.1 + Math.random() * 1.7, age: 0, born: now + Math.random() * 160
+        });
+      }
+      ensureLoop();
+    }
+    function smokePuff(x, y, n, power) {
+      var pw = power || 1, now = performance.now();
+      for (var i = 0; i < n; i++) {
+        parts.push({
+          kind: 'smoke', x: x + (Math.random() - 0.5) * 60, y: y + (Math.random() - 0.5) * 30,
+          vx: (Math.random() - 0.5) * 1.2 * pw, vy: -(0.25 + Math.random() * 0.75) * pw,
+          g: -0.004, drag: 0.995, size: 34 + Math.random() * 54, rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.12,
+          color: Math.random() < 0.5 ? '#6E5440' : '#8A6A4E', life: 1.6 + Math.random() * 1.4, age: 0, born: now + Math.random() * 120
+        });
+      }
+      ensureLoop();
+    }
+
+    /* ============================================================
        v12 — 황금 레드마 동전 (3D 느낌: 회전하며 옆면 두께·금빛 광택)
        ============================================================ */
+    /* v33 — 야인시대 전용 주화: 김두한 메달리온(앤티크 브라스 / 건메탈 실버) + 톱니 테두리 + 느와르 인장 링 */
+    function yainCoinSprite(theme) {
+      var silver = theme === 'silver';
+      if (!silver && coinSpriteCv) return coinSpriteCv;
+      if (silver && coinSpriteSilverCv) return coinSpriteSilverCv;
+      var s = document.createElement('canvas'); s.width = s.height = 128;
+      var g = s.getContext('2d');
+      /* ① 주화 이빨(톱니) 24개 */
+      var teeth = 24, cx = 64, cy = 64;
+      g.beginPath();
+      for (var t = 0; t < teeth * 2; t++) {
+        var an = (t / (teeth * 2)) * Math.PI * 2 - Math.PI / 2;
+        var rr = (t % 2 === 0) ? 63 : 56.5;
+        var px = cx + Math.cos(an) * rr, py = cy + Math.sin(an) * rr;
+        if (t === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.closePath();
+      var rim = g.createLinearGradient(12, 10, 116, 118);
+      if (silver) { rim.addColorStop(0, '#FFFFFF'); rim.addColorStop(0.30, '#D5DCE4'); rim.addColorStop(0.62, '#8D99A6'); rim.addColorStop(0.82, '#E3E8EE'); rim.addColorStop(1, '#58626E'); }
+      else { rim.addColorStop(0, '#FFF6D2'); rim.addColorStop(0.28, '#F0BE62'); rim.addColorStop(0.60, '#B97A22'); rim.addColorStop(0.82, '#FFDD8C'); rim.addColorStop(1, '#6B3F10'); }
+      g.fillStyle = rim; g.fill();
+      g.lineWidth = 2; g.strokeStyle = silver ? 'rgba(46,54,64,.9)' : 'rgba(74,40,8,.95)'; g.stroke();
+      /* ② 인장 링 (느와르 붉은 에나멜 / 실버는 총강 청회색) */
+      g.beginPath(); g.arc(64, 64, 53, 0, 6.2832);
+      var ring = g.createRadialGradient(48, 42, 6, 64, 64, 56);
+      if (silver) { ring.addColorStop(0, '#4E6274'); ring.addColorStop(0.7, '#2C3D4E'); ring.addColorStop(1, '#1B2733'); }
+      else { ring.addColorStop(0, '#B8351F'); ring.addColorStop(0.7, '#7E1B12'); ring.addColorStop(1, '#4A0D09'); }
+      g.fillStyle = ring; g.fill();
+      g.lineWidth = 2.4; g.strokeStyle = silver ? 'rgba(232,238,244,.95)' : 'rgba(255,232,170,.95)'; g.stroke();
+      /* ③ 링 위 구슬 장식 16개 */
+      for (var b = 0; b < 16; b++) {
+        var ba = (b / 16) * Math.PI * 2;
+        g.beginPath(); g.arc(64 + Math.cos(ba) * 47, 64 + Math.sin(ba) * 47, 1.9, 0, 6.2832);
+        g.fillStyle = silver ? 'rgba(240,246,252,.9)' : 'rgba(255,224,150,.92)'; g.fill();
+      }
+      /* ④ 중앙 메달리온 — 김두한 emblem (icons-yain/wild.webp) */
+      g.beginPath(); g.arc(64, 64, 42, 0, 6.2832);
+      var core = g.createRadialGradient(52, 46, 4, 64, 64, 46);
+      core.addColorStop(0, '#FFF3D0'); core.addColorStop(0.6, '#E8B45A'); core.addColorStop(1, '#8C5416');
+      if (silver) { core.addColorStop(0, '#F4F7FA'); core.addColorStop(0.6, '#B9C3CF'); core.addColorStop(1, '#5F6B79'); }
+      g.fillStyle = core; g.fill();
+      if (coinReady) {
+        try {
+          g.save(); g.beginPath(); g.arc(64, 64, 39, 0, 6.2832); g.clip();
+          g.drawImage(coinImg, 22, 22, 84, 84);
+          g.restore();
+        } catch (e) {}
+      } else {
+        g.fillStyle = 'rgba(120,26,16,.92)';
+        g.beginPath();
+        for (var i = 0; i < 10; i++) { var a2 = -Math.PI / 2 + i * Math.PI / 5, r2 = i % 2 ? 11 : 24; g.lineTo(64 + Math.cos(a2) * r2, 64 + Math.sin(a2) * r2); }
+        g.closePath(); g.fill();
+      }
+      g.beginPath(); g.arc(64, 64, 39, 0, 6.2832); g.lineWidth = 2; g.strokeStyle = silver ? 'rgba(28,38,48,.85)' : 'rgba(70,36,6,.9)'; g.stroke();
+      /* ⑤ 글린트 */
+      g.save(); g.globalCompositeOperation = 'lighter';
+      coinStar(g, 100, 28, 10, silver ? 'rgba(220,240,255,.95)' : 'rgba(255,236,178,.95)');
+      coinStar(g, 100, 28, 4.6, 'rgba(255,255,255,.98)');
+      g.restore();
+      if (silver) coinSpriteSilverCv = s; else coinSpriteCv = s;
+      return s;
+    }
     function coinSprite(theme) {
+      if (IS_YAIN) return yainCoinSprite(theme);
       var silver = theme === 'silver';
       if (!silver && coinSpriteCv) return coinSpriteCv;
       if (silver && coinSpriteSilverCv) return coinSpriteSilverCv;
@@ -3062,6 +3432,7 @@
           { size: (26 + Math.pow(Math.random(), 1.7) * 66) * (opt.scale || 1), life: 1.5 + Math.random() * 1.9, theme: theme });
       }
       if (silver) sparks(x, y, Math.max(4, Math.min(12, Math.round(n * 0.4))), 'ice');   /* 은빛·시안 스파클 */
+      if (IS_YAIN) { emberBurst(x, y, Math.max(3, Math.round(n * 0.55)), 0.9 * power); if (Math.random() < 0.4) smokePuff(x, y, 1 + (n > 20 ? 1 : 0), 1); }
       coinBursts++;
       ensureLoop();
     }
@@ -3077,6 +3448,7 @@
       confettiBurst(cx, cy - r.height * 0.08, 64, silver ? ['ice', 'white', 'cyan', 'red'] : ['gold', 'amber', 'red', 'magenta']);
       confettiBurst(window.innerWidth * 0.07, window.innerHeight * 0.16, 26, silver ? ['ice', 'white'] : ['red', 'gold']);
       confettiBurst(window.innerWidth * 0.93, window.innerHeight * 0.16, 26, silver ? ['white', 'ice'] : ['gold', 'red']);
+      if (IS_YAIN) { emberBurst(cx, cy, 76, 1.55); emberBurst(r.left + r.width * 0.5, r.top, 40, 1.2); smokePuff(cx, cy + r.height * 0.18, 8, 1.35); }
       megaBursts++;
       ensureLoop();
     }
@@ -3101,9 +3473,9 @@
         var len = H * 1.35, half = 0.115;
         var x0 = cf[0], y0 = cf[1];
         var gr = ctx.createLinearGradient(x0, y0, x0 + Math.cos(ang) * len, y0 + Math.sin(ang) * len);
-        gr.addColorStop(0, 'rgba(255,241,190,' + (0.30 * cf[3] * fade).toFixed(3) + ')');
-        gr.addColorStop(0.45, 'rgba(255,214,120,' + (0.13 * cf[3] * fade).toFixed(3) + ')');
-        gr.addColorStop(1, 'rgba(255,214,120,0)');
+        gr.addColorStop(0, (IS_YAIN ? 'rgba(255,200,112,' : 'rgba(255,241,190,') + ((IS_YAIN ? 0.36 : 0.30) * cf[3] * fade).toFixed(3) + ')');
+        gr.addColorStop(0.45, (IS_YAIN ? 'rgba(255,146,54,' : 'rgba(255,214,120,') + ((IS_YAIN ? 0.16 : 0.13) * cf[3] * fade).toFixed(3) + ')');
+        gr.addColorStop(1, (IS_YAIN ? 'rgba(255,146,54,0)' : 'rgba(255,214,120,0)'));
         ctx.fillStyle = gr;
         ctx.beginPath(); ctx.moveTo(x0, y0);
         ctx.lineTo(x0 + Math.cos(ang - half) * len, y0 + Math.sin(ang - half) * len);
@@ -3117,6 +3489,11 @@
 
     var BEAM_PAL = ['#22D3EE', '#3B82F6', '#F472B6', '#A78BFA', '#A3E635', '#FDE68A'];
     var CLUB_PAL = ['#FF2D55', '#FFD60A', '#00E5FF', '#FF00E5', '#FF3B30', '#FFE45E', '#00F0FF', '#D946EF'];
+    /* v33 — 야인시대는 1940 느와르 앰버·브라스·횃불·크림슨 빔 (사이버 네온 컬러 0건) */
+    if (IS_YAIN) {
+      BEAM_PAL = ['#FFB13B', '#FF7A18', '#FFD36B', '#E0452B', '#FFC24D', '#FFF1C4'];
+      CLUB_PAL = ['#FFB13B', '#D93025', '#FFD36B', '#FF7A18', '#FFF1C4', '#C2281C', '#FFC24D', '#FF5A1F'];
+    }
     /* v15(3D 빔) — 순수 Canvas2D 광학 렌더(이미지 파일 0)
        · 'stage5-bust'  : 보드 바깥 원형 궤도에서 나오는 6개의 넓은 입체 원뿔 서치라이트 (108°/s · sin(angle) 원근)
        · 'jackpot-club' : 보드 뒤 깊은 3D 서치라이트 6 + 보드 위/가장자리 스치는 하이라이트 빔 4 = 10개 (288°/s · 0.28s 컬러 체인지 · 렌즈 플레어 · 먼지 스파클) */
@@ -3280,8 +3657,8 @@
         }
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
         var bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.92);
-        bg.addColorStop(0, 'rgba(140,196,255,' + (0.16 * fadeIn).toFixed(3) + ')');
-        bg.addColorStop(0.55, 'rgba(90,150,255,' + (0.07 * fadeIn).toFixed(3) + ')');
+        bg.addColorStop(0, (IS_YAIN ? 'rgba(255,186,104,' : 'rgba(140,196,255,') + (0.16 * fadeIn).toFixed(3) + ')');
+        bg.addColorStop(0.55, (IS_YAIN ? 'rgba(206,92,30,' : 'rgba(90,150,255,') + (0.07 * fadeIn).toFixed(3) + ')');
         bg.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, R * 0.92, 0, 6.2832); ctx.fill();
         ctx.restore();
@@ -3333,8 +3710,8 @@
       ctx.globalAlpha = 1;
       var cg2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, 250);
       cg2.addColorStop(0, 'rgba(255,255,255,' + (0.30 * fadeIn).toFixed(3) + ')');
-      cg2.addColorStop(0.35, 'rgba(255,90,190,' + (0.15 * fadeIn).toFixed(3) + ')');
-      cg2.addColorStop(0.7, 'rgba(90,180,255,' + (0.07 * fadeIn).toFixed(3) + ')');
+      cg2.addColorStop(0.35, (IS_YAIN ? 'rgba(255,120,40,' : 'rgba(255,90,190,') + (0.15 * fadeIn).toFixed(3) + ')');
+      cg2.addColorStop(0.7, (IS_YAIN ? 'rgba(214,54,20,' : 'rgba(90,180,255,') + (0.07 * fadeIn).toFixed(3) + ')');
       cg2.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = cg2; ctx.beginPath(); ctx.arc(cx, cy, 250, 0, 6.2832); ctx.fill();
       /* 공기 먼지 스파클 24개 — 중앙에서 바깥으로 천천히 떠다닌다 */
@@ -3383,6 +3760,11 @@
               parts.push({ kind: 'conf', x: Math.random() * W, y: -12, vx: (Math.random() - 0.5) * 1.6, vy: 1.6 + Math.random() * 2.4, g: 0.05, drag: 0.996,
                 size: 5 + Math.random() * 6, color: ['red', 'gold', 'amber', 'magenta'][(Math.random() * 4) | 0], rot: Math.random() * 6.28, vr: (Math.random() - 0.5) * 0.36,
                 life: 2.4 + Math.random() * 1.8, age: 0, born: now });
+            }
+            if (IS_YAIN) {
+              /* 야인시대 15초 피날레 — 불티가 화면 아래·보드 위로 계속 피어오르고 연기가 피어오른다 */
+              if (Math.random() < 0.85) emberBurst(mr.left + mr.width * (0.08 + Math.random() * 0.84), mr.top + mr.height * (0.42 + Math.random() * 0.56), 3, 1.05);
+              if (Math.random() < 0.22) smokePuff(mr.left + mr.width * (0.1 + Math.random() * 0.8), mr.top + mr.height * 0.86, 1, 1.15);
             }
           }
         }
@@ -3460,6 +3842,24 @@
             ctx.globalCompositeOperation = 'source-over';
           }
           ctx.restore();
+        } else if (pt.kind === 'ember') {
+          /* v33 야인시대 불티 — 타오르며 위로 떠오르는 앰버 불꽃 */
+          var emf = 0.5 + 0.5 * Math.abs(Math.sin(pt.age * 11 + pt.x * 0.07));
+          var esz = pt.size * (0.7 + 0.5 * (1 - lt)) * 3.4;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = Math.min(1, lt * 1.7) * emf;
+          ctx.drawImage(sprite(pt.color), pt.x - esz / 2, pt.y - esz / 2, esz, esz);
+          ctx.globalCompositeOperation = 'source-over';
+        } else if (pt.kind === 'smoke') {
+          /* v33 야인시대 연기 — 피어오르며 커지는 따뜻한 회갈색 연무 */
+          var grow = pt.size * (1 + (1 - lt) * 1.35);
+          var sgr = ctx.createRadialGradient(pt.x, pt.y, 0, pt.x, pt.y, grow / 2);
+          sgr.addColorStop(0, 'rgba(150,116,84,' + (0.20 * lt).toFixed(3) + ')');
+          sgr.addColorStop(0.6, 'rgba(110,84,64,' + (0.10 * lt).toFixed(3) + ')');
+          sgr.addColorStop(1, 'rgba(90,70,54,0)');
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = sgr;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, grow / 2, 0, 6.2832); ctx.fill();
         }
       }
       ctx.globalAlpha = 1;
@@ -4389,6 +4789,29 @@
       poseidonHeroEl.classList.remove('show', 'is-out');
     }, 900);
   }
+  /* ---------- v33 — 3호기 야인시대 전용: 5단계 잭팟 김두한 강림 연출 ----------
+     · html[data-machine="yain"]에서만 동작(1·2호기 영향 0) · CSS: theme-yain.css .yain-jackpot-hero
+     · 16칼 완성 순간 화면 중앙에 김두한(중절모·트렌치코트·불타는 앰버 아우라)이 웅장하게 강림 →
+       15초 JACKPOT FEVER 동안 우측 상단 메달리온으로 내려앉아 유지 → 피날레 종료 시 페이드아웃 */
+  var yainHeroEl = $('yainJackpotHero');
+  var yainHeroHideTimer = null;
+  function yainHeroShow() {
+    if (!IS_YAIN || !yainHeroEl) return;
+    if (yainHeroHideTimer) { clearTimeout(yainHeroHideTimer); yainHeroHideTimer = null; }
+    yainHeroEl.classList.remove('is-out');
+    yainHeroEl.hidden = false;
+    void yainHeroEl.offsetWidth;
+    yainHeroEl.classList.add('show');
+  }
+  function yainHeroHide() {
+    if (!IS_YAIN || !yainHeroEl || yainHeroEl.hidden) return;
+    yainHeroEl.classList.add('is-out');
+    yainHeroHideTimer = setTimeout(function () {
+      yainHeroHideTimer = null;
+      yainHeroEl.hidden = true;
+      yainHeroEl.classList.remove('show', 'is-out');
+    }, 900);
+  }
   function animateFeverAccum(from, to, total, ms, sub) {
     if (accumRaf) { cancelAnimationFrame(accumRaf); accumRaf = 0; }
     var t0 = performance.now();
@@ -4497,6 +4920,7 @@
     ev('all-redma', { cells: 16, wild: 16 });
     showAllRedmaWin();
     poseidonHeroShow();                             /* v32: 포세이돈 전용 잭팟 히어로 컷인 등장 (다른 머신은 무동작) */
+    yainHeroShow();                                 /* v33: 야인시대 — 김두한 강림 연출 등장 (다른 머신은 무동작) */
     markWildAura(1); markWildAura(2); markWildAura(3);
     stopStageSfx(); stopHoof();
     flash(); bigShake();
@@ -4585,6 +5009,7 @@
     await wait(240);
     FX.setBeamMode(null);                            /* v15: 클럽 빔 OFF */
     poseidonHeroHide();                             /* v32: 피날레 종료 → 히어로 페이드아웃 */
+    yainHeroHide();                                 /* v33: 야인시대 김두한 강림 페이드아웃 */
     hideFeverBar();
     hideCelebrate();
     clearWinVisuals();
@@ -5071,12 +5496,12 @@
   /* ---------------- 테마 ---------------- */
   function applyTheme(t) {
     t = (t === 'light') ? 'light' : 'dark';
-    if (IS_POSEIDON) t = 'dark';   /* v32: 포세이돈은 심해 일러스트 고정 테마 */
+    if (IS_THEMED) t = 'dark';   /* v32/v33: 포세이돈·야인시대는 일러스트 고정 테마 */
     document.documentElement.setAttribute('data-theme', t);
     var isDark = t === 'dark';
     themeIco.textContent = isDark ? '☀' : '🌙';
     themeTxt.textContent = isDark ? '라이트' : '다크';
-    if (metaTheme) metaTheme.setAttribute('content', isDark ? (IS_POSEIDON ? '#02121F' : '#05080F') : '#F4F6FA');
+    if (metaTheme) metaTheme.setAttribute('content', isDark ? (IS_POSEIDON ? '#02121F' : (IS_YAIN ? '#170C06' : '#05080F')) : '#F4F6FA');
     Mood.refresh && Mood.refresh();
   }
   btnTheme.addEventListener('click', function () {
@@ -5104,7 +5529,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_POSEIDON) { window.location.href = 'lobby.html?v=32'; return; }
+    if (IS_THEMED) { window.location.href = 'lobby.html?v=33'; return; }
     location.href = '../../index.html#redgame';
   });
 
@@ -5198,17 +5623,28 @@
      ============================================================ */
   /* v32 — 포세이돈 테마 정적 UI 치환(제목·배당표 제목·접근성 라벨) — 1호기(redma)는 무동작 */
   function applyMachineUI() {
-    if (!IS_POSEIDON) return;
-    document.documentElement.setAttribute('data-machine', 'poseidon');
+    if (!IS_THEMED) return;
+    document.documentElement.setAttribute('data-machine', MACHINE);
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.title = '[W] 포세이돈 · 4×4 · 10라인';
-    var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
-    if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
-    var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-    var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v32');
-    var back = $('btnBack'); if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
-    /* 포세이돈은 심해 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
-    var tt = document.querySelector('.theme-toggle'); if (tt) tt.style.display = 'none';
+    var back = $('btnBack');
+    var tt = document.querySelector('.theme-toggle');
+    if (IS_POSEIDON) {
+      document.title = '[W] 포세이돈 · 4×4 · 10라인';
+      var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
+      if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
+      var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v33');
+      if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
+    } else if (IS_YAIN) {
+      document.title = '[W] 야인시대 · 4×4 · 10라인';
+      var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
+      if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
+      var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v33');
+      if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
+    }
+    /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
+    if (tt) tt.style.display = 'none';
   }
   function init() {
     applyMachineUI();
@@ -5353,6 +5789,12 @@
     get iconDir() { return ICON_DIR; },
     poseidonHero: function () {
       var el = poseidonHeroEl;
+      if (!el) return null;
+      var cs = window.getComputedStyle(el);
+      return { hidden: !!el.hidden, show: el.classList.contains('show'), out: el.classList.contains('is-out'), display: cs.display, opacity: +(+cs.opacity).toFixed(3) };
+    },
+    yainHero: function () {
+      var el = yainHeroEl;
       if (!el) return null;
       var cs = window.getComputedStyle(el);
       return { hidden: !!el.hidden, show: el.classList.contains('show'), out: el.classList.contains('is-out'), display: cs.display, opacity: +(+cs.opacity).toFixed(3) };

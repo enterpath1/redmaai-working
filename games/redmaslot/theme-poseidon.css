@@ -63,7 +63,7 @@ html[data-machine="poseidon"] .bg-fx { display: none; }
 html[data-machine="poseidon"] .eyebrow i:nth-child(1) { background: #6EEFE2; }
 html[data-machine="poseidon"] .eyebrow i:nth-child(2) { background: #F5C25B; }
 html[data-machine="poseidon"] .brand-title {
-  font-size: clamp(20px, 5.2vw, 30px);
+  /* v33: 3개 게임 4×4 릴판 좌표·크기 픽셀 일치 — 제목 글꼴 크기·행간은 style.css 기본값 그대로(색·광택만 변경) */
   letter-spacing: .07em;
   color: #FBE08C;
   background: linear-gradient(180deg, #FFFCEB 0%, #FFE9A8 34%, #F3C65A 64%, #C58B2A 100%);
@@ -123,7 +123,8 @@ html[data-machine="poseidon"] .jp-winner.has-win .jp-dot { background: #FBBF24; 
 
 /* ---------------- 4×4 모니터 — 황금 장식 베젤 + 아쿠아 스크린 ---------------- */
 html[data-machine="poseidon"] .monitor {
-  padding: 9px;
+  /* v33: padding 9px→8px (style.css 기본값) — 적토마·야인시대와 릴판 좌표·크기 픽셀 일치 */
+  padding: 8px;
   border-radius: 28px;
   background:
     linear-gradient(145deg, #F8DFA0 0%, #C9963C 12%, #7A5318 26%, #23566B 42%, #0E3C52 56%, #8A6224 74%, #E7C271 90%, #B98832 100%);

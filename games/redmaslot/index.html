@@ -8,8 +8,9 @@
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
-<link rel="stylesheet" href="style.css?v=32">
-<link rel="stylesheet" href="theme-poseidon.css?v=32">
+<link rel="stylesheet" href="style.css?v=33">
+<link rel="stylesheet" href="theme-poseidon.css?v=33">
+<link rel="stylesheet" href="theme-yain.css?v=33">
 <style>
 /* 버전 배지 — 클릭·레이아웃에 영향 없음 */
 .ver-badge{position:fixed;right:9px;bottom:9px;z-index:65;pointer-events:none;user-select:none;padding:2px 7px;border-radius:999px;font:700 10px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.05em;color:rgba(226,232,240,.72);background:rgba(5,8,15,.5);border:1px solid rgba(148,163,184,.28);opacity:.85}
@@ -31,18 +32,20 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
 </style>
 <meta name="robots" content="noindex, nofollow">
 <script>
-/* 첫 화면 깜빡임 방지: 허브(?embed=1&theme=light|dark) 테마 · 머신(?theme=poseidon) 또는 저장 테마를 그리기 전에 먼저 반영 */
+/* 첫 화면 깜빡임 방지: 허브(?embed=1&theme=light|dark) 테마 · 머신(?theme=poseidon|yain) 또는 저장 테마를 그리기 전에 먼저 반영 */
 (function () {
   try {
     var q = new URLSearchParams(location.search);
-    var poseidon = q.get('theme') === 'poseidon';
-    document.documentElement.setAttribute('data-machine', poseidon ? 'poseidon' : 'redma');
+    var th = q.get('theme');
+    var poseidon = th === 'poseidon', yain = th === 'yain';
+    document.documentElement.setAttribute('data-machine', poseidon ? 'poseidon' : (yain ? 'yain' : 'redma'));
     if (poseidon) document.title = '[W] 포세이돈 · 4×4 · 10라인';
+    if (yain) document.title = '[W] 야인시대 · 4×4 · 10라인';
     if (q.get('embed') === '1') document.documentElement.setAttribute('data-embed', '1');
-    var t = q.get('theme');
+    var t = th;
     if (t !== 'light' && t !== 'dark') t = localStorage.getItem('redma_slot_theme_v1');
     if (t !== 'light' && t !== 'dark') t = 'dark';
-    if (poseidon) t = 'dark';   /* v32: 포세이돈은 심해 일러스트 고정 테마 */
+    if (poseidon || yain) t = 'dark';   /* v32/v33: 포세이돈·야인시대는 일러스트 고정 테마 */
     document.documentElement.setAttribute('data-theme', t);
   } catch (e) {}
 })();
@@ -64,10 +67,17 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
     <div class="brand-row">
       <div class="brand-copy">
         <div class="eyebrow" aria-hidden="true"><i></i><i></i></div>
-        <h1 class="brand-title"><span class="bt-redma">REDMA SLOT</span><span class="bt-poseidon">POSEIDON SLOT</span> <span class="title-ver" id="titleVer" aria-label="버전 v32">v32</span></h1>
-        <p class="brand-sub"><span class="bs-redma">4×4 · 10 LINES</span><span class="bs-poseidon">포세이돈 · 4×4 · 10 LINES</span></p>
+        <h1 class="brand-title"><span class="bt-redma">REDMA SLOT</span><span class="bt-poseidon">POSEIDON SLOT</span><span class="bt-yain">야인시대</span> <span class="title-ver" id="titleVer" aria-label="버전 v33">v33</span></h1>
+        <p class="brand-sub"><span class="bs-redma">4×4 · 10 LINES</span><span class="bs-poseidon">포세이돈 · 4×4 · 10 LINES</span><span class="bs-yain">야인시대 · 4×4 · 10 LINES</span></p>
         <span class="demo-badge" id="demoBadge" hidden aria-live="polite">테스트 <b id="demoCourse">코스 1/6</b><span class="demo-hold" id="demoHold"> · 1단계 꽝</span> <span class="demo-prog">(<b id="demoStep">1</b>/<span id="demoTotal">10</span>)</span></span>
         <span class="stage-demo-note" id="stageDemoNote" hidden aria-live="polite"><i class="sdn-led" aria-hidden="true"></i><b class="sdn-on">ON</b><span class="sdn-text" id="stageDemoText">1단계 예시중...</span></span>
+      </div>
+      <!-- v33 · 3호기 야인시대 전용: 우미관 네온 간판 (헤더 오른쪽 빈자리 — 릴판이 절대 가리지 않는 상단 영역, 단계별 정면 램프 색상 연동) -->
+      <div class="umigwan-sign" id="umigwanSign" role="img" aria-label="우미관 네온 간판">
+        <span class="us-bulbs us-bulbs-top" aria-hidden="true"></span>
+        <span class="us-frame" aria-hidden="true"></span>
+        <span class="us-name" aria-hidden="true">우미관</span>
+        <span class="us-bulbs us-bulbs-bot" aria-hidden="true"></span>
       </div>
       <button type="button" class="theme-toggle" id="btnTheme" aria-label="라이트/다크 테마 전환">
         <span class="tt-ico" id="themeIco" aria-hidden="true">☀</span><span class="tt-txt" id="themeTxt">라이트</span>
@@ -99,6 +109,11 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
 
     <section class="monitor" id="monitor" aria-label="레드마 슬롯 4×4 릴">
       <canvas class="mood" id="moodLight" aria-hidden="true"></canvas>
+      <!-- v33 · 3호기 야인시대 전용: 릴판 둘레 정면 극장 전구 램프 (단계별 색상 점멸·체이싱) -->
+      <div class="yain-board-bulbs" id="yainBoardBulbs" aria-hidden="true">
+        <i class="yb yb-top"></i><i class="yb yb-right"></i><i class="yb yb-bottom"></i><i class="yb yb-left"></i>
+        <b class="ybc ybc-tl"></b><b class="ybc ybc-tr"></b><b class="ybc ybc-bl"></b><b class="ybc ybc-br"></b>
+      </div>
       <div class="screen" id="screen">
         <div class="reels" id="reels"></div>
         <svg class="lines-svg" id="linesSvg" aria-hidden="true"></svg>
@@ -187,6 +202,34 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
   </div>
 </div>
 
+<!-- v33 · 3호기 야인시대 전용: 1~5단계별 연출 오버레이 (theme-yain.css + html[data-machine="yain"] 전용, 1·2호기 무영향) -->
+<div class="yain-stage-fx" id="yainStageFx" aria-hidden="true">
+  <div class="ysf ysf-1">
+    <span class="ysf-fog"></span><span class="ysf-ember e1"></span><span class="ysf-ember e2"></span><span class="ysf-ember e3"></span>
+    <img class="ysf-crest" src="icons-yain/wild.webp" alt="">
+  </div>
+  <div class="ysf ysf-2">
+    <span class="ysf-spot ysf-spot-a"></span><span class="ysf-spot ysf-spot-b"></span>
+    <span class="ysf-ember e4"></span><span class="ysf-ember e5"></span><span class="ysf-ember e6"></span>
+    <img class="ysf-crest" src="icons-yain/champion.webp" alt="">
+  </div>
+  <div class="ysf ysf-3">
+    <span class="ysf-goldray"></span><span class="ysf-streetglow"></span>
+    <span class="ysf-ember e7"></span><span class="ysf-ember e8"></span><span class="ysf-ember e9"></span>
+    <img class="ysf-crest" src="icons-yain/saddle.webp" alt="">
+  </div>
+  <div class="ysf ysf-4">
+    <span class="ysf-frame"></span><span class="ysf-smog"></span>
+    <span class="ysf-ember e10"></span><span class="ysf-ember e11"></span><span class="ysf-ember e12"></span>
+    <img class="ysf-crest ysf-crest-emblem" src="icons-yain/emblem.webp" alt="">
+  </div>
+  <div class="ysf ysf-5">
+    <span class="ysf-goldburst"></span><span class="ysf-firewall"></span>
+    <span class="ysf-ember e13"></span><span class="ysf-ember e14"></span><span class="ysf-ember e15"></span>
+    <img class="ysf-emblem" src="icons-yain/emblem.webp" alt="">
+  </div>
+</div>
+
 <!-- 배당표 모달 -->
 <div class="modal" id="payModal" hidden>
   <div class="modal-backdrop" data-close="1"></div>
@@ -203,6 +246,18 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
 </div>
 
 <div class="flash" id="flash" aria-hidden="true"></div>
+<!-- v33 · 3호기 야인시대 전용: 5단계 올 김두한(16칸) 잭팟 김두한 강림 컷인 (theme-yain.css + html[data-machine="yain"] 전용, 1·2호기 무영향) -->
+<div class="yain-jackpot-hero" id="yainJackpotHero" aria-hidden="true" hidden>
+  <div class="yjh-flash"></div>
+  <div class="yjh-stage">
+    <span class="yjh-rays"></span>
+    <span class="yjh-aura"></span>
+    <span class="yjh-ring"></span>
+    <span class="yjh-ring yjh-ring-2"></span>
+    <span class="yjh-ember ya"></span><span class="yjh-ember yb"></span><span class="yjh-ember yc"></span><span class="yjh-ember yd"></span><span class="yjh-ember ye"></span>
+    <img class="yjh-emblem" src="icons-yain/emblem.webp" alt="">
+  </div>
+</div>
 <!-- v32 · 2호기 포세이돈 전용: 5단계 올 포세이돈(16칸) 잭팟 히어로 컷인 (theme-poseidon.css + html[data-machine="poseidon"] 전용, 1호기 무영향) -->
 <div class="poseidon-jackpot-hero" id="poseidonJackpotHero" aria-hidden="true" hidden>
   <div class="pjh-flash"></div>
@@ -218,11 +273,11 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
 </div>
 <canvas id="fxCanvas" aria-hidden="true"></canvas>
 <div class="toast" id="toast" hidden></div>
-<span class="ver-badge" id="verBadge" aria-label="버전 v32" title="레드마 슬롯 v32">v32</span>
+<span class="ver-badge" id="verBadge" aria-label="버전 v33" title="레드마 슬롯 v33">v33</span>
 <button type="button" class="audio-guide" id="audioGuide" hidden aria-label="소리가 멈췄습니다. 탭하여 소리 켜기"><span aria-hidden="true">🔇</span> 탭하여 소리 켜기</button>
 
 <script src="engine.js"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 <script src="../_shared/daily-ranking.js" data-game="redmaslot"></script>
 </body>
 </html>
