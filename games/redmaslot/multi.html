@@ -26,7 +26,7 @@
   /* ---------------- 상단 바 ---------------- */
   .mbar {
     flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 8px;
-    padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
+    padding: calc(4px + env(safe-area-inset-top, 0px)) 10px 4px;
     background: linear-gradient(180deg, #121826 0%, #0A0F1A 100%);
     border-bottom: 1px solid rgba(251,191,36,.28);
     box-shadow: 0 4px 16px rgba(0,0,0,.5);
@@ -114,14 +114,14 @@
 
   /* ---------------- 하단 고정 전체 SPIN ---------------- */
   .mfoot {
-    flex: none; padding: 4px 10px calc(6px + env(safe-area-inset-bottom, 0px));
+    flex: none; padding: 3px 10px calc(5px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(180deg, rgba(10,14,24,.92) 0%, #070B14 100%);
     border-top: 1px solid rgba(251,191,36,.28);
     display: flex; justify-content: center;
   }
   .mspin {
     position: relative; overflow: hidden;
-    width: min(100%, 560px); height: 46px; border-radius: 999px;
+    width: min(100%, 560px); height: 44px; border-radius: 999px;
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     font-size: 19px; font-weight: 900; letter-spacing: .12em; line-height: 1;
     color: #FFF7D6; text-shadow: 0 2px 0 rgba(120,8,34,.55), 0 0 14px rgba(253,230,138,.45);

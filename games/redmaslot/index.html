@@ -23,6 +23,11 @@ html[data-theme="light"] .title-ver{color:rgba(15,23,42,.62);background:rgba(255
 html[data-theme="light"] .audio-guide{color:#92400E;background:rgba(255,251,235,.97);border-color:rgba(217,119,6,.55);box-shadow:0 0 0 3px rgba(217,119,6,.10),0 8px 18px -12px rgba(30,41,59,.45)}
 @keyframes audioGuidePulse{0%,100%{opacity:1}55%{opacity:.7}}
 @media (prefers-reduced-motion: reduce){.audio-guide{animation:none}}
+/* v31 멀티 슬롯 iframe(embed=1): 좌우/상하 2분할 한 화면에 SPIN 버튼까지 들어오게 세로 여백만 살짝 압축 (1호기 단독 플레이는 영향 0) */
+html[data-embed="1"] .app{gap:clamp(4px,.8vh,6px);padding-top:4px}
+html[data-embed="1"] .monitor{width:min(100%,max(280px,calc(100dvh - 446px)))}
+html[data-embed="1"] .stage > .monitor{margin-bottom:12px}
+html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
 </style>
 <meta name="robots" content="noindex, nofollow">
 <script>
@@ -33,6 +38,7 @@ html[data-theme="light"] .audio-guide{color:#92400E;background:rgba(255,251,235,
     var poseidon = q.get('theme') === 'poseidon';
     document.documentElement.setAttribute('data-machine', poseidon ? 'poseidon' : 'redma');
     if (poseidon) document.title = '[W] 포세이돈 슬롯 · 4×4 · 10라인';
+    if (q.get('embed') === '1') document.documentElement.setAttribute('data-embed', '1');
     var t = q.get('theme');
     if (t !== 'light' && t !== 'dark') t = localStorage.getItem('redma_slot_theme_v1');
     if (t !== 'light' && t !== 'dark') t = 'dark';
