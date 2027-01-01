@@ -536,3 +536,49 @@ html[data-machine="poseidon"] .app[data-jackpot="1"] ~ .poseidon-stage-fx .psf-5
 /* 포세이돈 배당표: 긴 심볼명(에메랄드 불가사리 등)이 잘리지 않게 2줄 허용 */
 html[data-machine="poseidon"] .pay-table td.pt-sym { white-space: normal; overflow: visible; text-overflow: clip; }
 html[data-machine="poseidon"] .pt-sym b { line-height: 1.08; word-break: keep-all; }
+
+/* ============================================================
+   v34 — 2호기 포세이돈 전용: 3D 영화 볼류메트릭 번개 + 테두리 지지직 잔상
+   · html[data-machine="poseidon"] 전용 — 1호기 적토마 · 3호기 야인시대 무영향
+   ============================================================ */
+/* 전용 스톰 캔버스 (app.js Storm이 포세이돈에서만 생성 — #fxCanvas(z60) 위, .flash(z70) 아래) */
+.poseidon-storm { display: none; }
+html[data-machine="poseidon"] .poseidon-storm {
+  display: block; position: fixed; inset: 0; width: 100vw; height: 100dvh;
+  z-index: 61; pointer-events: none;
+}
+
+/* 단계 색 = 번개 색: 1 주황 #ff8c1a · 2 크림슨 #ff2e3b · 3 일렉트릭 블루 #2eb8ff · 4 에메랄드 #29f08a · 5 황금 #ffd24a(+보라 #b44cff) */
+html[data-machine="poseidon"] .app[data-stage="1"] { --stage: #ff8c1a; --stage-hi: #ffd79a; }
+html[data-machine="poseidon"] .app[data-stage="2"] { --stage: #ff2e3b; --stage-hi: #ff9aa4; }
+html[data-machine="poseidon"] .app[data-stage="3"] { --stage: #2eb8ff; --stage-hi: #b8e8ff; }
+html[data-machine="poseidon"] .app[data-stage="4"] { --stage: #29f08a; --stage-hi: #b0ffd6; }
+html[data-machine="poseidon"] .app[data-stage="5"] { --stage: #ffd24a; --stage-hi: #fff3c4; }
+html[data-machine="poseidon"] .app[data-stage="1"] .monitor::after { border-color: #ff8c1a; box-shadow: 0 0 12px 1px rgba(255,140,26,.42), 0 0 26px 4px rgba(255,140,26,.20), inset 0 0 10px rgba(255,140,26,.18); }
+html[data-machine="poseidon"] .app[data-stage="2"] .monitor::after { border-color: #ff2e3b; box-shadow: 0 0 16px 2px rgba(255,46,59,.46), 0 0 32px 6px rgba(255,46,59,.24), inset 0 0 12px rgba(255,46,59,.20); }
+html[data-machine="poseidon"] .app[data-stage="3"] .monitor::after { border-color: #2eb8ff; box-shadow: 0 0 20px 3px rgba(46,184,255,.52), 0 0 40px 8px rgba(46,184,255,.26), inset 0 0 14px rgba(46,184,255,.24); }
+html[data-machine="poseidon"] .app[data-stage="4"] .monitor::after { border-color: #29f08a; box-shadow: 0 0 26px 4px rgba(41,240,138,.58), 0 0 52px 10px rgba(41,240,138,.30), inset 0 0 16px rgba(41,240,138,.26); }
+html[data-machine="poseidon"] .app[data-stage="5"] .monitor::after { border-color: #ffd24a; box-shadow: 0 0 30px 5px rgba(255,210,74,.62), 0 0 60px 12px rgba(180,76,255,.40), inset 0 0 18px rgba(255,210,74,.30); }
+
+/* ● ON N단계 예시중... 점등 램프 — 번개 색과 동일 연동 */
+html[data-machine="poseidon"] .stage-demo-note[data-stage="1"] { --sdn-color: #ff8c1a; --sdn-glow: rgba(255,140,26,.95); color: #FFE8CC; border-color: #ff8c1a; background: rgba(32,16,2,.94); }
+html[data-machine="poseidon"] .stage-demo-note[data-stage="2"] { --sdn-color: #ff2e3b; --sdn-glow: rgba(255,46,59,.95); color: #FFE0E2; border-color: #ff2e3b; background: rgba(34,6,10,.94); }
+html[data-machine="poseidon"] .stage-demo-note[data-stage="3"] { --sdn-color: #2eb8ff; --sdn-glow: rgba(46,184,255,.95); color: #DDF3FF; border-color: #2eb8ff; background: rgba(4,22,40,.94); }
+html[data-machine="poseidon"] .stage-demo-note[data-stage="4"] { --sdn-color: #29f08a; --sdn-glow: rgba(41,240,138,.95); color: #D9FFEC; border-color: #29f08a; background: rgba(4,30,18,.94); }
+html[data-machine="poseidon"] .stage-demo-note[data-stage="5"] { --sdn-color: #ffd24a; --sdn-glow: rgba(180,76,255,.95); color: #FFF6D2; border-color: #ffd24a; background: rgba(26,10,42,.94); }
+
+/* v34: 기존 CSS 클립패스 2D 지그재그 번개 조각은 숨김 — 같은 역할을 Canvas2D 3D 볼류메트릭 번개가 대신한다 */
+html[data-machine="poseidon"] .poseidon-stage-fx .psf-bolt,
+html[data-machine="poseidon"] .poseidon-stage-fx .psf-trubolt { display: none !important; }
+
+/* v34 — 심해 배경 라이브 레이어(Sea): 물고기 떼·상어·god rays·안개·기포·물세포.
+   .app(z1) 뒤·배경(z0 미만)에 그려져 릴판 좌표/크기에 영향 0 */
+.poseidon-sea { display: none; }
+html[data-machine="poseidon"] .poseidon-sea {
+  display: block; position: fixed; inset: 0; width: 100vw; height: 100dvh;
+  z-index: -1; pointer-events: none;
+}
+
+/* v34: 5단계는 거대 상어 3연타·유리 파쇄가 주인공 — v31 psf-5 엠블럼 히어로 컷인은 숨겨 릴판·상어·균열을 가리지 않게 한다
+   (3타 파쇄 직후의 '포세이돈 강림'은 .poseidon-jackpot-hero 가 담당) */
+html[data-machine="poseidon"] .app[data-stage="5"] ~ .poseidon-stage-fx .psf-5 { opacity: 0 !important; visibility: hidden !important; }
