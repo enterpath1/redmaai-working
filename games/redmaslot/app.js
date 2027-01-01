@@ -309,6 +309,23 @@
     }
     return { rms: Math.sqrt(s / arr.length), peak: pk, clip: clip };
   }
+  /* 검증용 — 효과음 버스(sfxBus) 탭: 잔효과음 게이트가 실제로 0출력인지 직접 잰다(출력 경로 무영향) */
+  var sfxProbeA = null, sfxProbeCtx = null;
+  function sfxBusMeter() {
+    var c = AC;
+    if (!c || c.state === 'closed' || sfxBusCtx !== c || !sfxBusNode) return null;
+    if (!sfxProbeA || sfxProbeCtx !== c) {
+      try {
+        sfxProbeA = c.createAnalyser(); sfxProbeA.fftSize = 2048; sfxProbeA.smoothingTimeConstant = 0;
+        sfxBusNode.connect(sfxProbeA); sfxProbeCtx = c;
+      } catch (e) { return null; }
+    }
+    var arr = sfxProbeA.__rmBuf || (sfxProbeA.__rmBuf = new Float32Array(sfxProbeA.fftSize));
+    try { sfxProbeA.getFloatTimeDomainData(arr); } catch (e) { return null; }
+    var s = 0, pk = 0;
+    for (var i = 0; i < arr.length; i++) { var x = arr[i]; s += x * x; var ax = x < 0 ? -x : x; if (ax > pk) pk = ax; }
+    return { rms: +Math.sqrt(s / arr.length).toFixed(6), peak: +pk.toFixed(5) };
+  }
 
   /* equal-power 페이드 (사인/코사인 제곱 커브) — setStage 크로스페이드·소스 페이드용 */
   function eqFade(param, c, from, to, sec, when) {
@@ -453,7 +470,41 @@
     return t;
   }
 
+  /* ============================================================
+     v14 B안 — 1~5단계 예시 음악이 흐르는 동안 '잔효과음' 완전 무음
+     · activeStage >= 1 (1~5단계 MP3 음악 재생 중): 잔당첨(winLow)·릴 정지(thud/stop/click)·리치
+       (reach/reachHit/reachLand/heart/drone)·말발굽(gallop/clop)·단계 진입음(stageSfx)·슬립 틱·UI 클릭 등
+       일반 SFX는 소리를 아예 만들지 않는다(0 / 조기 차단).
+     · 예외 — 결정적 효과음(B안): BIG WIN · MEGA WIN · JACKPOT · 올 레드마 잭팟(팡파레·말울음·팡파레 샘플)만
+       runDecisive() 안에서 통과한다. (천장 리미터 threshold -4dB는 그대로)
+     · activeStage === 0 (0단계 평시, 예시 음악 없음): 기존과 동일하게 모든 SFX 정상 재생
+     ============================================================ */
+  var decisiveDepth = 0;
+  var SFX_GATE = { on: true, blocked: 0, passed: 0, decisivePassed: 0, decisiveCalls: 0, lateDropped: 0, byName: {}, lastBlocked: '', log: [], decisiveLog: [] };
+  function stageMusicOn() { return activeStage >= 1; }
+  /* 잔효과음이면 true(차단). 결정적 효과음(runDecisive 안)이나 0단계면 false(통과) */
+  function sfxBlock(name) {
+    if (!SFX_GATE.on) return false;
+    if (activeStage < 1) { SFX_GATE.passed++; return false; }
+    if (decisiveDepth > 0) { SFX_GATE.decisivePassed++; return false; }
+    SFX_GATE.blocked++;
+    SFX_GATE.byName[name] = (SFX_GATE.byName[name] || 0) + 1;
+    SFX_GATE.lastBlocked = name;
+    SFX_GATE.log.push({ t: Math.round(performance.now()), name: name });
+    if (SFX_GATE.log.length > 240) SFX_GATE.log.shift();
+    return true;
+  }
+  /* 결정적 효과음(BIG WIN · 잭팟) 전용 통과 구간 — 중첩 호출(sfx.jackpot→winHigh·heart)도 함께 통과 */
+  function runDecisive(fn, label) {
+    decisiveDepth++;
+    SFX_GATE.decisiveCalls++;
+    SFX_GATE.decisiveLog.push({ t: Math.round(performance.now()), label: label || '', stage: activeStage });
+    if (SFX_GATE.decisiveLog.length > 120) SFX_GATE.decisiveLog.shift();
+    try { return fn(); } finally { decisiveDepth--; }
+  }
+
   function tone(freq, dur, type, vol, when, opt) {
+    if (sfxBlock('tone')) return;
     var c = ac(); if (!c) return;
     opt = opt || {};
     var t0 = safeT0(c, when);
@@ -472,6 +523,7 @@
   }
   /* 대역 여과된 짧은 기계식 스냅 — 래치 '탁' 소리 */
   function oscSnap(freq, dur, type, vol, when, f0, f1) {
+    if (sfxBlock('oscSnap')) return;
     var c = ac(); if (!c) return;
     var t0 = safeT0(c, when);
     if (!isFinite(freq) || freq <= 0 || !isFinite(dur) || dur <= 0) return;
@@ -497,6 +549,7 @@
     return noiseBuf;
   }
   function noiseHit(dur, vol, when, ftype, f0, f1, q) {
+    if (sfxBlock('noiseHit')) return;
     var c = ac(); if (!c) return;
     var t0 = safeT0(c, when);
     if (!isFinite(dur) || dur <= 0) return;
@@ -514,9 +567,10 @@
   }
 
   var sfx = {
-    click: function () { tone(780, 0.04, 'triangle', 0.08); },
+    click: function () { if (sfxBlock('click')) return; tone(780, 0.04, 'triangle', 0.08); },
     /* 말발굽 한 방: 저음 펀치 + 짧은 트랙 노이즈 */
     clop: function (when, strength, pitchMul) {
+      if (sfxBlock('clop')) return;
       var s = strength == null ? 1 : strength, pm = pitchMul || 1;
       var f = 150 * pm + Math.random() * 14;
       tone(f, 0.055, 'sine', 0.10 * s, when, { to: f * 0.55, attack: 0.003 });
@@ -525,15 +579,30 @@
     },
     /* 한 번의 우다다다(4박) — period(ms) 안에 4발 */
     gallop: function (period, speed, when) {
+      if (sfxBlock('gallop')) return;
       var p = period / speed;
       var w = when || 0;
       var hits = [[0, 1.0], [0.085, 0.8], [0.16, 0.72], [0.27, 0.95]];
       for (var i = 0; i < hits.length; i++) {
-        sfx.clop(w + hits[i][0] * p, hits[i][1], 0.94 + (i === 3 ? 0.12 : 0));
+        var at = w + hits[i][0] * p;      /* v13 그대로: 호출부 period가 ms라 0.085×325 = 27.6 (초 단위로 넘기면 27.6초 뒤) */
+        var st = hits[i][1], pm = 0.94 + (i === 3 ? 0.12 : 0);
+        if (at < 1.5) { sfx.clop(at, st, pm); }
+        else {
+          /* v14 B안: 먼 미래로 예약되던 말발굽 박자는 타이머로 미룬 뒤 '실제 울리는 순간' 게이트를 다시 통과시킨다.
+             → 0단계(평시)에서는 v13과 똑같이 들리고, 1~5단계 음악 중에는 예약해 둔 잔 말발굽도 절대 새지 않는다 */
+          (function (delaySec, strength, pitch) {
+            setTimeout(function () {
+              if (!state.sound) return;
+              if (sfxBlock('gallop-late')) return;
+              sfx.clop(0, strength, pitch);
+            }, Math.round(delaySec * 1000));
+          })(at, st, pm);
+        }
       }
     },
     /* 착지음: 묵직한 "쿵!" + 또렷한 기계식 "탁!" 래치 클릭 — 1→2→3→4열 순서대로 피치·클릭이 살짝 상승 */
     stop: function (col, big) {
+      if (sfxBlock('stop')) return;
       var b = clamp(big == null ? 1 : big, 0.4, 1.6);
       var idx = clamp(col || 0, 0, 3);
       /* ① 묵직한 저음 쿵 — 140→52Hz 펀치 (열이 올수록 아주 살짝 상승) */
@@ -551,6 +620,7 @@
     },
     /* 심장 박동: 두근(2박) */
     heart: function (when, strength) {
+      if (sfxBlock('heart')) return;
       var s = strength == null ? 1 : strength;
       /* v13: 심장 박동 저역 −3.5 dB (0.24→0.16 · 0.18→0.12) */
       tone(64, 0.14, 'sine', 0.16 * s, when || 0, { to: 38, attack: 0.006 });
@@ -558,20 +628,24 @@
     },
     /* 낮은 드론 웅— */
     drone: function (when) {
+      if (sfxBlock('drone')) return;
       /* v13: 드론 저역 −3.5 dB (0.20→0.135) */
       tone(56, 0.95, 'triangle', 0.135, when || 0, { attack: 0.08 });
       tone(112, 0.95, 'sawtooth', 0.04, when || 0, { to: 84, attack: 0.1 });
     },
     /* 사이버 일렉 펄스 */
     pulse: function (when, f, vol) {
+      if (sfxBlock('pulse')) return;
       tone(f || 880, 0.05, 'square', vol == null ? 0.035 : vol, when || 0, { to: (f || 880) * 1.6 });
     },
     /* 상승 라이저 */
     riser: function (dur, when, vol) {
+      if (sfxBlock('riser')) return;
       tone(150, dur || 0.7, 'sawtooth', vol == null ? 0.05 : vol, when || 0, { to: 760, attack: 0.05 });
     },
     /* 일반(저배당): 경쾌한 코인/아케이드 딩동팡 */
     winLow: function () {
+      if (sfxBlock('winLow')) return;      /* v14 B안: 잔당첨음 — 1~5단계 음악 중 무음 */
       var seq = [[1318.5, 0, 0.085], [1568, 0.075, 0.085], [2093, 0.15, 0.10], [2637, 0.26, 0.2]];
       for (var i = 0; i < seq.length; i++) tone(seq[i][0], seq[i][2], i === 3 ? 'triangle' : 'square', 0.07, seq[i][1]);
       noiseHit(0.05, 0.06, 0.26, 'highpass', 5200, 0, 0.8);
@@ -580,6 +654,7 @@
     },
     /* 중급: 신나는 축하 화음 */
     winMid: function () {
+      if (sfxBlock('winMid')) return;
       var notes = [784, 987.8, 1174.7, 1568, 1975.5];
       for (var i = 0; i < notes.length; i++) {
         tone(notes[i], 0.22, 'triangle', 0.085, i * 0.075);
@@ -591,6 +666,7 @@
     },
     /* 고급: 웅장한 신스 */
     winHigh: function () {
+      if (sfxBlock('winHigh')) return;
       tone(65.4, 1.15, 'sawtooth', 0.085, 0, { attack: 0.05 });
       tone(130.8, 1.15, 'triangle', 0.11, 0, { attack: 0.04 });
       var arp = [523.3, 784, 1046.5, 1318.5, 1568, 2093];
@@ -603,6 +679,7 @@
     },
     /* 잭팟: 풀 팡파레 */
     jackpot: function () {
+      if (sfxBlock('jackpot')) return;
       sfx.winHigh();
       var fan = [523.3, 659.3, 784, 1046.5, 1318.5, 1568, 2093, 2637];
       for (var i = 0; i < fan.length; i++) {
@@ -618,6 +695,7 @@
     },
     /* 가로 3개 리치 발동 순간 — 짧은 경고 차임 + 히트 */
     reachHit: function () {
+      if (sfxBlock('reachHit')) return;
       tone(1318.5, 0.10, 'square', 0.075, 0);
       tone(1760, 0.10, 'square', 0.06, 0.055);
       tone(1975.5, 0.26, 'triangle', 0.08, 0.085);
@@ -630,6 +708,7 @@
     },
     /* 리치 롱 스핀 → 마지막 1열 슬로모션 착지 임팩트 (hit=4매치 완성 여부) */
     reachLand: function (hit, weight) {
+      if (sfxBlock('reachLand')) return;
       /* v13: 저역 −3.5 dB(0.34→0.225) + 리치 착지 가중치 분산(호출부 stop 1.15 · reachLand 0.85) */
       var w = weight == null ? 1 : weight;
       tone(64, 0.5, 'sine', 0.225 * w, 0, { to: 32, attack: 0.004 });
@@ -671,8 +750,11 @@
   function playSample(key, vol, delay) {
     if (!state.sound) return;
     var src = SAMPLES[key]; if (!src) return;
+    var dec = decisiveDepth > 0;                /* v14 B안: 결정적 구간(runDecisive)에서 부른 샘플만 통과 */
+    if (!dec && sfxBlock('sample:' + key)) return;
     var go = function (retry) {
       if (!state.sound) return;
+      if (!dec && decisiveDepth === 0 && activeStage >= 1) { SFX_GATE.lateDropped++; return; }   /* 디코드 늦게 끝난 잔 샘플 */
       var c = ac(); if (!c) return;
       var hit = sampleBuffers[key];
       if (!hit || hit.rate !== c.sampleRate) {
@@ -697,7 +779,7 @@
         };
       } catch (e) {}
     };
-    if (delay) setTimeout(function () { go(false); }, delay * 1000); else go(false);
+    if (delay) setTimeout(function () { if (dec) runDecisive(function () { go(false); }, 'sample-delayed:' + key); else go(false); }, delay * 1000); else go(false);
   }
   function stopSamples() {
     var c = AC;
@@ -1324,6 +1406,7 @@
     var master = null, duckG = null, irBuf = null, timer = null, masterCtx = null;
     var cur = null, curStage = 0, active = false, pausedByHide = false, ducked = false, duckMul = DUCK_MUL;
     var n16 = 0, nextT = 0;
+    var duckBlocked = 0;            /* v14 B안: 1~5단계 음악 중 덕킹 요청을 막아 1.0 평탄 유지한 횟수 */
 
     /* ============================================================
        v13 — 1~5단계 확정 BGM: AudioBufferSourceNode 단일 그래프 (HTMLAudio 완전 제거)
@@ -1678,10 +1761,21 @@
       }
     }
 
-    /* 리치 롱 스핀(0.60)·1칸 슬립 대기(0.75) 동안 전용 bgmDuck GainNode로 BGM만 부드럽게 덕킹 */
+    /* 리치 롱 스핀(0.60)·1칸 슬립 대기(0.75) 동안 전용 bgmDuck GainNode로 BGM만 부드럽게 덕킹
+       v14 B안: 1~5단계 예시 음악이 흐르는 동안엔 덕킹하지 않는다 — bgmDuck 1.0 평탄 유지(울렁임 0) */
     function duck(on, mul) {
       on = !!on;
       var m = (mul == null ? DUCK_MUL : clamp(Number(mul) || DUCK_MUL, 0.1, 1));
+      if (on && activeStage >= 1) {
+        duckBlocked++;
+        /* 방어: 덕킹 상태가 남아 있으면 즉시 1.0 평탄으로 되돌린다 */
+        if (ducked) {
+          ducked = false; duckMul = DUCK_MUL;
+          var cd = AC;
+          if (cd && cd.state !== 'closed' && duckG) { try { fade(duckG.gain, cd, 1, 0.12); } catch (e) {} }
+        }
+        return;
+      }
       if (ducked === on && (!on || duckMul === m)) return;
       ducked = on; duckMul = on ? m : DUCK_MUL;
       if (!active) return;
@@ -1761,7 +1855,7 @@
         active: active, stage: curStage,
         playing: isMedia ? (alive ? curStage : -1) : (cur ? cur.stage : -1),
         vol: VOL, master: master ? master.gain.value : 0,
-        duck: duckG ? duckG.gain.value : 1, ducked: ducked, duckMul: duckMul,
+        duck: duckG ? duckG.gain.value : 1, ducked: ducked, duckMul: duckMul, duckBlocked: duckBlocked,
         rms: fp.rms, peak: fp.peak, n16: n16out,
         hidden: document.hidden, duckedState: ducked,
         media: isMedia, mediaFile: isMedia ? STAGE_BGM_FILES[curStage] : null,
@@ -1920,7 +2014,7 @@
           decoded: Object.keys(bufCache).map(Number), decoding: Object.keys(decodeP).map(Number), queued: decodeQueue.slice(), decodeCount: decodeCount,
           cur: alive ? { stage: loopCur.stage, dur: +loopCur.dur.toFixed(3), loopStart: loopCur.node.loopStart, loopEnd: +loopCur.node.loopEnd.toFixed(3), pos: +loopPos(loopCur).toFixed(3), loops: loopLoops(loopCur), gain: +loopCur.gain.gain.value.toFixed(4) } : null,
           strip: cur ? { stage: cur.stage, outGain: +cur.out.gain.value.toFixed(4), retiring: !!cur.retiring } : null,
-          fading: loopFading.length, savedPos: savedPos, duck: duckG ? duckG.gain.value : null, ducked: ducked, duckMul: duckMul,
+          fading: loopFading.length, savedPos: savedPos, duck: duckG ? duckG.gain.value : null, ducked: ducked, duckMul: duckMul, duckBlocked: duckBlocked,
           master: master ? master.gain.value : null, seamXfadeMs: SEAM_XFADE * 1000
         };
       }
@@ -2833,6 +2927,7 @@
   function stageSfx(n) {
     stopStageSfx();
     if (!state.sound) return;
+    if (sfxBlock('stageSfx:' + n)) return;      /* v14 B안: 1~5단계 음악 중 단계 진입음(heart·drone·riser·whinny·neigh·pulse) 무음 */
     if (n === 1) { sfx.heart(0, 1.0); }
     else if (n === 2) { sfx.drone(0); sfx.heart(0, 1.05); sfx.heart(0.42, 0.95); }
     else if (n === 3) { sfx.heart(0, 0.9); playSample('whinny', 0.45); }
@@ -3288,25 +3383,29 @@
   }
 
   function fireWinFx(res, tier) {
+    /* v14 B안: 1~5단계 음악 중에는 잔당첨(tier 1)을 무음으로 — BIG WIN(tier 2)·MEGA WIN(tier 3)·JACKPOT(tier 4)만
+       runDecisive로 깨끗하게 통과시킨다 */
     if (tier === 1) {
       sfx.winLow();
       var c0 = cellCenterViewport(res.lines[0].cells[res.lines[0].cells.length - 1]);
       FX.sparks(c0.x, c0.y, 12, 'gold');
     } else if (tier === 2) {
-      sfx.winMid();
+      runDecisive(function () { sfx.winMid(); }, 'fireWinFx:tier2-BIGWIN');          /* BIG WIN — 유지 */
       FX.fireworks(3);
       var c2 = cellCenterViewport(res.lines[0].cells[res.lines[0].cells.length - 1]);
       FX.sparks(c2.x, c2.y, 16, 'cyan');
     } else if (tier === 3) {
-      sfx.winHigh();
+      runDecisive(function () { sfx.winHigh(); }, 'fireWinFx:tier3-MEGAWIN');         /* MEGA WIN — 유지 */
       var lv = winLinesViewport(res);
       for (var i = 0; i < lv.length; i++) FX.laser(lv[i], 'ice', i * 140);
       FX.fireworks(2);
       bigShake();
     } else if (tier === 4) {
-      sfx.jackpot();
-      playSample('neigh', 0.55);      /* v10: HTMLAudio 피크 완화 — WebAudio 합산과 겹쳐도 < 0.90 */
-      playSample('bugle', 0.50, 0.05);
+      runDecisive(function () {                            /* JACKPOT — 유지 */
+        sfx.jackpot();
+        playSample('neigh', 0.55);      /* v10: HTMLAudio 피크 완화 — WebAudio 합산과 겹쳐도 < 0.90 */
+        playSample('bugle', 0.50, 0.05);
+      }, 'fireWinFx:tier4-JACKPOT');
       var lv4 = winLinesViewport(res);
       for (var j = 0; j < lv4.length; j++) FX.laser(lv4[j], 'gold', j * 150);
       FX.fireworks(5);
@@ -3602,9 +3701,13 @@
     stopStageSfx(); stopHoof();
     flash(); bigShake();
     if (state.sound) {
-      sfx.jackpot();
-      playSample('neigh', 0.50);
-      playSample('bugle', 0.45, 0.05);
+      /* v14 B안: 올 레드마 잭팟 완성 팡파레(황금 동전 폭발·피날레 시작음) — 5단계 음악 위에서도 깨끗하게 발화.
+         연출 앞의 잔효과음(reachHit·clop·stop·col0 winHigh·슬립 틱)은 게이트가 무음 처리 */
+      runDecisive(function () {
+        sfx.jackpot();
+        playSample('neigh', 0.50);
+        playSample('bugle', 0.45, 0.05);
+      }, 'allRedma:jackpot-complete');
     }
     var feverStartAt = performance.now();
     /* ① 완성 순간 황금 동전 대폭발 + 스포트라이트 시작 (연속 추임새는 15초 피날레 시작과 함께) */
@@ -3656,7 +3759,10 @@
       FX.coinBurst(bcx, bcy, 16 + (r === N - 1 ? 26 : 0), { power: 1.05 });
       FX.fireworks(r === N - 1 ? 2 : 1);
       FX.sparks(bcx, bcy, 14, 'gold');
-      if (state.sound) { if (r === N - 1) sfx.jackpot(); else sfx.winMid(); }
+      if (state.sound) {
+        /* v14 B안: 피날레 마지막 판의 잭팟 팡파레만 유지, 중간 판 winMid(분할 카운트 틱)는 5단계 음악 중 무음 */
+        if (r === N - 1) runDecisive(function () { sfx.jackpot(); }, 'fever:lastRound'); else sfx.winMid();
+      }
       if (r === N - 1) bigShake();
       animateFeverAccum(feverState.paid - amt, feverState.paid, total, 420, (r + 1) + ' / ' + N + '판 · 누적 ' + fmt(feverState.paid) + ' 레드');
       await countUp(amt, 430, false);
@@ -4173,6 +4279,20 @@
     audioState: function () { return AC ? AC.state : 'none'; },
     audioRecoverInfo: function () { return { count: audioRecoverCount, last: audioRecoverLast, state: AC ? AC.state : 'none', watchdog: !!audioWatchdog, sfxMaster: SFX_MASTER_GAIN, guide: audioGuideShown, bgmRebinds: bgmRebindCount, stallWatch: !!bgmStallWatch, stallRestarts: bgmStallRestarts, stallLog: bgmStallLog.slice() }; },
     audioMeter: function () { var m = finalMeter(); return { rms: +m.rms.toFixed(5), peak: +m.peak.toFixed(4), clip: m.clip }; },
+    sfxProbe: function () { return sfxBusMeter(); },
+    sfxGate: function () {
+      return {
+        on: SFX_GATE.on, stage: activeStage, locked: activeStage >= 1, sound: state.sound,
+        blocked: SFX_GATE.blocked, passed: SFX_GATE.passed, decisivePassed: SFX_GATE.decisivePassed, decisiveCalls: SFX_GATE.decisiveCalls, lateDropped: SFX_GATE.lateDropped,
+        byName: JSON.parse(JSON.stringify(SFX_GATE.byName)), lastBlocked: SFX_GATE.lastBlocked, log: SFX_GATE.log.slice(), decisiveLog: SFX_GATE.decisiveLog.slice(),
+        duckBlocked: Bgm.debug().duckBlocked, bgmDuck: Bgm.status().duck, bgmDucked: Bgm.status().ducked
+      };
+    },
+    sfxGateSet: function (on) { SFX_GATE.on = !!on; return SFX_GATE.on; },
+    sfxGateReset: function () { SFX_GATE.blocked = 0; SFX_GATE.passed = 0; SFX_GATE.decisivePassed = 0; SFX_GATE.decisiveCalls = 0; SFX_GATE.lateDropped = 0; SFX_GATE.byName = {}; SFX_GATE.lastBlocked = ''; SFX_GATE.log = []; SFX_GATE.decisiveLog = []; },
+    runDecisive: runDecisive,
+    _playSample: playSample,          /* 검증용 — 샘플 게이트 단독 확인 */
+    _sfxBlockProbe: function () { return stageMusicOn(); },
     audioGraph: function () {
       return {
         ctx: AC ? AC.state : 'none', sameCtx: mixCtx === AC, sumGain: mixSum ? mixSum.gain.value : null, outGain: mixOut ? mixOut.gain.value : null,
