@@ -4560,10 +4560,10 @@
     /* 단계별 강도 — 진동 0.55~0.75초 · 초반 강진 ±10~14px · 미세 회전 ±1.2°
        · 1~3단계: 약~중 번개 · 4단계: 핵심 시그니처 초강력 에메랄드 더블 번개 · 5단계: 번개 대신 상어 3연타(arcs만 유지) */
     var STAGE_FX = {
-      1: { dispK: 0.082, branches: 4, arcs: 5, sparks: 36, lwK: 0.92, thunder: 0.95, double: false, shake: { dur: 600, amp: 12.2, rot: 1.20 } },
-      2: { dispK: 0.092, branches: 4, arcs: 6, sparks: 44, lwK: 1.00, thunder: 1.00, double: false, shake: { dur: 620, amp: 12.8, rot: 1.24 } },
-      3: { dispK: 0.104, branches: 5, arcs: 8, sparks: 54, lwK: 1.08, thunder: 1.05, double: false, shake: { dur: 650, amp: 13.4, rot: 1.28 } },
-      4: { dispK: 0.132, branches: 10, arcs: 12, sparks: 96, lwK: 1.42, thunder: 1.22, double: true, shake: { dur: 720, amp: 15.2, rot: 1.38 } },
+      1: { dispK: 0.082, branches: 4, arcs: 5, sparks: 36, lwK: 0.92, thunder: 0.95, double: false, shake: { dur: 600, amp: 15.0, rot: 1.55 } },
+      2: { dispK: 0.092, branches: 4, arcs: 6, sparks: 44, lwK: 1.00, thunder: 1.00, double: false, shake: { dur: 620, amp: 15.6, rot: 1.62 } },
+      3: { dispK: 0.104, branches: 5, arcs: 8, sparks: 54, lwK: 1.08, thunder: 1.05, double: false, shake: { dur: 650, amp: 16.4, rot: 1.68 } },
+      4: { dispK: 0.132, branches: 10, arcs: 12, sparks: 96, lwK: 1.42, thunder: 1.22, double: true, shake: { dur: 720, amp: 18.0, rot: 1.80 } },
       5: { arcs: 12 }
     };
     var FLICK = [[0, 150, 1.0], [175, 300, 0.88], [330, 445, 0.68]];   /* 리턴 스트로크 창 — 창마다 번개 모양 재생성 */
@@ -5244,7 +5244,7 @@
       hit.impact = pt;
       smashCount++; stats.hits = (stats.hits || 0) + 1;
       var whiteRgb = [206, 244, 255], whiteHi = [255, 255, 255];
-      var shP = k === 1 ? { dur: 640, amp: 14.0, rot: 1.30 } : (k === 2 ? { dur: 740, amp: 15.4, rot: 1.45 } : { dur: 860, amp: 16.8, rot: 1.60 });
+      var shP = k === 1 ? { dur: 640, amp: 17.0, rot: 1.85 } : (k === 2 ? { dur: 740, amp: 18.6, rot: 2.00 } : { dur: 860, amp: 20.0, rot: 2.15 });
       startShakeParams(shP, now, 50 + k);
       if (k === 1) {
         glass.shattered = false; genCracks(1, pt);
@@ -5327,10 +5327,15 @@
       }
       var p = t / 1000;
       var env = Math.exp(-p / 0.18) * Math.max(0, 1 - Math.pow(t / shake.dur, 3));
-      var fx = 15.5, fy = 13.5, fr = 8.5;
-      var dx = shake.amp * env * (Math.sin(TWO_PI * fx * p + shake.ph0) + 0.35 * Math.sin(TWO_PI * 2 * fx * p + shake.ph1));
-      var dy = shake.amp * env * (Math.sin(TWO_PI * fy * p + shake.ph2) + 0.35 * Math.sin(TWO_PI * 2 * fy * p + shake.ph3));
-      var rot = shake.rotAmp * env * (Math.sin(TWO_PI * fr * p + shake.ph4) + 0.30 * Math.sin(TWO_PI * 2 * fr * p + shake.ph5));
+      /* 부드러운 사각 진동(soft-square): 어떤 프레임레이트(60·30fps)에서도 초반 강진이 확실히 잡히도록 */
+      function sq(t, f, a, b) {
+        var s = Math.sin(TWO_PI * f * t + a);
+        var v = Math.tanh ? Math.tanh(2.4 * s) : (2.4 * s) / (1 + Math.abs(2.4 * s));
+        return v * (0.92 + 0.08 * Math.sin(TWO_PI * 2 * f * t + b));
+      }
+      var dx = shake.amp * env * sq(p, 8.5, shake.ph0, shake.ph1);
+      var dy = shake.amp * env * sq(p * 1.06, 7.8, shake.ph2, shake.ph3);
+      var rot = shake.rotAmp * env * sq(p * 0.9, 5.9, shake.ph4, shake.ph5);
       shake.curDx = dx; shake.curDy = dy; shake.curRot = rot;
       monitorEl.style.transform = 'translate3d(' + dx.toFixed(2) + 'px,' + dy.toFixed(2) + 'px,0) rotate(' + rot.toFixed(3) + 'deg)';
       if (Math.abs(dx) > shakeStat.peakDx) shakeStat.peakDx = Math.abs(dx);
