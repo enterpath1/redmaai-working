@@ -1,0 +1,642 @@
+/* ============================================================================
+ * REDMA RESORT · 바카라 v1 — state.js
+ * Multiplayer-ready table state + transport architecture.
+ *
+ *   UI (app.js)  ──sendAction(action)──▶  TransportAdapter  ──▶  Table state
+ *   UI (app.js)  ◀──subscribe(listener)──  TransportAdapter  ◀── snapshot
+ *
+ * Two adapters implement the same interface:
+ *   · LocalTableAdapter     — runs the whole table in this browser (1P solo or
+ *                             2P local multi-seat, up to MAX_SEATS = 6 tomorrow).
+ *   · RealtimeAdapterStub   — documented stub ready for a future Supabase
+ *                             Realtime channel; no UI code has to change.
+ *
+ * UI code never touches the shoe or the payout math directly — it only reads
+ * snapshots and sends actions. That keeps a networked table a drop-in swap.
+ * ========================================================================== */
+
+import {
+  Shoe,
+  playRound,
+  calculatePayout,
+  buildBigRoad,
+  BET_SPOTS,
+  PAYOUT_RATIOS,
+  SHOE_SIZE,
+  CUT_CARD_OFFSET,
+  MAX_SEATS,
+} from './engine.js';
+
+export const STORAGE_KEY = 'redmaresort_baccarat_v1';
+export const START_BALANCE = 1_000_000;
+export const CHIPS = [10_000, 50_000, 100_000, 500_000, 1_000_000];
+export const MIN_CHIP = CHIPS[0];
+export { BET_SPOTS, MAX_SEATS, SHOE_SIZE, CUT_CARD_OFFSET, PAYOUT_RATIOS };
+
+/** Six seat templates — today only the first two are used (션박 · 게스트). */
+export const SEAT_ROSTER = [
+  { id: 'seat1', name: '션박', color: '#3B82F6' },
+  { id: 'seat2', name: '게스트', color: '#E5484D' },
+  { id: 'seat3', name: '3번 석', color: '#EAB308' },
+  { id: 'seat4', name: '4번 석', color: '#22C55E' },
+  { id: 'seat5', name: '5번 석', color: '#A855F7' },
+  { id: 'seat6', name: '6번 석', color: '#F97316' },
+];
+
+export function emptyBets() {
+  return { player: 0, banker: 0, tie: 0, playerPair: 0, bankerPair: 0 };
+}
+
+export function totalOf(bets) {
+  let t = 0;
+  for (const k of BET_SPOTS) t += Math.max(0, Number(bets && bets[k]) || 0);
+  return t;
+}
+
+function createSeat(index) {
+  const tpl = SEAT_ROSTER[index] || { id: `seat${index + 1}`, name: `${index + 1}번 석`, color: '#94A3B8' };
+  return {
+    id: tpl.id,
+    name: tpl.name,
+    color: tpl.color,
+    balance: START_BALANCE,
+    bets: emptyBets(),
+    lastBets: emptyBets(),
+    payout: 0,
+    net: 0,
+  };
+}
+
+function cloneBets(b) {
+  return { ...emptyBets(), ...(b || {}) };
+}
+
+function safeInt(v, min, max) {
+  const n = Math.floor(Number(v));
+  if (!Number.isFinite(n)) return min;
+  return Math.min(max, Math.max(min, n));
+}
+
+/* ==========================================================================
+ * TransportAdapter interface
+ * ========================================================================== */
+export class TransportAdapter {
+  /** @param {object} action @returns {{ok:boolean, reason?:string}} */
+  sendAction(_action) {
+    throw new Error('sendAction() not implemented');
+  }
+  /** @param {(snapshot:object)=>void} listener @returns {()=>void} unsubscribe */
+  subscribe(_listener) {
+    throw new Error('subscribe() not implemented');
+  }
+}
+
+/* ==========================================================================
+ * LocalTableAdapter — local table authority (1P solo + 2P local multi-seat)
+ * ========================================================================== */
+export class LocalTableAdapter extends TransportAdapter {
+  /**
+   * @param {{storage?: Storage|null, seed?: number|null}} [opts]
+   */
+  constructor({ storage = null, seed = null } = {}) {
+    super();
+    this.storage = storage;
+    this.listeners = new Set();
+    this.seed = seed;
+    this.shoe = new Shoe(seed == null ? undefined : seed >>> 0);
+    this._seats = SEAT_ROSTER.map((_, i) => createSeat(i));
+    this.state = {
+      mode: 1, // active seats: 1 = solo (션박), 2 = 션박 + 게스트; expandable to MAX_SEATS
+      activeSeat: 0,
+      phase: 'betting', // 'betting' | 'dealing' | 'squeeze'
+      roundNo: 0,
+      roundSeq: 0,
+      selectedChip: CHIPS[0],
+      round: null,
+      lastResult: null,
+      history: [],
+      shoeReshuffled: false,
+    };
+    this._restore();
+  }
+
+  /* ---------------------------------------------------------- snapshots -- */
+  getSnapshot() {
+    const st = this.state;
+    const seats = this._seats.slice(0, st.mode).map((s) => ({
+      id: s.id,
+      name: s.name,
+      color: s.color,
+      balance: s.balance,
+      bets: cloneBets(s.bets),
+      lastBets: cloneBets(s.lastBets),
+      totalBet: totalOf(s.bets),
+      payout: s.payout,
+      net: s.net,
+    }));
+    return {
+      mode: st.mode,
+      maxSeats: MAX_SEATS,
+      activeSeat: st.activeSeat,
+      phase: st.phase,
+      roundNo: st.roundNo,
+      roundSeq: st.roundSeq,
+      selectedChip: st.selectedChip,
+      chips: CHIPS.slice(),
+      seats,
+      round: st.round,
+      lastResult: st.lastResult,
+      history: st.history,
+      shoe: {
+        remaining: this.shoe.remaining,
+        total: this.shoe.total,
+        reshuffled: st.shoeReshuffled,
+      },
+    };
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    try {
+      listener(this.getSnapshot());
+    } catch (e) {
+      console.error(err(e));
+    }
+    return () => this.listeners.delete(listener);
+  }
+
+  _emit() {
+    const snap = this.getSnapshot();
+    for (const l of this.listeners) {
+      try {
+        l(snap);
+      } catch (e) {
+        console.error(err(e));
+      }
+    }
+  }
+
+  /* ------------------------------------------------------------ actions -- */
+  sendAction(action = {}) {
+    let res = { ok: false, reason: 'unknown-action' };
+    const st = this.state;
+
+    switch (action.type) {
+      /* ---- betting phase controls ---- */
+      case 'SELECT_CHIP': {
+        if (!CHIPS.includes(action.amount)) {
+          res = { ok: false, reason: 'bad-chip' };
+        } else {
+          st.selectedChip = action.amount;
+          res = { ok: true };
+        }
+        break;
+      }
+
+      case 'SET_MODE': {
+        const mode = action.mode === 2 ? 2 : 1;
+        if (st.phase !== 'betting') {
+          res = { ok: false, reason: 'busy' };
+        } else if (mode > MAX_SEATS) {
+          res = { ok: false, reason: 'max-seats' };
+        } else {
+          st.mode = mode;
+          // Seats leaving the table get their pending bets refunded.
+          for (let i = mode; i < MAX_SEATS; i++) {
+            const seat = this._seats[i];
+            const pending = totalOf(seat.bets);
+            if (pending > 0) {
+              seat.balance += pending;
+              seat.bets = emptyBets();
+            }
+          }
+          if (st.activeSeat >= mode) st.activeSeat = 0;
+          this._save();
+          res = { ok: true };
+        }
+        break;
+      }
+
+      case 'SELECT_SEAT': {
+        const idx = safeInt(action.index, 0, st.mode - 1);
+        st.activeSeat = idx;
+        res = { ok: true };
+        break;
+      }
+
+      case 'PLACE_BET': {
+        if (st.phase !== 'betting') {
+          res = { ok: false, reason: 'busy' };
+          break;
+        }
+        if (!BET_SPOTS.includes(action.bet)) {
+          res = { ok: false, reason: 'bad-spot' };
+          break;
+        }
+        const amount = CHIPS.includes(action.amount) ? action.amount : st.selectedChip;
+        const seat = this._seats[st.activeSeat];
+        if (seat.balance < amount) {
+          res = { ok: false, reason: 'insufficient' };
+          break;
+        }
+        seat.balance -= amount;
+        seat.bets[action.bet] += amount;
+        res = { ok: true, amount };
+        break;
+      }
+
+      case 'CLEAR_BETS': {
+        if (st.phase !== 'betting') {
+          res = { ok: false, reason: 'busy' };
+          break;
+        }
+        const seat = this._seats[st.activeSeat];
+        const refund = totalOf(seat.bets);
+        if (refund <= 0) {
+          res = { ok: false, reason: 'nobets' };
+          break;
+        }
+        seat.balance += refund;
+        seat.bets = emptyBets();
+        res = { ok: true, refunded: refund };
+        break;
+      }
+
+      case 'REBET': {
+        if (st.phase !== 'betting') {
+          res = { ok: false, reason: 'busy' };
+          break;
+        }
+        const seat = this._seats[st.activeSeat];
+        const lb = seat.lastBets;
+        const total = totalOf(lb);
+        if (total <= 0) {
+          res = { ok: false, reason: 'nobets' };
+          break;
+        }
+        if (seat.balance < total) {
+          res = { ok: false, reason: 'insufficient' };
+          break;
+        }
+        seat.balance -= total;
+        for (const k of BET_SPOTS) seat.bets[k] += Math.max(0, lb[k] || 0);
+        res = { ok: true, amount: total };
+        break;
+      }
+
+      /* ---- dealing ---- */
+      case 'DEAL': {
+        if (st.phase !== 'betting') {
+          res = { ok: false, reason: 'busy' };
+          break;
+        }
+        const anyBet = this._seats.slice(0, st.mode).some((s) => totalOf(s.bets) > 0);
+        if (!anyBet) {
+          res = { ok: false, reason: 'nobets' };
+          break;
+        }
+        const outcome = playRound(this.shoe);
+        const payouts = this._seats.slice(0, st.mode).map((seat) => {
+          const p = calculatePayout(seat.bets, outcome);
+          return {
+            seatId: seat.id,
+            staked: p.totals.staked,
+            returned: p.totals.returned,
+            net: p.totals.net,
+            spots: p.spots,
+          };
+        });
+        for (let i = 0; i < st.mode; i++) {
+          this._seats[i].payout = 0;
+          this._seats[i].net = 0;
+        }
+        st.roundSeq += 1;
+        st.round = {
+          id: st.roundSeq,
+          roundNo: st.roundNo + 1,
+          playerCards: outcome.playerCards,
+          bankerCards: outcome.bankerCards,
+          dealOrder: outcome.dealOrder,
+          playerTotal: outcome.playerTotal,
+          bankerTotal: outcome.bankerTotal,
+          winner: outcome.winner,
+          playerPair: outcome.playerPair,
+          bankerPair: outcome.bankerPair,
+          natural: outcome.natural,
+          hasPlayerThird: !!outcome.playerThirdCard,
+          hasBankerThird: !!outcome.bankerThirdCard,
+          payouts,
+          shoeRemainingAfter: this.shoe.remaining,
+        };
+        st.phase = 'dealing';
+        st.shoeReshuffled = false;
+        res = { ok: true };
+        break;
+      }
+
+      case 'BEGIN_SQUEEZE': {
+        if (st.phase !== 'dealing') {
+          res = { ok: false, reason: 'not-dealing' };
+          break;
+        }
+        st.phase = 'squeeze';
+        res = { ok: true };
+        break;
+      }
+
+      case 'SETTLE': {
+        if (st.phase !== 'dealing' && st.phase !== 'squeeze') {
+          res = { ok: false, reason: 'not-dealing' };
+          break;
+        }
+        const round = st.round;
+        for (let i = 0; i < st.mode; i++) {
+          const seat = this._seats[i];
+          const pay = round.payouts[i];
+          if (pay) {
+            seat.balance += pay.returned;
+            seat.payout = pay.returned;
+            seat.net = pay.net;
+          }
+          seat.lastBets = cloneBets(seat.bets);
+          seat.bets = emptyBets();
+        }
+        st.history.push({
+          winner: round.winner,
+          playerPair: round.playerPair,
+          bankerPair: round.bankerPair,
+          playerTotal: round.playerTotal,
+          bankerTotal: round.bankerTotal,
+          roundNo: round.roundNo,
+        });
+        if (st.history.length > 600) st.history = st.history.slice(-600);
+        st.roundNo += 1;
+        st.lastResult = {
+          roundNo: round.roundNo,
+          winner: round.winner,
+          playerTotal: round.playerTotal,
+          bankerTotal: round.bankerTotal,
+          playerPair: round.playerPair,
+          bankerPair: round.bankerPair,
+          natural: round.natural,
+          payouts: round.payouts.map((p) => ({ ...p })),
+        };
+        st.phase = 'betting';
+
+        // Cut card reached → reshuffle for the next round.
+        if (this.shoe.remaining <= CUT_CARD_OFFSET) {
+          this.shoe.shuffle();
+          st.shoeReshuffled = true;
+        } else {
+          st.shoeReshuffled = false;
+        }
+        this._save();
+        res = { ok: true, reshuffled: st.shoeReshuffled };
+        break;
+      }
+
+      /* ---- housekeeping ---- */
+      case 'REFILL': {
+        if (st.phase !== 'betting') {
+          res = { ok: false, reason: 'busy' };
+          break;
+        }
+        const use = this._seats[action.seat != null ? safeInt(action.seat, 0, MAX_SEATS - 1) : st.activeSeat];
+        if (use.balance >= START_BALANCE) {
+          res = { ok: false, reason: 'already' };
+          break;
+        }
+        const added = START_BALANCE - use.balance;
+        use.balance = START_BALANCE;
+        this._save();
+        res = { ok: true, added };
+        break;
+      }
+
+      case 'HISTORY_CLEAR': {
+        st.history = [];
+        this._save();
+        res = { ok: true };
+        break;
+      }
+
+      case 'RESET_ALL': {
+        if (st.phase !== 'betting') {
+          res = { ok: false, reason: 'busy' };
+          break;
+        }
+        for (let i = 0; i < MAX_SEATS; i++) {
+          this._seats[i] = createSeat(i);
+        }
+        st.history = [];
+        st.roundNo = 0;
+        st.round = null;
+        st.lastResult = null;
+        st.activeSeat = 0;
+        this._save();
+        res = { ok: true };
+        break;
+      }
+
+      default:
+        res = { ok: false, reason: 'unknown-action' };
+    }
+
+    if (res.ok) this._emit();
+    return res;
+  }
+
+  /* ----------------------------------------------------------- storage --- */
+  _save() {
+    if (!this.storage) return;
+    try {
+      const data = {
+        v: 1,
+        mode: this.state.mode,
+        activeSeat: this.state.activeSeat,
+        selectedChip: this.state.selectedChip,
+        roundNo: this.state.roundNo,
+        balances: {},
+        lastBets: {},
+        history: this.state.history,
+      };
+      for (const s of this._seats) {
+        data.balances[s.id] = s.balance;
+        data.lastBets[s.id] = cloneBets(s.lastBets);
+      }
+      this.storage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (_e) {
+      /* storage full / disabled — table still works in-memory */
+    }
+  }
+
+  _restore() {
+    if (!this.storage) return;
+    let data = null;
+    try {
+      const raw = this.storage.getItem(STORAGE_KEY);
+      if (raw) data = JSON.parse(raw);
+    } catch (_e) {
+      data = null;
+    }
+    if (!data || typeof data !== 'object') return;
+    try {
+      if (data.mode === 1 || data.mode === 2) this.state.mode = data.mode;
+      if (Number.isFinite(Number(data.roundNo))) this.state.roundNo = Math.max(0, Math.floor(Number(data.roundNo)));
+      if (CHIPS.includes(data.selectedChip)) this.state.selectedChip = data.selectedChip;
+      if (typeof data.activeSeat === 'number') {
+        this.state.activeSeat = safeInt(data.activeSeat, 0, this.state.mode - 1);
+      }
+      for (const s of this._seats) {
+        const bal = data.balances && data.balances[s.id];
+        if (Number.isFinite(Number(bal)) && Number(bal) >= 0) s.balance = Math.floor(Number(bal));
+        const lb = (data.lastBets && data.lastBets[s.id]) || {};
+        const cleaned = emptyBets();
+        for (const k of BET_SPOTS) cleaned[k] = Math.max(0, Math.floor(Number(lb[k]) || 0));
+        s.lastBets = cleaned;
+      }
+      if (Array.isArray(data.history)) {
+        this.state.history = data.history
+          .filter((h) => h && (h.winner === 'player' || h.winner === 'banker' || h.winner === 'tie'))
+          .slice(-600)
+          .map((h) => ({
+            winner: h.winner,
+            playerPair: !!h.playerPair,
+            bankerPair: !!h.bankerPair,
+            playerTotal: Math.max(0, Math.floor(Number(h.playerTotal) || 0)),
+            bankerTotal: Math.max(0, Math.floor(Number(h.bankerTotal) || 0)),
+            roundNo: Math.max(0, Math.floor(Number(h.roundNo) || 0)),
+          }));
+      }
+    } catch (_e) {
+      /* corrupt save — ignore and keep defaults */
+    }
+  }
+}
+
+function err(e) {
+  return e && e.stack ? e.stack : String(e);
+}
+
+/* ==========================================================================
+ * RealtimeAdapterStub — future online table (Supabase Realtime), drop-in.
+ * --------------------------------------------------------------------------
+ * DESIGN NOTES (why the UI stays untouched when this goes live):
+ *   · The UI only calls adapter.subscribe(listener) and adapter.sendAction().
+ *   · On a networked table the SERVER owns the shoe, the payout math and the
+ *     phase machine. Clients send *intents* and render authoritative snapshots.
+ *   · Snapshot shape is identical to LocalTableAdapter.getSnapshot():
+ *       { mode, maxSeats, activeSeat, phase, roundNo, selectedChip, chips,
+ *         seats:[{id,name,color,balance,bets,totalBet,payout,net}], round,
+ *         lastResult, history, shoe:{remaining,total,reshuffled} }
+ *
+ * SUGGESTED WIRING (Supabase):
+ *   1. Table row  baccarat_tables(id, mode, phase, shoe_seed, shoe_pos, round_no)
+ *      Seats rows baccarat_seats(table_id, seat_idx, user_id, name, color, balance)
+ *      History    baccarat_history(table_id, seq, winner, pairs, totals)
+ *   2. Broadcast channel  supabase.channel(`baccarat:${tableId}`)
+ *        .on('broadcast', { event: 'snapshot' }, ({ payload }) => this._applySnapshot(payload))
+ *        .on('broadcast', { event: 'action' }, ({ payload }) => {  // host authority only
+ *            if (this.isHost) this.hostAdapter.sendAction(payload);
+ *        })
+ *   3. sendAction(action) → channel.send({ type:'broadcast', event:'action',
+ *        payload:{ ...action, seatId: this.seatId, tableId } })
+ *      (Seat-scoped actions like PLACE_BET/CLEAR_BETS/REBET are re-tagged with
+ *      the sender's seatId on the host; DEAL/SETTLE are sent by the host or
+ *      validated by an Edge Function.)
+ *   4. Host broadcasts the new snapshot after every action (hostAdapter emits →
+ *      this.channel.send({ type:'broadcast', event:'snapshot', payload })).
+ *   The server must use the exact same engine.js (playRound / calculatePayout /
+ *   buildBigRoad) so every client computes the same results from `dealOrder`.
+ * ========================================================================== */
+export class RealtimeAdapterStub extends TransportAdapter {
+  /**
+   * @param {{channel?: object|null, tableId?: string, seatId?: string|null, isHost?: boolean}} [opts]
+   */
+  constructor({ channel = null, tableId = 'vip-1', seatId = null, isHost = false } = {}) {
+    super();
+    this.channel = channel; // Supabase Realtime channel (or any broadcast bus)
+    this.tableId = tableId;
+    this.seatId = seatId;
+    this.isHost = isHost;
+    this.listeners = new Set();
+    this.lastSnapshot = null;
+    this.hostAdapter = isHost ? new LocalTableAdapter({ storage: null }) : null;
+    this._bound = false;
+  }
+
+  /** Call once with a connected channel; wires host/listener both ways. */
+  connect() {
+    if (this._bound || !this.channel) return;
+    this._bound = true;
+    // Remote snapshots → local UI listeners.
+    this.channel.on?.('broadcast', { event: 'snapshot' }, (msg) => {
+      this._applySnapshot(msg && msg.payload);
+    });
+    if (this.isHost && this.hostAdapter) {
+      // Host: local authoritative actions → broadcast snapshot to every client.
+      this.hostAdapter.subscribe((snap) => {
+        this.channel.send?.({ type: 'broadcast', event: 'snapshot', payload: snap });
+        this._applySnapshot(snap);
+      });
+      // Clients' intents → host authority.
+      this.channel.on?.('broadcast', { event: 'action' }, (msg) => {
+        const payload = msg && msg.payload;
+        if (!payload) return;
+        if (payload.seatId && payload.seatId !== this.seatId) return; // ignore own echo
+        this._applyRemoteIntent(payload);
+      });
+    }
+  }
+
+  _applyRemoteIntent(intent) {
+    if (!this.hostAdapter) return;
+    // Seat-scoped intents are executed for the seat they claim (host-side
+    // validation would map auth.uid() → seat index in production).
+    const idx = Number.isInteger(intent.seatIdx) ? intent.seatIdx : null;
+    if (idx != null) this.hostAdapter.sendAction({ type: 'SELECT_SEAT', index: idx });
+    const res = this.hostAdapter.sendAction(intent);
+    if (!res.ok) {
+      this.channel?.send?.({
+        type: 'broadcast',
+        event: 'reject',
+        payload: { seatId: intent.seatId, reason: res.reason, action: intent.type },
+      });
+    }
+  }
+
+  _applySnapshot(snapshot) {
+    if (!snapshot) return;
+    this.lastSnapshot = snapshot;
+    for (const l of this.listeners) {
+      try {
+        l(snapshot);
+      } catch (e) {
+        console.error(err(e));
+      }
+    }
+  }
+
+  sendAction(action = {}) {
+    if (!this.channel) return { ok: false, reason: 'not-connected' };
+    if (this.isHost && this.hostAdapter) return this.hostAdapter.sendAction(action);
+    this.channel.send?.({
+      type: 'broadcast',
+      event: 'action',
+      payload: { ...action, seatId: this.seatId, tableId: this.tableId },
+    });
+    return { ok: true, pending: true };
+  }
+
+  subscribe(listener) {
+    this.listeners.add(listener);
+    if (this.lastSnapshot) {
+      try {
+        listener(this.lastSnapshot);
+      } catch (e) {
+        console.error(err(e));
+      }
+    }
+    return () => this.listeners.delete(listener);
+  }
+}

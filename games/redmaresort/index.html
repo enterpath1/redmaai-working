@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#071b12">
+<title>REDMA RESORT · 바카라</title>
+<link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
+<link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
+<link rel="apple-touch-icon" href="../../favicon-working.png">
+<meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+<div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
+
+  <!-- ═══════════ OPENING FILM (auto plays · 건너뛰기 always available) ═══════════ -->
+  <div id="opening" class="opening" aria-label="오프닝 영상">
+    <div class="opening-frame">
+      <video id="openingVideo" class="opening-video" src="assets/opening-v8.mp4" playsinline preload="auto" disablepictureinpicture></video>
+    </div>
+    <div class="opening-shade" aria-hidden="true"></div>
+    <div class="opening-bar">
+      <div class="opening-brand">
+        <span class="ob-1">REDMA RESORT</span>
+        <span class="ob-2">BACCARAT · VIP SALON</span>
+      </div>
+      <div class="opening-actions">
+        <button id="soundOnBtn" class="op-btn op-sound" type="button" hidden>🔊 소리 켜고 보기</button>
+        <button id="skipBtn" class="op-btn op-skip" type="button">건너뛰기 →</button>
+      </div>
+    </div>
+    <div class="opening-progress" aria-hidden="true"><i id="openingProgress"></i></div>
+  </div>
+
+  <!-- ═══════════ TOP BAR ═══════════ -->
+  <header id="topbar" class="topbar hud">
+    <div class="brand">
+      <svg class="crest" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="crestGold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#f8e7b8"/><stop offset="0.5" stop-color="#cfa962"/><stop offset="1" stop-color="#a1773a"/>
+          </linearGradient>
+        </defs>
+        <path d="M21.5 15 l4 -6.5 6.5 4.2 6.5 -4.2 4 6.5 z" fill="url(#crestGold)"/>
+        <circle cx="21.5" cy="7.6" r="1.7" fill="#f8e7b8"/><circle cx="32" cy="4.6" r="1.9" fill="#f8e7b8"/><circle cx="42.5" cy="7.6" r="1.7" fill="#f8e7b8"/>
+        <path d="M16.5 19 h31 v15.5 c0 10 -8.2 16.2 -15.5 19.3 c-7.3 -3.1 -15.5 -9.3 -15.5 -19.3 z" fill="rgba(16,42,31,0.72)" stroke="url(#crestGold)" stroke-width="2.2"/>
+        <text x="32" y="40.5" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="20" fill="url(#crestGold)">R</text>
+        <path d="M11.5 23 c-5 8 -5 19.5 2.5 27.5" fill="none" stroke="url(#crestGold)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M52.5 23 c5 8 5 19.5 -2.5 27.5" fill="none" stroke="url(#crestGold)" stroke-width="2" stroke-linecap="round"/>
+        <path d="M9.5 27 l-4 -2 M9.5 33 l-5 0 M10.5 39 l-5 2 M13.5 45 l-4 3" stroke="url(#crestGold)" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M54.5 27 l4 -2 M54.5 33 l5 0 M53.5 39 l5 2 M50.5 45 l4 3" stroke="url(#crestGold)" stroke-width="1.6" stroke-linecap="round"/>
+        <path d="M21 55.5 q11 5 22 0" fill="none" stroke="url(#crestGold)" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <span class="brand-text"><b>REDMA RESORT</b><i>BACCARAT</i></span>
+    </div>
+
+    <div class="top-right">
+      <div class="mode-toggle" role="group" aria-label="플레이 인원">
+        <button type="button" class="mode-btn is-active" data-mode="1">1인</button>
+        <button type="button" class="mode-btn" data-mode="2">2인</button>
+      </div>
+      <button type="button" id="balanceBtn" class="balance-pill" aria-label="잔액 · 리필 및 초기화 메뉴">
+        <span id="balanceValue" class="balance-value">1,000,000</span>
+        <span class="balance-unit">레드</span>
+        <span class="balance-plus" aria-hidden="true">+</span>
+      </button>
+      <button type="button" id="soundBtn" class="icon-btn" aria-label="소리 켜기/끄기" aria-pressed="false">
+        <span class="ico ico-sound-on"><svg viewBox="0 0 24 24"><path d="M4 9.4h3.3L12 5.4v13.2L7.3 14.6H4z" fill="currentColor"/><path d="M15.2 9.2c1.2 1.2 1.2 4.4 0 5.6M17.8 6.9c2.6 2.3 2.6 7.9 0 10.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
+        <span class="ico ico-sound-off"><svg viewBox="0 0 24 24"><path d="M4 9.4h3.3L12 5.4v13.2L7.3 14.6H4z" fill="currentColor"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+      </button>
+      <button type="button" id="replayBtn" class="icon-btn" aria-label="오프닝 다시보기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.2"/><path d="M4.5 4.8v3.6H8"/><path d="M12 8.4v4l2.7 1.5"/></svg>
+      </button>
+      <button type="button" id="menuBtn" class="icon-btn" aria-label="메뉴" aria-expanded="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════ TABLE STAGE ═══════════ -->
+  <main id="stage" class="stage">
+    <div id="feltWrap" class="felt-wrap">
+      <div id="feltBox" class="felt-box">
+        <div class="felt-band" aria-hidden="true">
+          <img class="felt-img" src="assets/table-felt.png" alt="" draggable="false">
+        </div>
+
+        <!-- 6 card slots: PLAYER 1-3 · BANKER 1-3 (anchor card lives in p1) -->
+        <div id="cardsLayer" class="cards-layer" data-pcount="0" data-bcount="0">
+          <div class="slot slot-p1" data-slot="p1"></div>
+          <div class="slot slot-p2" data-slot="p2"></div>
+          <div class="slot slot-p3" data-slot="p3"></div>
+          <div class="slot slot-b1" data-slot="b1"></div>
+          <div class="slot slot-b2" data-slot="b2"></div>
+          <div class="slot slot-b3" data-slot="b3"></div>
+        </div>
+
+        <!-- score badges -->
+        <div id="badgePlayer" class="badge badge-player hud" data-side="P" aria-label="플레이어 합계">?</div>
+        <div id="badgeBanker" class="badge badge-banker hud" data-side="B" aria-label="뱅커 합계">?</div>
+
+        <!-- 2P seat selector tabs -->
+        <div id="seatTabs" class="seat-tabs" role="group" aria-label="좌석 선택" hidden></div>
+
+        <!-- result banner -->
+        <div id="banner" class="banner" hidden aria-live="polite">
+          <div class="banner-main">
+            <span id="bannerTitle" class="banner-title">PLAYER WIN</span>
+            <span id="bannerScore" class="banner-score">7 : 6</span>
+            <span id="bannerPairs" class="banner-pairs"></span>
+          </div>
+          <div id="bannerSeats" class="banner-seats"></div>
+        </div>
+
+        <!-- mobile flow spacer (card zone) -->
+        <div class="mobile-space" aria-hidden="true"></div>
+
+        <!-- squeeze controls -->
+        <button type="button" id="quickOpen" class="quick-open hud" hidden>빠른 오픈 <i>⚡</i></button>
+        <div id="squeezeHint" class="squeeze-hint" hidden>카드 모서리를 드래그해 쪼기</div>
+
+        <!-- betting controls -->
+        <div id="tableControls" class="table-controls hud">
+          <div class="bet-row" id="betRow">
+            <button type="button" class="pill pill-player" data-bet="player" aria-label="플레이어 베팅 1대1">
+              <span class="pill-title">PLAYER</span><span class="pill-odds">1:1</span>
+              <span class="pill-chips" data-chips="player"></span>
+            </button>
+            <button type="button" class="pill pill-tie" data-bet="tie" aria-label="타이 베팅 8대1">
+              <span class="pill-title">TIE</span><span class="pill-odds">8:1</span>
+              <span class="pill-chips" data-chips="tie"></span>
+            </button>
+            <button type="button" class="pill pill-banker" data-bet="banker" aria-label="뱅커 베팅 0.95대1">
+              <span class="pill-title">BANKER</span><span class="pill-odds">0.95:1</span>
+              <span class="pill-chips" data-chips="banker"></span>
+            </button>
+          </div>
+          <div class="pair-row">
+            <button type="button" class="pill pill-pair pill-ppair" data-bet="playerPair" aria-label="플레이어 페어 베팅 11대1">
+              <span class="pill-title">P.PAIR</span><span class="pill-odds">11:1</span><span class="pill-chips" data-chips="playerPair"></span>
+            </button>
+            <button type="button" class="pill pill-pair pill-bpair" data-bet="bankerPair" aria-label="뱅커 페어 베팅 11대1">
+              <span class="pill-title">B.PAIR</span><span class="pill-odds">11:1</span><span class="pill-chips" data-chips="bankerPair"></span>
+            </button>
+          </div>
+        </div>
+
+        <div id="shoeInfo" class="shoe-info hud">SHOE 416/416 · R 0</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ═══════════ BOTTOM BAR ═══════════ -->
+  <footer id="bottombar" class="bottombar hud">
+    <div class="chips" id="chips" role="group" aria-label="칩 선택"></div>
+    <div class="actions">
+      <button type="button" id="cancelBtn" class="ghost-btn" aria-label="베팅 취소">취소</button>
+      <button type="button" id="rebetBtn" class="ghost-btn" aria-label="지난 베팅 다시 걸기">리벳</button>
+      <button type="button" id="dealBtn" class="deal-btn" aria-label="딜 시작">DEAL</button>
+    </div>
+    <div class="bigroad-panel" aria-label="출목표">
+      <div class="bigroad-head"><span>출목표</span><i>BIG ROAD</i></div>
+      <div class="bigroad-scroll" id="bigroadScroll">
+        <svg id="bigroadSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 72"></svg>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ═══════════ MENU ═══════════ -->
+  <div id="menu" class="menu" role="menu" hidden>
+    <button type="button" role="menuitem" data-menu="refill">＋ 리필 <small id="menuRefillNote">현재 좌석 → 1,000,000 레드</small></button>
+    <button type="button" role="menuitem" data-menu="replay">▶ 오프닝 다시보기</button>
+    <button type="button" role="menuitem" data-menu="clearhistory">출목표 지우기</button>
+    <button type="button" role="menuitem" data-menu="resetall" id="menuResetAll">전체 초기화 <small>잔액 · 출목표</small></button>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script type="module" src="app.js?v=1"></script>
+</body>
+</html>

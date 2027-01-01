@@ -1,0 +1,450 @@
+/* ============================================================================
+ * REDMA RESORT · 바카라 v1 — engine.js
+ * Pure, deterministic Punto Banco (Macau-style) 8-deck shoe engine.
+ * No DOM, no timers, no globals — safe to run in browser, Web Worker or Node.
+ *
+ * Official rules implemented (Punto Banco / 8 decks = 416 cards):
+ *   · Card values: A=1, 2-9 pip value, 10/J/Q/K=0. Hand total = sum mod 10.
+ *   · Natural (8 or 9 on first two cards): no more cards are drawn.
+ *   · Player: draws a 3rd card on 0-5, stands on 6-7.
+ *   · Banker (official third-card table, applied to Banker's first-two total):
+ *       0-2  → always draws
+ *       3    → draws unless Player's 3rd card is an 8
+ *       4    → draws if Player's 3rd card is 2-7
+ *       5    → draws if Player's 3rd card is 4-7
+ *       6    → draws if Player's 3rd card is 6-7
+ *       7    → stands
+ *     When Player stands (6-7), Banker draws on 0-5 and stands on 6-7.
+ *   · Payouts (profit on stake): Player 1:1 · Banker 0.95:1 (5% commission,
+ *     rounded down to whole 레드) · Tie 8:1 (Tie PUSHES Player/Banker bets) ·
+ *     Player Pair 11:1 · Banker Pair 11:1 (pairs = first two cards of a side
+ *     share the same rank; they settle independently, even on a natural/tie).
+ * ========================================================================== */
+
+export const SUITS = ['S', 'H', 'D', 'C'];
+export const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+export const NUM_DECKS = 8;
+export const DECK_SIZE = 52;
+export const SHOE_SIZE = NUM_DECKS * DECK_SIZE; // 416
+export const CUT_CARD_OFFSET = 14; // cut card sits 14 cards from the end of the shoe
+export const BET_SPOTS = ['player', 'banker', 'tie', 'playerPair', 'bankerPair'];
+export const PAYOUT_RATIOS = Object.freeze({ player: 1, banker: 0.95, tie: 8, playerPair: 11, bankerPair: 11 });
+export const MAX_SEATS = 6;
+export const BIG_ROAD_ROWS = 6;
+
+/* ------------------------------------------------------------------ RNG --- */
+/** Mulberry32 — tiny deterministic PRNG. Same seed → same shoe, always. */
+export function createRng(seed) {
+  let a = (seed >>> 0) || 0x9e3779b9;
+  return function rng() {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ------------------------------------------------------------- cards ----- */
+export function makeCard(r, s) {
+  return { r, s };
+}
+
+/** Baccarat value of a rank string or a card object (A=1, 2-9 face value, 10/J/Q/K=0). */
+export function rankValue(rank) {
+  if (rank === 'A') return 1;
+  if (rank === '10' || rank === 'J' || rank === 'Q' || rank === 'K') return 0;
+  const n = parseInt(rank, 10);
+  return Number.isFinite(n) ? n : 0;
+}
+
+export function cardValue(card) {
+  return rankValue(card.r);
+}
+
+/** Card total of a hand, modulo 10 (baccarat "point"). */
+export function handTotal(cards) {
+  let sum = 0;
+  for (const c of cards) sum += cardValue(c);
+  return sum % 10;
+}
+
+/** Pair = the first two cards of a hand have the same rank. */
+export function isPair(cards) {
+  return cards.length >= 2 && cards[0].r === cards[1].r;
+}
+
+/** Natural = 8 or 9 with the first two cards. */
+export function isNatural(cards) {
+  if (cards.length !== 2) return false;
+  const t = handTotal(cards);
+  return t === 8 || t === 9;
+}
+
+export function cardLabel(card) {
+  const suit = { S: '♠', H: '♥', D: '♦', C: '♣' }[card.s] || card.s;
+  return `${card.r}${suit}`;
+}
+
+/* ------------------------------------------------- third-card decisions --- */
+/**
+ * Player third-card rule (applied only when neither side has a natural).
+ * Player draws on 0-5 and stands on 6-7.
+ */
+export function playerDraws(playerTotal) {
+  return playerTotal <= 5;
+}
+
+/**
+ * Banker third-card rule.
+ * @param {number} bankerTotal      Banker's total on the first two cards (0-9).
+ * @param {number|null} playerThird Player's third-card VALUE (0-9), or null when Player stood.
+ */
+export function bankerDraws(bankerTotal, playerThird) {
+  if (playerThird === null || playerThird === undefined) {
+    // Player stood on 6-7 → Banker draws on 0-5, stands on 6-7.
+    return bankerTotal <= 5;
+  }
+  if (bankerTotal <= 2) return true;
+  if (bankerTotal === 3) return playerThird !== 8;
+  if (bankerTotal === 4) return playerThird >= 2 && playerThird <= 7;
+  if (bankerTotal === 5) return playerThird >= 4 && playerThird <= 7;
+  if (bankerTotal === 6) return playerThird === 6 || playerThird === 7;
+  return false; // Banker 7 always stands
+}
+
+/* ------------------------------------------------------------- shoe ------ */
+/**
+ * 8-deck shoe with Fisher-Yates shuffle (deterministic for a given seed),
+ * a cut card (CUT_CARD_OFFSET cards from the end) and auto-reshuffle.
+ */
+export class Shoe {
+  constructor(seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) {
+    this.seed = seed >>> 0;
+    this.rng = createRng(this.seed);
+    this.total = SHOE_SIZE;
+    this.cards = [];
+    this.pos = 0;
+    this.shuffleCount = 0;
+    this._build();
+    this.shuffle();
+  }
+
+  _build() {
+    const cards = [];
+    for (let d = 0; d < NUM_DECKS; d++) {
+      for (const s of SUITS) {
+        for (const r of RANKS) cards.push({ r, s });
+      }
+    }
+    this.cards = cards;
+  }
+
+  /** Fisher-Yates shuffle with the seeded RNG. Resets the draw pointer. */
+  shuffle() {
+    const arr = this.cards;
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    this.pos = 0;
+    this.shuffleCount += 1;
+  }
+
+  get remaining() {
+    return Math.max(0, this.cards.length - this.pos);
+  }
+
+  /** True once the cut card (14 cards from the end) has been reached. */
+  get cutCardReached() {
+    return this.remaining <= CUT_CARD_OFFSET;
+  }
+
+  /** Reshuffle up-front if the shoe cannot safely serve one more full round (max 6 cards). */
+  ensure(minCards = 20) {
+    if (this.remaining < minCards) this.shuffle();
+  }
+
+  draw() {
+    if (this.pos >= this.cards.length) this.shuffle();
+    return this.cards[this.pos++];
+  }
+}
+
+/**
+ * Test/demo helper: a shoe that deals exactly the given cards in order.
+ * Accepts card objects or short strings like 'AS', '10H', 'KD'.
+ */
+export function createStackedShoe(cards) {
+  const queue = cards.map((c) => (typeof c === 'string' ? parseCard(c) : { r: c.r, s: c.s }));
+  const shoe = {
+    seed: 0,
+    total: queue.length,
+    shuffleCount: 0,
+    cards: queue,
+    pos: 0,
+    get remaining() {
+      return queue.length - this.pos;
+    },
+    get cutCardReached() {
+      return this.remaining <= CUT_CARD_OFFSET;
+    },
+    ensure() {},
+    shuffle() {
+      this.pos = 0;
+    },
+    draw() {
+      if (this.pos >= queue.length) throw new Error('stacked shoe exhausted');
+      return queue[this.pos++];
+    },
+  };
+  return shoe;
+}
+
+/** 'AS' → {r:'A', s:'S'}; '10H' → {r:'10', s:'H'}. */
+export function parseCard(str) {
+  const s = str.slice(-1).toUpperCase();
+  const r = str.slice(0, -1).toUpperCase();
+  if (!SUITS.includes(s) || !RANKS.includes(r)) throw new Error(`bad card "${str}"`);
+  return { r, s };
+}
+
+/* ------------------------------------------------------------- round ----- */
+/**
+ * Play one complete Punto Banco round from a shoe.
+ * Deal order is P1, B1, P2, B2, [P3], [B3] — returned in `dealOrder` so the
+ * UI can animate the exact dealing sequence.
+ */
+export function playRound(shoe) {
+  if (shoe && typeof shoe.ensure === 'function') shoe.ensure(20);
+
+  const p1 = shoe.draw();
+  const b1 = shoe.draw();
+  const p2 = shoe.draw();
+  const b2 = shoe.draw();
+
+  const playerCards = [p1, p2];
+  const bankerCards = [b1, b2];
+  const dealOrder = [
+    { side: 'P', card: p1 },
+    { side: 'B', card: b1 },
+    { side: 'P', card: p2 },
+    { side: 'B', card: b2 },
+  ];
+
+  const playerPair = isPair(playerCards);
+  const bankerPair = isPair(bankerCards);
+  const natural = isNatural(playerCards) || isNatural(bankerCards);
+
+  const playerInitial = handTotal(playerCards);
+  const bankerInitial = handTotal(bankerCards);
+
+  let playerThirdCard = null;
+  let bankerThirdCard = null;
+
+  if (!natural) {
+    if (playerDraws(playerInitial)) {
+      playerThirdCard = shoe.draw();
+      playerCards.push(playerThirdCard);
+      dealOrder.push({ side: 'P', card: playerThirdCard });
+    }
+    const thirdValue = playerThirdCard ? cardValue(playerThirdCard) : null;
+    if (bankerDraws(bankerInitial, thirdValue)) {
+      bankerThirdCard = shoe.draw();
+      bankerCards.push(bankerThirdCard);
+      dealOrder.push({ side: 'B', card: bankerThirdCard });
+    }
+  }
+
+  const playerTotal = handTotal(playerCards);
+  const bankerTotal = handTotal(bankerCards);
+  const winner = playerTotal > bankerTotal ? 'player' : bankerTotal > playerTotal ? 'banker' : 'tie';
+
+  return {
+    playerCards,
+    bankerCards,
+    dealOrder,
+    playerTotal,
+    bankerTotal,
+    winner,
+    playerPair,
+    bankerPair,
+    natural,
+    playerThirdCard,
+    bankerThirdCard,
+  };
+}
+
+/* ------------------------------------------------------------ payouts ---- */
+/** Banker commission: 0.95:1 paid on whole 레드 (fraction rounded down to the house). */
+export function bankerProfit(stake) {
+  return Math.floor((stake * 95) / 100 + 1e-9);
+}
+
+/**
+ * Exact payout for every bet spot against a round result.
+ * Bets are in whole 레드. Returns per-spot outcome/profit and totals:
+ *   totals.staked   = total wagered
+ *   totals.returned = total credited back to the player (stake + profit on win, stake on push)
+ *   totals.profit   = returned - staked  (= net)
+ */
+export function calculatePayout(bets = {}, result) {
+  const winner = result.winner;
+  const spots = {};
+  let staked = 0;
+  let returned = 0;
+
+  for (const spot of BET_SPOTS) {
+    const stake = Math.max(0, Math.floor(Number(bets[spot]) || 0));
+    staked += stake;
+    let outcome = 'lose';
+    let profit = 0;
+
+    if (stake > 0) {
+      if (spot === 'player') {
+        if (winner === 'player') {
+          outcome = 'win';
+          profit = stake; // 1:1
+        } else if (winner === 'tie') {
+          outcome = 'push';
+          profit = 0;
+        }
+      } else if (spot === 'banker') {
+        if (winner === 'banker') {
+          outcome = 'win';
+          profit = bankerProfit(stake); // 0.95:1
+        } else if (winner === 'tie') {
+          outcome = 'push';
+          profit = 0;
+        }
+      } else if (spot === 'tie') {
+        if (winner === 'tie') {
+          outcome = 'win';
+          profit = stake * 8; // 8:1
+        }
+      } else if (spot === 'playerPair') {
+        if (result.playerPair) {
+          outcome = 'win';
+          profit = stake * 11; // 11:1
+        }
+      } else if (spot === 'bankerPair') {
+        if (result.bankerPair) {
+          outcome = 'win';
+          profit = stake * 11; // 11:1
+        }
+      }
+    } else {
+      outcome = 'none';
+    }
+
+    const payout = outcome === 'win' ? stake + profit : outcome === 'push' ? stake : 0;
+    returned += payout;
+    spots[spot] = { stake, outcome, profit, returned: payout, ratio: PAYOUT_RATIOS[spot] };
+  }
+
+  return {
+    spots,
+    totals: { staked, returned, profit: returned - staked, net: returned - staked },
+  };
+}
+
+/* ----------------------------------------------------------- Big Road ---- */
+/**
+ * Big Road (빅로드 / 출목표) builder — Macau scoreboard convention:
+ *   · Player (P) and Banker (B) alternate columns; each column holds up to 6 rows.
+ *   · Same result continues down the same column. After the 6th row it becomes a
+ *     "dragon tail": extra results extend to the right along the bottom row (row 5).
+ *   · Ties do not break the run: they add a green slash (ties count) to the last
+ *     P/B cell. A tie before any P/B opens its own column with a 'T' cell.
+ *   · Pair flags are attached to the cell of the round in which they occurred.
+ *
+ * @param {Array<{winner:'player'|'banker'|'tie', playerPair?:boolean, bankerPair?:boolean}>} history
+ * @returns {{rows:number, cols:number, cells:Array<{col:number,row:number,type:'P'|'B'|'T',ties:number,pPair:boolean,bPair:boolean,seq:number}>}}
+ */
+export function buildBigRoad(history = []) {
+  const rows = BIG_ROAD_ROWS;
+  const cells = [];
+  let usedMaxCol = -1;
+  let currentCol = null; // { type:'P'|'B'|'T', baseCol:number, cells:[] }
+  let lastCell = null;
+
+  const pushCell = (col, row, type, round) => {
+    const cell = {
+      col,
+      row,
+      type,
+      ties: 0,
+      pPair: !!(round && round.playerPair),
+      bPair: !!(round && round.bankerPair),
+      seq: cells.length,
+    };
+    cells.push(cell);
+    if (col > usedMaxCol) usedMaxCol = col;
+    lastCell = cell;
+    return cell;
+  };
+
+  for (const round of history || []) {
+    const w = round && round.winner;
+    if (w === 'tie') {
+      if (lastCell) {
+        lastCell.ties += 1;
+      } else {
+        const baseCol = usedMaxCol + 1;
+        currentCol = { type: 'T', baseCol, cells: [] };
+        const cell = pushCell(baseCol, 0, 'T', round);
+        cell.ties = 1;
+        currentCol.cells.push(cell);
+      }
+      continue;
+    }
+    const type = w === 'player' ? 'P' : w === 'banker' ? 'B' : null;
+    if (!type) continue;
+
+    if (currentCol && currentCol.type === type) {
+      const n = currentCol.cells.length; // how many cells already in this column
+      let col;
+      let row;
+      if (n < rows) {
+        col = currentCol.baseCol;
+        row = n;
+      } else {
+        // Dragon tail — extend right along the bottom row.
+        col = currentCol.baseCol + (n - rows + 1);
+        row = rows - 1;
+      }
+      const cell = pushCell(col, row, type, round);
+      currentCol.cells.push(cell);
+    } else {
+      const baseCol = usedMaxCol + 1;
+      currentCol = { type, baseCol, cells: [] };
+      const cell = pushCell(baseCol, 0, type, round);
+      currentCol.cells.push(cell);
+    }
+  }
+
+  return { rows, cols: usedMaxCol + 1, cells };
+}
+
+/* ------------------------------------------------------------ helpers ---- */
+/** 1000000 → "1,000,000" */
+export function formatRed(n) {
+  const v = Math.round(Number(n) || 0);
+  return v.toLocaleString('en-US');
+}
+
+/** 10000 → "10K", 100000 → "100K", 1000000 → "1M" */
+export function shortRed(n) {
+  const v = Math.round(Number(n) || 0);
+  if (v >= 1000000) {
+    const m = v / 1000000;
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (v >= 1000) {
+    const k = v / 1000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}K`;
+  }
+  return String(v);
+}
