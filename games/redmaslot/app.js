@@ -40,14 +40,33 @@
   var JACKPOT_FEVER_MS = 15000;      /* 잭팟 완성 직후 약 15초 축제 분할 지급 */
   var JACKPOT_FEVER_ROUNDS = 9;      /* 15초 동안 9판으로 나눠 차곡차곡 지급 */
   var STAGE_BONUS_ROUNDS = 3;        /* 1~4단계 예시 스톱(꽝) 시 단계 보너스 분할 판수 */
-  /* v12: 단계별 확정 BGM MP3 (각 단계 진입 → 다음 단계/복귀 전까지 무한 루프) */
+  /* v13: 단계별 확정 BGM MP3 — 1단계(빨강) ↔ 2단계(주황) 파일 교체!
+     · 1단계(🔴 빨강) = audio/stage2-orange.mp3 ("쓰리, 투, 원!" 출발 카운트다운)
+     · 2단계(🟠 주황) = audio/stage1-red.mp3
+     · AudioBufferSourceNode(decodeAudioData) 무한 루프 — 파일 꼬리 페이드아웃/무음(2~5초)은 아래 loopEnd로 잘라낸다 */
   var STAGE_BGM_FILES = {
-    1: 'audio/stage1-red.mp3',
-    2: 'audio/stage2-orange.mp3',
+    1: 'audio/stage2-orange.mp3',
+    2: 'audio/stage1-red.mp3',
     3: 'audio/stage3-yellow.mp3',
     4: 'audio/stage4-green.mp3',
     5: 'audio/stage5-blue.mp3'
   };
+  /* v13: 루프 구간(초, 원본 MP3 기준) — silencedetect·0.1s RMS 실측 경계
+     stage2-orange(새 1단계) 0.0~28.3 · stage1-red(새 2단계) 0.0~45.0 · yellow 0.0~27.45 · green 0.0~36.7 · blue 0.85~48.3 */
+  var STAGE_BGM_LOOP = {
+    1: { start: 0.0, end: 28.3 },
+    2: { start: 0.0, end: 45.0 },
+    3: { start: 0.0, end: 27.45 },
+    4: { start: 0.0, end: 36.7 },
+    5: { start: 0.85, end: 48.3 }
+  };
+  /* v13: 올 레드마 2·3·4열 1칸 슬립 타이밍(기본 ms · T()로 ×1.5) — 실측 starts 840/1410/1980ms · slipPause 1500/1725/1950ms · nudge 630ms
+     → snap ≈ 3.60 / 4.34 / 5.07s · 16칸 완성 ≈ 5.1s — 현장 미세 조정은 이 상수만 바꾸면 된다 */
+  var SLIP_START_MS = [560, 940, 1320];
+  var SLIP_PAUSE_MS = [1000, 1150, 1300];
+  var SLIP_NUDGE_MS = 420;
+  var SLIP_TICK_MS = { from: 240, to: 110 };     /* 슬립 대기 중 미니 클롭/하트 틱 주기(점점 빨라짐) */
+  var SLIP_DUCK_MUL = 0.75;                      /* 슬립 대기 중 BGM 덕킹 */
   /* 단계 진입 대본 그리드 — 1~4단계는 각 단계 진입 판, 5는 올 레드마 잭팟 판 */
   var DEMO_GRIDS = {
     1: [6,3,2,1, 4,0,7,3, 2,2,2,2, 1,7,4,5], /* 1단계 · 안장 4매치 3,400 + 세로 3매치 60 = 3,460 */
@@ -106,7 +125,6 @@
   var audioWatchdog = null, bgmStallWatch = null;
   var audioGuideEl = null, audioGuideShown = false, guideShowTimer = null;
   var gestureRetryTimer = null, stallProbeTimer = null;
-  var stallN16 = -1, stallN16At = 0, stallRmsAt = 0, bgmRebindAt = 0, bgmRebindCount = 0;
 
   /* ============================================================
      오디오 v11 — interrupted에서 close() 금지 · 강제 복구 · 안내 배지
@@ -165,7 +183,7 @@
     try { c = new Ctx(); } catch (e) { return null; }
     AC = c;
     noiseBuf = null;                        /* 새 컨텍스트에서 다시 생성 */
-    sfxBusNode = null; sfxBusCtx = null;    /* 효과음 버스도 새 컨텍스트에 다시 연결 */
+    resetMixGraph();                        /* v13: 단일 그래프(리미터·최종 Analyser·효과음 버스)도 새 컨텍스트에 다시 연결 */
     resetBgmStall();
     attachACWatch(c);
     return c;
@@ -211,7 +229,7 @@
       var dead = AC;
       AC = null;
       noiseBuf = null;
-      sfxBusNode = null; sfxBusCtx = null;
+      resetMixGraph();
       resetBgmStall();
       if (dead) {
         try { if (dead.__redmaSlotWatch) dead.removeEventListener('statechange', dead.__redmaSlotWatch); } catch (e) {}
@@ -238,46 +256,111 @@
     updateAudioGuide();
     return AC;
   }
-  function resetBgmStall() { stallN16 = -1; stallN16At = 0; stallRmsAt = 0; }
-  /* state는 running인데 BGM이 기대 상태(active·재생 중)인데도 스케줄러(n16)·출력(rms)이 1초 이상 멈춘 경우
-     → Bgm.rebind로 스트립을 다시 묶는다 (v11) */
+  var stallSilentAt = 0, stallLastRms = 0, bgmStallRestarts = 0, bgmStallLog = [];
+  var STALL_RMS_EPS = 0.0008, STALL_SILENT_MS = 600, STALL_MIN_GAP_MS = 1200;
+  var bgmRebindAt = 0, bgmRebindCount = 0;
+
+  /* ============================================================
+     v13 — 단일 오디오 그래프 (모든 소리가 한 곳으로)
+       BGM(0단계 합성 스트립 · 1~5단계 MP3 루프) → master(VOL 0.20) → bgmDuck(1.0 ↔ 0.60/0.75) ─┐
+       SFX 합성 → sfxBus(0.40) ──────────────────────────────────────────────────────────────────┼→ mixSum
+       샘플(말울음·팡파레) AudioBufferSourceNode → gain(0.30~0.40) ─────────────────────────────────┘
+       mixSum → 천장 제한 전용 DynamicsCompressor(threshold -4 · knee 0 · ratio 20 · attack 0.003 · release 0.08)
+              → out(1.0) → AnalyserNode(최종단 RMS·피크) → destination
+     · WaveShaper·과압축 없음 — 리미터는 천장(0 dBFS) 넘침만 막는다
+     ============================================================ */
+  var LIMITER_CFG = { threshold: -4, knee: 0, ratio: 20, attack: 0.003, release: 0.08 };
+  var sfxBusNode = null, sfxBusCtx = null;
+  var SFX_MASTER_GAIN = 0.40;
+  var mixCtx = null, mixSum = null, limNode = null, mixOut = null, anaNode = null;
+  function resetMixGraph() { mixCtx = null; mixSum = null; limNode = null; mixOut = null; anaNode = null; sfxBusNode = null; sfxBusCtx = null; }
+  function audioMix(c) {
+    if (!c) return null;
+    if (mixCtx === c && mixSum) return mixSum;
+    var sum = c.createGain(); sum.gain.value = 1;
+    var lim = c.createDynamicsCompressor();
+    try {
+      lim.threshold.value = LIMITER_CFG.threshold; lim.knee.value = LIMITER_CFG.knee; lim.ratio.value = LIMITER_CFG.ratio;
+      lim.attack.value = LIMITER_CFG.attack; lim.release.value = LIMITER_CFG.release;
+    } catch (e) {}
+    var out = c.createGain(); out.gain.value = 1;
+    var ana = c.createAnalyser(); ana.fftSize = 2048; ana.smoothingTimeConstant = 0;
+    sum.connect(lim); lim.connect(out); out.connect(ana); ana.connect(c.destination);
+    mixCtx = c; mixSum = sum; limNode = lim; mixOut = out; anaNode = ana;
+    return sum;
+  }
+  function finalAnalyser() {
+    if (!AC) return null;
+    if (mixCtx !== AC || !anaNode) audioMix(AC);
+    return anaNode;
+  }
+  /* 최종단(리미터·출력 뒤) AnalyserNode의 시간영역 RMS·피크·클리핑 샘플 수 */
+  function finalMeter() {
+    var a = (AC && mixCtx === AC) ? anaNode : null;
+    if (!a) return { rms: 0, peak: 0, clip: 0 };
+    var arr = a.__rmBuf || (a.__rmBuf = new Float32Array(a.fftSize));
+    try { a.getFloatTimeDomainData(arr); } catch (e) { return { rms: 0, peak: 0, clip: 0 }; }
+    var s = 0, pk = 0, clip = 0;
+    for (var i = 0; i < arr.length; i++) {
+      var x = arr[i]; s += x * x;
+      var ax = x < 0 ? -x : x;
+      if (ax > pk) pk = ax;
+      if (ax >= 0.999) clip++;
+    }
+    return { rms: Math.sqrt(s / arr.length), peak: pk, clip: clip };
+  }
+
+  /* equal-power 페이드 (사인/코사인 제곱 커브) — setStage 크로스페이드·소스 페이드용 */
+  function eqFade(param, c, from, to, sec, when) {
+    try {
+      var dur = Math.max(0.01, Number(sec) || 0.01);
+      var t0 = Math.max(c.currentTime, when == null ? c.currentTime : Number(when) || 0);
+      var n = Math.max(16, Math.round(dur * 120));
+      var arr = new Float32Array(n);
+      for (var i = 0; i < n; i++) {
+        var th = (i / (n - 1)) * Math.PI / 2;
+        var v = from * Math.cos(th) * Math.cos(th) + to * Math.sin(th) * Math.sin(th);
+        arr[i] = Math.max(0.0001, v);
+      }
+      try { if (param.cancelAndHoldAtTime) param.cancelAndHoldAtTime(t0); else param.cancelScheduledValues(t0); } catch (e0) {}
+      try { param.setValueCurveAtTime(arr, t0, dur); }
+      catch (e2) {
+        try {
+          param.cancelScheduledValues(t0);
+          param.setValueAtTime(Math.max(0.0001, from), t0);
+          param.linearRampToValueAtTime(Math.max(0.0001, to), t0 + dur);
+        } catch (e3) {}
+      }
+    } catch (e) {}
+  }
+
+  function resetBgmStall() { stallSilentAt = 0; stallLastRms = 0; }
+  /* v13 워치독 — 엘리먼트 시계(currentTime)가 아니라 최종단 AnalyserNode RMS 기준.
+     active인데 0.6초 이상 무음이면: ① ctx가 running이 아니면 resume
+     ② running인데도 무음이면 현재 오프셋으로 BGM 소스를 자동 재시작(+콘솔 로그) */
   function checkBgmStall() {
     if (!state.sound || !AC || AC.state !== 'running' || document.hidden) { resetBgmStall(); return false; }
     var bs = null;
     try { bs = Bgm.status(); } catch (e) {}
-    if (!bs) return false;
-    if (bs.media) {
-      /* v12: 1~5단계 MP3 루프 — 멈춰 있으면 다시 재생, 재생 중인데 시간·출력이 1초 이상 정체하면 rebind */
-      if (!bs.active) { resetBgmStall(); return false; }
-      if (bs.mediaPaused) { try { Bgm.start(); } catch (e) {} resetBgmStall(); return false; }
-      var mnow = (window.performance && performance.now) ? performance.now() : Date.now();
-      if (stallN16At <= 0) { stallN16 = bs.n16; stallN16At = mnow; stallRmsAt = mnow; return false; }
-      if (bs.n16 !== stallN16) { stallN16 = bs.n16; stallN16At = mnow; }
-      if (bs.rms > 0.00001) stallRmsAt = mnow;
-      if ((mnow - stallN16At) >= 1000 && (mnow - stallRmsAt) >= 1000 && (mnow - bgmRebindAt) > 3000) {
-        bgmRebindAt = mnow; bgmRebindCount++;
-        audioRecoverLast = 'bgm-rebind:' + Math.round(mnow - stallN16At) + 'ms';
-        resetBgmStall();
-        stallN16 = bs.n16; stallN16At = mnow; stallRmsAt = mnow;
-        try { Bgm.rebind(AC); } catch (e) {}
-        return true;
-      }
-      return false;
-    }
-    if (!bs.active || bs.playing < 0) { resetBgmStall(); return false; }
+    if (!bs || !bs.active) { resetBgmStall(); return false; }
     var now = (window.performance && performance.now) ? performance.now() : Date.now();
-    if (stallN16At <= 0) { stallN16 = bs.n16; stallN16At = now; stallRmsAt = now; return false; }
-    if (bs.n16 !== stallN16) { stallN16 = bs.n16; stallN16At = now; }
-    if (bs.rms > 0.00001) stallRmsAt = now;
-    if ((now - stallN16At) >= 1000 && (now - stallRmsAt) >= 1000 && (now - bgmRebindAt) > 3000) {
-      bgmRebindAt = now; bgmRebindCount++;
-      audioRecoverLast = 'bgm-rebind:' + Math.round(now - stallN16At) + 'ms';
-      resetBgmStall();
-      stallN16 = bs.n16; stallN16At = now; stallRmsAt = now;
-      try { Bgm.rebind(AC); } catch (e) {}
-      return true;
-    }
-    return false;
+    var fm = finalMeter();
+    stallLastRms = fm.rms;
+    if (fm.rms > STALL_RMS_EPS) { stallSilentAt = 0; return false; }
+    if (stallSilentAt <= 0) { stallSilentAt = now; return false; }
+    var silentMs = now - stallSilentAt;
+    if (silentMs < STALL_SILENT_MS) return false;
+    if (now - bgmRebindAt < STALL_MIN_GAP_MS) return false;
+    bgmRebindAt = now; bgmRebindCount++; bgmStallRestarts++;
+    audioRecoverLast = 'silent-restart:' + Math.round(silentMs) + 'ms';
+    stallSilentAt = now;
+    var info = { t: Math.round(now), silentMs: Math.round(silentMs), rms: +fm.rms.toFixed(6), stage: bs.stage, media: !!bs.media };
+    bgmStallLog.push(info);
+    if (bgmStallLog.length > 60) bgmStallLog.shift();
+    try { console.warn('[redmaslot] audio watchdog — active인데 ' + info.silentMs + 'ms 무음 (stage ' + bs.stage + ', rms ' + info.rms + ') → ' + (bs.media ? '현재 오프셋으로 BGM 소스 재시작' : 'AudioContext resume/합성 재가동')); } catch (e) {}
+    if (AC.state !== 'running') { tryResumeAC(AC, 'watchdog-silent'); return true; }
+    try { Bgm.recover('silent-' + info.silentMs + 'ms'); } catch (e) {}
+    return true;
   }
   function scheduleStallProbe() {
     if (stallProbeTimer) clearTimeout(stallProbeTimer);
@@ -285,7 +368,7 @@
   }
   /* 소리 ON 상태에서만 2.5초마다 확인 — v11:
      interrupted → close 금지·대기(안내 버튼만) · suspended → resume() · closed → 새 컨텍스트 복구
-     running인데 BGM이 1초 이상 멈춘 경우 → Bgm.rebind (checkBgmStall · 1초 폴링) */
+     running인데 최종단 RMS가 0.6초 이상 무음 → checkBgmStall (0.25초 폴링) */
   function ensureAudioWatchdog() {
     if (audioWatchdog) return;
     audioWatchdog = setInterval(function () {
@@ -298,7 +381,7 @@
       checkBgmStall();
       updateAudioGuide();
     }, 2500);
-    if (!bgmStallWatch) bgmStallWatch = setInterval(function () { checkBgmStall(); }, 1000);
+    if (!bgmStallWatch) bgmStallWatch = setInterval(function () { checkBgmStall(); }, 250);
   }
   /* 사용자 제스처(클릭·터치·키) — v11: '이미 돌고 있으면 조기 return'을 없앴다.
      무조건 resume() + Bgm.start() 확인, 250ms 뒤에도 running이 아니면 recoverAudioContext('gesture')를 강제 실행
@@ -309,7 +392,7 @@
     if (c) {
       if (c.state !== 'running') tryResumeAC(c, 'gesture');
       Bgm.start();                       /* active면 목표 게인으로 페이드 복원, 멈춰 있으면 시작 */
-      Bgm.prime();                       /* v12: 모바일 오디오 잠금 미리 해제(1~5단계 MP3) */
+      Bgm.prime();                       /* v13: 현재 단계 MP3 디코드 + 나머지 한 곡씩 lazy 디코드(캐시) */
       if (c.state === 'running') { resetBgmStall(); checkBgmStall(); }
     }
     if (gestureRetryTimer) { clearTimeout(gestureRetryTimer); gestureRetryTimer = null; }
@@ -343,15 +426,11 @@
   window.addEventListener('focus', function () { auditAudioOnReturn('focus'); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) auditAudioOnReturn('visibilitychange'); });
 
-  /* 효과음 합산 마스터 버스 — 왜곡(WaveShaper)·압축(DynamicsCompressor) 없이 깨끗한 선형 게인만 사용.
-     0.40 게인으로 여유를 두어 BGM·말발굽·말울음·착지음·잭팟이 겹쳐도 피크가 0.88을 넘지 않는다. */
-  var sfxBusNode = null, sfxBusCtx = null;
-  var SFX_MASTER_GAIN = 0.40;
   function sfxOut(c) {
     if (sfxBusCtx === c && sfxBusNode) return sfxBusNode;
     var bus = c.createGain();
     bus.gain.value = SFX_MASTER_GAIN;
-    bus.connect(c.destination);
+    bus.connect(audioMix(c));
     sfxBusCtx = c; sfxBusNode = bus;
     return bus;
   }
@@ -459,8 +538,9 @@
       var idx = clamp(col || 0, 0, 3);
       /* ① 묵직한 저음 쿵 — 140→52Hz 펀치 (열이 올수록 아주 살짝 상승) */
       var thud = 140 * Math.pow(1.035, idx);
-      tone(thud, 0.16, 'sine', 0.26 * b, 0, { to: 52, attack: 0.004 });
-      tone(thud, 0.11, 'triangle', 0.08 * b, 0, { to: 58, attack: 0.004 });
+      /* v13: 저역 thud −3.5 dB (0.26→0.175 · 0.08→0.055) — BGM·효과음 합산 시 저역 과다 방지 */
+      tone(thud, 0.16, 'sine', 0.175 * b, 0, { to: 52, attack: 0.004 });
+      tone(thud, 0.11, 'triangle', 0.055 * b, 0, { to: 58, attack: 0.004 });
       /* ② 또렷한 기계식 래치 '탁' — 1200~2400Hz 여과 트라이앵글/사각 버스트 48ms */
       oscSnap(1250 + idx * 140, 0.048, 'triangle', 0.13 * b, 0, 1250 + idx * 240, 2200 + idx * 120);
       oscSnap(1900 + idx * 180, 0.036, 'square', 0.04 * b, 0, 1900 + idx * 220, 2400);
@@ -472,13 +552,15 @@
     /* 심장 박동: 두근(2박) */
     heart: function (when, strength) {
       var s = strength == null ? 1 : strength;
-      tone(64, 0.14, 'sine', 0.24 * s, when || 0, { to: 38, attack: 0.006 });
-      tone(58, 0.12, 'sine', 0.18 * s, (when || 0) + 0.145, { to: 36, attack: 0.006 });
+      /* v13: 심장 박동 저역 −3.5 dB (0.24→0.16 · 0.18→0.12) */
+      tone(64, 0.14, 'sine', 0.16 * s, when || 0, { to: 38, attack: 0.006 });
+      tone(58, 0.12, 'sine', 0.12 * s, (when || 0) + 0.145, { to: 36, attack: 0.006 });
     },
     /* 낮은 드론 웅— */
     drone: function (when) {
-      tone(56, 0.95, 'triangle', 0.20, when || 0, { attack: 0.08 });
-      tone(112, 0.95, 'sawtooth', 0.05, when || 0, { to: 84, attack: 0.1 });
+      /* v13: 드론 저역 −3.5 dB (0.20→0.135) */
+      tone(56, 0.95, 'triangle', 0.135, when || 0, { attack: 0.08 });
+      tone(112, 0.95, 'sawtooth', 0.04, when || 0, { to: 84, attack: 0.1 });
     },
     /* 사이버 일렉 펄스 */
     pulse: function (when, f, vol) {
@@ -542,45 +624,96 @@
       tone(2637, 0.34, 'sine', 0.06, 0.085);
       noiseHit(0.08, 0.085, 0, 'highpass', 4200, 9500, 0.8);
       noiseHit(0.05, 0.07, 0.085, 'highpass', 5200, 10500, 0.8);
-      tone(84, 0.30, 'sine', 0.26, 0, { to: 44, attack: 0.004 });
-      tone(164.8, 0.20, 'sawtooth', 0.045, 0, { to: 104, attack: 0.01 });
+      /* v13: 저역 −3.5 dB (0.26→0.175) */
+      tone(84, 0.30, 'sine', 0.175, 0, { to: 44, attack: 0.004 });
+      tone(164.8, 0.20, 'sawtooth', 0.04, 0, { to: 104, attack: 0.01 });
     },
     /* 리치 롱 스핀 → 마지막 1열 슬로모션 착지 임팩트 (hit=4매치 완성 여부) */
-    reachLand: function (hit) {
-      tone(64, 0.5, 'sine', 0.34, 0, { to: 32, attack: 0.004 });
-      noiseHit(0.34, 0.095, 0, 'highpass', 5200, 1300, 0.7);
-      tone(1318.5, 0.16, 'triangle', 0.075, 0.02);
+    reachLand: function (hit, weight) {
+      /* v13: 저역 −3.5 dB(0.34→0.225) + 리치 착지 가중치 분산(호출부 stop 1.15 · reachLand 0.85) */
+      var w = weight == null ? 1 : weight;
+      tone(64, 0.5, 'sine', 0.225 * w, 0, { to: 32, attack: 0.004 });
+      noiseHit(0.34, 0.095 * w, 0, 'highpass', 5200, 1300, 0.7);
+      tone(1318.5, 0.16, 'triangle', 0.075 * w, 0.02);
       if (hit) {
-        tone(1046.5, 0.3, 'triangle', 0.10, 0.08);
-        tone(1568, 0.34, 'triangle', 0.095, 0.15);
-        tone(2093, 0.42, 'triangle', 0.085, 0.22);
+        tone(1046.5, 0.3, 'triangle', 0.10 * w, 0.08);
+        tone(1568, 0.34, 'triangle', 0.095 * w, 0.15);
+        tone(2093, 0.42, 'triangle', 0.085 * w, 0.22);
       }
     }
   };
 
-  /* --- 말울음(히이잉!) · 경마장 트럼펫 팡파레 샘플 (레드마컵·고스톱 자산 재사용) --- */
+  /* --- 말울음(히이잉!) · 경마장 트럼펫 팡파레 샘플 (레드마컵·고스톱 자산 재사용)
+         v13: new Audio() 직접 출력 폐지 — decodeAudioData → AudioBufferSourceNode → gain(0.30~0.40) → 단일 그래프(mixSum) --- */
   var SAMPLES = { whinny: 'sfx/short-whinny.mp3', neigh: 'sfx/go-neigh.mp3', bugle: 'sfx/entry-bugle.mp3' };
-  var playingSamples = [];
+  var sampleBuffers = {}, sampleDecode = {}, samplePlaying = [];
+  function loadSampleBuffer(key, c) {
+    if (!c) c = AC;
+    var url = SAMPLES[key];
+    if (!url || !c || c.state === 'closed') return Promise.reject(new Error('no-sample-ctx'));
+    var hit = sampleBuffers[key];
+    if (hit && hit.rate === c.sampleRate) return Promise.resolve(hit.buf);
+    if (sampleDecode[key]) return sampleDecode[key];
+    var p = fetch(url).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+      .then(function (ab) {
+        return new Promise(function (res, rej) {
+          try {
+            var pr = c.decodeAudioData(ab, function (b) { res(b); }, function (e) { rej(e || new Error('decode')); });
+            if (pr && pr.then) pr.then(res, rej);
+          } catch (e) { rej(e); }
+        });
+      })
+      .then(function (buf) { sampleBuffers[key] = { buf: buf, rate: c.sampleRate }; delete sampleDecode[key]; return buf; },
+            function (err) { delete sampleDecode[key]; throw err; });
+    sampleDecode[key] = p;
+    return p;
+  }
   function playSample(key, vol, delay) {
     if (!state.sound) return;
     var src = SAMPLES[key]; if (!src) return;
-    var go = function () {
+    var go = function (retry) {
       if (!state.sound) return;
+      var c = ac(); if (!c) return;
+      var hit = sampleBuffers[key];
+      if (!hit || hit.rate !== c.sampleRate) {
+        if (retry) return;
+        loadSampleBuffer(key, c).then(function () { go(true); }, function () {});
+        return;
+      }
       try {
-        var a = new Audio(src);
-        a.volume = clamp(vol == null ? 0.85 : vol, 0, 1);
-        playingSamples.push(a);
-        a.addEventListener('ended', function () { var i = playingSamples.indexOf(a); if (i >= 0) playingSamples.splice(i, 1); });
-        var p = a.play(); if (p && p.catch) p.catch(function () {});
+        var g = clamp((vol == null ? 0.5 : vol) * 0.8, 0.05, 0.40);      /* 통합 그래프 gain 0.30~0.40 */
+        var node = c.createBufferSource(); node.buffer = hit.buf;
+        var gn = c.createGain(); gn.gain.value = 0.0001;                 /* gain 0에서 시작 */
+        var t0 = c.currentTime + 0.005;
+        gn.gain.setValueAtTime(0.0001, t0);
+        gn.gain.linearRampToValueAtTime(g, t0 + 0.012);                  /* 12ms attack — 시작 팝 방지 */
+        node.connect(gn); gn.connect(audioMix(c));
+        node.start(t0);
+        var rec = { key: key, node: node, gain: gn };
+        samplePlaying.push(rec);
+        node.onended = function () {
+          var i = samplePlaying.indexOf(rec); if (i >= 0) samplePlaying.splice(i, 1);
+          try { gn.disconnect(); } catch (e) {}
+        };
       } catch (e) {}
     };
-    if (delay) setTimeout(go, delay * 1000); else go();
+    if (delay) setTimeout(function () { go(false); }, delay * 1000); else go(false);
   }
   function stopSamples() {
-    for (var i = 0; i < playingSamples.length; i++) { try { playingSamples[i].pause(); playingSamples[i].currentTime = 0; } catch (e) {} }
-    playingSamples.length = 0;
+    var c = AC;
+    for (var i = 0; i < samplePlaying.length; i++) {
+      var r = samplePlaying[i];
+      try {
+        if (c && c.state !== 'closed') {
+          r.gain.gain.cancelScheduledValues(c.currentTime);
+          r.gain.gain.setValueAtTime(Math.max(0.0001, r.gain.gain.value), c.currentTime);
+          r.gain.gain.linearRampToValueAtTime(0.0001, c.currentTime + 0.05);
+          r.node.stop(c.currentTime + 0.07);
+        } else r.node.stop();
+      } catch (e) {}
+    }
+    samplePlaying.length = 0;
   }
-
 
   /* ============================================================
      배경음악(BGM) — 단계별 웅장·희망·두근거림 진화 사운드트랙 (0→5단계)
@@ -1188,18 +1321,26 @@
     /* ============================================================
        오디오 그래프 · 전환 · 스케줄러
        ============================================================ */
-    var master = null, anl = null, irBuf = null, timer = null, masterCtx = null;
-    var cur = null, curStage = 0, active = false, pausedByHide = false, ducked = false;
+    var master = null, duckG = null, irBuf = null, timer = null, masterCtx = null;
+    var cur = null, curStage = 0, active = false, pausedByHide = false, ducked = false, duckMul = DUCK_MUL;
     var n16 = 0, nextT = 0;
 
     /* ============================================================
-       v12 — 1~5단계 확정 BGM MP3 (무한 루프)
+       v13 — 1~5단계 확정 BGM: AudioBufferSourceNode 단일 그래프 (HTMLAudio 완전 제거)
        · 0단계(평시 기본 시안)만 기존 합성 미스틱 BGM 유지
-       · 1~5단계는 확정 MP3 5종을 HTMLAudio(loop=true) → master 게인으로 연결해
-         단계 진입 → 다음 단계/기본색 복귀 전까지 끊김 없이 무한 반복
-       · master 게인(0.20) 하나로 리치 덕킹(0.60)·소리 OFF·탭 숨김을 그대로 공유
+       · 1~5단계 MP3는 fetch → decodeAudioData → [loopStart, loopEnd] 구간만 잘라
+         꼬리 페이드아웃/무음(2~5초)을 버리고, 이음매는 25ms equal-power 크로스페이드로 이어
+         끊김·잔구멍·클릭 0의 샘플 정확 무한 루프 (AudioBufferSourceNode.loop = true · loopStart 0 · loopEnd = 잘린 길이)
+       · master(VOL 0.20) → bgmDuck(리치 0.60 / 슬립 0.75) → 단일 그래프(리미터·최종 Analyser)
        ============================================================ */
-    var media = {}, mediaLog = [], mediaLoopWatch = null, mediaPrimed = false;
+    var SEAM_XFADE = 0.025;
+    var loopCur = null;            /* 재생 중 루프 소스 { stage, node, gain, buf, dur, startAt, offset, loops } */
+    var loopFading = [];           /* 크로스페이드로 빠지는 구 소스 */
+    var bufCache = {}, bufRate = 0, decodeP = {}, decodeQueue = [], decodeBusy = false;
+    var savedPos = 0;              /* 탭 숨김·일시정지로 멈춘 위치(초) */
+    var mediaLog = [];
+    var decodeCount = 0;
+
     function isMediaStage(s) { return s >= 1 && s <= 5 && !!STAGE_BGM_FILES[s]; }
     function logBgm(type, stage, extra) {
       var e = { t: Math.round(performance.now()), type: type, stage: stage };
@@ -1209,103 +1350,175 @@
       if (mediaLog.length > 400) mediaLog.splice(0, mediaLog.length - 400);
       return e;
     }
-    function makeMedia(c, stage) {
-      var el = new Audio(STAGE_BGM_FILES[stage]);
-      el.preload = 'auto';
-      el.loop = true;                       /* 무한 루프 — 끝나면 처음부터 다시 */
-      el.setAttribute('playsinline', '');
-      var node = null, gn = null;
-      try {
-        if (c && c.createMediaElementSource) {
-          node = c.createMediaElementSource(el);
-          gn = c.createGain(); gn.gain.value = 1;
-          node.connect(gn); gn.connect(master);
+    function clearBufCacheIfRate(c) {
+      if (c && bufRate === c.sampleRate) return;
+      bufCache = {}; decodeP = {}; decodeQueue = []; decodeBusy = false;
+      bufRate = c ? c.sampleRate : 0;
+    }
+    /* 디코드한 원본에서 [startSec,endSec]를 잘라 head 25ms를 equal-power 크로스페이드한 무한 루프 버퍼 */
+    function makeLoopBuffer(dec, startSec, endSec, c) {
+      var sr = dec.sampleRate, ch = dec.numberOfChannels;
+      var s0 = clamp(Math.round(startSec * sr), 0, dec.length - 1);
+      var s1 = clamp(Math.round(endSec * sr), s0 + 1, dec.length);
+      var len = s1 - s0;
+      var xf = Math.max(1, Math.min(Math.round(SEAM_XFADE * sr), Math.floor(len / 4)));
+      var L = len - xf;
+      var out = c.createBuffer(ch, L, sr);
+      for (var k = 0; k < ch; k++) {
+        var src = dec.getChannelData(k), dst = out.getChannelData(k), i, th;
+        /* 헤드 xf 샘플: 루프 끝(자연 연속부 x[L..L+xf-1]) → 루프 시작(x[0..xf-1]) equal-power 블렌드
+           → B[L-1]=x[L-1] 다음에 B[0]≈x[L] 이 와서 원곡처럼 연속(끊김·클릭 0) */
+        for (i = 0; i < xf; i++) {
+          th = ((i + 0.5) / xf) * Math.PI / 2;
+          dst[i] = src[s0 + L + i] * Math.cos(th) + src[s0 + i] * Math.sin(th);
         }
-      } catch (e) { node = null; gn = null; }
-      var rec = { el: el, node: node, gain: gn, stage: stage, file: STAGE_BGM_FILES[stage], playCount: 0, loops: 0, lastT: 0, startedAt: 0 };
-      try { el.addEventListener('error', function () { logBgm('error', stage); }); } catch (e) {}
+        for (i = xf; i < L; i++) dst[i] = src[s0 + i];
+      }
+      return out;
+    }
+    function decodeLoop(stage, c) {
+      if (!c) c = AC;
+      if (!c || c.state === 'closed') return Promise.reject(new Error('no-audio-context'));
+      clearBufCacheIfRate(c);
+      if (bufCache[stage]) return Promise.resolve(bufCache[stage]);
+      if (decodeP[stage]) return decodeP[stage];
+      var file = STAGE_BGM_FILES[stage], win = STAGE_BGM_LOOP[stage];
+      logBgm('decode-start', stage);
+      var p = fetch(file).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+        .then(function (ab) {
+          return new Promise(function (res, rej) {
+            try {
+              var pr = c.decodeAudioData(ab, function (b) { res(b); }, function (e) { rej(e || new Error('decodeAudioData')); });
+              if (pr && pr.then) pr.then(res, rej);
+            } catch (e) { rej(e); }
+          });
+        })
+        .then(function (dec) {
+          if (!dec || !dec.length) throw new Error('empty-buffer');
+          var out = makeLoopBuffer(dec, win.start, win.end, c);
+          bufCache[stage] = out;
+          decodeCount++;
+          logBgm('decoded', stage, { srcSec: +dec.duration.toFixed(3), loopSec: +out.duration.toFixed(3), rate: dec.sampleRate });
+          return out;
+        })
+        .then(function (out) { if (decodeP[stage]) delete decodeP[stage]; return out; },
+              function (err) { if (decodeP[stage]) delete decodeP[stage]; logBgm('decode-error', stage, { msg: String((err && err.message) || err) }); throw err; });
+      decodeP[stage] = p;
+      return p;
+    }
+    function queueDecode(list, c) {
+      if (!c) c = AC;
+      if (!c || c.state === 'closed') return;
+      clearBufCacheIfRate(c);
+      for (var i = 0; i < list.length; i++) {
+        var st = list[i];
+        if (!isMediaStage(st) || bufCache[st] || decodeP[st] || decodeQueue.indexOf(st) >= 0) continue;
+        decodeQueue.push(st);
+      }
+      pumpDecode(c);
+    }
+    /* 한 곡씩 천천히 디코드(모바일 메모리 배려) — 나머지 트랙 lazy decode + 캐시 */
+    function pumpDecode(c) {
+      if (decodeBusy || !decodeQueue.length) return;
+      if (!c || c.state === 'closed') { decodeQueue.length = 0; return; }
+      decodeBusy = true;
+      var st = decodeQueue.shift();
+      decodeLoop(st, c).then(function () {
+        decodeBusy = false;
+        setTimeout(function () { pumpDecode(AC); }, 60);
+      }, function () {
+        decodeBusy = false;
+        setTimeout(function () { pumpDecode(AC); }, 400);
+      });
+    }
+    function loopPos(rec) {
+      if (!rec || !rec.node || !rec.dur || !AC) return 0;
+      var t = AC.currentTime - rec.startAt;
+      if (t < 0) t = 0;
+      return (rec.offset + t) % rec.dur;
+    }
+    function loopLoops(rec) {
+      if (!rec || !rec.dur || !AC) return 0;
+      var t = Math.max(0, AC.currentTime - rec.startAt);
+      return Math.floor((rec.offset + t) / rec.dur);
+    }
+    /* 새 루프 소스 시작 — 모든 소스 gain 0에서 시작, 이전 소스는 equal-power로 빠진 뒤 stop() */
+    function startLoopNode(stage, buf, off, fadeSec) {
+      var c = AC;
+      if (!c || c.state === 'closed' || !master) return null;
+      var node = c.createBufferSource();
+      node.buffer = buf;
+      node.loop = true;
+      node.loopStart = 0;
+      node.loopEnd = buf.duration;
+      var g = c.createGain();
+      g.gain.value = 0.0001;
+      node.connect(g); g.connect(master);
+      var dur = buf.duration;
+      var startOff = dur > 0 ? (((off % dur) + dur) % dur) : 0;
+      var t0 = c.currentTime + 0.02;
+      try { node.start(t0, startOff); } catch (e) { return null; }
+      var rec = { stage: stage, node: node, gain: g, buf: buf, dur: dur, startAt: t0, offset: startOff, loops: 0, startedAt: Math.round(performance.now()), fading: false };
+      var old = loopCur;
+      loopCur = rec;
+      savedPos = 0;
+      if (fadeSec > 0) eqFade(g.gain, c, 0, 1, fadeSec, t0);
+      else { try { g.gain.setValueAtTime(1, t0); } catch (e) {} }
+      if (old && old !== rec && old.node) fadeOutLoop(old, Math.max(0.05, fadeSec || 0.05));
+      logBgm('play', stage, { offset: +startOff.toFixed(3), fade: +fadeSec, dur: +dur.toFixed(3), loopStart: 0, loopEnd: +dur.toFixed(3) });
       return rec;
     }
-    function playMedia(stage, reset) {
-      if (!isMediaStage(stage)) return null;
-      var c = AC; if (!c || c.state === 'closed') return null;
-      if (!master || masterCtx !== c) build(c);
-      var rec = media[stage];
-      if (!rec) { rec = media[stage] = makeMedia(c, stage); }
-      try { if (reset) rec.el.currentTime = 0; } catch (e) {}
-      try { rec.el.volume = 1; } catch (e) {}
-      if (rec.gain && c) {
-        try {
-          rec.gain.gain.cancelScheduledValues(c.currentTime);
-          rec.gain.gain.setValueAtTime(0.0001, c.currentTime);
-          rec.gain.gain.linearRampToValueAtTime(1, c.currentTime + 0.28);
-        } catch (e) {}
-      }
-      rec.lastT = rec.el.currentTime || 0;
-      var p = null;
-      try { p = rec.el.play(); } catch (e) {}
-      if (p && p.then) {
-        p.then(function () {
-          rec.playCount++; rec.startedAt = Math.round(performance.now());
-          logBgm('play', stage, { at: +rec.el.currentTime.toFixed(2), loops: rec.loops });
-        }).catch(function () { logBgm('play-blocked', stage); });
-      } else {
-        rec.playCount++; rec.startedAt = Math.round(performance.now());
-        logBgm('play', stage, { at: +rec.el.currentTime.toFixed(2), loops: rec.loops });
-      }
-      startLoopWatch();
-      return rec;
+    function fadeOutLoop(rec, sec) {
+      if (!rec || !rec.node || rec.fading) return;
+      rec.fading = true;
+      var c = AC;
+      if (!c || c.state === 'closed') { try { rec.node.stop(); } catch (e) {} return; }
+      eqFade(rec.gain.gain, c, 1, 0, sec, c.currentTime);
+      try { rec.node.stop(c.currentTime + sec + 0.08); } catch (e) {}
+      loopFading.push(rec);
+      rec.node.onended = function () {
+        try { rec.node.disconnect(); rec.gain.disconnect(); } catch (e) {}
+        var i = loopFading.indexOf(rec); if (i >= 0) loopFading.splice(i, 1);
+      };
     }
-    function stopMedia(stage, fadeSec, reset) {
-      var rec = media[stage]; if (!rec) return;
-      var el = rec.el, gn = rec.gain, c = AC;
-      /* 한 번도 재생한 적 없는 트랙은 그대로 둔다(불필요한 로그·초기화 금지) */
-      if (rec.playCount === 0 && el.paused && !(el.currentTime > 0)) return;
-      var doStop = function () { try { el.pause(); if (reset !== false) el.currentTime = 0; } catch (e) {} rec.lastT = 0; };
-      if (gn && c && fadeSec > 0) {
-        try {
-          gn.gain.cancelScheduledValues(c.currentTime);
-          gn.gain.setValueAtTime(Math.max(0.0001, gn.gain.value), c.currentTime);
-          gn.gain.linearRampToValueAtTime(0.0001, c.currentTime + fadeSec);
-        } catch (e) {}
-        setTimeout(doStop, Math.round(fadeSec * 1000) + 20);
-      } else doStop();
-      logBgm('stop', stage, { at: +el.currentTime.toFixed(2), loops: rec.loops });
+    function stopLoopNow(fadeSec) {
+      var old = loopCur; loopCur = null;
+      if (!old) return;
+      logBgm('stop', old.stage, { at: +loopPos(old).toFixed(2), loops: recLoops(old) });
+      if (fadeSec > 0 && AC && AC.state !== 'closed') { fadeOutLoop(old, fadeSec); return; }
+      old.fading = true;
+      try { old.node.stop(); } catch (e) {}
+      try { old.node.disconnect(); old.gain.disconnect(); } catch (e) {}
     }
-    function stopAllMedia(fadeSec, reset, exceptStage) {
-      for (var k in media) { if (exceptStage != null && +k === exceptStage) continue; stopMedia(+k, fadeSec, reset); }
-    }
-    function startLoopWatch() {
-      if (mediaLoopWatch) return;
-      mediaLoopWatch = setInterval(function () {
-        for (var k in media) {
-          var r = media[k]; if (!r) continue;
-          var t = 0; try { t = r.el.currentTime || 0; } catch (e) {}
-          if (r.lastT > 1 && t + 0.35 < r.lastT) {
-            r.loops++;
-            logBgm('loop', +k, { loops: r.loops, dur: isFinite(r.el.duration) ? +r.el.duration.toFixed(2) : 0 });
+    function recLoops(rec) { return rec ? (typeof rec.loops === 'number' ? rec.loops : 0) : 0; }
+    /* BGM 루프 소스 시작 — 버퍼가 아직 없으면 디코드를 걸고, 끝났을 때 같은 단계면 시작 */
+    function playLoop(stage, opts) {
+      opts = opts || {};
+      var c = AC; if (!c || c.state === 'closed' || !master) return null;
+      var off = Math.max(0, Number(opts.offset) || 0);
+      var fadeSec = opts.fade == null ? 0.8 : opts.fade;
+      if (loopCur && loopCur.stage === stage && loopCur.node) return loopCur;   /* 같은 단계 중복 시작 금지 */
+      var buf = bufCache[stage];
+      if (!buf) {
+        decodeLoop(stage, c).then(function () {
+          if (active && curStage === stage && AC === c && (!loopCur || loopCur.stage !== stage)) {
+            playLoop(stage, { offset: off, fade: fadeSec });
           }
-          r.lastT = t;
-        }
-      }, 200);
-    }
-    /* 제스처 때 아직 안 쓰는 트랙도 한 번 재생→정지해서 모바일 브라우저 오디오 잠금을 미리 풀어 둔다 */
-    function primeMedia() {
-      if (mediaPrimed || !AC || AC.state === 'closed') return;
-      mediaPrimed = true;
-      if (!master || masterCtx !== AC) build(AC);
-      for (var s = 1; s <= 5; s++) {
-        (function (st) {
-          var rec = media[st]; if (!rec) rec = media[st] = makeMedia(AC, st);
-          if (active && curStage === st) return;       /* 지금 재생 중인 단계는 건드리지 않는다 */
-          try {
-            var p = rec.el.play();
-            if (p && p.then) p.then(function () { if (!(active && curStage === st)) { try { rec.el.pause(); rec.el.currentTime = 0; rec.lastT = 0; } catch (e) {} } }).catch(function () {});
-          } catch (e) {}
-        })(s);
+        }, function () {});
+        return null;
       }
+      return startLoopNode(stage, buf, off, fadeSec);
     }
-
+    /* 제스처 때 현재 단계 MP3를 즉시 디코드하고 나머지는 한 곡씩 lazy 디코드해 캐시(샘플 3종도 함께) */
+    function prime() {
+      var c = ac(); if (!c) return;
+      if (!master || masterCtx !== c) build(c);
+      var want = isMediaStage(curStage) ? curStage : 1;
+      var rest = [];
+      for (var s = 1; s <= 5; s++) if (s !== want) rest.push(s);
+      queueDecode([want].concat(rest), c);
+      try { loadSampleBuffer('whinny', c); loadSampleBuffer('neigh', c); loadSampleBuffer('bugle', c); } catch (e) {}
+    }
     /* 신비로운 잔향 — 노이즈 감쇠 임펄스로 만든 3초 리버브 */
     function makeIR(c) {
       var sec = 3.0, len = Math.max(1, Math.floor(c.sampleRate * sec));
@@ -1320,8 +1533,9 @@
       return buf;
     }
     function build(c) {
-      master = c.createGain(); master.gain.value = 0.0001; master.connect(c.destination);
-      anl = c.createAnalyser(); anl.fftSize = 2048; master.connect(anl);
+      master = c.createGain(); master.gain.value = 0.0001;          /* BGM 볼륨(VOL 0.20) 노드 — 0에서 시작 */
+      duckG = c.createGain(); duckG.gain.value = ducked ? duckMul : 1;   /* 전용 덕킹 노드(1.0 ↔ 0.60/0.75) */
+      master.connect(duckG); duckG.connect(audioMix(c));
       irBuf = makeIR(c);
       masterCtx = c;
     }
@@ -1392,13 +1606,12 @@
       if (!state.sound) return;
       var c = ac(); if (!c) return;
       if (!master || masterCtx !== c) build(c);
-      var target = ducked ? VOL * DUCK_MUL : VOL;
+      try { if (duckG) duckG.gain.value = ducked ? duckMul : 1; } catch (e) {}
       if (active) {
-        fade(master.gain, c, target, 0.4);
-        /* v12: 현재 단계 소스가 멈춰 있으면 다시 켠다 (미디어면 재생 재개, 합성이면 스케줄 재개) */
+        fade(master.gain, c, VOL, 0.4);
+        /* 현재 단계 소스가 멈춰 있으면 다시 켠다 (루프 소스면 이어서/처음부터 재생, 합성이면 스케줄 재개) */
         if (isMediaStage(curStage)) {
-          var mr = media[curStage];
-          if (!mr || mr.el.paused) playMedia(curStage, false);
+          if (!loopCur || loopCur.stage !== curStage) playLoop(curStage, { offset: savedPos, fade: 0.3 });
         } else if (!timer) {
           if (!cur) { cur = createStrip(c, curStage, master, irBuf); n16 = 0; }
           nextT = c.currentTime + 0.12;
@@ -1411,19 +1624,18 @@
       if (isMediaStage(curStage)) {
         if (cur) { retireStrip(cur, 0, true); cur = null; }
         if (timer) { clearInterval(timer); timer = null; }
-        for (var mk in media) { if (+mk !== curStage) stopMedia(+mk, 0.25, true); }
         master.gain.cancelScheduledValues(c.currentTime);
         master.gain.setValueAtTime(0.0001, c.currentTime);
-        master.gain.linearRampToValueAtTime(Math.max(0.0001, target), c.currentTime + 0.7);
+        master.gain.linearRampToValueAtTime(Math.max(0.0001, VOL), c.currentTime + 0.7);
         logBgm('start', curStage);
-        playMedia(curStage, false);
+        playLoop(curStage, { offset: savedPos, fade: 0.25 });
       } else {
-        stopAllMedia(0.25, true);
+        stopLoopNow(0.25);
         if (cur && cur.stage !== curStage) { retireStrip(cur, 0, true); cur = null; }
         if (!cur) { cur = createStrip(c, curStage, master, irBuf); n16 = 0; }
         master.gain.cancelScheduledValues(c.currentTime);
         master.gain.setValueAtTime(0.0001, c.currentTime);
-        master.gain.linearRampToValueAtTime(Math.max(0.0001, target), c.currentTime + 1.3);
+        master.gain.linearRampToValueAtTime(Math.max(0.0001, VOL), c.currentTime + 1.3);
         nextT = c.currentTime + 0.12;
         if (timer) clearInterval(timer);
         timer = setInterval(schedule, 60);
@@ -1431,7 +1643,8 @@
       }
     }
 
-    /* 단계 전환 (0→1→…→5, 복귀) — 0단계는 합성 미스틱, 1~5단계는 확정 MP3 무한 루프 */
+    /* 단계 전환 (0→1→…→5, 복귀) — 0단계는 합성 미스틱, 1~5단계는 확정 MP3 루프(AudioBufferSourceNode)
+       v13: equal-power 0.8초 크로스페이드 후 구 소스 stop() — 즉시 컷·팝 0 */
     function setStage(s) {
       s = clamp(s | 0, 0, 5);
       if (s === curStage) return;
@@ -1441,16 +1654,23 @@
       if (!active || !AC || !master) return;   /* 정지 중이면 다음 start() 때 반영 */
       var c = AC;
       if (isMediaStage(s)) {
-        if (cur) { retireStrip(cur, XFADE); cur = null; }
         if (timer) { clearInterval(timer); timer = null; }
-        for (var mk in media) { if (+mk !== s) stopMedia(+mk, 0.35, true); }
-        playMedia(s, true);
+        savedPos = 0;
+        var had = !!bufCache[s];
+        if (had && cur) { retireStrip(cur, XFADE); cur = null; }
+        playLoop(s, { offset: 0, fade: XFADE });
+        if (!had) {
+          /* 디코드가 끝나 실제로 새 소스가 붙을 때 합성 스트립을 페이드아웃 — 그 전까지 기존 소리 유지 */
+          decodeLoop(s, c).then(function () {
+            if (active && curStage === s && cur && AC === c) { retireStrip(cur, XFADE); cur = null; }
+          }, function () {});
+        }
       } else {
-        stopAllMedia(0.35, true);
+        stopLoopNow(XFADE);
         if (cur) { retireStrip(cur, XFADE); cur = null; }
         cur = createStrip(c, curStage, master, irBuf);
         cur.out.gain.setValueAtTime(0.0001, c.currentTime);
-        cur.out.gain.linearRampToValueAtTime(1, c.currentTime + XFADE);
+        eqFade(cur.out.gain, c, 0, 1, XFADE, c.currentTime);
         n16 = 0; nextT = c.currentTime + 0.05;
         if (timer) clearInterval(timer);
         timer = setInterval(schedule, 60);
@@ -1458,31 +1678,38 @@
       }
     }
 
-    /* 리치 롱 스핀 동안 BGM 살짝 덕킹 → 끝나면 원음량 복귀 */
-    function duck(on) {
+    /* 리치 롱 스핀(0.60)·1칸 슬립 대기(0.75) 동안 전용 bgmDuck GainNode로 BGM만 부드럽게 덕킹 */
+    function duck(on, mul) {
       on = !!on;
-      if (ducked === on) return;
-      ducked = on;
+      var m = (mul == null ? DUCK_MUL : clamp(Number(mul) || DUCK_MUL, 0.1, 1));
+      if (ducked === on && (!on || duckMul === m)) return;
+      ducked = on; duckMul = on ? m : DUCK_MUL;
       if (!active) return;
-      var c = AC; if (!c || !master) return;
-      fade(master.gain, c, ducked ? VOL * DUCK_MUL : VOL, ducked ? 0.22 : 0.5);
+      var c = AC; if (!c || !duckG) return;
+      try {
+        duckG.gain.cancelScheduledValues(c.currentTime);
+        duckG.gain.setValueAtTime(Math.max(0.0001, duckG.gain.value), c.currentTime);
+        duckG.gain.linearRampToValueAtTime(ducked ? duckMul : 1, c.currentTime + (ducked ? 0.25 : 0.45));
+      } catch (e) {}
     }
-    /* 탭 숨김 — 잠시 페이드 후 스케줄 중지 */
+    /* 탭 숨김 — 잠시 페이드 후 정지(루프 위치 기억 → 복귀 때 이어서) */
     function pause() {
       if (!active) return;
       active = false;
       if (timer) { clearInterval(timer); timer = null; }
-      for (var mk in media) { try { media[mk].el.pause(); } catch (e) {} }   /* 위치 유지 — 복귀 때 이어서 */
+      if (loopCur) { savedPos = loopPos(loopCur); stopLoopNow(0.15); }
       var c = AC; if (!c || !master) return;
       fade(master.gain, c, 0.0001, 0.18);
     }
     /* 소리 OFF — 완전 정지 */
     function stop() {
-      active = false; pausedByHide = false; ducked = false;
+      active = false; pausedByHide = false; ducked = false; duckMul = DUCK_MUL;
       if (timer) { clearInterval(timer); timer = null; }
-      n16 = 0;
-      stopAllMedia(0.12, true);
-      var c = AC; if (!c || !master) return;
+      n16 = 0; savedPos = 0;
+      stopLoopNow(0.12);
+      var c = AC;
+      if (duckG && c && c.state !== 'closed') { try { fade(duckG.gain, c, 1, 0.1); } catch (e) {} }
+      if (!c || !master) return;
       fade(master.gain, c, 0.0001, 0.1);
       if (cur) { var old = cur; cur = null; retireStrip(old, 0.12); }
     }
@@ -1493,58 +1720,62 @@
     }
     document.addEventListener('visibilitychange', onHide);
 
-    /* 새 AudioContext로 갈아끼운 뒤 — BGM 스트립·마스터 게인·미디어 소스를 새 컨텍스트에 다시 연결 */
+    /* 새 AudioContext로 갈아끼운 뒤 — BGM 스트립·루프 소스·마스터 게인을 새 컨텍스트에 다시 연결 */
     function rebind(c) {
       if (timer) { clearInterval(timer); timer = null; }
       if (cur) { try { cur.out.gain.value = 0; } catch (e) {} disconnectStrip(cur); cur = null; }
-      for (var mk in media) { try { media[mk].el.pause(); } catch (e) {} media[mk] = null; }
-      media = {}; mediaPrimed = false;
-      master = null; anl = null; irBuf = null; masterCtx = null;
+      if (loopCur) { var ol = loopCur; loopCur = null; ol.fading = true; try { ol.node.onended = null; ol.node.stop(); } catch (e) {} try { ol.node.disconnect(); ol.gain.disconnect(); } catch (e) {} }
+      for (var i = 0; i < loopFading.length; i++) { var lf = loopFading[i]; try { lf.node.onended = null; lf.node.stop(); lf.node.disconnect(); lf.gain.disconnect(); } catch (e) {} }
+      loopFading.length = 0;
+      master = null; duckG = null; irBuf = null; masterCtx = null;
       if (!active) return;             /* 정지·일시정지 중이면 다음 start() 때 새로 build */
       if (!c || c.state === 'closed') { active = false; return; }
       build(c);
-      var target = ducked ? VOL * DUCK_MUL : VOL;
       if (isMediaStage(curStage)) {
         master.gain.cancelScheduledValues(c.currentTime);
         master.gain.setValueAtTime(0.0001, c.currentTime);
-        master.gain.linearRampToValueAtTime(Math.max(0.0001, target), c.currentTime + 0.5);
-        playMedia(curStage, false);
+        master.gain.linearRampToValueAtTime(Math.max(0.0001, VOL), c.currentTime + 0.5);
+        playLoop(curStage, { offset: savedPos, fade: 0.4 });
         return;
       }
       cur = createStrip(c, curStage, master, irBuf);
       master.gain.cancelScheduledValues(c.currentTime);
       master.gain.setValueAtTime(0.0001, c.currentTime);
-      master.gain.linearRampToValueAtTime(Math.max(0.0001, target), c.currentTime + 0.6);
+      master.gain.linearRampToValueAtTime(Math.max(0.0001, VOL), c.currentTime + 0.6);
       n16 = 0; nextT = c.currentTime + 0.06;
       timer = setInterval(schedule, 60);
       try { schedule(); } catch (e) {}
     }
 
     function status() {
-      var rms = 0, peak = 0;
-      if (master && anl) {
-        var arr = new Float32Array(anl.fftSize);
-        anl.getFloatTimeDomainData(arr);
-        var s = 0;
-        for (var i = 0; i < arr.length; i++) { var x = arr[i]; s += x * x; if (Math.abs(x) > peak) peak = Math.abs(x); }
-        rms = Math.sqrt(s / arr.length);
-      }
+      var fp = finalMeter();          /* 최종단(리미터·출력 뒤) AnalyserNode RMS·피크 */
       var isMedia = isMediaStage(curStage);
-      var rec = isMedia ? media[curStage] : null;
-      var mediaTime = rec ? (rec.el.currentTime || 0) : -1;
-      var mediaPaused = rec ? !!rec.el.paused : null;
-      var n16out = n16;
-      if (isMedia) n16out = rec ? Math.floor((rec.el.currentTime || 0) * 10) + (rec.playCount * 100000) : 0;
+      var rec = isMedia && loopCur && loopCur.stage === curStage ? loopCur : null;
+      var alive = !!(rec && rec.node);
+      var pos = alive ? loopPos(rec) : (isMedia ? savedPos : -1);
+      var lps = alive ? loopLoops(rec) : 0;
+      if (rec && lps > rec.loops) rec.loops = lps;
+      var n16out = isMedia ? Math.floor(pos * 10) + (lps * 100000) : n16;
+      var b = isMedia ? bufCache[curStage] : null;
       return {
         active: active, stage: curStage,
-        playing: isMedia ? (rec && !rec.el.paused ? curStage : -1) : (cur ? cur.stage : -1),
-        vol: VOL, master: master ? master.gain.value : 0, rms: rms, peak: peak, n16: n16out,
-        hidden: document.hidden, ducked: ducked,
+        playing: isMedia ? (alive ? curStage : -1) : (cur ? cur.stage : -1),
+        vol: VOL, master: master ? master.gain.value : 0,
+        duck: duckG ? duckG.gain.value : 1, ducked: ducked, duckMul: duckMul,
+        rms: fp.rms, peak: fp.peak, n16: n16out,
+        hidden: document.hidden, duckedState: ducked,
         media: isMedia, mediaFile: isMedia ? STAGE_BGM_FILES[curStage] : null,
-        mediaTime: mediaTime, mediaPaused: mediaPaused, mediaLoop: rec ? !!rec.el.loop : null,
-        mediaPlayCount: rec ? rec.playCount : 0, mediaLoops: rec ? rec.loops : 0,
-        mediaDuration: rec && isFinite(rec.el.duration) ? +rec.el.duration.toFixed(3) : 0,
-        mediaSrc: rec ? String(rec.el.currentSrc || rec.el.src || '') : ''
+        mediaSrc: isMedia ? STAGE_BGM_FILES[curStage] : '',
+        mediaKind: isMedia ? 'AudioBufferSourceNode' : 'synth',
+        mediaTime: isMedia ? +pos.toFixed(3) : -1, mediaPaused: isMedia ? !alive : !cur,
+        mediaLoop: isMedia ? true : null,
+        mediaPlayCount: alive ? 1 : 0, mediaLoops: lps,
+        mediaDuration: rec && rec.dur ? +rec.dur.toFixed(3) : (b ? +b.duration.toFixed(3) : 0),
+        loopStart: rec ? rec.node.loopStart : 0, loopEnd: rec ? +rec.node.loopEnd.toFixed(3) : 0,
+        fileLoopStart: isMedia ? STAGE_BGM_LOOP[curStage].start : null,
+        fileLoopEnd: isMedia ? STAGE_BGM_LOOP[curStage].end : null,
+        decoded: isMedia ? !!bufCache[curStage] : null, decoding: isMedia ? !!decodeP[curStage] : null,
+        sourceCount: (alive ? 1 : 0) + loopFading.length
       };
     }
 
@@ -1596,13 +1827,102 @@
 
     return {
       start: start, pause: pause, stop: stop, duck: duck, status: status, setStage: setStage, stage: function () { return curStage; },
-      renderOffline: renderOffline, rebind: rebind, prime: primeMedia,
+      renderOffline: renderOffline, rebind: rebind, prime: prime,
       log: function () { return mediaLog.slice(); },
-      /* 검증용 — 현재 미디어 트랙을 원하는 지점으로 이동 */
-      seek: function (sec) { var r = media[curStage]; if (!r) return false; try { r.el.currentTime = Math.max(0, Number(sec) || 0); r.lastT = r.el.currentTime; return true; } catch (e) { return false; } },
+      /* 검증용 — 현재 루프 트랙을 원하는 지점으로 이동(같은 버퍼에서 오프셋 재시작) */
+      seek: function (sec) {
+        if (!isMediaStage(curStage)) return false;
+        var b = bufCache[curStage]; if (!b) return false;
+        var s = ((Number(sec) || 0) % b.duration + b.duration) % b.duration;
+        if (!active || !AC || AC.state === 'closed' || !master) { savedPos = s; return true; }
+        startLoopNode(curStage, b, s, 0.02);
+        return true;
+      },
       mediaInfo: function () {
-        var r = media[curStage]; if (!r) return null;
-        return { stage: curStage, file: STAGE_BGM_FILES[curStage], time: +(r.el.currentTime || 0).toFixed(3), duration: isFinite(r.el.duration) ? +r.el.duration.toFixed(3) : 0, paused: r.el.paused, loop: !!r.el.loop, loops: r.loops, playCount: r.playCount };
+        if (!isMediaStage(curStage)) return null;
+        var rec = loopCur && loopCur.stage === curStage ? loopCur : null;
+        var b = bufCache[curStage];
+        return {
+          stage: curStage, file: STAGE_BGM_FILES[curStage], kind: 'AudioBufferSourceNode',
+          time: +(rec ? loopPos(rec) : savedPos).toFixed(3),
+          duration: rec ? +rec.dur.toFixed(3) : (b ? +b.duration.toFixed(3) : 0),
+          paused: !rec, loop: true, loopStart: rec ? rec.node.loopStart : 0, loopEnd: rec ? +rec.node.loopEnd.toFixed(3) : 0,
+          fileLoopStart: STAGE_BGM_LOOP[curStage].start, fileLoopEnd: STAGE_BGM_LOOP[curStage].end,
+          loops: rec ? loopLoops(rec) : 0, playCount: rec ? 1 : 0, decoded: !!b, sourceCount: (rec ? 1 : 0) + loopFading.length
+        };
+      },
+      /* 검증용 — 디코드된 루프 버퍼 실측(이음매·무음·클리핑) */
+      loopStats: function (stage) {
+        var b = bufCache[stage]; if (!b) return null;
+        var sr = b.sampleRate, L = b.length, ch = b.numberOfChannels;
+        var L0 = b.getChannelData(0), R0 = ch > 1 ? b.getChannelData(1) : L0;
+        var i, sum = 0, pk = 0, clip = 0;
+        for (i = 0; i < L; i++) {
+          var m = (L0[i] + R0[i]) * 0.5; sum += m * m;
+          var a = Math.max(Math.abs(L0[i]), Math.abs(R0[i]));
+          if (a > pk) pk = a;
+          if (a >= 0.999) clip++;
+        }
+        var win = Math.round(sr * 0.05), nWin = Math.floor(L / win), winMin = 1, winMax = 0, quietRun = 0, longestQuiet = 0;
+        for (var w = 0; w < nWin; w++) {
+          var s2 = 0; for (i = 0; i < win; i++) { var x = (L0[w * win + i] + R0[w * win + i]) * 0.5; s2 += x * x; }
+          var r2 = Math.sqrt(s2 / win);
+          if (r2 < winMin) winMin = r2; if (r2 > winMax) winMax = r2;
+          if (r2 < 0.003) { quietRun++; if (quietRun > longestQuiet) longestQuiet = quietRun; } else quietRun = 0;
+        }
+        var seam = Math.abs(L0[L - 1] - L0[0]);
+        var seamR = Math.abs(R0[L - 1] - R0[0]);
+        var headRms = 0, hn = Math.min(L, win);
+        for (i = 0; i < hn; i++) { var hx = (L0[i] + R0[i]) * 0.5; headRms += hx * hx; }
+        headRms = Math.sqrt(headRms / hn);
+        var tailRms = 0;
+        for (i = L - win; i < L; i++) { var tx = (L0[i] + R0[i]) * 0.5; tailRms += tx * tx; }
+        tailRms = Math.sqrt(tailRms / win);
+        return {
+          stage: stage, file: STAGE_BGM_FILES[stage], duration: +(L / sr).toFixed(3), sampleRate: sr, channels: ch,
+          rms: +Math.sqrt(sum / L).toFixed(5), peak: +pk.toFixed(4), clipped: clip,
+          minWinRms: +winMin.toFixed(5), maxWinRms: +winMax.toFixed(5), longestQuietMs: longestQuiet * 50,
+          seamJump: +seam.toFixed(4), seamJumpR: +seamR.toFixed(4),
+          headRms50ms: +headRms.toFixed(4), tailRms50ms: +tailRms.toFixed(4),
+          loopStart: 0, loopEnd: +(L / sr).toFixed(3), fileLoopStart: STAGE_BGM_LOOP[stage].start, fileLoopEnd: STAGE_BGM_LOOP[stage].end
+        };
+      },
+      buffers: function () {
+        var o = {};
+        for (var k in bufCache) o[k] = { file: STAGE_BGM_FILES[k], dur: +bufCache[k].duration.toFixed(3), rate: bufCache[k].sampleRate, ch: bufCache[k].numberOfChannels };
+        return o;
+      },
+      decodeAll: function () {
+        var ps = [];
+        for (var s = 1; s <= 5; s++) { try { ps.push(decodeLoop(s, AC)); } catch (e) {} }
+        return Promise.all(ps).then(function (arr) { return arr.map(function (b) { return +b.duration.toFixed(3); }); });
+      },
+      /* 워치독 복구 — 미디어 단계면 현재 오프셋으로 소스 재시작, 합성 단계면 스케줄러 재가동 */
+      recover: function (reason) {
+        var c = AC; if (!c || c.state === 'closed' || !master) return false;
+        if (isMediaStage(curStage)) {
+          var b = bufCache[curStage]; if (!b) { decodeLoop(curStage, c); return false; }
+          var pos = loopCur ? loopPos(loopCur) : savedPos;
+          logBgm('recover', curStage, { reason: String(reason || ''), offset: +pos.toFixed(3) });
+          startLoopNode(curStage, b, pos, 0.06);
+          return true;
+        }
+        if (!timer) { if (!cur) cur = createStrip(c, curStage, master, irBuf); nextT = c.currentTime + 0.06; timer = setInterval(schedule, 60); }
+        else nextT = c.currentTime + 0.06;
+        try { schedule(); } catch (e) {}
+        logBgm('recover', curStage, { reason: String(reason || ''), synth: true });
+        return true;
+      },
+      /* 검증용 — 디코드·그래프 상태 */
+      debug: function () {
+        var alive = loopCur && loopCur.node;
+        return {
+          decoded: Object.keys(bufCache).map(Number), decoding: Object.keys(decodeP).map(Number), queued: decodeQueue.slice(), decodeCount: decodeCount,
+          cur: alive ? { stage: loopCur.stage, dur: +loopCur.dur.toFixed(3), loopStart: loopCur.node.loopStart, loopEnd: +loopCur.node.loopEnd.toFixed(3), pos: +loopPos(loopCur).toFixed(3), loops: loopLoops(loopCur), gain: +loopCur.gain.gain.value.toFixed(4) } : null,
+          strip: cur ? { stage: cur.stage, outGain: +cur.out.gain.value.toFixed(4), retiring: !!cur.retiring } : null,
+          fading: loopFading.length, savedPos: savedPos, duck: duckG ? duckG.gain.value : null, ducked: ducked, duckMul: duckMul,
+          master: master ? master.gain.value : null, seamXfadeMs: SEAM_XFADE * 1000
+        };
       }
     };
   })();
@@ -2531,7 +2851,7 @@
     app.removeAttribute('data-reach');
     app.removeAttribute('data-live');
     stageChip.hidden = true; finalBadge.hidden = true;
-    stopStageSfx(); stopReachTension(); Bgm.duck(false);
+    stopStageSfx(); stopReachTension(); stopAllSlipTension(); Bgm.duck(false);
     reachState.on = false; reachState.rows = [];
     setHoofStage(0);
     for (var c = 0; c < 4; c++) reelEls[c].classList.remove('spot', 'reach-spot', 'reach-rolling');
@@ -2576,27 +2896,80 @@
     }
   }
 
-  /* v12: 슬립으로 어긋난 1칸을 한 칸 더 굴려 레드마(WILD)로 딸깍 맞춘다 */
+  /* v13: 슬립으로 어긋난 1칸을 '중간 심볼 1개 → 레드마(WILD)' 2단 감속 굴림으로 딸깍 맞춘다 (ms: 전체 nudge 시간) */
   function rollCellToWild(cell, sym, ms) {
     if (!cell) return;
     var name = SYMS[sym];
     var oldImg = cell.querySelector('img');
+    var dur = Math.max(240, ms || 630);
+    var midSym = (Math.random() * 7) | 0;
+    var midName = SYMS[midSym];
+    var midImg = null, nu = null;
     try {
-      var nu = document.createElement('img');
-      nu.src = 'icons/' + name + '.webp'; nu.alt = ''; nu.draggable = false; nu.className = 'slip-in';
-      cell.appendChild(nu);
+      midImg = document.createElement('img');
+      midImg.src = 'icons/' + midName + '.webp'; midImg.alt = ''; midImg.draggable = false; midImg.className = 'slip-in slip-mid';
+      cell.appendChild(midImg);
     } catch (e) {}
     cell.classList.add('slip-rolling');
-    cell.setAttribute('data-sym', name);
     if (oldImg) oldImg.classList.add('slip-out');
+    /* 1단: 어긋난 심볼이 빠지고 중간 심볼이 굴러 들어옴 */
     setTimeout(function () {
       try {
         if (oldImg && oldImg.parentNode === cell) oldImg.parentNode.removeChild(oldImg);
-        var extra = cell.querySelector('img.slip-in');
-        if (extra) extra.classList.remove('slip-in');
+        if (midImg) { cell.setAttribute('data-sym', midName); midImg.className = 'slip-in slip-mid slip-out-mid'; }
+        nu = document.createElement('img');
+        nu.src = 'icons/' + name + '.webp'; nu.alt = ''; nu.draggable = false; nu.className = 'slip-in slip-final';
+        cell.appendChild(nu);
+      } catch (e) {}
+    }, Math.round(dur * 0.42));
+    /* 2단: 레드마(WILD)가 감속하며 착지 */
+    setTimeout(function () {
+      try {
+        if (midImg && midImg.parentNode === cell) midImg.parentNode.removeChild(midImg);
+        if (nu) nu.className = '';
+        cell.setAttribute('data-sym', name);
         cell.classList.remove('slip-rolling', 'slip-cell');
       } catch (e) {}
-    }, (ms || 300) + 20);
+    }, dur + 20);
+  }
+
+  /* v13: 1칸 슬립 대기 — 금빛 맥동(slipPulse)·미세 진동(tremor)과 함께 점점 빨라지는 미니 클롭/하트 틱(240→110ms) + BGM duck 0.75 */
+  var slipTension = {}, slipTensionCount = 0;
+  function startSlipTension(col, durMs) {
+    stopSlipTension(col);
+    if (state.sound) { try { Bgm.duck(true, SLIP_DUCK_MUL); } catch (e) {} }
+    var st = { on: true, t0: performance.now(), dur: Math.max(200, durMs || 1500), timer: null, tick: 0 };
+    slipTension[col] = st;
+    slipTensionCount++;
+    function tick() {
+      if (!st.on) return;
+      var el = performance.now() - st.t0;
+      if (el >= st.dur) return;
+      var p = clamp(el / st.dur, 0, 1);
+      var per = Math.round(SLIP_TICK_MS.from - (SLIP_TICK_MS.from - SLIP_TICK_MS.to) * p);   /* 240ms → 110ms */
+      if (state.sound) {
+        try {
+          sfx.clop(0, 0.44 + 0.22 * p, 1.06 + p * 0.18);
+          if (st.tick % 2 === 0) sfx.heart(0.012, 0.5 + 0.34 * p);
+        } catch (e) {}
+      }
+      st.tick++;
+      st.timer = setTimeout(tick, per);
+    }
+    tick();
+    return st;
+  }
+  function stopSlipTension(col) {
+    var st = slipTension[col]; if (!st) return;
+    st.on = false; if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+    delete slipTension[col];
+    slipTensionCount = Math.max(0, slipTensionCount - 1);
+    if (slipTensionCount === 0) { try { Bgm.duck(false); } catch (e) {} }
+  }
+  function stopAllSlipTension() {
+    for (var k in slipTension) { var st = slipTension[k]; st.on = false; if (st.timer) clearTimeout(st.timer); delete slipTension[k]; }
+    slipTensionCount = 0;
+    try { Bgm.duck(false); } catch (e) {}
   }
 
   function landColumn(c, finals, opt) {
@@ -2638,11 +3011,15 @@
           if (opt.onSlip) { try { opt.onSlip(row); } catch (e) {} }
           var cell = strip.children[row];
           if (cell) cell.classList.add('slip-cell');
+          var pauseMs = opt.slipPause == null ? 460 : opt.slipPause;
+          /* v13: 대기 내내 금빛 맥동 + 미세 진동 + 가속 미니 클롭/하트 틱 + BGM duck 0.75 */
+          reel.classList.add('tremor');
+          startSlipTension(c, pauseMs);
           snudge = setTimeout(function () {
-            reel.classList.add('tremor');
             var nms = opt.nudge == null ? 320 : opt.nudge;
             if (cell) rollCellToWild(cell, finals[row], nms);
             setTimeout(function () {
+              stopSlipTension(c);
               if (sdone) return; sdone = true;
               reel.classList.remove('tremor', 'landing', 'slip-hold');
               strip.style.transition = 'none'; strip.style.transform = '';
@@ -2659,7 +3036,7 @@
               if (opt.onSnap) { try { opt.onSnap(row); } catch (e) {} }
               resolve();
             }, nms + 30);
-          }, opt.slipPause == null ? 460 : opt.slipPause);
+          }, pauseMs);
         }
         if (sanim) sanim.onfinish = landedSlip;
         setTimeout(landedSlip, dur + 140);
@@ -2725,8 +3102,8 @@
         if (mode === 'reach') {
           stopReachTension(); Bgm.duck(false); reachState.on = false;
           app.removeAttribute('data-reach');
-          sfx.stop(c, 1.35);
-          sfx.reachLand(!!(lastResult && lastResult.lines && lastResult.lines.some(function (l) { return l.kind === '4'; })));
+          sfx.stop(c, 1.15);                         /* v13: 리치 착지 가중치 분산 1.15 + 0.85 */
+          sfx.reachLand(!!(lastResult && lastResult.lines && lastResult.lines.some(function (l) { return l.kind === '4'; })), 0.85);
         } else {
           sfx.stop(c, mode === 'superslow' ? 1.25 : (mode === 'slow' ? 1.0 : 0.9));
         }
@@ -2756,7 +3133,7 @@
     var rl = reelsEl.querySelectorAll('.cell.reach-lit');
     for (var k = 0; k < rl.length; k++) rl[k].classList.remove('reach-lit');
     for (var c = 0; c < 4; c++) reelEls[c].classList.remove('spot', 'reach-spot', 'reach-rolling');
-    stopReachTension(); Bgm.duck(false); reachState.on = false; reachState.rows = [];
+    stopReachTension(); stopAllSlipTension(); Bgm.duck(false); reachState.on = false; reachState.rows = [];
     app.removeAttribute('data-reach');
     hideCelebrate();
   }
@@ -3185,10 +3562,12 @@
       bigShake();
     });
 
-    /* ② 2·3·4열: 1칸만 어긋난 채 먼저 멈췄다가, 열마다 다른 행(2열 0행 · 3열 3행 · 4열 2행)에서 1칸 더 돌며 딸깍 */
-    var starts = [T(560), T(760), T(960)];
-    var pauses = [T(300), T(330), T(360)];
-    var nudge = T(210);
+    /* ② 2·3·4열: 1칸만 어긋난 채 먼저 멈췄다가, 열마다 다른 행(2열 0행 · 3열 3행 · 4열 2행)에서 1칸 더 돌며 딸깍
+       v13: 슬립 대기를 1.5~2초로 늘려 스릴 연장 — 금빛 맥동 + 미세 진동 + 가속 미니 클롭/하트 틱 + BGM duck 0.75
+       실측 starts 840/1410/1980ms · slipPause 1500/1725/1950ms · nudge 630ms → snap ≈ 3.60 / 4.34 / 5.07s */
+    var starts = [T(SLIP_START_MS[0]), T(SLIP_START_MS[1]), T(SLIP_START_MS[2])];
+    var pauses = [T(SLIP_PAUSE_MS[0]), T(SLIP_PAUSE_MS[1]), T(SLIP_PAUSE_MS[2])];
+    var nudge = T(SLIP_NUDGE_MS);
     for (var ci = 1; ci <= 3; ci++) {
       await waitTo(starts[ci - 1]);
       (function (col) {
@@ -3792,7 +4171,18 @@
     fireWinFx: fireWinFx,
     sfx: sfx,
     audioState: function () { return AC ? AC.state : 'none'; },
-    audioRecoverInfo: function () { return { count: audioRecoverCount, last: audioRecoverLast, state: AC ? AC.state : 'none', watchdog: !!audioWatchdog, sfxMaster: SFX_MASTER_GAIN, guide: audioGuideShown, bgmRebinds: bgmRebindCount, stallWatch: !!bgmStallWatch }; },
+    audioRecoverInfo: function () { return { count: audioRecoverCount, last: audioRecoverLast, state: AC ? AC.state : 'none', watchdog: !!audioWatchdog, sfxMaster: SFX_MASTER_GAIN, guide: audioGuideShown, bgmRebinds: bgmRebindCount, stallWatch: !!bgmStallWatch, stallRestarts: bgmStallRestarts, stallLog: bgmStallLog.slice() }; },
+    audioMeter: function () { var m = finalMeter(); return { rms: +m.rms.toFixed(5), peak: +m.peak.toFixed(4), clip: m.clip }; },
+    audioGraph: function () {
+      return {
+        ctx: AC ? AC.state : 'none', sameCtx: mixCtx === AC, sumGain: mixSum ? mixSum.gain.value : null, outGain: mixOut ? mixOut.gain.value : null,
+        limiter: limNode ? { threshold: limNode.threshold.value, knee: limNode.knee.value, ratio: limNode.ratio.value, attack: limNode.attack.value, release: limNode.release.value, reduction: limNode.reduction } : null,
+        limiterCfg: LIMITER_CFG, sfxMaster: SFX_MASTER_GAIN, sfxBusCtxSame: sfxBusCtx === AC,
+        samples: Object.keys(sampleBuffers).map(function (k) { return [k, +sampleBuffers[k].buf.duration.toFixed(3), sampleBuffers[k].rate]; }),
+        samplePlaying: samplePlaying.length, meterRms: +finalMeter().rms.toFixed(5), meterPeak: +finalMeter().peak.toFixed(4),
+        gainBalance: { thud: 0.175, heart: 0.16, drone: 0.135, reachHit: 0.175, reachLand: 0.225, reachStop: 1.15, reachLandWeight: 0.85 }
+      };
+    },
     wakeAudio: wakeAudio,
     checkBgmStall: checkBgmStall,
     recoverAudioContext: recoverAudioContext,
@@ -3803,7 +4193,9 @@
     detectReach: detectReach,
     REACH: { roll: REACH_ROLL, land: REACH_LAND },
     STAGE_BGM_FILES: STAGE_BGM_FILES,
+    STAGE_BGM_LOOP: STAGE_BGM_LOOP,
     JACKPOT_SLIP_ROWS: JACKPOT_SLIP_ROWS,
+    JACKPOT_SLIP: { starts: [T(SLIP_START_MS[0]), T(SLIP_START_MS[1]), T(SLIP_START_MS[2])], slipPause: [T(SLIP_PAUSE_MS[0]), T(SLIP_PAUSE_MS[1]), T(SLIP_PAUSE_MS[2])], nudge: T(SLIP_NUDGE_MS), slipRows: [JACKPOT_SLIP_ROWS[1], JACKPOT_SLIP_ROWS[2], JACKPOT_SLIP_ROWS[3]], table: [SLIP_START_MS.slice(), SLIP_PAUSE_MS.slice(), SLIP_NUDGE_MS], tick: SLIP_TICK_MS, duckMul: SLIP_DUCK_MUL },
     get jackpot() {
       return {
         info: jackpotInfo,
