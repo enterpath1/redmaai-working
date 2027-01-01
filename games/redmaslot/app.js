@@ -24,7 +24,7 @@
   var SYMS = Engine.SYMBOLS;
 
   /* ★ 테스트 체험 모드 (스위치 한 줄) — true: v16 6코스 테스트 사이클 / false: 실제 운영(순수 확률 + 네트워크 200판 게이트) */
-  var TEST_DEMO_CYCLE = true;
+  var TEST_DEMO_CYCLE = false;   /* v27: 정식 운영 모드 ON — 테스트 코스 배지 숨김 + 순수 확률 플레이 전환 */
   /* 실제 운영 예고 단계 지속(hold) — 한 단계 색은 최소 10판 ~ 최대 20판(매번 랜덤) 유지 (TEST_DEMO_CYCLE=false 경로 전용) */
   var STAGE_HOLD_MIN = 10;
   var STAGE_HOLD_MAX = 20;
