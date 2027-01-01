@@ -726,3 +726,71 @@ html[data-theme="light"] .toast { background: #0F172A; }
 @media (max-width: 600px) and (max-height: 800px) {
   .monitor { width: min(calc(100% - 64px), max(280px, calc(100dvh - 354px))); }
 }
+
+/* ============================================================
+   v12 — 올 레드마 잭팟 · 2·3·4열 1칸 슬립 · 황금 동전 폭발 · 15초 JACKPOT FEVER
+   ============================================================ */
+/* 1열(그리고 2·3·4열 완성 후) 붉은·골드 아우라 */
+.reel.wild-aura::before {
+  content: ""; position: absolute; inset: -3px; z-index: 3; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(75% 65% at 50% 45%, rgba(255,228,150,.38) 0%, rgba(244,63,94,.22) 52%, transparent 82%);
+  box-shadow: inset 0 0 0 2px rgba(255,214,120,.95), inset 0 0 26px rgba(244,63,94,.72), 0 0 30px rgba(255,180,60,.72), 0 0 64px rgba(244,63,94,.5);
+  animation: wildAura .82s ease-in-out infinite alternate;
+}
+@keyframes wildAura { from { opacity: .76; filter: brightness(1); } to { opacity: 1; filter: brightness(1.22); } }
+.reel.wild-aura .cell { border-color: rgba(255,215,120,.92); animation: wildCell .9s ease-in-out infinite alternate; }
+@keyframes wildCell {
+  from { box-shadow: inset 0 0 0 1.5px rgba(255,215,120,.6), 0 0 12px rgba(255,160,60,.45); }
+  to { box-shadow: inset 0 0 0 2px rgba(255,235,170,.95), 0 0 24px rgba(255,170,60,.85), 0 0 42px rgba(244,63,94,.55); }
+}
+/* 1칸 슬립 — 어긋난 1칸이 한 번 더 굴러 레드마로 딸깍 */
+.reel.slip-hold .cell.slip-cell {
+  border-color: rgba(255,214,120,.95);
+  box-shadow: inset 0 0 0 2px rgba(255,214,120,.75), 0 0 18px rgba(251,191,36,.65);
+  animation: slipPulse .28s ease-in-out infinite alternate;
+}
+@keyframes slipPulse { from { filter: brightness(1); } to { filter: brightness(1.22); } }
+.cell img.slip-in { position: absolute; inset: 0; margin: auto; z-index: 2; animation: slipIn .3s cubic-bezier(.2,.85,.3,1) both; }
+.cell.slip-rolling .slip-out { animation: slipOut .3s cubic-bezier(.3,.75,.4,1) both; }
+@keyframes slipIn { from { transform: translateY(92%) scale(.92); opacity: .3; filter: blur(1.4px); } to { transform: translateY(0) scale(1); opacity: 1; filter: none; } }
+@keyframes slipOut { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-118%); opacity: 0; filter: blur(1px); } }
+/* 잭팟 순간 모니터 프레임 — 붉은·골드 */
+.app[data-jackpot="1"] .monitor::after {
+  border-color: #FBBF24 !important;
+  box-shadow: 0 0 30px 5px rgba(251,191,36,.78), 0 0 64px 14px rgba(244,63,94,.46), inset 0 0 20px rgba(251,191,36,.36) !important;
+}
+/* 15초 JACKPOT FEVER · 단계 보너스 배너 */
+.fever-banner {
+  position: absolute; left: 50%; top: 6px; transform: translateX(-50%); z-index: 8;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none;
+  padding: 7px 16px 9px; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(12,6,20,.84), rgba(44,8,18,.74));
+  border: 1px solid rgba(253,230,138,.76);
+  box-shadow: 0 0 22px rgba(251,191,36,.48), inset 0 0 18px rgba(244,63,94,.26);
+  min-width: min(84%, 320px); max-width: 95%; text-align: center;
+  animation: fbIn .32s cubic-bezier(.2,1.4,.4,1) both;
+}
+html[data-theme="light"] .fever-banner { background: linear-gradient(180deg, rgba(255,251,235,.96), rgba(255,241,230,.94)); border-color: rgba(217,119,6,.72); box-shadow: 0 8px 22px -10px rgba(180,83,9,.5); }
+@keyframes fbIn { from { opacity: 0; transform: translateX(-50%) scale(.82); } to { opacity: 1; transform: translateX(-50%) scale(1); } }
+.fb-kicker { font-size: clamp(10px, 2.6vw, 12px); font-weight: 900; letter-spacing: .2em; color: #FDE68A; text-shadow: 0 0 12px rgba(251,191,36,.8); }
+.fever-banner[data-mode="jackpot"] .fb-kicker {
+  background: linear-gradient(90deg, #FFF7CC, #FBBF24, #FB7185, #F43F5E, #FBBF24, #FFF7CC); background-size: 200% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent; text-shadow: none;
+  animation: fbShine 1.5s linear infinite;
+}
+@keyframes fbShine { to { background-position: -200% 0; } }
+.fb-title { font-weight: 900; font-style: italic; font-size: clamp(15px, 4.4vw, 21px); line-height: 1.12; color: #FFFBEB; text-shadow: 0 0 14px rgba(251,191,36,.6); }
+html[data-theme="light"] .fb-kicker { color: #B45309; text-shadow: none; }
+html[data-theme="light"] .fever-banner[data-mode="jackpot"] .fb-kicker { color: transparent; }
+html[data-theme="light"] .fb-title { color: #7C2D12; text-shadow: none; }
+.fb-accum { font-weight: 900; font-size: clamp(19px, 5.8vw, 28px); line-height: 1.08; letter-spacing: -.01em; font-variant-numeric: tabular-nums; color: #FDE68A; text-shadow: 0 0 16px rgba(251,191,36,.75); }
+html[data-theme="light"] .fb-accum { color: #B45309; text-shadow: none; }
+.fb-sub { font-size: 11px; font-weight: 700; color: #FECDD3; }
+html[data-theme="light"] .fb-sub { color: #9A3412; }
+.fb-bar { width: min(240px, 72vw); height: 6px; margin-top: 3px; border-radius: 999px; background: rgba(255,255,255,.14); overflow: hidden; }
+.fb-bar i { display: block; height: 100%; width: 0%; border-radius: 999px; background: linear-gradient(90deg, #FDE68A, #FBBF24, #FB7185); box-shadow: 0 0 10px rgba(251,191,36,.8); }
+@media (prefers-reduced-motion: reduce) { .reel.wild-aura::before, .reel.wild-aura .cell, .fever-banner[data-mode="jackpot"] .fb-kicker { animation: none; } }
+/* 올 레드마 16칸 — 360° 회전 없이 즉시 선명하게 (붉은·골드 아우라 + 호흡만) */
+.reels.all-redma-win .cell.win img { animation: iconBreath 1.2s ease-in-out .1s infinite alternate; }
+.reels.all-redma-win .cell.win { animation: cellWin .9s ease-in-out infinite alternate; }
+.fb-accum .fb-total { font-size: .58em; opacity: .86; font-weight: 800; }
