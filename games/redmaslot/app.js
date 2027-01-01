@@ -150,6 +150,56 @@
   var btnBack = $('btnBack');
   var stageChip = $('stageChip'), stageStep = $('stageStep'), stageName = $('stageName'), finalBadge = $('finalBadge');
   var stageDemoNoteEl = $('stageDemoNote'), stageDemoTextEl = $('stageDemoText');
+  var entryBannerEl = $('entryBanner');
+  var entryBannerTimer = null;
+  var entryFanfareBuf = null;
+  var entryFanfareLoading = false;
+  var entryFanfarePlayedAt = 0;
+  function loadEntryFanfare() {
+    if (entryFanfareBuf || entryFanfareLoading || !ctx) return;
+    entryFanfareLoading = true;
+    fetch('audio/entry-fanfare.mp3?v=22')
+      .then(function (r) { return r.ok ? r.arrayBuffer() : null; })
+      .then(function (ab) { return ab ? ctx.decodeAudioData(ab) : null; })
+      .then(function (buf) { if (buf) entryFanfareBuf = buf; })
+      .catch(function () {})
+      .finally(function () { entryFanfareLoading = false; });
+  }
+  function triggerEntryCelebration() {
+    var now = performance.now();
+    if (now - entryFanfarePlayedAt < 1800) return;
+    entryFanfarePlayedAt = now;
+    if (entryBannerEl) {
+      entryBannerEl.hidden = false;
+      entryBannerEl.classList.remove('show');
+      void entryBannerEl.offsetWidth;
+      entryBannerEl.classList.add('show');
+      if (entryBannerTimer) clearTimeout(entryBannerTimer);
+      entryBannerTimer = setTimeout(function () {
+        entryBannerEl.classList.remove('show');
+        entryBannerEl.hidden = true;
+        entryBannerTimer = null;
+      }, 3050);
+    }
+    if (!state.sound) return;
+    try {
+      ensureAudio();
+      loadEntryFanfare();
+      if (entryFanfareBuf && ctx) {
+        var src = ctx.createBufferSource();
+        src.buffer = entryFanfareBuf;
+        var g = ctx.createGain();
+        g.gain.value = 0.36;
+        src.connect(g);
+        g.connect(masterGain || ctx.destination);
+        src.start(0);
+      } else {
+        var a = new Audio('audio/entry-fanfare.mp3?v=22');
+        a.volume = 0.45;
+        a.play().catch(function () {});
+      }
+    } catch (e) {}
+  }
   var LS_LAST_JP = 'redmaslot_last_jackpot_v1';
   var LS_JP_POOL = 'redmaslot_jp_pool_v1';
   var JP_POOL_MAX = 6000000;
@@ -3533,8 +3583,10 @@
   }
   function enterStage(n) {
     if (n < 1 || n > 5) return;
+    var prevStage = activeStage;
     /* 색 점등은 오름차순으로만 — 이미 켜진 상위 단계 색은 낮은 예고에 덮이지 않는다 */
     if (n > activeStage) setActiveStage(n);
+    if (prevStage === 0 && n === 1) triggerEntryCelebration();   /* v22: 1단계 예시 진입 순간 '축하합니다! 예시 시작됩니다.' + C안 EDM 팡파레 */
     /* v12: 홀드 중에는 상위 단계가 켜져 있으므로 칩·화면 연출도 상위 단계를 유지(강등 표시 금지) */
     var show = Math.max(n, activeStage);
     stageChip.hidden = false;
