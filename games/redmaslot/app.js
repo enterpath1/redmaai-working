@@ -16,11 +16,11 @@
   var params;
   try { params = new URLSearchParams(location.search); } catch (e) { params = { get: function () { return null; } }; }
   var EMBED = params.get('embed') === '1';
-  /* v31 — 2호기 포세이돈 슬롯: ?theme=poseidon 하나로 테마 전환(engine.js·app.js·audio 100% 공유) */
+  /* v32 — 2호기 포세이돈: ?theme=poseidon 하나로 테마 전환(engine.js·app.js·audio 100% 공유) */
   var MACHINE = (params.get('theme') === 'poseidon') ? 'poseidon' : 'redma';
   var IS_POSEIDON = MACHINE === 'poseidon';
   var ICON_DIR = IS_POSEIDON ? 'icons-poseidon/' : 'icons/';
-  var FORCE_MUTE = params.get('mute') === '1';   /* v31 멀티 슬롯: 2호기 기본 음소거 */
+  var FORCE_MUTE = params.get('mute') === '1';   /* v32 멀티 슬롯: 2호기 기본 음소거 */
   function MT(s) { return IS_POSEIDON ? String(s).replace(/레드마/g, '포세이돈').replace(/REDMA/g, 'POSEIDON') : String(s); }
   /* 포세이돈 8종 심볼 이름 — Engine.NAMES/EN 배열을 그 자리에서 교체해 배당표·당첨 메시지가 자동 치환된다(engine.js 파일은 그대로 공유) */
   (function () {
@@ -219,7 +219,7 @@
       }
     } catch (e) {}
   }
-  /* v31 — 머신별 독립 잭팟 풀·최근 당첨 키 (대기 창 GRAND JACKPOT 합산은 두 키를 그대로 읽는다) */
+  /* v32 — 머신별 독립 잭팟 풀·최근 당첨 키 (대기 창 GRAND JACKPOT 합산은 두 키를 그대로 읽는다) */
   var LS_LAST_JP = IS_POSEIDON ? 'redmaslot_last_jackpot_poseidon_v1' : 'redmaslot_last_jackpot_v1';
   var LS_JP_POOL = IS_POSEIDON ? 'redmaslot_jp_pool_poseidon_v1' : 'redmaslot_jp_pool_v1';
   var JP_POOL_MAX = 6000000;
@@ -306,7 +306,7 @@
     if (isFinite(sb) && sb >= 0) state.balance = sb;
     if (localStorage.getItem(LS_SOUND) === '0') state.sound = false;
   } catch (e) {}
-  if (FORCE_MUTE) state.sound = false;   /* v31 멀티 슬롯: 2호기 기본 음소거(저장값은 건드리지 않음) */
+  if (FORCE_MUTE) state.sound = false;   /* v32 멀티 슬롯: 2호기 기본 음소거(저장값은 건드리지 않음) */
 
   var rng = Engine.makeRng();
   var reelEls = [], stripEls = [], pitch = 0;
@@ -4367,8 +4367,8 @@
     if (feverBar) feverBar.style.width = Math.max(0, Math.min(100, pct == null ? (total ? paid / total * 100 : 0) : pct)).toFixed(1) + '%';
   }
   function hideFeverBar() { if (feverBanner) feverBanner.hidden = true; }
-  /* ---------- v31 — 2호기 포세이돈 전용: 5단계 올 포세이돈(16칸) 잭팟 히어로 컷인 ----------
-     · html[data-machine="poseidon"]에서만 동작(1호기 적토마 슬롯 영향 0) · CSS: theme-poseidon.css .poseidon-jackpot-hero
+  /* ---------- v32 — 2호기 포세이돈 전용: 5단계 올 포세이돈(16칸) 잭팟 히어로 컷인 ----------
+     · html[data-machine="poseidon"]에서만 동작(1호기 적토마 영향 0) · CSS: theme-poseidon.css .poseidon-jackpot-hero
      · 16칸 완성 순간 중앙에서 웅장하게 확대 등장 → 15초 JACKPOT FEVER 동안 상단에 위엄 있게 유지 → 피날레 종료 시 페이드아웃 */
   var poseidonHeroEl = $('poseidonJackpotHero');
   var poseidonHeroHideTimer = null;
@@ -4496,7 +4496,7 @@
     /* ③ 16칸 전부 올 레드마 완성 — 황금 레드마 동전 대폭발 + 15초 JACKPOT FEVER 시작 */
     ev('all-redma', { cells: 16, wild: 16 });
     showAllRedmaWin();
-    poseidonHeroShow();                             /* v31: 포세이돈 전용 잭팟 히어로 컷인 등장 (다른 머신은 무동작) */
+    poseidonHeroShow();                             /* v32: 포세이돈 전용 잭팟 히어로 컷인 등장 (다른 머신은 무동작) */
     markWildAura(1); markWildAura(2); markWildAura(3);
     stopStageSfx(); stopHoof();
     flash(); bigShake();
@@ -4584,7 +4584,7 @@
     FX.fireworks(3);
     await wait(240);
     FX.setBeamMode(null);                            /* v15: 클럽 빔 OFF */
-    poseidonHeroHide();                             /* v31: 피날레 종료 → 히어로 페이드아웃 */
+    poseidonHeroHide();                             /* v32: 피날레 종료 → 히어로 페이드아웃 */
     hideFeverBar();
     hideCelebrate();
     clearWinVisuals();
@@ -5052,10 +5052,10 @@
     btnSound.classList.toggle('off', !state.sound);
     btnSound.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
     updateAudioGuide();       /* 소리 OFF면 "탭하여 소리 켜기" 배지도 즉시 숨김 (v11) */
-    /* v31 멀티 슬롯: 부모(multi.html)가 머신별 음소거 상태를 동기화할 수 있게 알린다 */
+    /* v32 멀티 슬롯: 부모(multi.html)가 머신별 음소거 상태를 동기화할 수 있게 알린다 */
     try { if (EMBED && window.parent && window.parent !== window) window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-sound-state', machine: MACHINE, on: !!state.sound }, '*'); } catch (e) {}
   }
-  /* v31 멀티 슬롯 → 머신 iframe 소리 제어(부모 요청) */
+  /* v32 멀티 슬롯 → 머신 iframe 소리 제어(부모 요청) */
   function setSoundFromParent(on) {
     on = !!on;
     if (state.sound === on) { renderSound(); return; }
@@ -5071,7 +5071,7 @@
   /* ---------------- 테마 ---------------- */
   function applyTheme(t) {
     t = (t === 'light') ? 'light' : 'dark';
-    if (IS_POSEIDON) t = 'dark';   /* v31: 포세이돈은 심해 일러스트 고정 테마 */
+    if (IS_POSEIDON) t = 'dark';   /* v32: 포세이돈은 심해 일러스트 고정 테마 */
     document.documentElement.setAttribute('data-theme', t);
     var isDark = t === 'dark';
     themeIco.textContent = isDark ? '☀' : '🌙';
@@ -5093,7 +5093,7 @@
     var d = ev.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'rg-theme' && (d.theme === 'dark' || d.theme === 'light')) applyTheme(d.theme);
-    /* v31 멀티 슬롯(multi.html) ↔ 머신 iframe 제어 */
+    /* v32 멀티 슬롯(multi.html) ↔ 머신 iframe 제어 */
     else if (d.type === 'rg-sound') setSoundFromParent(d.on);
     else if (d.type === 'rg-spin') { if (!state.busy) runSpin(); }
   });
@@ -5104,7 +5104,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_POSEIDON) { window.location.href = 'lobby.html?v=31'; return; }
+    if (IS_POSEIDON) { window.location.href = 'lobby.html?v=32'; return; }
     location.href = '../../index.html#redgame';
   });
 
@@ -5177,7 +5177,7 @@
     }
     html += '</div>';
     html += '<p class="pay-legal">본 게임은 <b>가상 레드(게임 내 포인트) 전용 오락 콘텐츠</b>입니다. 레드는 현금·상품으로 환전·양도·판매할 수 없으며, 유료로 구매할 수 없습니다. 실제 경마·베팅·적중 보상과 무관합니다.</p>';
-    payBody.innerHTML = MT(html);   /* v31 포세이돈: 배당표 안 '레드마 WILD' 등 문구 자동 치환 */
+    payBody.innerHTML = MT(html);   /* v32 포세이돈: 배당표 안 '레드마 WILD' 등 문구 자동 치환 */
   }
   function openPay() {
     payModal.hidden = false;
@@ -5196,16 +5196,16 @@
   /* ============================================================
      초기화
      ============================================================ */
-  /* v31 — 포세이돈 테마 정적 UI 치환(제목·배당표 제목·접근성 라벨) — 1호기(redma)는 무동작 */
+  /* v32 — 포세이돈 테마 정적 UI 치환(제목·배당표 제목·접근성 라벨) — 1호기(redma)는 무동작 */
   function applyMachineUI() {
     if (!IS_POSEIDON) return;
     document.documentElement.setAttribute('data-machine', 'poseidon');
     document.documentElement.setAttribute('data-theme', 'dark');
-    document.title = '[W] 포세이돈 슬롯 · 4×4 · 10라인';
-    var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 슬롯 배당표';
-    if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 슬롯 4×4 릴');
+    document.title = '[W] 포세이돈 · 4×4 · 10라인';
+    var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
+    if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
     var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-    var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 슬롯 v31');
+    var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v32');
     var back = $('btnBack'); if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     /* 포세이돈은 심해 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
     var tt = document.querySelector('.theme-toggle'); if (tt) tt.style.display = 'none';

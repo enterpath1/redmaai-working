@@ -67,7 +67,7 @@
   }
 
   /* ============================================================
-     v31 — 오픈 머신 합산 GRAND JACKPOT 슬림 LED 전광판
+     v32 — 오픈 머신 합산 GRAND JACKPOT 슬림 LED 전광판
      · 1호기(적토마) + 2호기(포세이돈) 독립 풀을 그대로 합산 (3·4호기 준비중 = 0, 허수 부풀리기 0)
      ============================================================ */
   .grand {
@@ -235,7 +235,7 @@
     box-shadow: 0 0 8px rgba(74,222,128,.45);
   }
 
-  /* v31 — 우측 상단 멀티 선택 체크박스 */
+  /* v32 — 우측 상단 멀티 선택 체크박스 */
   .pick {
     position: absolute; top: 6px; right: 6px; z-index: 3;
     display: inline-flex; align-items: center; justify-content: center;
@@ -356,12 +356,12 @@
     <header class="hdr">
       <div>
         <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
-        <h1 class="title">REDMA SLOT <span class="ver">v31</span></h1>
+        <h1 class="title">REDMA SLOT <span class="ver">v32</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
     </header>
 
-    <!-- v31 — 오픈된 머신(1호기·2호기) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
+    <!-- v32 — 오픈된 머신(1호기·2호기) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
     <section class="grand" id="grandBox" aria-label="오픈 머신 합산 그랜드 잭팟">
       <div class="grand-label"><span class="g-ico" aria-hidden="true">👑</span><span>GRAND JACKPOT</span><span class="g-ico" aria-hidden="true">👑</span></div>
       <div class="grand-amt" id="grandAmt" aria-live="polite">12,000,000</div>
@@ -379,31 +379,31 @@
     </div>
 
     <main class="grid" aria-label="슬롯 머신 대기 창">
-      <article class="card open redma" id="machine1" data-machine="redma" role="button" tabindex="0" aria-label="1호기 적토마 슬롯 입장하기">
+      <article class="card open redma" id="machine1" data-machine="redma" role="button" tabindex="0" aria-label="1호기 적토마 입장하기">
         <span class="badge-open">OPEN</span>
         <label class="pick" title="멀티 슬롯에 포함">
-          <input type="checkbox" id="pickRedma" data-machine="redma" aria-label="1호기 적토마 슬롯 선택">
+          <input type="checkbox" id="pickRedma" data-machine="redma" aria-label="1호기 적토마 선택">
           <span class="pick-box" aria-hidden="true"></span>
         </label>
-        <img class="emblem" src="icons/wild.webp" alt="적토마 슬롯">
+        <img class="emblem" src="icons/wild.webp" alt="적토마">
         <div>
           <span class="c-no">1호기</span>
-          <h2 class="c-title">적토마 슬롯</h2>
+          <h2 class="c-title">적토마</h2>
           <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp1">JACKPOT 6,000,000</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter1">입장하기</button>
       </article>
 
-      <article class="card open poseidon" id="machine2" data-machine="poseidon" role="button" tabindex="0" aria-label="2호기 포세이돈 슬롯 입장하기">
+      <article class="card open poseidon" id="machine2" data-machine="poseidon" role="button" tabindex="0" aria-label="2호기 포세이돈 입장하기">
         <span class="badge-open">OPEN</span>
         <label class="pick" title="멀티 슬롯에 포함">
-          <input type="checkbox" id="pickPoseidon" data-machine="poseidon" aria-label="2호기 포세이돈 슬롯 선택">
+          <input type="checkbox" id="pickPoseidon" data-machine="poseidon" aria-label="2호기 포세이돈 선택">
           <span class="pick-box" aria-hidden="true"></span>
         </label>
-        <img class="emblem" src="icons-poseidon/emblem.webp" alt="포세이돈 슬롯">
+        <img class="emblem" src="icons-poseidon/emblem.webp" alt="포세이돈">
         <div>
           <span class="c-no">2호기</span>
-          <h2 class="c-title">포세이돈 슬롯</h2>
+          <h2 class="c-title">포세이돈</h2>
           <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp2">JACKPOT 6,000,000</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter2">입장하기</button>
