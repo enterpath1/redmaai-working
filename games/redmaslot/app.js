@@ -138,6 +138,12 @@
   };
   /* v16 — 꽝(예시 스톱) 판 안전망 그리드: 당첨 0줄 + 앞 3열 리치 0 (자연 꽝 추첨이 400번 모두 빗나갈 때만 사용) */
   var DEMO_LOSE_GRID = [3,4,2,0, 0,0,2,2, 1,3,5,4, 7,5,4,3];
+  /* v24 — 1단계 예시 진입 전용 '레드마 4개' 트리거 그리드 (앞 3열 레드마 3개 → 마지막 4열 리치 롱 스핀 후 4번째 레드마 착지!) */
+  var REDMA4_ENTRY_GRIDS = [
+    [0,3,2,1,  7,7,7,7,  4,5,0,3,  2,1,6,4], /* 가로 2줄 (1행) WILD×4 */
+    [3,0,1,4,  2,4,5,0,  7,7,7,7,  1,5,2,6]  /* 가로 3줄 (2행) WILD×4 */
+  ];
+  var redma4Pick = 0;
 
   /* ---------------- DOM ---------------- */
   var app = $('app'), reelsEl = $('reels'), monitorEl = $('monitor'), moodCv = $('moodLight');
@@ -3583,10 +3589,9 @@
   }
   function enterStage(n) {
     if (n < 1 || n > 5) return;
-    var prevStage = activeStage;
     /* 색 점등은 오름차순으로만 — 이미 켜진 상위 단계 색은 낮은 예고에 덮이지 않는다 */
     if (n > activeStage) setActiveStage(n);
-    if (prevStage === 0 && n === 1) triggerEntryCelebration();   /* v22: 1단계 예시 진입 순간 '축하합니다! 예시 시작됩니다.' + C안 EDM 팡파레 */
+    /* v24: 축하 배너는 enterStage에서 무조건 띄우지 않고, 실제 '레드마 4개(가로/세로/대각선)'가 착지한 순간에만 띄움 */
     /* v12: 홀드 중에는 상위 단계가 켜져 있으므로 칩·화면 연출도 상위 단계를 유지(강등 표시 금지) */
     var show = Math.max(n, activeStage);
     stageChip.hidden = false;
@@ -4263,7 +4268,14 @@
       var ev5 = Engine.evaluate(g5); ev5.grid = g5.slice();
       return ev5;
     }
-    if (s >= 1 && s <= 4 && step === demoPlan.enters[s - 1]) {
+    if (s === 1 && step === demoPlan.enters[0]) {
+      var ge = REDMA4_ENTRY_GRIDS[redma4Pick % REDMA4_ENTRY_GRIDS.length];
+      redma4Pick++;
+      var eve = Engine.evaluate(ge); eve.grid = ge.slice();
+      eve.isRedma4Entry = true;
+      return eve;
+    }
+    if (s >= 2 && s <= 4 && step === demoPlan.enters[s - 1]) {
       var g = DEMO_GRIDS[s];
       var ev = Engine.evaluate(g); ev.grid = g.slice();
       return ev;
@@ -4830,8 +4842,8 @@
     if (reachRows.length) {
       await p2;                                  /* 앞 3열 착지 완료 → 리치 발동 */
       triggerReach(reachRows, plan);
-      await wait(REACH_ROLL);
-      land(3, { m: 8, dur: REACH_LAND, mode: 'reach' });
+      await wait(res.isRedma4Entry ? 2600 : REACH_ROLL);   /* v24: 레드마 3개 후 4번째 칸 한참 더 쫄깃하게 회전! */
+      land(3, { m: res.isRedma4Entry ? 11 : 8, dur: res.isRedma4Entry ? 1100 : REACH_LAND, mode: 'reach' });
     } else if (plan === 0) {
       await waitTo(T(940)); land(3, { m: 3, dur: T(280) });
     } else if (plan === 1) {
@@ -4853,6 +4865,12 @@
     var tier = winTier(res);
     if (res.lines.length > 0) {
       showWins(res);
+      var hasWild4Line = Array.isArray(res.wins) && res.wins.some(function (w) { return w && w.sym === 7 && w.len === 4; });
+      var wildCount = Array.isArray(res.grid) ? res.grid.filter(function (v) { return v === 7; }).length : 0;
+      if (hasWild4Line && wildCount < 16) {
+        triggerEntryCelebration();   /* v24: 실제 가로/세로/대각선 레드마 4개 적중 시에만 3초 축하 배너 + C안 EDM 팡파레! */
+        await wait(3050);
+      }
       var tierCls = tier === 4 ? 'jackpot' : (tier === 3 ? 'high' : (tier === 2 ? 'mid' : ''));
       var dur = tier === 4 ? 2200 : (tier === 3 ? 1400 : (tier === 2 ? 1150 : 780));
       setWinbar('win ' + tierCls, tier === 4 ? '👑' : (tier >= 2 ? '🏆' : '✨'), '당첨 +0', winSummary(res));
