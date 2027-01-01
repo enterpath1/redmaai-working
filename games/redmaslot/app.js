@@ -4810,8 +4810,13 @@
       await waitTo(T(460)); land(0, { m: 3, dur: T(280) });
       await waitTo(T(620)); land(1, { m: 3, dur: T(280) });
       await waitTo(T(780)); p2 = land(2, { m: 3, dur: T(280) });
-    } else if (plan === 1) {
+    } else if (plan === 1 && !res.isRedma4Entry) {
       await waitTo(T(340)); enterStage(1);
+      await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
+      await waitTo(T(880)); land(1, { m: 3, dur: T(300) });
+      await waitTo(T(1040)); p2 = land(2, { m: 3, dur: T(300) });
+    } else if (plan === 1 && res.isRedma4Entry) {
+      /* v25: 레드마 4개 진입 판은 4번째 레드마가 다 맞고 축하 배너가 끝난 뒤에야 1단계 불(enterStage(1)) 점등! */
       await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
       await waitTo(T(880)); land(1, { m: 3, dur: T(300) });
       await waitTo(T(1040)); p2 = land(2, { m: 3, dur: T(300) });
@@ -4870,6 +4875,7 @@
       if (hasWild4Line && wildCount < 16) {
         triggerEntryCelebration();   /* v24: 실제 가로/세로/대각선 레드마 4개 적중 시에만 3초 축하 배너 + C안 EDM 팡파레! */
         await wait(3050);
+        if (activeStage === 0) enterStage(1);   /* v25: 4개 다 맞고 축하 배너 끝난 뒤에만 1단계 불·예시중 점등! */
       }
       var tierCls = tier === 4 ? 'jackpot' : (tier === 3 ? 'high' : (tier === 2 ? 'mid' : ''));
       var dur = tier === 4 ? 2200 : (tier === 3 ? 1400 : (tier === 2 ? 1150 : 780));
