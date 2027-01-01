@@ -4780,6 +4780,7 @@
     }
     lastResult = res;
     var plan = planTeaser(res);
+    if (res.isRedma4Entry) plan = 0;   /* v26: 레드마 4개 진입 판은 착지 전 1~4단계 불 절대 금지 — 4개 다 맞고 배너 끝난 뒤에만 1단계 ON */
     var colFinals = [];
     for (var c = 0; c < 4; c++) colFinals.push([res.grid[c], res.grid[4 + c], res.grid[8 + c], res.grid[12 + c]]);
     var reachRows = detectReach(colFinals);
@@ -4870,23 +4871,23 @@
     var tier = winTier(res);
     if (res.lines.length > 0) {
       showWins(res);
-      var hasWild4Line = Array.isArray(res.wins) && res.wins.some(function (w) { return w && w.sym === 7 && w.len === 4; });
+      var hasWild4Line = Array.isArray(res.lines) && res.lines.some(function (w) { return w && w.sym === 7 && w.kind === '4'; });
       var wildCount = Array.isArray(res.grid) ? res.grid.filter(function (v) { return v === 7; }).length : 0;
       if (hasWild4Line && wildCount < 16) {
-        triggerEntryCelebration();   /* v24: 실제 가로/세로/대각선 레드마 4개 적중 시에만 3초 축하 배너 + C안 EDM 팡파레! */
+        triggerEntryCelebration();   /* v26: 실제 res.lines 기준 가로/세로/대각선 레드마 4개 착지 직후에만 3초 축하 배너 + C안 EDM 팡파레! */
         await wait(3050);
-        if (activeStage === 0) enterStage(1);   /* v25: 4개 다 맞고 축하 배너 끝난 뒤에만 1단계 불·예시중 점등! */
+        if (activeStage === 0) enterStage(1);   /* 4개 다 맞고 축하 배너 끝난 뒤에만 1단계 불·예시중 점등! */
       }
       var tierCls = tier === 4 ? 'jackpot' : (tier === 3 ? 'high' : (tier === 2 ? 'mid' : ''));
       var dur = tier === 4 ? 2200 : (tier === 3 ? 1400 : (tier === 2 ? 1150 : 780));
       setWinbar('win ' + tierCls, tier === 4 ? '👑' : (tier >= 2 ? '🏆' : '✨'), '당첨 +0', winSummary(res));
-      if (tier >= 2) {
+      if (tier >= 2 && !res.isRedma4Entry) {
         if (tier === 2) showCelebrate(winSummary(res), 'BIG WIN', 2);
         else if (tier === 3) showCelebrate(winSummary(res), 'MEGA WIN', 3);
         else showCelebrate('레드마 WILD ×4', 'JACKPOT!', 4);
       }
       state.balance += res.total; persistBalance(); state.lastWin = res.total;
-      if (tier === 4) enterStage(5);
+      if (tier === 4 && !res.isRedma4Entry) enterStage(5);
       fireWinFx(res, tier);
       await countUp(res.total, dur, tier >= 2);
       /* 축하 배너 유지 시간 */
@@ -4895,7 +4896,7 @@
       await wait(Math.max(cbHold, stageHold));
       hideCelebrate();
       resetStage();
-      if (tier === 4) { setActiveStage(0); applyStageVisual(0); }   /* 비올레드마 자연 잭팟도 기본색·평시 BGM 복귀 */
+      if (tier === 4 && !res.isRedma4Entry) { setActiveStage(0); applyStageVisual(0); }   /* 비올레드마 자연 잭팟도 기본색·평시 BGM 복귀 */
       for (var c2 = 0; c2 < 4; c2++) reelEls[c2].classList.remove('spot');
     } else {
       if (activeStage >= 1) {
