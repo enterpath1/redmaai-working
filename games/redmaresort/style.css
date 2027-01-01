@@ -1480,10 +1480,10 @@ button:disabled { cursor: default; }
   }
   .bigroad-panel { order: 1; width: 100%; }
   .dock-left { order: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
-  .bank { height: 40px; padding: 0 8px; border-radius: 10px; }
-  .bank-main { gap: 3px; }
+  .bank { height: 40px; padding: 0 7px; border-radius: 10px; }
+  .bank-main { gap: 2px; }
   .bank-label { font-size: 9.5px; }
-  .bank-value { font-size: 14.5px; }
+  .bank-value { font-size: 13.5px; }
   .bank-unit { font-size: 9.5px; }
   .bank-bet { font-size: 9.5px; gap: 3px; }
   .bank-bet b { font-size: 11px; }
@@ -1497,6 +1497,22 @@ button:disabled { cursor: default; }
   .reveal-split .deal-btn { flex: 1 1 0; width: auto; font-size: 17px; letter-spacing: 0.01em; padding: 0 4px; }
 
   .toast { top: 10%; }
+}
+
+/* narrow phones (≤ 380px): keep the 100,000,000 readouts inside the screen */
+@media (max-width: 380px) {
+  .topbar { padding: 0 6px; gap: 4px; }
+  .top-right { gap: 3px; }
+  .balance-pill { padding: 0 2px 0 5px; }
+  .balance-value { font-size: 11.5px; }
+  .balance-unit { font-size: 9px; }
+  .icon-btn { width: 24px; height: 24px; }
+  .scale-btn { width: 22px; }
+  .bank { padding: 0 6px; }
+  .bank-value { font-size: 12.5px; }
+  .dock-left { gap: 6px; }
+  .chips { gap: 4px; }
+  .chip-btn { width: 34px; height: 34px; }
 }
 
 /* medium desktop widths (e.g. 1024×768): compact left game column so nothing overlaps */
