@@ -732,7 +732,7 @@ html[data-theme="light"] .toast { background: #0F172A; }
    ============================================================ */
 /* 1열(그리고 2·3·4열 완성 후) 붉은·골드 아우라 */
 .reel.wild-aura::before {
-  content: ""; position: absolute; inset: -3px; z-index: 3; pointer-events: none; border-radius: inherit;
+  content: ""; position: absolute; inset: -3px; z-index: 0; pointer-events: none; border-radius: inherit;
   background: radial-gradient(75% 65% at 50% 45%, rgba(255,228,150,.38) 0%, rgba(244,63,94,.22) 52%, transparent 82%);
   box-shadow: inset 0 0 0 2px rgba(255,214,120,.95), inset 0 0 26px rgba(244,63,94,.72), 0 0 30px rgba(255,180,60,.72), 0 0 64px rgba(244,63,94,.5);
   animation: wildAura .82s ease-in-out infinite alternate;
