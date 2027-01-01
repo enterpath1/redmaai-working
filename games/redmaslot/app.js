@@ -4043,7 +4043,7 @@
       c.closePath();
     }
     var bodyGrad = c.createLinearGradient(0, -0.15, 0, 0.15);
-    if (bright > 0.6) {
+    if (bright > 0.42) {
       bodyGrad.addColorStop(0, '#07293E'); bodyGrad.addColorStop(0.34, '#0C4664'); bodyGrad.addColorStop(0.68, '#1B6C8C'); bodyGrad.addColorStop(1, '#A8DFEE');
     } else {
       bodyGrad.addColorStop(0, 'rgba(5,28,45,.96)'); bodyGrad.addColorStop(0.6, 'rgba(8,42,64,.94)'); bodyGrad.addColorStop(1, 'rgba(24,78,104,.90)');
@@ -4059,7 +4059,7 @@
     c.quadraticCurveTo(-0.14, 0.07, -0.18, 0.155);
     c.quadraticCurveTo(-0.075, 0.095, 0.02, 0.045);
     c.closePath();
-    c.fillStyle = bright > 0.6 ? '#0A3B57' : 'rgba(6,34,54,.95)'; c.fill();
+    c.fillStyle = bright > 0.42 ? '#0A3B57' : 'rgba(6,34,54,.95)'; c.fill();
     c.strokeStyle = 'rgba(150,232,255,' + (0.30 + bright * 0.4).toFixed(2) + ')'; c.lineWidth = 0.010; c.stroke();
     c.restore();
     /* 몸통 */
@@ -4072,20 +4072,20 @@
     c.quadraticCurveTo(dx + 0.018, dy - 0.072, dx - 0.062, dy - 0.150);
     c.quadraticCurveTo(dx - 0.034, dy - 0.070, dx - 0.082, dy + 0.012);
     c.closePath();
-    c.fillStyle = bright > 0.6 ? '#0A3B57' : 'rgba(6,34,54,.95)'; c.fill();
+    c.fillStyle = bright > 0.42 ? '#0A3B57' : 'rgba(6,34,54,.95)'; c.fill();
     c.strokeStyle = 'rgba(160,236,255,' + (0.26 + bright * 0.4).toFixed(2) + ')'; c.lineWidth = 0.008; c.stroke();
     /* 가슴지느러미 (사인파 유영) */
     var pt = 0.30, px = 0.5 - pt, py = spine(pt) + half(pt) * 0.78;
     c.save(); c.translate(px, py); c.rotate(0.30 * Math.sin(phase + 0.6));
     c.beginPath(); c.moveTo(0.035, 0); c.quadraticCurveTo(-0.055, 0.060, -0.155, 0.135); c.quadraticCurveTo(-0.085, 0.045, -0.075, 0.0); c.closePath();
-    c.fillStyle = bright > 0.6 ? '#0D4868' : 'rgba(7,38,58,.95)'; c.fill();
+    c.fillStyle = bright > 0.42 ? '#0D4868' : 'rgba(7,38,58,.95)'; c.fill();
     c.strokeStyle = 'rgba(150,230,252,.32)'; c.lineWidth = 0.007; c.stroke();
     c.restore();
     /* 배지느러미(작은 것) */
     var pt2 = 0.56, px2 = 0.5 - pt2, py2 = spine(pt2) + half(pt2) * 0.9;
     c.save(); c.translate(px2, py2); c.rotate(0.22 * Math.sin(phase + 2.1));
     c.beginPath(); c.moveTo(0.02, 0); c.quadraticCurveTo(-0.03, 0.04, -0.085, 0.085); c.quadraticCurveTo(-0.04, 0.025, -0.045, 0); c.closePath();
-    c.fillStyle = bright > 0.6 ? '#0C425F' : 'rgba(7,38,58,.92)'; c.fill();
+    c.fillStyle = bright > 0.42 ? '#0C425F' : 'rgba(7,38,58,.92)'; c.fill();
     c.restore();
     /* 아가미 */
     if (bright > 0.3) {
@@ -4310,7 +4310,7 @@
       } else {
         var sp = r.w * 0.17;  /* 서성거림 속도 */
         shark.x += shark.dir * sp * dt / 1000;
-        var left = r.x + r.w * 0.5 - r.w * 0.60, right = r.x + r.w * 0.5 + r.w * 0.60;
+        var left = r.x + r.w * 0.5 - r.w * 0.82, right = r.x + r.w * 0.5 + r.w * 0.82;
         if (shark.x > right) { shark.x = right; shark.dir = -1; }
         if (shark.x < left) { shark.x = left; shark.dir = 1; }
         shark.jaw *= 0.9;
@@ -4476,15 +4476,16 @@
         var cy = r.y + r.h / 2 + Math.sin(now / 1500) * 5;
         var sa = shark.a * (0.86 + 0.14 * shark.jaw);
         if (shark.lunge) cy += shark.lunge.side === 'left' ? 6 : -6;
-        poseidonSharkDraw(ctx, shark.x, cy, len, shark.dir, { bend: 0.105, phase: shark.phase, jaw: shark.jaw, alpha: 0.88 * sa, bright: 0.34 + 0.2 * shark.jaw, tilt: shark.tilt });
+        poseidonSharkDraw(ctx, shark.x, cy, len, shark.dir, { bend: 0.105, phase: shark.phase, jaw: shark.jaw, alpha: 0.97 * sa, bright: 0.5 + 0.3 * shark.jaw, tilt: shark.tilt });
         /* 눈빛 */
         var ex = shark.x + shark.dir * len * 0.365, ey = cy - len * 0.038;
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        var eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, len * (0.055 + 0.05 * shark.jaw));
-        eg.addColorStop(0, shark.jaw > 0.2 ? 'rgba(255,244,205,.95)' : 'rgba(180,246,255,.85)');
-        eg.addColorStop(0.4, shark.jaw > 0.2 ? 'rgba(255,180,70,.42)' : 'rgba(90,220,255,.32)');
+        var egR = len * (0.075 + 0.06 * shark.jaw);
+        var eg = ctx.createRadialGradient(ex, ey, 0, ex, ey, egR);
+        eg.addColorStop(0, shark.jaw > 0.2 ? 'rgba(255,244,205,.98)' : 'rgba(196,250,255,.95)');
+        eg.addColorStop(0.38, shark.jaw > 0.2 ? 'rgba(255,180,70,.5)' : 'rgba(110,230,255,.42)');
         eg.addColorStop(1, 'rgba(60,180,240,0)');
-        ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(ex, ey, len * (0.055 + 0.05 * shark.jaw), 0, 6.2832); ctx.fill();
+        ctx.fillStyle = eg; ctx.beginPath(); ctx.arc(ex, ey, egR, 0, 6.2832); ctx.fill();
         ctx.restore();
       }
       /* 근경 물고기 */
