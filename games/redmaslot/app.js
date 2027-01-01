@@ -4467,6 +4467,7 @@
     return out;
   }
   async function runStageBonus(stage) {
+    renderStageDemoNote(0);   /* v18: 꽝으로 보너스 지급이 시작되는 순간 '● ON N단계 예시중...' 예시불 즉시 OFF */
     var total = 0;
     try { total = Engine.evaluate(DEMO_GRIDS[stage]).total; } catch (e) { total = 0; }
     var cfg = STAGE_FANFARE[stage] || null;      /* v15: 1단계(빨강)·2단계(주황) 꽝 전용 — A안 축하 음악 · 'N단계 보너스 지급중..' (3~4단계는 기존 그대로) */
