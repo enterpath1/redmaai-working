@@ -1816,8 +1816,10 @@
 
   /* ============================================================
      v5 라이브 해설 디렉터 — 발화 시작 시점의 실제 순위를 그대로 호명
+     v62 경기 중(racing) 해설은 마명 클립을 부르지 않는다 — 마번(n/xn) + 해설 멘트(+ 기수명)만 이어 붙여 이음새가 매끄럽게
+       · 예시장(paddock) 말 소개·관전 포인트의 마명 호명은 그대로 유지
      · 모든 큐는 builder 함수로 넘겨져 '실제 발화가 시작되는 순간(startSeq)'에
-       현재 화면과 같은 raceOrder()·히스토리 스냅샷을 다시 읽어 번호·이름을 고른다
+       현재 화면과 같은 raceOrder()·히스토리 스냅샷을 다시 읽어 번호를 고른다
      · 큐 깊이 1(최신 1개) + replace — 진행률이 다음 구간으로 넘어가면 낡은 대기 멘트 폐기
      · 추월/역전은 매 프레임 감지해 interrupt 로 즉시 발화 + 같은 말 3초 쿨다운
      · 막바지(0.79~)는 긴박 번호 클립(x*) + 빠른 playbackRate(1.24~1.34) + 좁은 간격(0.028~0.03)
@@ -2034,7 +2036,7 @@
       if (!nnL) return null;
       if (duel) {
         var nnS = numNameTokens(S);
-        tokens = nnS ? ['ph:duel', nnL[0], nnS[0]] : ['ph:' + ph, nnL[0], nnL[1]];
+        tokens = nnS ? ['ph:duel', nnL[0], nnS[0]] : ['ph:' + ph, nnL[0]];   /* v62: 경기 중 해설은 마명 클립 제외 — 마번만 */
       } else {
         tokens = ['ph:' + ph, nnL[0]];
         if (cue.jockey !== false) { var jtL = jockeyTok(L); if (jtL) tokens.push(jtL); }
@@ -2067,7 +2069,7 @@
         if (cs) markStage(stg);
         var cph = cs || ('xh:' + climberPhrase(cl.no, info, Math.max(1, cl.deltaRank || 1), false));
         if (!cs && cl.deltaRank < 1) cph = (cph === 'xh:inside' || cph === 'xh:break') ? 'xh:pass' : cph;
-        tokens = [nnC[0], nnC[1], cph];
+        tokens = [nnC[0], cph];   /* v62: 마번 + 해설 멘트만 (마명 클립 제거) */
         gap = 0.045; rate = Math.max(rate, 1.18);
         tag = cue.key + ':' + cl.no; targetNo = cl.no;
         if (state.ev) state.ev.noCooldownUntil[cl.no] = performance.now() + 2600;
@@ -2087,7 +2089,7 @@
           var g2 = S2 ? (info.posNow[L2.idx] - info.posNow[S2.idx]) : 1;
           var wasL2 = info.s8 ? (info.s8.order[0] === L2.idx) : false;
           var ph2 = (S2 && g2 < 0.010) ? 'duel' : (wasL2 ? 'hold' : 'lead');
-          tokens = ['ph:' + ph2, nn2[0], nn2[1]];
+          tokens = ['ph:' + ph2, nn2[0]];   /* v62: 마명 클립 제거 — 마번만 */
           if (ph2 === 'duel') { var nnS2 = numNameTokens(S2); if (nnS2) tokens = ['ph:duel', nn2[0], nnS2[0]]; }
           tag = cue.key + ':' + L2.no; targetNo = L2.no;
           if (state.ev) state.ev.noCooldownUntil[L2.no] = performance.now() + 2600;
@@ -2109,7 +2111,7 @@
       var nn1 = numNameTokens(h1);
       if (!nn1) return null;
       var hnL = stageLineTok('finish', 'x_go'); if (hnL) markStage('finish');
-      tokens = ['xn:' + Number(h1.no), nn1[1], hnL || 'xh:go']; gap = 0.035;
+      tokens = ['xn:' + Number(h1.no), hnL || 'xh:go']; gap = 0.035;   /* v62: 마명 클립 제거 — 긴박 마번 + 멘트만 */
       tag = cue.key + ':' + h1.no;
       logCmt('hotName', tokens, info, rate, gap, cue.key, { targetNo: h1.no, tag: tag, hotTop3: top3Nos(info) });
     } else if (kind === 'hotRoll') {
@@ -2128,7 +2130,7 @@
       var nnF = numNameTokens(f1);
       if (!nnF) return null;
       var hfL = stageLineTok('finish', 'x_last'); if (hfL) markStage('finish');
-      tokens = [hfL || 'xh:last', 'xn:' + Number(f1.no), nnF[1]]; gap = 0.03;
+      tokens = [hfL || 'xh:last', 'xn:' + Number(f1.no)]; gap = 0.03;   /* v62: 마명 클립 제거 — 마번만 */
       tag = cue.key + ':' + f1.no;
       logCmt('hotFinal', tokens, info, rate, gap, cue.key, { targetNo: f1.no, tag: tag, hotTop3: top3Nos(info) });
     }
@@ -2146,7 +2148,7 @@
       var nn = numNameTokens(L); if (!nn) return null;
       var lineK = stageLineTok('early'); if (!lineK) return null;
       markStage('early');
-      var tokens = [nn[0], nn[1], lineK];
+      var tokens = [nn[0], lineK];   /* v62: 마명 클립 제거 — 마번 + 구간 대본 */
       var info = liveRaceInfo(false);
       logCmt('openline', tokens, info, rate, 0.05, 'openline', { targetNo: L.no, tag: 'openline', stage: 'early', line: lineK });
       return { tokens: tokens, rate: rate, gap: 0.05, tag: 'openline' };
@@ -2278,7 +2280,7 @@
       var pre = stageLineTok('finish', late ? 'x_overtake' : 'x_leadchg') || (late ? 'x_overtake' : 'x_leadchg');
       markStage('finish');
       var goT = stageLineTok('finish', 'x_go');
-      var tokens = [pre, nn[0], nn[1]];
+      var tokens = [pre, nn[0]];   /* v62: 마명 클립 제거 — 멘트 + 마번 */
       if (goT) tokens.push(goT);
       logCmt(late ? 'leadchange-late' : 'leadchange', tokens, info, rate, 0.045, 'event:leadchange', ex);
       return { tokens: tokens, rate: rate, gap: 0.045, tag: 'leadchange:' + e2.no };
@@ -2317,8 +2319,8 @@
       if (!lineK && oStg2 !== oStg) { lineK = stageLineTok(oStg2); if (lineK) markStage(oStg2); }
       var ph = lineK || ('xh:' + climberPhrase(e2.no, info, variant, true));
       var tokens;
-      if (ph === 'x_attack' || ph === 'xh:attack') tokens = [ph, nn[0], nn[1]];
-      else tokens = [nn[0], nn[1], ph];
+      if (ph === 'x_attack' || ph === 'xh:attack') tokens = [ph, nn[0]];   /* v62: 마명 클립 제거 */
+      else tokens = [nn[0], ph];
       logCmt('overtake', tokens, info, rate, 0.045, 'event:overtake', ex);
       return { tokens: tokens, rate: rate, gap: 0.045, tag: 'overtake:' + e2.no };
     }, { rate: rate, gap: 0.045, tag: 'overtake:' + e.no, interrupt: canInterrupt !== false,
