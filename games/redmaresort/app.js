@@ -6,7 +6,7 @@
  * ========================================================================== */
 
 import { buildBigRoad, formatRed, cardValue, BET_SPOTS } from './engine.js';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, totalOf } from './state.js';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js';
 import { BaccaratAudio } from './audio.js';
 import { CARD_DEFS_SVG, cardFaceHTML, cardBackSVG, allCardFaceSrcs, chipSVG, betStackHTML, bigRoadSVG, CHIP_COLORS } from './cards.js';
 
@@ -218,7 +218,7 @@ function render(s) {
 
   // menu refill caption
   if (els.menuRefillNote) {
-    els.menuRefillNote.textContent = `${activeSeat.name} · ${formatRed(activeSeat.balance)} → 1,000,000 레드`;
+    els.menuRefillNote.textContent = `${activeSeat.name} · ${formatRed(activeSeat.balance)} → +${formatRed(REFILL_AMOUNT)} 레드`;
   }
 
   // fresh table (boot / reset) → the movie's anchor card waits on PLAYER
@@ -1341,11 +1341,11 @@ function onMenuAction(name, btn) {
   if (name === 'refill') {
     if (!view.introDone || view.busy) return;
     const res = adapter.sendAction({ type: 'REFILL' });
-    if (res.ok) {
+    if (res.ok && res.added > 0) {
       audio.play('chip');
       toast(`+${formatRed(res.added)} 레드 리필 완료`);
-    } else if (res.reason === 'already') {
-      toast('이미 1,000,000 레드입니다');
+    } else if (res.ok) {
+      toast(`최대 보유 한도(${formatRed(MAX_BALANCE)} 레드)입니다`);
     } else {
       toast('지금은 리필할 수 없습니다');
     }

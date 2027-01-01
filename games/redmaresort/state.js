@@ -30,7 +30,11 @@ import {
 } from './engine.js';
 
 export const STORAGE_KEY = 'redmaresort_baccarat_v1';
-export const START_BALANCE = 1_000_000;
+// v5 — test bankroll: 100,000,000 레드 start, every refill tops up +100,000,000 (capped at 9B).
+export const START_BALANCE = 100_000_000;
+export const REFILL_AMOUNT = 100_000_000;
+export const MAX_BALANCE = 9_000_000_000;
+export const AUTO_TOPUP_FLOOR = 10_000_000;
 export const CHIPS = [10_000, 50_000, 100_000, 500_000, 1_000_000];
 export const MIN_CHIP = CHIPS[0];
 export { BET_SPOTS, MAX_SEATS, SHOE_SIZE, CUT_CARD_OFFSET, PAYOUT_RATIOS };
@@ -459,12 +463,10 @@ export class LocalTableAdapter extends TransportAdapter {
           break;
         }
         const use = this._seats[action.seat != null ? safeInt(action.seat, 0, MAX_SEATS - 1) : st.activeSeat];
-        if (use.balance >= START_BALANCE) {
-          res = { ok: false, reason: 'already' };
-          break;
-        }
-        const added = START_BALANCE - use.balance;
-        use.balance = START_BALANCE;
+        // v5 — unlimited test refill: always add +100,000,000 레드 (capped so balance never overflows).
+        const next = Math.min(MAX_BALANCE, use.balance + REFILL_AMOUNT);
+        const added = next - use.balance;
+        use.balance = next;
         this._save();
         res = { ok: true, added };
         break;
@@ -544,9 +546,15 @@ export class LocalTableAdapter extends TransportAdapter {
       if (typeof data.activeSeat === 'number') {
         this.state.activeSeat = safeInt(data.activeSeat, 0, this.state.mode - 1);
       }
+      let toppedUp = false;
       for (const s of this._seats) {
         const bal = data.balances && data.balances[s.id];
-        if (Number.isFinite(Number(bal)) && Number(bal) >= 0) s.balance = Math.floor(Number(bal));
+        if (Number.isFinite(Number(bal)) && Number(bal) >= 0) s.balance = Math.min(MAX_BALANCE, Math.floor(Number(bal)));
+        // v5 — auto top-up on load: any saved seat below 10,000,000 is raised to 100,000,000.
+        if (s.balance < AUTO_TOPUP_FLOOR) {
+          s.balance = START_BALANCE;
+          toppedUp = true;
+        }
         const lb = (data.lastBets && data.lastBets[s.id]) || {};
         const cleaned = emptyBets();
         for (const k of BET_SPOTS) cleaned[k] = Math.max(0, Math.floor(Number(lb[k]) || 0));
@@ -565,6 +573,7 @@ export class LocalTableAdapter extends TransportAdapter {
             roundNo: Math.max(0, Math.floor(Number(h.roundNo) || 0)),
           }));
       }
+      if (toppedUp) this._save();
     } catch (_e) {
       /* corrupt save — ignore and keep defaults */
     }
