@@ -39,7 +39,7 @@
 
   .hdr {
     display: flex; align-items: flex-start; justify-content: space-between;
-    padding-bottom: 14px; border-bottom: 1px solid rgba(251,191,36,.18);
+    padding-bottom: 12px; border-bottom: 1px solid rgba(251,191,36,.18);
   }
   .back-btn {
     display: inline-flex; align-items: center; gap: 6px;
@@ -66,9 +66,82 @@
     box-shadow: 0 0 18px rgba(251,191,36,.22);
   }
 
+  /* ============================================================
+     v31 — 오픈 머신 합산 GRAND JACKPOT 슬림 LED 전광판
+     · 1호기(적토마) + 2호기(포세이돈) 독립 풀을 그대로 합산 (3·4호기 준비중 = 0, 허수 부풀리기 0)
+     ============================================================ */
+  .grand {
+    position: relative; overflow: hidden; margin: 12px 0 14px; padding: 9px 14px 7px;
+    border-radius: 16px; text-align: center;
+    background: linear-gradient(180deg, #24161B 0%, #150D13 52%, #0C0810 100%);
+    border: 1.5px solid rgba(251,191,36,.88);
+    box-shadow:
+      inset 0 1px 0 rgba(255,237,160,.38),
+      inset 0 0 0 1px rgba(225,29,72,.18),
+      0 6px 20px rgba(0,0,0,.65),
+      0 0 22px rgba(245,158,11,.30),
+      0 0 44px rgba(225,29,72,.24);
+  }
+  /* 빛 스윕 */
+  .grand::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(110deg, transparent 22%, rgba(253,224,71,.18) 46%, rgba(255,255,255,.10) 50%, transparent 72%);
+    animation: grandSweep 3.6s ease-in-out infinite;
+  }
+  /* LED 점 패턴 */
+  .grand::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.3px);
+    background-size: 4px 4px;
+    opacity: .55;
+  }
+  @keyframes grandSweep { 0%, 100% { transform: translateX(-110%); } 55% { transform: translateX(110%); } }
+  .grand-label {
+    position: relative; z-index: 1;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 11.5px; font-weight: 900; letter-spacing: .2em; line-height: 1.2;
+    color: #FDE68A;
+    text-shadow: 0 0 10px rgba(251,191,36,.85), 0 0 2px rgba(225,29,72,.6);
+    white-space: nowrap;
+  }
+  .grand-label .g-ico { font-size: 12px; letter-spacing: 0; filter: drop-shadow(0 0 4px rgba(251,191,36,.8)); }
+  .grand-amt {
+    position: relative; z-index: 1;
+    margin-top: 1px;
+    font-size: clamp(32px, 9.8vw, 36px); font-weight: 900; line-height: 1.1;
+    letter-spacing: .015em; font-variant-numeric: tabular-nums; white-space: nowrap;
+    color: #FFF5CE;
+    text-shadow: 0 0 14px rgba(251,191,36,.9), 0 0 30px rgba(225,29,72,.48), 0 2px 0 rgba(110,16,28,.6);
+  }
+  .grand-sub {
+    position: relative; z-index: 1;
+    margin-top: 1px; font-size: 9.5px; font-weight: 700; letter-spacing: .04em;
+    color: #FCD9A0; opacity: .86;
+  }
+  /* 실시간 당첨자 마퀴 티커 (오른쪽 → 왼쪽 무한 흐름) */
+  .ticker {
+    position: relative; z-index: 1;
+    margin-top: 6px; padding-top: 5px;
+    border-top: 1px solid rgba(251,191,36,.22);
+    overflow: hidden; white-space: nowrap;
+  }
+  .ticker-track {
+    display: inline-flex; width: max-content; white-space: nowrap;
+    will-change: transform;
+    animation: tickerRTL var(--ticker-dur, 26s) linear infinite;
+  }
+  @keyframes tickerRTL { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+  .ticker-set { display: inline-block; white-space: nowrap; font-size: 11px; font-weight: 700; letter-spacing: .01em; color: #FDE68A; }
+  .tk-item b { font-weight: 900; color: #FFF3C4; }
+  .tk-sep { display: inline-block; padding: 0 10px; color: #FB7185; font-weight: 900; text-shadow: 0 0 8px rgba(251,113,133,.7); }
+  @media (prefers-reduced-motion: reduce) {
+    .ticker-track { animation: none; }
+    .grand::before { animation: none; opacity: 0; }
+  }
+
   .lobby-tabs {
     display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-    margin: 16px 0 16px;
+    margin: 0 0 14px;
   }
   .lobby-tab {
     display: flex; align-items: center; justify-content: center; gap: 6px;
@@ -96,7 +169,7 @@
 
   .card {
     position: relative; display: flex; flex-direction: column; align-items: center;
-    justify-content: space-between; min-height: 238px;
+    justify-content: space-between; min-height: 250px;
     padding: 16px 12px 14px; border-radius: 18px;
     text-align: center; overflow: hidden;
     transition: transform .18s ease, box-shadow .18s ease;
@@ -119,6 +192,40 @@
       0 0 28px rgba(251,191,36,.38),
       0 0 40px rgba(225,29,72,.32);
   }
+  /* 2호기 포세이돈 — 심해 블루 · 골드 카드 테마 */
+  .card.open.poseidon {
+    background:
+      radial-gradient(120% 70% at 50% 0%, rgba(45,212,191,.22) 0%, transparent 55%),
+      linear-gradient(180deg, rgba(8,54,82,.97) 0%, rgba(3,20,36,.99) 100%);
+    border-color: #F4D98C;
+    box-shadow:
+      inset 0 1px 0 rgba(255,243,200,.42),
+      0 8px 26px rgba(0,0,0,.62),
+      0 0 22px rgba(250,204,21,.28),
+      0 0 36px rgba(34,211,238,.30);
+  }
+  .card.open.poseidon:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255,243,200,.55),
+      0 10px 30px rgba(0,0,0,.7),
+      0 0 28px rgba(250,204,21,.4),
+      0 0 44px rgba(34,211,238,.4);
+  }
+  .card.open.picked {
+    border-color: #FDE68A;
+    box-shadow:
+      inset 0 0 0 2px rgba(253,230,138,.65),
+      0 8px 26px rgba(0,0,0,.62),
+      0 0 30px rgba(251,191,36,.55),
+      0 0 46px rgba(225,29,72,.35);
+  }
+  .card.open.poseidon.picked {
+    box-shadow:
+      inset 0 0 0 2px rgba(125,240,255,.7),
+      0 8px 26px rgba(0,0,0,.62),
+      0 0 30px rgba(34,211,238,.6),
+      0 0 46px rgba(250,204,21,.4);
+  }
   .badge-open {
     position: absolute; top: 10px; left: 10px;
     padding: 2px 8px; border-radius: 999px;
@@ -127,24 +234,78 @@
     border: 1px solid var(--green);
     box-shadow: 0 0 8px rgba(74,222,128,.45);
   }
+
+  /* v31 — 우측 상단 멀티 선택 체크박스 */
+  .pick {
+    position: absolute; top: 6px; right: 6px; z-index: 3;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; cursor: pointer;
+  }
+  .pick input {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    opacity: 0; margin: 0; cursor: pointer;
+  }
+  .pick-box {
+    width: 22px; height: 22px; border-radius: 6px;
+    border: 2px solid rgba(253,230,138,.9);
+    background: rgba(10,14,24,.78);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 0 8px rgba(251,191,36,.28);
+    display: inline-grid; place-items: center;
+    transition: background .15s ease, transform .12s ease, border-color .15s ease;
+  }
+  .pick input:checked + .pick-box {
+    background: linear-gradient(180deg, #FDE68A 0%, #F59E0B 100%);
+    border-color: #FFF7D6;
+    box-shadow: 0 0 12px rgba(250,204,21,.75), inset 0 1px 0 rgba(255,255,255,.5);
+  }
+  .pick input:checked + .pick-box::after {
+    content: "✓"; font-size: 14px; font-weight: 900; color: #3B2300; line-height: 1;
+  }
+  .card.poseidon .pick input:checked + .pick-box {
+    background: linear-gradient(180deg, #7DF3FF 0%, #14B8C8 100%);
+    border-color: #FFF7D6;
+    box-shadow: 0 0 12px rgba(34,211,238,.8), inset 0 1px 0 rgba(255,255,255,.55);
+  }
+  .card.poseidon .pick input:checked + .pick-box::after { color: #04222C; }
+  .pick input:focus-visible + .pick-box { outline: 2px solid #FDE68A; outline-offset: 2px; }
+  .pick input:disabled + .pick-box {
+    border-color: rgba(148,163,184,.35); background: rgba(15,23,42,.5);
+    box-shadow: none; opacity: .55;
+  }
+  .pick input:disabled { cursor: default; }
+
   .emblem {
     width: 86px; height: 86px; margin-top: 12px; border-radius: 18px;
     object-fit: cover;
     border: 1.5px solid rgba(251,191,36,.75);
     box-shadow: 0 0 20px rgba(225,29,72,.45), 0 0 12px rgba(251,191,36,.3);
   }
+  .card.poseidon .emblem {
+    border-radius: 50%;
+    border-color: rgba(250,214,120,.9);
+    box-shadow: 0 0 22px rgba(34,211,238,.55), 0 0 12px rgba(250,204,21,.45);
+  }
+  .c-no {
+    display: block; margin-top: 8px;
+    font-size: 10px; font-weight: 900; letter-spacing: .1em;
+    color: #FCD34D;
+  }
+  .card.poseidon .c-no { color: #7DF3FF; }
   .c-title {
-    margin-top: 10px; font-size: 18px; font-weight: 900; color: #FFFFFF; letter-spacing: -.01em;
+    margin-top: 1px; font-size: 18px; font-weight: 900; color: #FFFFFF; letter-spacing: -.01em;
     text-shadow: 0 2px 8px rgba(0,0,0,.6);
   }
   .c-meta {
     margin-top: 4px; font-size: 10.5px; font-weight: 700; color: var(--gold-soft);
     line-height: 1.3; letter-spacing: .01em;
   }
+  .card.poseidon .c-meta { color: #A5F3EC; }
   .c-jp {
     display: block; margin-top: 2px; font-size: 10.5px; font-weight: 800;
     color: #FCD34D; font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
+  .card.poseidon .c-jp { color: #FDE68A; }
   .btn-enter {
     width: 100%; margin-top: 12px; padding: 10px 8px; border-radius: 12px;
     border: 1px solid rgba(255,210,220,.55);
@@ -152,6 +313,13 @@
     color: #FFFFFF; font-size: 14px; font-weight: 900; letter-spacing: .04em;
     box-shadow: 0 4px 14px rgba(225,29,72,.48), inset 0 1px 0 rgba(255,255,255,.35);
     cursor: pointer;
+  }
+  .card.poseidon .btn-enter {
+    border-color: rgba(250,214,120,.75);
+    background: linear-gradient(180deg, #5EEAD4 0%, #22B8CF 55%, #0E7490 100%);
+    color: #FFF7D6;
+    text-shadow: 0 1px 0 rgba(4,54,72,.6);
+    box-shadow: 0 4px 14px rgba(20,184,200,.5), inset 0 1px 0 rgba(255,255,255,.4);
   }
 
   .card.soon {
@@ -170,6 +338,17 @@
   .soon-tag {
     font-size: 10px; font-weight: 700; color: #64748B; letter-spacing: .04em;
   }
+
+  /* 선택 안내 토스트 */
+  .lobby-toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%);
+    z-index: 50; padding: 9px 16px; border-radius: 999px;
+    background: rgba(6,10,20,.94); color: #F8FAFC;
+    border: 1px solid rgba(251,191,36,.5);
+    font-size: 12.5px; font-weight: 800; white-space: nowrap;
+    box-shadow: 0 14px 30px -12px rgba(0,0,0,.7);
+  }
+  .lobby-toast[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -177,10 +356,22 @@
     <header class="hdr">
       <div>
         <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
-        <h1 class="title">REDMA SLOT <span class="ver">v30</span></h1>
+        <h1 class="title">REDMA SLOT <span class="ver">v31</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
     </header>
+
+    <!-- v31 — 오픈된 머신(1호기·2호기) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
+    <section class="grand" id="grandBox" aria-label="오픈 머신 합산 그랜드 잭팟">
+      <div class="grand-label"><span class="g-ico" aria-hidden="true">👑</span><span>GRAND JACKPOT</span><span class="g-ico" aria-hidden="true">👑</span></div>
+      <div class="grand-amt" id="grandAmt" aria-live="polite">12,000,000</div>
+      <div class="grand-sub" id="grandSub">1호기 + 2호기 합산</div>
+      <div class="ticker" id="ticker" aria-label="최근 잭팟 당첨 소식">
+        <div class="ticker-track" id="tickerTrack">
+          <span class="ticker-set" id="tickerSetA"></span><span class="ticker-set" id="tickerSetB" aria-hidden="true"></span>
+        </div>
+      </div>
+    </section>
 
     <div class="lobby-tabs" role="group" aria-label="슬롯 메뉴 선택">
       <button type="button" class="lobby-tab active" id="btnMultiSlot">🎰 멀티 슬롯</button>
@@ -188,29 +379,51 @@
     </div>
 
     <main class="grid" aria-label="슬롯 머신 대기 창">
-      <article class="card open" id="machine1" role="button" tabindex="0" aria-label="적토마 슬롯 입장하기">
+      <article class="card open redma" id="machine1" data-machine="redma" role="button" tabindex="0" aria-label="1호기 적토마 슬롯 입장하기">
         <span class="badge-open">OPEN</span>
+        <label class="pick" title="멀티 슬롯에 포함">
+          <input type="checkbox" id="pickRedma" data-machine="redma" aria-label="1호기 적토마 슬롯 선택">
+          <span class="pick-box" aria-hidden="true"></span>
+        </label>
         <img class="emblem" src="icons/wild.webp" alt="적토마 슬롯">
         <div>
+          <span class="c-no">1호기</span>
           <h2 class="c-title">적토마 슬롯</h2>
-          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp">JACKPOT 6,000,000</span></p>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp1">JACKPOT 6,000,000</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter1">입장하기</button>
       </article>
 
-      <article class="card soon" aria-label="준비중 2호기">
-        <div class="lock-ico" aria-hidden="true">🔒</div>
-        <div class="soon-label">준비중 · 2호기</div>
-        <div class="soon-tag">COMING SOON</div>
+      <article class="card open poseidon" id="machine2" data-machine="poseidon" role="button" tabindex="0" aria-label="2호기 포세이돈 슬롯 입장하기">
+        <span class="badge-open">OPEN</span>
+        <label class="pick" title="멀티 슬롯에 포함">
+          <input type="checkbox" id="pickPoseidon" data-machine="poseidon" aria-label="2호기 포세이돈 슬롯 선택">
+          <span class="pick-box" aria-hidden="true"></span>
+        </label>
+        <img class="emblem" src="icons-poseidon/emblem.webp" alt="포세이돈 슬롯">
+        <div>
+          <span class="c-no">2호기</span>
+          <h2 class="c-title">포세이돈 슬롯</h2>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp2">JACKPOT 6,000,000</span></p>
+        </div>
+        <button type="button" class="btn-enter" id="btnEnter2">입장하기</button>
       </article>
 
       <article class="card soon" aria-label="준비중 3호기">
+        <label class="pick" title="준비중">
+          <input type="checkbox" disabled aria-label="3호기 준비중">
+          <span class="pick-box" aria-hidden="true"></span>
+        </label>
         <div class="lock-ico" aria-hidden="true">🔒</div>
         <div class="soon-label">준비중 · 3호기</div>
         <div class="soon-tag">COMING SOON</div>
       </article>
 
       <article class="card soon" aria-label="준비중 4호기">
+        <label class="pick" title="준비중">
+          <input type="checkbox" disabled aria-label="4호기 준비중">
+          <span class="pick-box" aria-hidden="true"></span>
+        </label>
         <div class="lock-ico" aria-hidden="true">🔒</div>
         <div class="soon-label">준비중 · 4호기</div>
         <div class="soon-tag">COMING SOON</div>
@@ -218,34 +431,191 @@
     </main>
   </div>
 
+  <div class="lobby-toast" id="lobbyToast" role="status" hidden></div>
+
 <script>
 (function () {
-  try {
-    var raw = localStorage.getItem('redmaslot_jp_pool_v1');
-    if (raw !== null) {
-      var n = parseInt(raw, 10);
-      if (isFinite(n) && n >= 0 && n <= 6000000) {
-        document.getElementById('lobbyJp').textContent = 'JACKPOT ' + n.toLocaleString('en-US');
-      }
-    }
-  } catch (e) {}
+  'use strict';
+  var V = 'v=31';
 
-  function enterMachine1() {
-    window.location.href = 'index.html?v=29';
+  /* ============================================================
+     잭팟 풀 · 최근 당첨 기록 (각 머신이 app.js 에서 쓰는 키 그대로 읽는다)
+     · 1호기 적토마  : redmaslot_jp_pool_v1 / redmaslot_last_jackpot_v1
+     · 2호기 포세이돈: redmaslot_jp_pool_poseidon_v1 / redmaslot_last_jackpot_poseidon_v1
+     · 3·4호기 준비중: open:false → 합산에서 제외(0). 오픈 시 open:true + 키만 넣으면 자동 합산된다.
+     ============================================================ */
+  var JP_MAX = 6000000;
+  var MACHINES = [
+    { id: 'redma',    name: '적토마',   poolKey: 'redmaslot_jp_pool_v1',            lastKey: 'redmaslot_last_jackpot_v1',            open: true },
+    { id: 'poseidon', name: '포세이돈', poolKey: 'redmaslot_jp_pool_poseidon_v1',   lastKey: 'redmaslot_last_jackpot_poseidon_v1',   open: true }
+  ];
+
+  function readPool(m) {
+    if (!m.open) return 0;
+    try {
+      var raw = localStorage.getItem(m.poolKey);
+      if (raw !== null) {
+        var n = parseInt(raw, 10);
+        if (isFinite(n) && n >= 0 && n <= JP_MAX) return n;
+      }
+    } catch (e) {}
+    return JP_MAX;   /* app.js 와 동일: 기록이 없으면 최대치(6,000,000)에서 시작 */
   }
-  document.getElementById('machine1').addEventListener('click', enterMachine1);
-  document.getElementById('machine1').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enterMachine1(); }
+  function fmt(n) { return Number(n).toLocaleString('en-US'); }
+
+  var grandAmt = document.getElementById('grandAmt');
+  var grandSub = document.getElementById('grandSub');
+  var lobbyJp1 = document.getElementById('lobbyJp1');
+  var lobbyJp2 = document.getElementById('lobbyJp2');
+  var lastGrand = -1;
+
+  var jpEls = { redma: lobbyJp1, poseidon: lobbyJp2 };
+  function renderJackpots() {
+    var total = 0, openCount = 0, names = [];
+    for (var i = 0; i < MACHINES.length; i++) {
+      var m = MACHINES[i];
+      var v = readPool(m);
+      if (m.open) { total += v; openCount++; names.push(m.name); }
+      if (jpEls[m.id]) jpEls[m.id].textContent = 'JACKPOT ' + fmt(v);
+    }
+    if (total !== lastGrand) { grandAmt.textContent = fmt(total); lastGrand = total; }
+    if (grandSub) grandSub.textContent = openCount ? (openCount + '대 합산 · ' + names.join(' + ')) : '오픈된 머신 없음';
+    renderTicker();
+  }
+
+  /* ============================================================
+     실시간 당첨자 마퀴 티커 — 오른쪽 → 왼쪽 무한 흐름
+     · 실제 localStorage 당첨 기록(적토마·포세이돈)만 맨 앞에 우선 노출
+     · 실제 기록이 아직 없을 때(또는 함께) 보여 줄 working 흐름 확인용 샘플 4건
+       → 운영 전에는 TICKER_DEMO_ON = false 한 줄로 끄면 실제 기록만 표시된다
+     ============================================================ */
+  var TICKER_DEMO_ON = true;   /* working 흐름 확인용 샘플 ON/OFF 스위치 */
+  var DEMO_TICKER_SAMPLES = [   /* working 흐름 확인용 샘플 — 실제 당첨 기록이 아님 (운영 시 TICKER_DEMO_ON=false) */
+    { machine: '적토마',   nick: '레드마킹',   amount: 6000000, time: '19:12' },
+    { machine: '포세이돈', nick: '블루웨이브', amount: 6000000, time: '19:28' },
+    { machine: '적토마',   nick: '골드러너',   amount: 6000000, time: '19:45' },
+    { machine: '포세이돈', nick: '오션스타',   amount: 6000000, time: '20:03' }
+  ];
+  var EMPTY_TICKER_TEXT = '✦ 첫 번째 잭팟의 주인공이 되어 보세요 · 당첨 즉시 실시간 공개 ✦';
+
+  function readRealRecords() {
+    var out = [];
+    for (var i = 0; i < MACHINES.length; i++) {
+      var m = MACHINES[i];
+      if (!m.open) continue;
+      try {
+        var rec = JSON.parse(localStorage.getItem(m.lastKey) || 'null');
+        if (rec && rec.nick && rec.amount) {
+          out.push({ machine: m.name, nick: String(rec.nick), amount: Math.round(Number(rec.amount) || 0), time: rec.time || '', at: rec.at || '' });
+        }
+      } catch (e) {}
+    }
+    out.sort(function (a, b) { return String(b.at || '').localeCompare(String(a.at || '')); });
+    return out;
+  }
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function itemHTML(it) {
+    return '<span class="tk-item">🏆 <b>[' + esc(it.machine) + ']</b> ' + esc(it.nick) + ' · ' + fmt(it.amount) + (it.time ? ' (' + esc(it.time) + ')' : '') + '</span><span class="tk-sep" aria-hidden="true">✦</span>';
+  }
+
+  var tickerTrack = document.getElementById('tickerTrack');
+  var tickerSetA = document.getElementById('tickerSetA');
+  var tickerSetB = document.getElementById('tickerSetB');
+  var tickerSet = document.getElementById('ticker');
+  var lastTickerKey = '';
+  function buildTickerHTML(real) {
+    var items = real.slice();
+    if (TICKER_DEMO_ON) items = items.concat(DEMO_TICKER_SAMPLES);
+    if (!items.length) return '<span class="tk-item">' + EMPTY_TICKER_TEXT + '</span><span class="tk-sep" aria-hidden="true">✦</span>';
+    var h = '';
+    for (var i = 0; i < items.length; i++) h += itemHTML(items[i]);
+    return h;
+  }
+  function renderTicker() {
+    if (!tickerTrack) return;
+    var real = readRealRecords();
+    var html = buildTickerHTML(real);
+    var key = html;   /* 내용이 같으면 애니메이션을 재시작하지 않는다 */
+    if (key === lastTickerKey) return;
+    lastTickerKey = key;
+    tickerSetA.innerHTML = html;
+    tickerSetB.innerHTML = html;
+    fitTickerSpeed();
+  }
+  function fitTickerSpeed() {
+    if (!tickerTrack || !tickerSetA) return;
+    /* 한 세트 폭 → 일정한 속도(≈34px/s)로 흐르게 애니메이션 시간 계산 */
+    var w = tickerSetA.getBoundingClientRect().width || 600;
+    var dur = Math.max(12, Math.round(w / 34));
+    tickerTrack.style.setProperty('--ticker-dur', dur + 's');
+  }
+
+  /* ---------------- 선택 체크박스 → 단일/멀티 입장 ---------------- */
+  var URL_SINGLE = {
+    redma: 'index.html?' + V,
+    poseidon: 'index.html?theme=poseidon&' + V
+  };
+  var picks = {
+    redma: document.getElementById('pickRedma'),
+    poseidon: document.getElementById('pickPoseidon')
+  };
+  var cards = {
+    redma: document.getElementById('machine1'),
+    poseidon: document.getElementById('machine2')
+  };
+  function selectedList() {
+    var sel = [];
+    if (picks.redma && picks.redma.checked) sel.push('redma');
+    if (picks.poseidon && picks.poseidon.checked) sel.push('poseidon');
+    return sel;
+  }
+  function enterSingle(id) { window.location.href = URL_SINGLE[id]; }
+
+  Object.keys(picks).forEach(function (id) {
+    var cb = picks[id], card = cards[id];
+    if (!cb) return;
+    cb.addEventListener('click', function (e) { e.stopPropagation(); });
+    cb.addEventListener('change', function () {
+      if (card) card.classList.toggle('picked', cb.checked);
+      var sel = selectedList();
+      var be = document.getElementById('btnMultiEnter');
+      if (be) be.setAttribute('aria-label', '멀티슬롯 입장하기 · ' + sel.length + '대 선택됨');
+    });
   });
-  document.getElementById('btnEnter1').addEventListener('click', function (e) {
-    e.stopPropagation();
-    enterMachine1();
+
+  /* 카드 클릭 → 해당 머신 단일 입장 (체크박스·입장 버튼 클릭은 별도 처리) */
+  Object.keys(cards).forEach(function (id) {
+    var card = cards[id];
+    if (!card) return;
+    card.addEventListener('click', function (e) {
+      if (e.target && e.target.closest && e.target.closest('.pick')) return;
+      enterSingle(id);
+    });
+    card.addEventListener('keydown', function (e) {
+      if (e.target !== card) return;
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enterSingle(id); }
+    });
   });
+  document.getElementById('btnEnter1').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('redma'); });
+  document.getElementById('btnEnter2').addEventListener('click', function (e) { e.stopPropagation(); enterSingle('poseidon'); });
+
+  var toastEl = document.getElementById('lobbyToast'), toastTimer = null;
+  function toast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg; toastEl.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { toastEl.hidden = true; }, 2200);
+  }
+
   document.getElementById('btnMultiSlot').addEventListener('click', function () {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
   document.getElementById('btnMultiEnter').addEventListener('click', function () {
-    enterMachine1();
+    var sel = selectedList();
+    if (sel.length === 0) { toast('멀티 슬롯에 입장할 머신을 체크해 주세요'); return; }
+    if (sel.length === 1) { enterSingle(sel[0]); return; }
+    window.location.href = 'multi.html?m=' + sel.join(',') + '&' + V;
   });
   document.getElementById('btnHubBack').addEventListener('click', function () {
     try {
@@ -256,6 +626,14 @@
     } catch (e) {}
     window.location.href = '../../index.html#games';
   });
+
+  /* 실시간 연동: 다른 창(머신 iframe 등)의 localStorage 변경 + 1초 폴링 */
+  window.addEventListener('storage', renderJackpots);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) renderJackpots(); });
+  setInterval(renderJackpots, 1000);
+  window.addEventListener('resize', fitTickerSpeed);
+  renderJackpots();
+  window.addEventListener('load', function () { fitTickerSpeed(); });
 })();
 </script>
 </body>
