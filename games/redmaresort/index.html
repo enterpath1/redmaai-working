@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -104,6 +104,10 @@
           <div class="slot slot-b3" data-slot="b3"></div>
         </div>
 
+        <!-- big felt PLAYER / BANKER click zones (v4) — transparent hit areas over the baked labels -->
+        <button type="button" id="feltBetPlayer" class="felt-bet felt-bet-player hud" data-bet="player" aria-label="펠트 플레이어 존에 베팅"></button>
+        <button type="button" id="feltBetBanker" class="felt-bet felt-bet-banker hud" data-bet="banker" aria-label="펠트 뱅커 존에 베팅"></button>
+
         <!-- score badges -->
         <div id="badgePlayer" class="badge badge-player hud" data-side="P" aria-label="플레이어 합계">?</div>
         <div id="badgeBanker" class="badge badge-banker hud" data-side="B" aria-label="뱅커 합계">?</div>
@@ -126,7 +130,7 @@
 
         <!-- squeeze controls -->
         <button type="button" id="quickOpen" class="quick-open hud" hidden>빠른 오픈 <i>⚡</i></button>
-        <div id="squeezeHint" class="squeeze-hint" hidden>카드 모서리를 드래그해 쪼기</div>
+        <div id="squeezeHint" class="squeeze-hint" hidden>카드 모서리를 드래그해 스퀴즈</div>
 
         <!-- betting controls -->
         <div id="tableControls" class="table-controls hud">
@@ -180,6 +184,10 @@
       <button type="button" id="cancelBtn" class="ghost-btn" aria-label="베팅 취소">취소</button>
       <button type="button" id="rebetBtn" class="ghost-btn" aria-label="지난 베팅 다시 걸기">리벳</button>
       <button type="button" id="dealBtn" class="deal-btn" aria-label="딜 시작">DEAL</button>
+      <div id="revealSplit" class="reveal-split hud" role="group" aria-label="카드 공개 방식" hidden>
+        <button type="button" id="openBtn" class="deal-btn open-btn" aria-label="오픈 — 카드 전부 즉시 공개">오픈</button>
+        <button type="button" id="squeezeBtn" class="deal-btn squeeze-btn" aria-label="스퀴즈 — 카드 모서리를 드래그해 공개">스퀴즈</button>
+      </div>
     </div>
     <div id="bigroadPanel" class="bigroad-panel hud" tabindex="0" aria-label="출목표 빅로드 — 눌러서 크게 보기">
       <div class="bigroad-head">
@@ -263,6 +271,6 @@
   <div id="scaleFlash" class="scale-flash" aria-hidden="true">100%</div>
 </div>
 
-<script type="module" src="app.js?v=3"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

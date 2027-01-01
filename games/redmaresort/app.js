@@ -5,10 +5,10 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, formatRed, shortRed, cardValue, BET_SPOTS } from './engine.js';
+import { buildBigRoad, formatRed, cardValue, BET_SPOTS } from './engine.js';
 import { LocalTableAdapter, CHIPS, MIN_CHIP, totalOf } from './state.js';
 import { BaccaratAudio } from './audio.js';
-import { CARD_DEFS_SVG, cardFaceHTML, cardBackSVG, allCardFaceSrcs, chipSVG, markerSVG, bigRoadSVG, CHIP_COLORS } from './cards.js';
+import { CARD_DEFS_SVG, cardFaceHTML, cardBackSVG, allCardFaceSrcs, chipSVG, betStackHTML, bigRoadSVG, CHIP_COLORS } from './cards.js';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -63,12 +63,17 @@ const els = {
   quickOpen: $('quickOpen'),
   squeezeHint: $('squeezeHint'),
   tableControls: $('tableControls'),
+  feltBetPlayer: $('feltBetPlayer'),
+  feltBetBanker: $('feltBetBanker'),
   openPrompt: $('openPrompt'),
   shoeInfo: $('shoeInfo'),
   chips: $('chips'),
   cancelBtn: $('cancelBtn'),
   rebetBtn: $('rebetBtn'),
   dealBtn: $('dealBtn'),
+  revealSplit: $('revealSplit'),
+  openBtn: $('openBtn'),
+  squeezeBtn: $('squeezeBtn'),
   bankValue: $('bankValue'),
   bankBet: $('bankBet'),
   bankBetValue: $('bankBetValue'),
@@ -187,14 +192,19 @@ function render(s) {
   // seat tabs (2P)
   renderSeatTabs(s);
 
-  // opening hand: 4 cards are already face-down on the table → CTA says 오픈 · 쪼기
+  // opening hand: 4 cards are already face-down on the table → CTA splits into 오픈 | 스퀴즈
   const openingReady = !!(s.round && s.round.predealt && !s.round.resolved);
   const betting = s.phase === 'betting' && view.introDone && !view.busy;
   const anyBet = s.seats.some((st) => st.totalBet > 0);
-  els.dealBtn.disabled = openingReady ? !betting : !(betting && anyBet);
-  const dealLabel = openingReady ? '오픈 · 쪼기' : 'DEAL';
-  if (els.dealBtn.textContent !== dealLabel) els.dealBtn.textContent = dealLabel;
-  els.dealBtn.setAttribute('aria-label', openingReady ? '오픈 · 쪼기' : '딜 시작');
+  // v4 — a hand ready to reveal shows TWO buttons: 오픈 (instant) · 스퀴즈 (3D peel)
+  const splitVisible = view.introDone && (openingReady || anyBet);
+  if (els.revealSplit) els.revealSplit.hidden = !splitVisible;
+  els.dealBtn.hidden = splitVisible;
+  els.dealBtn.disabled = !(betting && anyBet);
+  if (els.openBtn) els.openBtn.disabled = !betting;
+  if (els.squeezeBtn) els.squeezeBtn.disabled = !betting;
+  if (els.dealBtn.textContent !== 'DEAL') els.dealBtn.textContent = 'DEAL';
+  els.dealBtn.setAttribute('aria-label', '딜 시작');
   els.cancelBtn.disabled = !(betting && activeSeat.totalBet > 0);
   els.rebetBtn.disabled = !(betting && totalOf(activeSeat.lastBets) > 0);
 
@@ -220,13 +230,25 @@ function renderMarkers(s) {
     const box = els.tableControls.querySelector(`[data-chips="${spot}"]`);
     const pill = els.tableControls.querySelector(`[data-bet="${spot}"]`);
     if (!box || !pill) continue;
+    const prev = box._seatAmounts || [];
+    const amounts = s.seats.map((seat) => seat.bets[spot] || 0);
+    const sig = amounts.join('|');
+    const hasAny = amounts.some((a) => a > 0);
+    pill.classList.toggle('has-bet', hasAny);
+    if (box.dataset.sig === sig) continue;
+    box.dataset.sig = sig;
     let html = '';
-    for (const seat of s.seats) {
-      const amt = seat.bets[spot] || 0;
-      if (amt > 0) html += markerSVG(shortRed(amt), seat.color);
-    }
+    s.seats.forEach((seat, i) => {
+      const amt = amounts[i];
+      if (amt > 0) html += betStackHTML(amt, seat.color, i, { drop: prev[i] !== amt });
+    });
     box.innerHTML = html;
-    pill.classList.toggle('has-bet', html !== '');
+    box._seatAmounts = amounts;
+  }
+  // big felt PLAYER / BANKER zones light up softly while a bet sits on them
+  for (const zone of [els.feltBetPlayer, els.feltBetBanker]) {
+    if (!zone) continue;
+    zone.classList.toggle('is-bet', s.seats.some((seat) => (seat.bets[zone.dataset.bet] || 0) > 0));
   }
 }
 
@@ -583,7 +605,7 @@ async function flipReveal(key, token) {
   await wait(120);
 }
 
-async function runDealSequence(round, { predealt = false } = {}) {
+async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } = {}) {
   const token = view.seq;
   const slots = view.slots;
   const lastIdx = slots.length - 1;
@@ -639,7 +661,7 @@ async function runDealSequence(round, { predealt = false } = {}) {
     if (token !== view.seq) return;
   }
 
-  // 3) the final card enters 3D squeeze mode
+  // 3) the final card enters 3D squeeze mode (or flips instantly in 오픈 fast mode)
   const finalItem = slots[lastIdx];
   if (lastIdx >= 4) {
     const slot = slotEl(finalItem.key);
@@ -653,11 +675,29 @@ async function runDealSequence(round, { predealt = false } = {}) {
     }
   }
   if (token !== view.seq) return;
+
+  if (reveal === 'open') {
+    // 오픈 — flip the last card instantly, then settle (3rd-card rule already applied)
+    await flipReveal(finalItem.key, token);
+    if (token !== view.seq) return;
+    await wait(300);
+    if (token !== view.seq) return;
+    settleRound(round);
+    return;
+  }
+
   beginSqueeze(finalItem, lastIdx, round);
 
   await new Promise((resolve) => {
     view.squeezeResolve = resolve;
   });
+}
+
+/** Shared settle: pay seats, push Big Road entry, show the result banner. */
+function settleRound(round) {
+  adapter.sendAction({ type: 'SETTLE' });
+  const fresh = adapter.getSnapshot();
+  showResult(fresh);
 }
 
 /* ------------------------------------------------------------ squeeze --- */
@@ -796,9 +836,7 @@ async function finishSqueeze(s, via) {
   s.slot.classList.remove('is-squeeze-slot');
 
   // settle: pays every active seat, pushes the round into the Big Road, saves
-  adapter.sendAction({ type: 'SETTLE' });
-  const fresh = adapter.getSnapshot();
-  showResult(fresh);
+  settleRound(s.round);
   if (view.squeezeResolve) {
     const resolve = view.squeezeResolve;
     view.squeezeResolve = null;
@@ -911,7 +949,7 @@ function prepareRevealRound(round) {
   paintBadges(round);
 }
 
-async function onDealClick() {
+async function onDealClick(revealMode = 'squeeze', sourceEl = els.dealBtn) {
   if (!view.introDone || view.busy) return;
   if (snap.phase !== 'betting') return;
   audio.unlock();
@@ -920,7 +958,7 @@ async function onDealClick() {
   if (!res.ok) {
     if (res.reason === 'nobets') {
       toast(openingReady ? '칩을 먼저 베팅해 주세요' : '칩을 골라 베팅한 뒤 DEAL을 눌러 주세요');
-      shakeEl(els.dealBtn);
+      shakeEl(sourceEl || els.dealBtn);
     } else {
       toast('지금은 딜할 수 없습니다');
     }
@@ -933,11 +971,11 @@ async function onDealClick() {
     // the exact 4 face-down cards are already on the table → reveal/squeeze, NO re-deal
     prepareRevealRound(round);
     render(adapter.getSnapshot());
-    await runDealSequence(round, { predealt: true });
+    await runDealSequence(round, { predealt: true, reveal: revealMode });
   } else {
     startRound(round);
     render(adapter.getSnapshot());
-    await runDealSequence(round);
+    await runDealSequence(round, { reveal: revealMode });
   }
   view.busy = false;
   render(adapter.getSnapshot());
@@ -1224,6 +1262,38 @@ function pulseBalance() {
   els.balanceValue.classList.add('bump');
 }
 
+/* shared bet placement for the betting pills AND the big felt PLAYER/BANKER zones */
+function flashFeltZone(zone) {
+  if (!zone) return;
+  zone.classList.remove('is-flash');
+  void zone.offsetWidth;
+  zone.classList.add('is-flash');
+  if (zone._flashTimer) clearTimeout(zone._flashTimer);
+  zone._flashTimer = setTimeout(() => zone.classList.remove('is-flash'), 460);
+}
+
+function placeBetFrom(spot, sourceEl) {
+  if (!spot || !view.introDone || view.busy) return;
+  if (snap.phase !== 'betting') return;
+  audio.unlock();
+  const res = adapter.sendAction({ type: 'PLACE_BET', bet: spot });
+  if (res.ok) {
+    audio.play('chip');
+    const pill = els.tableControls.querySelector(`.pill[data-bet="${spot}"]`);
+    if (pill) {
+      pill.classList.remove('pop');
+      void pill.offsetWidth;
+      pill.classList.add('pop');
+    }
+    if (sourceEl && sourceEl.classList.contains('felt-bet')) flashFeltZone(sourceEl);
+    else if (spot === 'player' || spot === 'banker') flashFeltZone(spot === 'player' ? els.feltBetPlayer : els.feltBetBanker);
+  } else if (res.reason === 'insufficient') {
+    audio.play('error');
+    toast('잔액이 부족합니다 — 상단 + 로 리필하세요');
+    pulseBalance();
+  }
+}
+
 function buildChipRack() {
   els.chips.innerHTML = CHIPS.map((amt) => {
     const c = CHIP_COLORS[amt];
@@ -1351,21 +1421,14 @@ function bindEvents() {
   els.tableControls.addEventListener('click', (e) => {
     const pill = e.target.closest('.pill[data-bet]');
     if (!pill) return;
-    if (!view.introDone || view.busy) return;
-    if (snap.phase !== 'betting') return;
-    audio.unlock();
-    const res = adapter.sendAction({ type: 'PLACE_BET', bet: pill.dataset.bet });
-    if (res.ok) {
-      audio.play('chip');
-      pill.classList.remove('pop');
-      void pill.offsetWidth;
-      pill.classList.add('pop');
-    } else if (res.reason === 'insufficient') {
-      audio.play('error');
-      toast('잔액이 부족합니다 — 상단 + 로 리필하세요');
-      pulseBalance();
-    }
+    placeBetFrom(pill.dataset.bet, pill);
   });
+
+  // big felt PLAYER / BANKER label zones (v4) → same bet action as the pills
+  for (const zone of [els.feltBetPlayer, els.feltBetBanker]) {
+    if (!zone) continue;
+    zone.addEventListener('click', () => placeBetFrom(zone.dataset.bet, zone));
+  }
 
   els.cancelBtn.addEventListener('click', () => {
     if (!view.introDone || view.busy) return;
@@ -1394,7 +1457,9 @@ function bindEvents() {
     }
   });
 
-  els.dealBtn.addEventListener('click', onDealClick);
+  els.dealBtn.addEventListener('click', () => onDealClick('squeeze', els.dealBtn));
+  if (els.openBtn) els.openBtn.addEventListener('click', () => onDealClick('open', els.openBtn));
+  if (els.squeezeBtn) els.squeezeBtn.addEventListener('click', () => onDealClick('squeeze', els.squeezeBtn));
 
   // scale control (− / +) + fullscreen
   if (els.scaleDownBtn) els.scaleDownBtn.addEventListener('click', () => stepScale(-1));

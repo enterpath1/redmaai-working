@@ -131,11 +131,11 @@ export const CHIP_COLORS = {
   1000000: { color: '#2f7d52', edge: '#f0e6cc', label: '1M' },
 };
 
-/** Round clay chip for the bottom rack. */
+/** Round clay chip for the bottom rack & bet markers. */
 export function chipSVG(amount) {
   const def = CHIP_COLORS[amount] || { color: '#555', edge: '#eee', label: String(amount) };
-  const fs = def.label.length > 3 ? 24 : 28;
-  return `<svg class="chip-svg" viewBox="0 0 100 100" aria-hidden="true">
+  const fs = def.label.length > 3 ? 25 : 32;
+  return `<svg class="chip-svg" data-denom="${amount}" data-color="${def.color}" viewBox="0 0 100 100" aria-hidden="true">
     <circle cx="50" cy="50" r="47" fill="${def.color}"/>
     <circle cx="50" cy="50" r="42" fill="none" stroke="${def.edge}" stroke-width="11" stroke-dasharray="11 21.99" opacity="0.95"/>
     <circle cx="50" cy="50" r="35" fill="none" stroke="rgba(255,255,255,0.4)" stroke-width="1.6"/>
@@ -145,16 +145,51 @@ export function chipSVG(amount) {
   </svg>`;
 }
 
-/** Small seat chip marker shown stacked inside the betting pills. */
-export function markerSVG(label, color) {
-  const fs = String(label).length > 3 ? 32 : 36;
-  return `<svg class="marker-svg" viewBox="0 0 100 100" aria-hidden="true">
-    <circle cx="50" cy="50" r="47" fill="${color}"/>
-    <circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="11" stroke-dasharray="11 21.99" opacity="0.9"/>
-    <circle cx="50" cy="50" r="32" fill="none" stroke="rgba(255,255,255,0.55)" stroke-width="2"/>
-    <circle cx="50" cy="50" r="47" fill="url(#rf-chip-shade)"/>
-    <text x="50" y="${50 + fs * 0.35}" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="${fs}" fill="#ffffff" stroke="rgba(0,0,0,0.35)" stroke-width="3" style="paint-order:stroke">${label}</text>
-  </svg>`;
+/* ------------------------------------------------------- bet markers ---- */
+/** Denomination breakdown of a bet: the real rack chips that make it up
+ *  (largest first, capped at 3 visible chips for a crisp mini-stack). */
+export function chipStackFor(amount) {
+  const denoms = [1000000, 500000, 100000, 50000, 10000];
+  let rest = Math.max(0, Math.round(Number(amount) || 0));
+  const out = [];
+  for (const d of denoms) {
+    while (rest >= d && out.length < 3) {
+      out.push(d);
+      rest -= d;
+    }
+    if (out.length >= 3) break;
+  }
+  if (!out.length && rest > 0) out.push(10000);
+  return out;
+}
+
+function markerLabel(v) {
+  const n = Math.round(Number(v) || 0);
+  if (n >= 1000000) {
+    const m = n / 1000000;
+    return `${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (n >= 1000) {
+    const k = n / 1000;
+    return `${Number.isInteger(k) ? k : k.toFixed(1)}K`;
+  }
+  return String(n);
+}
+
+/** Seat bet marker: a large, crisp stack of the exact denomination chips
+ *  (10K blue · 50K red · 100K purple · 500K black/gold · 1M green).
+ *  Front chip = highest denomination; smaller chips peek above behind it. */
+export function betStackHTML(amount, seatColor, seatIndex = 0, { drop = false } = {}) {
+  const chips = chipStackFor(amount);
+  const n = chips.length;
+  let inner = '';
+  for (let i = n - 1; i >= 0; i--) {
+    const d = chips[i];
+    const col = (CHIP_COLORS[d] || {}).color || '#555';
+    inner += `<span class="stack-chip" data-denom="${d}" data-color="${col}" style="--k:${i}">${chipSVG(d)}</span>`;
+  }
+  const label = markerLabel(amount);
+  return `<div class="bet-stack${drop ? ' is-drop' : ''}" data-seat="${seatIndex + 1}" data-amount="${amount}" data-count="${n}" style="--seat-color:${seatColor};--n:${n}" role="img" aria-label="${seatIndex + 1}번 석 ${label} 베팅">${inner}<span class="seat-tag" aria-hidden="true">${seatIndex + 1}</span></div>`;
 }
 
 /* ----------------------------------------------------------- Big Road --- */

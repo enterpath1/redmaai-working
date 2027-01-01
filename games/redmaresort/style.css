@@ -612,6 +612,56 @@ button:disabled { cursor: default; }
   white-space: nowrap;
 }
 
+/* ══════════════════════════ BIG FELT PLAYER / BANKER ZONES (v4) ══════════════════════════ */
+.felt-bet {
+  position: absolute;
+  z-index: 8;
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 1.6cqw;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: box-shadow 0.16s ease;
+}
+.felt-bet-player { left: 10.9%; top: 44.3%; width: 28.4%; height: 11.9%; }
+.felt-bet-banker { left: 59.5%; top: 44.3%; width: 30.8%; height: 11.9%; }
+.felt-bet::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(62% 74% at 50% 50%, rgba(250, 228, 170, 0.36) 0%, rgba(250, 228, 170, 0.12) 48%, rgba(250, 228, 170, 0) 76%);
+  opacity: 0;
+  transition: opacity 0.16s ease;
+  pointer-events: none;
+}
+.app:not([data-phase="betting"]) .felt-bet { pointer-events: none; }
+@media (hover: hover) {
+  .app[data-phase="betting"][data-intro="live"] .felt-bet:hover::after { opacity: 1; }
+  .app[data-phase="betting"][data-intro="live"] .felt-bet:hover { box-shadow: inset 0 0 0 0.12cqw rgba(246, 220, 150, 0.42), 0 0 1.4cqw rgba(246, 214, 140, 0.18); }
+}
+.app[data-phase="betting"][data-intro="live"] .felt-bet:active::after { opacity: 1; }
+.app[data-phase="betting"][data-intro="live"] .felt-bet:active { box-shadow: inset 0 0 0 0.14cqw rgba(246, 220, 150, 0.58), 0 0 1.8cqw rgba(246, 214, 140, 0.3); }
+.felt-bet.is-bet::after { opacity: 0.42; }
+.felt-bet.is-flash::after { animation: feltZoneFlash 0.44s ease-out; }
+@keyframes feltZoneFlash {
+  0% { opacity: 0; }
+  26% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.felt-bet.is-flash { animation: feltZoneGlow 0.44s ease-out; }
+@keyframes feltZoneGlow {
+  0% { box-shadow: inset 0 0 0 0.12cqw rgba(246, 220, 150, 0), 0 0 0 rgba(246, 214, 140, 0); }
+  32% { box-shadow: inset 0 0 0 0.14cqw rgba(246, 220, 150, 0.8), 0 0 1.9cqw rgba(246, 214, 140, 0.42); }
+  100% { box-shadow: inset 0 0 0 0.12cqw rgba(246, 220, 150, 0), 0 0 0 rgba(246, 214, 140, 0); }
+}
+
 /* ══════════════════════════ BETTING CONTROLS ══════════════════════════ */
 .table-controls {
   position: absolute;
@@ -655,25 +705,71 @@ button:disabled { cursor: default; }
 .pill-odds { font-size: 1.42cqw; color: #f3e2b8; opacity: 0.95; line-height: 1.1; font-weight: 700; }
 
 .pill-chips {
+  --chip: clamp(44px, 5.4cqw, 48px);
+  --step: clamp(6px, 0.72cqw, 7px);
   position: absolute;
-  left: 0.28cqw;
-  top: -1.85cqw;
+  left: 50%;
+  top: auto;
+  bottom: calc(100% - 0.9cqw);
+  transform: translateX(-50%);
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(8px, 0.9cqw, 12px);
   pointer-events: none;
   z-index: 3;
   min-height: 1px;
 }
-.pill-banker .pill-chips { left: auto; right: 0.28cqw; }
-.pill-tie .pill-chips { left: 50%; transform: translateX(-50%); }
-.pill-chips svg {
-  width: 2.9cqw;
-  height: 2.9cqw;
+.pill-banker .pill-chips,
+.pill-tie .pill-chips { left: 50%; right: auto; transform: translateX(-50%); }
+
+/* v4 — crisp denomination chip stacks (front = highest chip, smaller chips peek above) */
+.bet-stack {
+  position: relative;
   display: block;
-  margin-left: -0.7cqw;
-  filter: drop-shadow(0 0.25cqw 0.35cqw rgba(0, 0, 0, 0.55));
+  width: var(--chip);
+  height: calc(var(--chip) + (var(--n, 1) - 1) * var(--step));
+  flex: none;
 }
-.pill-chips svg:first-child { margin-left: 0; }
+.stack-chip {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--k, 0) * var(--step));
+  width: var(--chip);
+  height: var(--chip);
+  display: block;
+  transform-origin: 50% 100%;
+  transform: scale(calc(1 - var(--k, 0) * 0.03));
+  filter: drop-shadow(0 0.26cqw 0.36cqw rgba(0, 0, 0, 0.58));
+}
+.stack-chip .chip-svg { width: 100%; height: 100%; display: block; }
+.seat-tag {
+  display: none;
+  position: absolute;
+  right: -0.34cqw;
+  bottom: -0.28cqw;
+  width: clamp(15px, 1.42cqw, 19px);
+  height: clamp(15px, 1.42cqw, 19px);
+  border-radius: 50%;
+  align-items: center;
+  justify-content: center;
+  background: var(--seat-color, #3b82f6);
+  border: 0.1cqw solid rgba(255, 248, 224, 0.94);
+  color: #fff;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  font-weight: 800;
+  font-size: clamp(9px, 0.84cqw, 11px);
+  line-height: 1;
+  box-shadow: 0 0.12cqw 0.3cqw rgba(0, 0, 0, 0.58);
+  z-index: 5;
+}
+.app[data-mode="2"] .seat-tag { display: flex; }
+.bet-stack.is-drop { animation: chipDrop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; transform-origin: 50% 100%; }
+@keyframes chipDrop {
+  0% { opacity: 0; transform: translateY(-14px) scale(1.22); }
+  58% { opacity: 1; transform: translateY(2px) scale(0.96); }
+  100% { opacity: 1; transform: none; }
+}
 
 .pair-row {
   position: absolute;
@@ -695,15 +791,22 @@ button:disabled { cursor: default; }
   border-radius: 999px;
   border-width: 0.13cqw;
   pointer-events: auto;
-  padding-left: 2.7cqw;
+  padding-left: 4.4cqw;
 }
 .pill-ppair { --p1: #35559a; --p2: #182b57; }
-.pill-bpair { --p1: #8f2f39; --p2: #4d151c; padding-left: 0; padding-right: 2.7cqw; }
+.pill-bpair { --p1: #8f2f39; --p2: #4d151c; padding-left: 0; padding-right: 4.4cqw; }
 .pill-pair .pill-title { font-size: 1.18cqw; letter-spacing: 0.05em; }
 .pill-pair .pill-odds { font-size: 1.04cqw; }
-.pill-pair .pill-chips { left: 0.6cqw; top: 50%; transform: translateY(-50%); }
-.pill-bpair .pill-chips { left: auto; right: 0.6cqw; }
-.pill-pair .pill-chips svg { width: 2.2cqw; height: 2.2cqw; margin-left: -0.6cqw; }
+.pill-pair .pill-chips {
+  --chip: clamp(30px, 4.0cqw, 38px);
+  --step: clamp(4px, 0.42cqw, 5px);
+  left: 0.42cqw;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  gap: 0.3cqw;
+}
+.pill-bpair .pill-chips { left: auto; right: 0.42cqw; }
 
 .app[data-phase="dealing"] .pill,
 .app[data-phase="squeeze"] .pill,
@@ -804,6 +907,27 @@ button:disabled { cursor: default; }
 .deal-btn:active:not(:disabled) { transform: scale(0.975); }
 .deal-btn:disabled { filter: saturate(0.35) brightness(0.62); cursor: default; }
 .deal-btn.shake { animation: shakeX 0.32s ease; }
+
+/* v4 — reveal split: 오픈 (instant) · 스퀴즈 (3D peel) side by side */
+.reveal-split { display: flex; align-items: center; gap: 8px; width: 204px; }
+.reveal-split .deal-btn {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 0 8px;
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  font-size: 19px;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+.deal-btn.squeeze-btn {
+  color: #f8ecd0;
+  background: linear-gradient(180deg, #2e6b52 0%, #1d4a38 46%, #123426 100%);
+  border-color: rgba(240, 214, 150, 0.86);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.45);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.18), inset 0 -3px 6px rgba(0, 0, 0, 0.35), 0 6px 16px rgba(0, 0, 0, 0.5), 0 0 0 3px rgba(20, 40, 30, 0.85), 0 0 0 4px rgba(214, 184, 120, 0.38);
+}
 
 /* ══════════════════════════ BIG ROAD (inline strip, mobile bottom dock) ══════════════════════════ */
 .bigroad-panel {
@@ -1112,6 +1236,8 @@ button:disabled { cursor: default; }
   .actions { justify-self: auto; gap: 8px; }
   .ghost-btn { height: 42px; padding: 0 11px; font-size: 13px; }
   .deal-btn { width: 176px; height: 52px; font-size: 21px; letter-spacing: 0.06em; }
+  .reveal-split { width: 176px; }
+  .reveal-split .deal-btn { font-size: 18px; }
   /* smooth table scale (85–115%) inside the left stage; no transition during the morph */
   .felt-box {
     transition: left 0.32s var(--ease-out), top 0.32s var(--ease-out), width 0.32s var(--ease-out), height 0.32s var(--ease-out);
@@ -1312,24 +1438,31 @@ button:disabled { cursor: default; }
   .squeeze-hint { display: none; }
 
   /* betting controls */
-  .table-controls { position: static; order: 5; transform: none; width: auto; margin: 0 10px; padding: 0 0 8px; }
+  .table-controls { position: static; order: 5; transform: none; width: auto; margin: 0 10px; padding: 42px 0 8px; }
   .open-prompt { position: static; order: 4; align-self: center; transform: none; margin: 0 auto 8px; padding: 5px 12px; font-size: 12px; border-width: 1px; box-shadow: none; }
   .bet-row { gap: 6px; height: 54px; }
   .pill { border-radius: 12px; border-width: 1.6px; }
   .pill-title { font-size: 15px; letter-spacing: 0.04em; }
   .pill-odds { font-size: 11.5px; }
-  .pill-chips { left: 4px; top: -11px; }
-  .pill-banker .pill-chips { left: auto; right: 4px; }
-  .pill-tie .pill-chips { left: 50%; transform: translateX(-50%); top: -12px; }
-  .pill-chips svg { width: 22px; height: 22px; margin-left: -6px; }
+  .pill-chips { --chip: 38px; --step: 5px; left: 50%; top: auto; bottom: calc(100% - 8px); transform: translateX(-50%); gap: 9px; }
+  .pill-banker .pill-chips, .pill-tie .pill-chips { left: 50%; right: auto; transform: translateX(-50%); }
+  .seat-tag { right: -5px; bottom: -4px; width: 16px; height: 16px; font-size: 9.5px; border-width: 1px; }
+  .bet-stack.is-drop { animation-name: chipDropMobile; }
+  @keyframes chipDropMobile {
+    0% { opacity: 0; transform: translateY(-11px) scale(1.2); }
+    58% { opacity: 1; transform: translateY(2px) scale(0.96); }
+    100% { opacity: 1; transform: none; }
+  }
   .pair-row { position: static; left: auto; width: auto; display: flex; justify-content: center; gap: 10px; margin-top: 7px; pointer-events: auto; }
-  .pill-pair { width: auto; height: 32px; padding: 0 14px 0 28px; gap: 6px; border-radius: 999px; border-width: 1.4px; }
-  .pill-bpair { padding-left: 0; padding-right: 28px; }
+  .pill-pair { width: auto; height: 32px; padding: 0 14px 0 38px; gap: 6px; border-radius: 999px; border-width: 1.4px; }
+  .pill-bpair { padding-left: 0; padding-right: 38px; }
   .pill-pair .pill-title { font-size: 12px; }
   .pill-pair .pill-odds { font-size: 10.5px; }
-  .pill-pair .pill-chips { left: 3px; top: 50%; transform: translateY(-50%); }
+  .pill-pair .pill-chips { --chip: 27px; --step: 3px; left: 3px; top: 50%; bottom: auto; transform: translateY(-50%); gap: 3px; }
   .pill-bpair .pill-chips { left: auto; right: 3px; }
-  .pill-pair .pill-chips svg { width: 20px; height: 20px; }
+  .felt-bet { border-radius: 10px; top: calc(var(--mband) * 0.405); height: calc(var(--mband) * 0.19); }
+  .felt-bet-player { left: calc((100% - 100% * var(--ts)) / 2 + 11% * var(--ts)); top: calc(var(--mband) * 0.405); width: calc(28.3% * var(--ts)); height: calc(var(--mband) * 0.19); }
+  .felt-bet-banker { left: calc((100% - 100% * var(--ts)) / 2 + 60% * var(--ts)); top: calc(var(--mband) * 0.405); width: calc(30.3% * var(--ts)); height: calc(var(--mband) * 0.19); }
 
   .shoe-info { left: auto; right: 8px; top: 4px; font-size: 9.5px; opacity: 0.6; }
 
@@ -1360,6 +1493,8 @@ button:disabled { cursor: default; }
   .actions { order: 3; justify-self: stretch; display: flex; gap: 8px; width: 100%; }
   .ghost-btn { flex: 0 0 60px; height: 44px; padding: 0; font-size: 13.5px; }
   .deal-btn { flex: 1 1 auto; width: auto; height: 44px; font-size: 19px; letter-spacing: 0.06em; }
+  .reveal-split { flex: 1 1 auto; width: auto; min-width: 0; gap: 6px; }
+  .reveal-split .deal-btn { flex: 1 1 0; width: auto; font-size: 17px; letter-spacing: 0.01em; padding: 0 4px; }
 
   .toast { top: 10%; }
 }
@@ -1373,6 +1508,8 @@ button:disabled { cursor: default; }
   .chips { gap: 4px; }
   .chip-btn { width: 38px; height: 38px; }
   .deal-btn { width: 128px; height: 46px; font-size: 18px; letter-spacing: 0.04em; }
+  .reveal-split { width: 146px; gap: 6px; }
+  .reveal-split .deal-btn { font-size: 16px; padding: 0 3px; }
   .ghost-btn { padding: 0 8px; height: 40px; font-size: 12px; }
   .actions { gap: 6px; }
 }
@@ -1385,6 +1522,8 @@ button:disabled { cursor: default; }
   .bottombar { height: 82px; }
   .chip-btn { width: 48px; height: 48px; }
   .deal-btn { height: 48px; width: 180px; font-size: 19px; }
+  .reveal-split { width: 180px; }
+  .reveal-split .deal-btn { height: 48px; font-size: 17px; }
   .ghost-btn { height: 36px; }
 }
 @media (orientation: landscape) and (max-height: 480px) {
@@ -1403,4 +1542,6 @@ button:disabled { cursor: default; }
   .chip-btn { width: 36px; height: 36px; }
   .ghost-btn { height: 32px; padding: 0 10px; font-size: 12px; }
   .deal-btn { height: 38px; width: 140px; font-size: 16px; }
+  .reveal-split { width: 156px; gap: 5px; }
+  .reveal-split .deal-btn { height: 38px; font-size: 14px; padding: 0 2px; }
 }
