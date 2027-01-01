@@ -5043,7 +5043,7 @@
   btnBack.addEventListener('click', function (ev) {
     ev.preventDefault();
     if (EMBED && window.parent !== window) {
-      try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
+      window.location.href = 'lobby.html?v=29'; return;
       setTimeout(function () { try { location.replace(location.pathname + location.search); } catch (e) {} }, 80);
     } else {
       location.href = '../../index.html#redgame';
