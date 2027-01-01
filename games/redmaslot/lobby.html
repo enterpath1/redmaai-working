@@ -66,11 +66,29 @@
     box-shadow: 0 0 18px rgba(251,191,36,.22);
   }
 
-  .sub {
-    margin: 18px 0 16px; text-align: center;
-    font-size: 14px; font-weight: 700; color: #E2E8F0; letter-spacing: -.01em;
+  .lobby-tabs {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+    margin: 16px 0 16px;
   }
-  .sub .dot { color: var(--cyan); margin-left: 4px; }
+  .lobby-tab {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 12px 10px; border-radius: 12px;
+    font-size: 13.5px; font-weight: 900; letter-spacing: .01em;
+    cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .lobby-tab:active { transform: scale(.97); }
+  .lobby-tab.active {
+    color: #FEF3C7;
+    background: linear-gradient(180deg, rgba(30,41,59,.96) 0%, rgba(15,23,42,.98) 100%);
+    border: 1.5px solid var(--gold);
+    box-shadow: inset 0 1px 0 rgba(255,237,160,.3), 0 0 14px rgba(251,191,36,.24);
+  }
+  .lobby-tab.go {
+    color: #FFFFFF;
+    background: linear-gradient(180deg, #FB7185 0%, #E11D48 58%, #9F1239 100%);
+    border: 1.5px solid rgba(255,210,220,.55);
+    box-shadow: 0 4px 14px rgba(225,29,72,.44), inset 0 1px 0 rgba(255,255,255,.3);
+  }
 
   .grid {
     display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
@@ -159,12 +177,15 @@
     <header class="hdr">
       <div>
         <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
-        <h1 class="title">REDMA SLOT <span class="ver">v29</span></h1>
+        <h1 class="title">REDMA SLOT <span class="ver">v30</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
     </header>
 
-    <p class="sub">원하는 슬롯 머신을 선택해서 입장하세요 <span class="dot" aria-hidden="true">•</span></p>
+    <div class="lobby-tabs" role="group" aria-label="슬롯 메뉴 선택">
+      <button type="button" class="lobby-tab active" id="btnMultiSlot">🎰 멀티 슬롯</button>
+      <button type="button" class="lobby-tab go" id="btnMultiEnter">🚀 멀티슬롯 입장하기</button>
+    </div>
 
     <main class="grid" aria-label="슬롯 머신 대기 창">
       <article class="card open" id="machine1" role="button" tabindex="0" aria-label="적토마 슬롯 입장하기">
@@ -218,6 +239,12 @@
   });
   document.getElementById('btnEnter1').addEventListener('click', function (e) {
     e.stopPropagation();
+    enterMachine1();
+  });
+  document.getElementById('btnMultiSlot').addEventListener('click', function () {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.getElementById('btnMultiEnter').addEventListener('click', function () {
     enterMachine1();
   });
   document.getElementById('btnHubBack').addEventListener('click', function () {

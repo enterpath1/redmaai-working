@@ -5043,7 +5043,7 @@
   btnBack.addEventListener('click', function (ev) {
     ev.preventDefault();
     if (EMBED && window.parent !== window) {
-      window.location.href = 'lobby.html?v=29'; return;
+      window.location.href = 'lobby.html?v=30'; return;
       setTimeout(function () { try { location.replace(location.pathname + location.search); } catch (e) {} }, 80);
     } else {
       location.href = '../../index.html#redgame';
