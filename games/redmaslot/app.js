@@ -151,7 +151,35 @@
   var stageChip = $('stageChip'), stageStep = $('stageStep'), stageName = $('stageName'), finalBadge = $('finalBadge');
   var stageDemoNoteEl = $('stageDemoNote'), stageDemoTextEl = $('stageDemoText');
   var LS_LAST_JP = 'redmaslot_last_jackpot_v1';
+  var LS_JP_POOL = 'redmaslot_jp_pool_v1';
+  var JP_POOL_MAX = 6000000;
+  var JP_POOL_STEP = 30000;   /* 200판 × 30,000 = 6,000,000 (유저 화면엔 판수 비노출 · 숫자만 실시간 상승) */
+  var jpAmtEl = $('jpAmt');
   var jpWinnerEl = $('jpWinner'), jpWinnerTextEl = $('jpWinnerText');
+  var jpPoolVal = (function () {
+    try {
+      var raw = localStorage.getItem(LS_JP_POOL);
+      if (raw !== null) {
+        var n = parseInt(raw, 10);
+        if (isFinite(n) && n >= 0 && n <= JP_POOL_MAX) return n;
+      }
+    } catch (e) {}
+    return JP_POOL_MAX;
+  })();
+  function renderJpPool() {
+    if (jpAmtEl) jpAmtEl.textContent = fmt(jpPoolVal);
+  }
+  function addJpPool(delta) {
+    jpPoolVal = Math.min(JP_POOL_MAX, Math.max(0, jpPoolVal + (delta || JP_POOL_STEP)));
+    try { localStorage.setItem(LS_JP_POOL, String(jpPoolVal)); } catch (e) {}
+    renderJpPool();
+  }
+  function resetJpPoolToZero() {
+    jpPoolVal = 0;
+    try { localStorage.setItem(LS_JP_POOL, '0'); } catch (e) {}
+    renderJpPool();
+  }
+  renderJpPool();
   function getFullPlayerNick() {
     try {
       var u = new URLSearchParams(location.search).get('nick');
@@ -185,6 +213,7 @@
     var rec = { nick: getFullPlayerNick(), amount: Math.round(amount), time: hh + ':' + mm, at: now.toISOString() };
     try { localStorage.setItem(LS_LAST_JP, JSON.stringify(rec)); } catch (e) {}
     renderLastJackpot();
+    resetJpPoolToZero();   /* v21: 잭팟 당첨 완료 즉시 전광판 0부터 다시 시작! */
   }
   renderLastJackpot();
   var celebrateEl = $('celebrate'), cbKicker = $('cbKicker'), cbTitle = $('cbTitle'), cbAmount = $('cbAmount');
@@ -4656,6 +4685,7 @@
     FX.clear();
     setWinbar('', '🎰', '릴이 돌아갑니다…', '');
     state.balance -= BET; persistBalance();
+    addJpPool(JP_POOL_STEP);   /* v21: 스핀마다 전광판 +30,000 적립 (최대 6,000,000) */
     balanceEl.textContent = fmt(state.balance);
     updateActions();
 
