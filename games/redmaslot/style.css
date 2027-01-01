@@ -757,6 +757,9 @@ html[data-theme="light"] .toast { background: #0F172A; }
 .cell.slip-rolling .slip-out-mid { animation: slipOut .3s cubic-bezier(.3,.75,.4,1) both; }
 @keyframes slipIn { from { transform: translateY(92%) scale(.92); opacity: .3; filter: blur(1.4px); } to { transform: translateY(0) scale(1); opacity: 1; filter: none; } }
 @keyframes slipOut { from { transform: translateY(0); opacity: 1; } to { transform: translateY(-118%); opacity: 0; filter: blur(1px); } }
+/* v15(3D 빔): 1칸 슬립 다회전 롤러 — 셀 안에서 심볼이 여러 바퀴 고속→중속→슬로우 감속 후 레드마에서 찰칵 */
+.cell .slip-roll { position: absolute; inset: 0; z-index: 3; pointer-events: none; will-change: transform, filter; }
+.cell img.slip-seq { position: absolute; left: 9%; top: 0; width: 82%; height: 100%; object-fit: contain; z-index: 3; pointer-events: none; }
 /* 잭팟 순간 모니터 프레임 — 붉은·골드 */
 .app[data-jackpot="1"] .monitor::after {
   border-color: #FBBF24 !important;

@@ -40,6 +40,59 @@
   var JACKPOT_FEVER_MS = 15000;      /* 잭팟 완성 직후 약 15초 축제 분할 지급 */
   var JACKPOT_FEVER_ROUNDS = 9;      /* 15초 동안 9판으로 나눠 차곡차곡 지급 */
   var STAGE_BONUS_ROUNDS = 3;        /* 1~4단계 예시 스톱(꽝) 시 단계 보너스 분할 판수 */
+  /* v15 — 1단계(🔴 빨강) 꽝 전용: A안 축하 음악 단독 재생 + '1단계 보너스 지급중..' 3판 분할 지급 (2~4단계는 기존 그대로) */
+  var STAGE1_BONUS_FILE = 'audio/stage1-bonus-fanfare.mp3';  /* A안 — 7.97초 · -14.0 LUFS · 0.00ms 즉시 시작 */
+  var STAGE1_BONUS_GAIN = 0.26;                              /* unity — -14 LUFS 마스터 그대로, 천장 리미터(-4dB) 통과 */
+  /* v15 3단계 D안 — 전환 끊김 0 (1·2·3단계 공통): 해당 단계 BGM을 hold 시점부터 0.26초 equal-power 페이드아웃,
+     팡파레는 hold 시점 −0.14초부터 0.22초 equal-power fade-in → 겹침 0.22초 크로스페이드, 빈틈 0.00초 */
+  var STAGE_FAN_HOLD_SEC = 0.26;                            /* BGM 페이드아웃(초) — hold 시작 → 완전 정지 */
+  var STAGE_FAN_CROSS_SEC = 0.22;                           /* 팡파레 equal-power 크로스페이드(fade-in 길이, 초) */
+  var STAGE_FAN_CROSS_LEAD = 0.14;                          /* hold 시점보다 0.14초 앞서 팡파레 fade-in 시작 */
+  var STAGE1_BGM_STOP_FADE = STAGE_FAN_HOLD_SEC;            /* 1·2·3단계 공통 BGM 페이드아웃(초) — 이전 이름 유지 */
+  var STAGE1_BONUS_BEATS = [2200, 4350, 6550];               /* A안 실측 강박(ms, 파일 0초 기준) — 2.20 · 4.35 · 6.55(최종 히트) */
+  var STAGE1_BONUS_LEAD = 900;                              /* 스핀 시작 → 4열 착지·카운트업 완료까지 실측 ≈ 0.9초 */
+  var STAGE1_BONUS_CODA = 1500;                             /* 3/3판 완료(6.55초 최종 히트) 뒤 여운 — 8.05초에 0단계 복귀 */
+  var STAGE1_BONUS_LABEL = '1단계 보너스 지급중..';           /* v15 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
+  /* v15 — 2단계(🟠 주황) 꽝 전용: 1단계 A안 패턴 그대로 확장 (A안 8.80초 · -14.0 LUFS · 0.00ms 즉시 시작 · 6.42초 최종 히트) */
+  var STAGE2_BONUS_FILE = 'audio/stage2-bonus-fanfare.mp3';
+  var STAGE2_BONUS_GAIN = 0.26;                              /* unity — -14 LUFS 마스터 그대로, 천장 리미터(-4dB) 통과 */
+  var STAGE2_BONUS_BEATS = [2175, 4315, 6420];              /* A안 실측 강박(ms, 파일 0초 기준) — 2.175 · 4.315 · 6.42(최종 히트) */
+  var STAGE2_BONUS_LEAD = 900;                              /* 스핀 시작 → 4열 착지·카운트업 완료까지 실측 ≈ 0.9초 */
+  var STAGE2_BONUS_CODA = 2450;                             /* 6.42초 최종 히트 + 2.45초 = 8.87초 — 8.80초 자연 마무리 직후 0단계 복귀 */
+  var STAGE2_BONUS_LABEL = '2단계 보너스 지급중..';           /* 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
+  /* v15 — 3단계(🟡 노랑) 꽝 전용: D안(148 BPM · 9.00초 · -14.0 LUFS · 강박 2.20·4.40·6.60초) — 1·2단계 패턴 그대로 + 0.22초 크로스페이드 · 100만 레드 · 실버 레드마 동전 */
+  var STAGE3_BONUS_FILE = 'audio/stage3-bonus-fanfare.mp3';
+  var STAGE3_BONUS_GAIN = 0.26;                              /* 1·2단계와 동일 게인 (BGM 0.20과 균일) */
+  var STAGE3_BONUS_BEATS = [2200, 4400, 6600];              /* D안 강박(ms, 팡파레 파일 0초 기준) */
+  var STAGE3_BONUS_LEAD = 900;                              /* 스핀 시작 → 4열 착지·카운트업 완료까지 ≈ 0.9초 */
+  var STAGE3_BONUS_CODA = 2400;                             /* 6.60초 최종 히트 + 2.40초 = 9.00초 — 파일 자연 마무리와 정확히 일치 → 0단계 복귀 */
+  var STAGE3_BONUS_LABEL = '3단계 보너스 지급중..';           /* 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
+  /* v15 — 4단계(🟢 초록) 꽝 전용: B안(156 BPM · 9.20초 · -14.0 LUFS · 강박 2.20·4.40·6.60초) — 3단계 D안 패턴 그대로 + 0.22초 크로스페이드 · 300만 레드 · 실버 레드마 동전 */
+  var STAGE4_BONUS_FILE = 'audio/stage4-bonus-fanfare.mp3';
+  var STAGE4_BONUS_GAIN = 0.26;                              /* 1·2·3단계와 동일 게인 (BGM 0.20과 균일) */
+  var STAGE4_BONUS_BEATS = [2200, 4400, 6600];              /* B안 강박(ms, 팡파레 파일 0초 기준) */
+  var STAGE4_BONUS_LEAD = 900;                              /* 스핀 시작 → 4열 착지·카운트업 완료까지 ≈ 0.9초 */
+  var STAGE4_BONUS_CODA = 2600;                             /* 6.60초 최종 히트 + 2.60초 = 9.20초 — 파일 자연 마무리와 정확히 일치 → 0단계 복귀 */
+  var STAGE4_BONUS_LABEL = '4단계 보너스 지급중..';           /* 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
+  /* v15 — 5단계(🔵 파랑) 꽝 전용: C안(반전 강박 비트 · 15.00초 · -14.0 LUFS · 강박 3.80·7.60·11.40초) — 4단계 패턴 그대로 + 0.22초 크로스페이드 · 400만 레드 · 실버 레드마 동전 + 350° 회전 빔 */
+  var STAGE5_BONUS_FILE = 'audio/stage5-bonus-fanfare.mp3';
+  var STAGE5_BONUS_GAIN = 0.26;                              /* 1~4단계와 동일 게인 (BGM 0.20과 균일) */
+  var STAGE5_BONUS_BEATS = [3800, 7600, 11400];             /* C안 강박(ms, 팡파레 파일 0초 기준) */
+  var STAGE5_BONUS_LEAD = 1000;                             /* 스핀 시작 → 4열 착지·카운트업 완료까지 ≈ 1.0초 */
+  var STAGE5_BONUS_CODA = 3600;                             /* 11.40초 최종 히트 + 3.60초 = 15.00초 — 파일 자연 마무리와 정확히 일치 → 0단계 복귀 */
+  var STAGE5_BONUS_LABEL = '5단계 보너스 지급중..';           /* 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
+  /* v15 — 단계별 스톱 보너스 지급 총액(1단계 10,000 · 2단계 100,000 · 3단계 100만 · 4단계 300만 · 5단계 400만) — 3판 분할 합계 = total 정확 일치 */
+  var STAGE_BONUS_TOTAL = { 1: 10000, 2: 100000, 3: 1000000, 4: 3000000, 5: 4000000 };
+  /* v15: 5단계 꽝(예시 스톱 보너스) 중에만 true — 5단계 실버 동전 판정 (잭팟은 false → 황금 동전) */
+  var bonusMode = false;
+  /* v15 — 꽝 전용 축하 음악 단계 설정 (1단계 A안 확정 · 2단계 A안 확정 · 3단계 D안 확정 · 4단계 B안 확정) */
+  var STAGE_FANFARE = {
+    1: { file: STAGE1_BONUS_FILE, gain: STAGE1_BONUS_GAIN, beats: STAGE1_BONUS_BEATS, lead: STAGE1_BONUS_LEAD, coda: STAGE1_BONUS_CODA, label: STAGE1_BONUS_LABEL, total: STAGE_BONUS_TOTAL[1], tag: 'stage1-fanfare' },
+    2: { file: STAGE2_BONUS_FILE, gain: STAGE2_BONUS_GAIN, beats: STAGE2_BONUS_BEATS, lead: STAGE2_BONUS_LEAD, coda: STAGE2_BONUS_CODA, label: STAGE2_BONUS_LABEL, total: STAGE_BONUS_TOTAL[2], tag: 'stage2-fanfare' },
+    3: { file: STAGE3_BONUS_FILE, gain: STAGE3_BONUS_GAIN, beats: STAGE3_BONUS_BEATS, lead: STAGE3_BONUS_LEAD, coda: STAGE3_BONUS_CODA, label: STAGE3_BONUS_LABEL, total: STAGE_BONUS_TOTAL[3], tag: 'stage3-fanfare' },
+    4: { file: STAGE4_BONUS_FILE, gain: STAGE4_BONUS_GAIN, beats: STAGE4_BONUS_BEATS, lead: STAGE4_BONUS_LEAD, coda: STAGE4_BONUS_CODA, label: STAGE4_BONUS_LABEL, total: STAGE_BONUS_TOTAL[4], tag: 'stage4-fanfare' },
+    5: { file: STAGE5_BONUS_FILE, gain: STAGE5_BONUS_GAIN, beats: STAGE5_BONUS_BEATS, lead: STAGE5_BONUS_LEAD, coda: STAGE5_BONUS_CODA, label: STAGE5_BONUS_LABEL, total: STAGE_BONUS_TOTAL[5], tag: 'stage5-fanfare' }
+  };
   /* v13: 단계별 확정 BGM MP3 — 1단계(빨강) ↔ 2단계(주황) 파일 교체!
      · 1단계(🔴 빨강) = audio/stage2-orange.mp3 ("쓰리, 투, 원!" 출발 카운트다운)
      · 2단계(🟠 주황) = audio/stage1-red.mp3
@@ -62,10 +115,14 @@
   };
   /* v13: 올 레드마 2·3·4열 1칸 슬립 타이밍(기본 ms · T()로 ×1.5) — 실측 starts 840/1410/1980ms · slipPause 1500/1725/1950ms · nudge 630ms
      → snap ≈ 3.60 / 4.34 / 5.07s · 16칸 완성 ≈ 5.1s — 현장 미세 조정은 이 상수만 바꾸면 된다 */
-  var SLIP_START_MS = [560, 940, 1320];
-  var SLIP_PAUSE_MS = [1000, 1150, 1300];
-  var SLIP_NUDGE_MS = 420;
-  var SLIP_TICK_MS = { from: 240, to: 110 };     /* 슬립 대기 중 미니 클롭/하트 틱 주기(점점 빨라짐) */
+  /* v15(3D빔) — 1칸 슬립 대폭 연장: 어긋난 1칸이 여러 바퀴 고속 → 중속 → 초긴장 슬로우 → '찰칵' 레드마로 맞는다
+     2열 ~3,800ms(5바퀴) → 3열 ~5,000ms(7바퀴) → 4열 ~6,400ms(9바퀴) = 합계 ~15초 빌드업 (1바퀴 = 심볼 8개) */
+  var SLIP_START_MS = [560];                     /* 첫 슬립(2열) 착지 시작 오프셋(×T) */
+  var SLIP_SPIN_MS = [3800, 5000, 6400];         /* 2·3·4열 1칸 슬립 회전 총 시간(ms, 실측 목표값 그대로) */
+  var SLIP_TURNS = [5, 7, 9];                    /* 2·3·4열 회전 바퀴 수 (1바퀴 = 8심볼) */
+  var SLIP_LAND_MS = 420;                        /* 어긋난 1칸 릴이 먼저 멈추는 낙하 시간(×T) */
+  var SLIP_GAP_MS = 160;                         /* 앞 열 '찰칵' → 다음 열 착지 시작 간격 */
+  var SLIP_TICK_MS = { from: 320, to: 90 };      /* 슬립 회전 중 미니 클롭/하트 틱 주기(점점 빨라짐) */
   var SLIP_DUCK_MUL = 0.75;                      /* 슬립 대기 중 BGM 덕킹 */
   /* 단계 진입 대본 그리드 — 1~4단계는 각 단계 진입 판, 5는 올 레드마 잭팟 판 */
   var DEMO_GRIDS = {
@@ -798,6 +855,86 @@
   }
 
   /* ============================================================
+     v15 — 1단계(🔴 빨강)·2단계(🟠 주황) 꽝 전용 축하 음악(A안) — 단계별 독립 버퍼
+     · 1단계 = audio/stage1-bonus-fanfare.mp3 (7.97초) · 2단계 = audio/stage2-bonus-fanfare.mp3 (8.80초)
+     · AudioBufferSourceNode 단일 그래프: decodeAudioData → gain(cfg.gain=1.0) → audioMix(mixSum)
+       → 천장 리미터(threshold -4dB) → 출력 → destination
+     · 해당 단계 BGM은 Bgm.holdForFanfare()로 0.12초 페이드아웃 후 완전 정지 — 팡파레는 그 정지 시각에 정확히 단독 시작(겹침 0)
+     · 재생 중 activeStage>=1 이라 sfxBus 잔효과음 게이트는 그대로 차단(다른 소리 0)
+     ============================================================ */
+  function newFanfareState() { return { buf: null, ctx: null, decodeP: null, decodeCtx: null, active: null, last: null, playCount: 0 }; }
+  var fanfares = { 1: newFanfareState(), 2: newFanfareState(), 3: newFanfareState(), 4: newFanfareState(), 5: newFanfareState() };
+  function loadFanfareBuffer(stage, c) {
+    var cfg = STAGE_FANFARE[stage], fs = fanfares[stage];
+    if (!cfg || !fs) return Promise.reject(new Error('no-stage-fanfare'));
+    if (!c) c = AC;
+    if (!c || c.state === 'closed') return Promise.reject(new Error('no-audio-context'));
+    if (fs.buf && fs.ctx === c) return Promise.resolve(fs.buf);
+    if (fs.decodeP && fs.decodeCtx === c) return fs.decodeP;
+    fs.decodeCtx = c;
+    var p = fetch(cfg.file).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+      .then(function (ab) {
+        return new Promise(function (res, rej) {
+          try {
+            var pr = c.decodeAudioData(ab, function (b) { res(b); }, function (e) { rej(e || new Error('decodeAudioData')); });
+            if (pr && pr.then) pr.then(res, rej);
+          } catch (e) { rej(e); }
+        });
+      })
+      .then(function (buf) { fs.buf = buf; fs.ctx = c; fs.decodeP = null; return buf; },
+            function (err) { fs.decodeP = null; throw err; });
+    fs.decodeP = p;
+    return p;
+  }
+  /* 팡파레 단독 재생 — startAtAc(AC 시각)에 정확히 시작. 반환: 재생 레코드 */
+  function playStageFanfare(stage, startAtAc, opt) {
+    opt = opt || {};
+    var cfg = STAGE_FANFARE[stage], fs = fanfares[stage];
+    if (!cfg || !fs) return null;
+    var c = AC;
+    if (!state.sound || !c || c.state === 'closed') return null;
+    var buf = fs.buf;
+    if (!buf || fs.ctx !== c) return null;
+    var node = c.createBufferSource(); node.buffer = buf;
+    var gn = c.createGain(); gn.gain.value = cfg.gain;
+    node.connect(gn); gn.connect(audioMix(c));          /* mixSum -> -4dB limiter -> out -> destination */
+    var t0 = Math.max(c.currentTime + 0.003, Number(startAtAc) || 0);
+    /* v15 3단계 D안 — 0.22s equal-power(sin) fade-in: BGM 페이드아웃과 겹치는 크로스페이드(끊김 0) */
+    var fadeIn = Math.max(0, Math.min(Number(opt.fadeIn) || 0, buf.duration * 0.5));
+    var curveOk = false;
+    if (fadeIn > 0.01) {
+      var fn = Math.max(16, Math.round(fadeIn * 120));
+      var curve = new Float32Array(fn);
+      for (var fi = 0; fi < fn; fi++) { var fth = (fi / (fn - 1)) * Math.PI / 2; curve[fi] = Math.max(0.0001, cfg.gain * Math.sin(fth)); }
+      try { gn.gain.setValueCurveAtTime(curve, t0, fadeIn); curveOk = true; }
+      catch (eF) { try { gn.gain.cancelScheduledValues(t0); gn.gain.setValueAtTime(0.0001, t0); gn.gain.linearRampToValueAtTime(cfg.gain, t0 + fadeIn); curveOk = true; } catch (eF2) {} }
+    }
+    try { node.start(t0); } catch (e) { return null; }
+    var rec = { node: node, gain: gn, stage: stage, startAc: t0, startPerf: Math.round(performance.now() + (t0 - c.currentTime) * 1000), endAc: t0 + buf.duration, dur: buf.duration, gainValue: cfg.gain, file: cfg.file, ended: false, stopAc: 0, fadeIn: fadeIn, curveOk: curveOk };
+    node.onended = function () { rec.ended = true; try { gn.disconnect(); } catch (e) {} if (fs.active === rec) fs.active = null; };
+    fs.active = rec; fs.last = rec; fs.playCount++;
+    return rec;
+  }
+  /* 검증용 — 팡파레 현재 상태(그래프·게인·잔여) */
+  function fanfareStatus(stage) {
+    stage = stage || 1;
+    var cfg = STAGE_FANFARE[stage], fs = fanfares[stage];
+    var rec = fs.active || fs.last;
+    var c = AC;
+    var now = c ? c.currentTime : 0;
+    var elapsed = rec ? Math.max(0, now - rec.startAc) : 0;
+    return {
+      stage: stage, file: cfg.file, bufDur: fs.buf ? +fs.buf.duration.toFixed(3) : 0, decoded: !!fs.buf, ctxSame: fs.ctx === c,
+      playCount: fs.playCount, playing: !!(fs.active && rec && !rec.ended),
+      gain: rec ? +rec.gain.gain.value.toFixed(4) : null, gainCfg: cfg.gain,
+      startAc: rec ? +rec.startAc.toFixed(4) : null, startPerf: rec ? rec.startPerf : null, endAc: rec ? +rec.endAc.toFixed(4) : null,
+      elapsedSec: +elapsed.toFixed(3), ended: rec ? !!rec.ended : null, connectedToMix: !!(rec && fs.ctx === c),
+      beatsMs: cfg.beats.slice(), leadMs: cfg.lead, codaMs: cfg.coda, fadeSec: STAGE_FAN_HOLD_SEC, crossSec: STAGE_FAN_CROSS_SEC, crossLeadSec: STAGE_FAN_CROSS_LEAD, label: cfg.label, total: cfg.total,
+      fadeIn: rec ? rec.fadeIn : null, expoRamp: rec ? !!rec.curveOk : null, gainValue: rec ? rec.gainValue : null
+    };
+  }
+
+  /* ============================================================
      배경음악(BGM) — 단계별 웅장·희망·두근거림 진화 사운드트랙 (0→5단계)
      · Web Audio 실시간 합성(외부 음원 파일 0) · 모든 단계가 제자리에서 심리스 무한 루프
      · 0단계(기본 시안) : 기존 그대로 — 75 BPM · 12마디(38.4초) D 도리안 미스틱 사이버 루프
@@ -1407,6 +1544,7 @@
     var cur = null, curStage = 0, active = false, pausedByHide = false, ducked = false, duckMul = DUCK_MUL;
     var n16 = 0, nextT = 0;
     var duckBlocked = 0;            /* v14 B안: 1~5단계 음악 중 덕킹 요청을 막아 1.0 평탄 유지한 횟수 */
+    var HELD = false, heldTag = 'stage1-fanfare';   /* v15: 1·2단계 꽝 보너스 — BGM을 완전 정지한 뒤 팡파레가 끝날 때까지 다시 켜지 않는다 (heldTag = 정지 사유 단계) */
 
     /* ============================================================
        v13 — 1~5단계 확정 BGM: AudioBufferSourceNode 단일 그래프 (HTMLAudio 완전 제거)
@@ -1601,6 +1739,7 @@
       for (var s = 1; s <= 5; s++) if (s !== want) rest.push(s);
       queueDecode([want].concat(rest), c);
       try { loadSampleBuffer('whinny', c); loadSampleBuffer('neigh', c); loadSampleBuffer('bugle', c); } catch (e) {}
+      try { loadFanfareBuffer(1, c).catch(function () {}); loadFanfareBuffer(2, c).catch(function () {}); loadFanfareBuffer(3, c).catch(function () {}); loadFanfareBuffer(4, c).catch(function () {}); loadFanfareBuffer(5, c).catch(function () {}); } catch (e) {}     /* v15: 1~5단계 꽝 축하 음악 미리 디코드 */
     }
     /* 신비로운 잔향 — 노이즈 감쇠 임펄스로 만든 3초 리버브 */
     function makeIR(c) {
@@ -1687,6 +1826,7 @@
     /* 첫 클릭/터치 · 소리 ON → 시작(또는 재개) */
     function start() {
       if (!state.sound) return;
+      if (HELD) return;              /* v15: 1단계 꽝 보너스 — 팡파레 단독 재생 중 BGM 재시작 금지 */
       var c = ac(); if (!c) return;
       if (!master || masterCtx !== c) build(c);
       try { if (duckG) duckG.gain.value = ducked ? duckMul : 1; } catch (e) {}
@@ -1764,6 +1904,7 @@
     /* 리치 롱 스핀(0.60)·1칸 슬립 대기(0.75) 동안 전용 bgmDuck GainNode로 BGM만 부드럽게 덕킹
        v14 B안: 1~5단계 예시 음악이 흐르는 동안엔 덕킹하지 않는다 — bgmDuck 1.0 평탄 유지(울렁임 0) */
     function duck(on, mul) {
+      if (HELD) return;              /* v15: BGM 정지 중에는 덕킹 없음 */
       on = !!on;
       var m = (mul == null ? DUCK_MUL : clamp(Number(mul) || DUCK_MUL, 0.1, 1));
       if (on && activeStage >= 1) {
@@ -1814,6 +1955,51 @@
     }
     document.addEventListener('visibilitychange', onHide);
 
+    /* v15 — 1단계 꽝 보너스: 1단계 BGM을 sec(0.12)초 페이드아웃 후 완전 정지하고, 팡파레가 끝날 때까지 BGM을 다시 켜지 않는다.
+       · 페이드아웃이 끝나는(게인 0) 시각에 소스도 stop() — 반환값 = BGM이 무음이 되는 AC 시각(팡파레 시작 시각)
+       · HELD 중에는 start()·duck()·recover()·setStage()가 모두 BGM을 건드리지 않는다(재시작·중첩 0) */
+    function holdForFanfare(sec, tag, atAc) {
+      var fs = Math.max(0.02, Number(sec) || 0.12);
+      HELD = true;
+      heldTag = tag || 'stage1-fanfare';
+      active = false; pausedByHide = false; ducked = false; duckMul = DUCK_MUL;
+      if (timer) { clearInterval(timer); timer = null; }
+      n16 = 0; savedPos = 0;
+      var c = AC;
+      var live = !!(c && c.state !== 'closed');
+      var now = live ? c.currentTime : 0;
+      /* v15 3단계: atAc(AC 시각)를 주면 그 시각부터 페이드아웃을 예약 — 팡파레가 hold 0.14초 전에 fade-in을 시작할 수 있다 */
+      var t0 = (live && atAc != null && Number(atAc) > now) ? Number(atAc) : now;
+      var until = live ? t0 + fs : 0;
+      var rec = loopCur; loopCur = null;
+      if (rec && rec.node) {
+        var at = +loopPos(rec).toFixed(2);
+        if (live) {
+          logBgm('stop', rec.stage, { at: at, loops: recLoops(rec), hold: heldTag, fade: +fs.toFixed(2) });
+          rec.fading = true;
+          eqFade(rec.gain.gain, c, 1, 0, fs, t0);
+          try { rec.node.stop(t0 + fs); } catch (e) {}
+          loopFading.push(rec);
+          rec.node.onended = function () {
+            try { rec.node.disconnect(); rec.gain.disconnect(); } catch (e) {}
+            var i = loopFading.indexOf(rec); if (i >= 0) loopFading.splice(i, 1);
+          };
+        } else {
+          logBgm('stop', rec.stage, { at: at, loops: recLoops(rec), hold: heldTag, fade: 0 });
+          rec.fading = true;
+          try { rec.node.stop(); } catch (e) {}
+          try { rec.node.disconnect(); rec.gain.disconnect(); } catch (e) {}
+        }
+      }
+      if (cur) { retireStrip(cur, fs); cur = null; }
+      return until;
+    }
+    /* 팡파레 종료 → 0단계(기본 시안) BGM 다시 켜기 — curStage는 setStage(0)이 이미 0으로 기록해 둔 상태 */
+    function releaseFanfare() {
+      HELD = false;
+      if (state.sound && !active) start();
+    }
+
     /* 새 AudioContext로 갈아끼운 뒤 — BGM 스트립·루프 소스·마스터 게인을 새 컨텍스트에 다시 연결 */
     function rebind(c) {
       if (timer) { clearInterval(timer); timer = null; }
@@ -1852,7 +2038,7 @@
       var n16out = isMedia ? Math.floor(pos * 10) + (lps * 100000) : n16;
       var b = isMedia ? bufCache[curStage] : null;
       return {
-        active: active, stage: curStage,
+        active: active, held: HELD, heldFor: heldTag, stage: curStage,
         playing: isMedia ? (alive ? curStage : -1) : (cur ? cur.stage : -1),
         vol: VOL, master: master ? master.gain.value : 0,
         duck: duckG ? duckG.gain.value : 1, ducked: ducked, duckMul: duckMul, duckBlocked: duckBlocked,
@@ -1922,6 +2108,7 @@
     return {
       start: start, pause: pause, stop: stop, duck: duck, status: status, setStage: setStage, stage: function () { return curStage; },
       renderOffline: renderOffline, rebind: rebind, prime: prime,
+      holdForFanfare: holdForFanfare, releaseFanfare: releaseFanfare, held: function () { return HELD; },
       log: function () { return mediaLog.slice(); },
       /* 검증용 — 현재 루프 트랙을 원하는 지점으로 이동(같은 버퍼에서 오프셋 재시작) */
       seek: function (sec) {
@@ -1993,6 +2180,7 @@
       },
       /* 워치독 복구 — 미디어 단계면 현재 오프셋으로 소스 재시작, 합성 단계면 스케줄러 재가동 */
       recover: function (reason) {
+        if (HELD) return false;          /* v15: 1단계 꽝 보너스(팡파레 단독) 중에는 BGM을 되살리지 않는다 */
         var c = AC; if (!c || c.state === 'closed' || !master) return false;
         if (isMediaStage(curStage)) {
           var b = bufCache[curStage]; if (!b) { decodeLoop(curStage, c); return false; }
@@ -2015,6 +2203,7 @@
           cur: alive ? { stage: loopCur.stage, dur: +loopCur.dur.toFixed(3), loopStart: loopCur.node.loopStart, loopEnd: +loopCur.node.loopEnd.toFixed(3), pos: +loopPos(loopCur).toFixed(3), loops: loopLoops(loopCur), gain: +loopCur.gain.gain.value.toFixed(4) } : null,
           strip: cur ? { stage: cur.stage, outGain: +cur.out.gain.value.toFixed(4), retiring: !!cur.retiring } : null,
           fading: loopFading.length, savedPos: savedPos, duck: duckG ? duckG.gain.value : null, ducked: ducked, duckMul: duckMul, duckBlocked: duckBlocked,
+          held: HELD, holdFor: heldTag,
           master: master ? master.gain.value : null, seamXfadeMs: SEAM_XFADE * 1000
         };
       }
@@ -2505,9 +2694,36 @@
 
     /* v12: 황금 레드마 동전 대폭발 · 15초 잭팟 피날레 스포트라이트 */
     var coinImg = new Image(); coinImg.src = 'icons/wild.webp';
-    var coinReady = false, coinSpriteCv = null;
-    coinImg.onload = function () { coinReady = true; coinSpriteCv = null; };
+    var coinReady = false, coinSpriteCv = null, coinSpriteSilverCv = null;
+    coinImg.onload = function () { coinReady = true; coinSpriteCv = null; coinSpriteSilverCv = null; };
     var coinCount = 0, coinBursts = 0, megaBursts = 0, feverCount = 0, spotUntil = 0;
+    /* v15 5단계 — 350° 회전 빔: 꽝 = 부드러운 네온 서치라이트(6줄기) / 잭팟 = 나이트 클럽 초고속 컬러 체인지 레이저 빔폭주 */
+    var beamMode = null, beamStart = 0;   /* null | 'stage5-bust' | 'jackpot-club' */
+    function beamSpeedDeg() { return beamMode === 'jackpot-club' ? 288 : (beamMode === 'stage5-bust' ? 108 : 0); }   /* 도/초 — 클럽 = 꽝의 2.67배속 */
+    function setBeamMode(mode) {
+      var m = (mode === 'stage5-bust' || mode === 'jackpot-club') ? mode : null;
+      if (m === beamMode) return beamMode;
+      beamMode = m; beamStart = performance.now();
+      if (m) ensureLoop();
+      return beamMode;
+    }
+    /* v15 3단계 — 실버 레드마 동전: activeStage 3~4단계(잭팟 이전)는 실버, 0·1·2·5단계는 기존 골드 */
+    var coinThemeOverride = null;
+    function coinThemeNow() {
+      if (coinThemeOverride) return coinThemeOverride;
+      if (activeStage === 5) return bonusMode ? 'silver' : 'gold';   /* v15: 5단계 꽝 = 실버 / 5단계 잭팟 = 황금 */
+      return (activeStage >= 3 && activeStage <= 4) ? 'silver' : 'gold';
+    }
+    function setCoinTheme(t) { coinThemeOverride = (t === 'silver' || t === 'gold') ? t : null; return coinThemeNow(); }
+    function coinStar(g, cx, cy, r, col) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(cx, cy - r); g.quadraticCurveTo(cx + r * 0.16, cy - r * 0.16, cx + r, cy);
+      g.quadraticCurveTo(cx + r * 0.16, cy + r * 0.16, cx, cy + r);
+      g.quadraticCurveTo(cx - r * 0.16, cy + r * 0.16, cx - r, cy);
+      g.quadraticCurveTo(cx - r * 0.16, cy - r * 0.16, cx, cy - r);
+      g.closePath(); g.fill();
+    }
 
     function resize() {
       dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -2602,23 +2818,63 @@
     /* ============================================================
        v12 — 황금 레드마 동전 (3D 느낌: 회전하며 옆면 두께·금빛 광택)
        ============================================================ */
-    function coinSprite() {
-      if (coinSpriteCv) return coinSpriteCv;
+    function coinSprite(theme) {
+      var silver = theme === 'silver';
+      if (!silver && coinSpriteCv) return coinSpriteCv;
+      if (silver && coinSpriteSilverCv) return coinSpriteSilverCv;
       var s = document.createElement('canvas'); s.width = s.height = 128;
       var g = s.getContext('2d');
       g.beginPath(); g.arc(64, 64, 60, 0, 6.2832);
       var gr = g.createRadialGradient(46, 40, 4, 64, 64, 64);
-      gr.addColorStop(0, '#FFFCE8'); gr.addColorStop(0.28, '#FFE27A'); gr.addColorStop(0.6, '#F7B41B');
-      gr.addColorStop(0.85, '#CC880D'); gr.addColorStop(1, '#8E5A06');
+      if (silver) {
+        /* v15 — 실버 레드마 동전: 브러시드 플래티넘 테두리 (#F4F7FC · #B8C4D4 · #6B7A90) */
+        gr.addColorStop(0, '#FFFFFF'); gr.addColorStop(0.26, '#F4F7FC'); gr.addColorStop(0.56, '#B8C4D4');
+        gr.addColorStop(0.80, '#7F90A8'); gr.addColorStop(0.93, '#6B7A90'); gr.addColorStop(1, '#48566C');
+      } else {
+        gr.addColorStop(0, '#FFFCE8'); gr.addColorStop(0.28, '#FFE27A'); gr.addColorStop(0.6, '#F7B41B');
+        gr.addColorStop(0.85, '#CC880D'); gr.addColorStop(1, '#8E5A06');
+      }
       g.fillStyle = gr; g.fill();
-      g.lineWidth = 5; g.strokeStyle = 'rgba(120,74,4,.92)'; g.stroke();
-      g.beginPath(); g.arc(64, 64, 50, 0, 6.2832); g.lineWidth = 3; g.strokeStyle = 'rgba(255,246,196,.82)'; g.stroke();
-      g.beginPath(); g.arc(64, 64, 47, 0, 6.2832); g.lineWidth = 2; g.strokeStyle = 'rgba(122,74,4,.5)'; g.stroke();
-      g.beginPath(); g.arc(64, 64, 54, -2.5, -1.2); g.lineWidth = 4; g.strokeStyle = 'rgba(255,255,255,.55)'; g.stroke();
+      g.lineWidth = 5; g.strokeStyle = silver ? 'rgba(72,86,108,.92)' : 'rgba(120,74,4,.92)'; g.stroke();
+      if (silver) {
+        /* 리드 가장자리 톱니 노치 */
+        g.save(); g.beginPath(); g.arc(64, 64, 59.2, 0, 6.2832); g.arc(64, 64, 52.4, 0, 6.2832, true); g.clip();
+        for (var k = 0; k < 48; k++) {
+          var an = k * Math.PI * 2 / 48;
+          g.strokeStyle = (k % 2 === 0) ? 'rgba(255,255,255,.62)' : 'rgba(72,86,108,.46)';
+          g.lineWidth = 1.6;
+          g.beginPath(); g.moveTo(64 + Math.cos(an) * 52.4, 64 + Math.sin(an) * 52.4); g.lineTo(64 + Math.cos(an) * 59.2, 64 + Math.sin(an) * 59.2); g.stroke();
+        }
+        g.restore();
+      }
+      g.beginPath(); g.arc(64, 64, 50, 0, 6.2832); g.lineWidth = 3; g.strokeStyle = silver ? 'rgba(250,252,255,.92)' : 'rgba(255,246,196,.82)'; g.stroke();
+      g.beginPath(); g.arc(64, 64, 47, 0, 6.2832); g.lineWidth = 2; g.strokeStyle = silver ? 'rgba(72,86,108,.5)' : 'rgba(122,74,4,.5)'; g.stroke();
+      if (silver) {
+        /* 안쪽 디스크 — 브러시드 실버 */
+        g.save(); g.beginPath(); g.arc(64, 64, 45, 0, 6.2832); g.clip();
+        var dg = g.createLinearGradient(20, 20, 108, 108);
+        dg.addColorStop(0, '#FBFDFF'); dg.addColorStop(0.32, '#E6ECF4'); dg.addColorStop(0.60, '#B8C4D4'); dg.addColorStop(0.84, '#EAF0F7'); dg.addColorStop(1, '#9FADC1');
+        g.fillStyle = dg; g.fillRect(12, 12, 104, 104);
+        for (var b = -64; b < 104; b += 3) {
+          g.strokeStyle = 'rgba(255,255,255,' + (0.05 + 0.06 * Math.abs(Math.sin(b * 1.7))).toFixed(3) + ')';
+          g.lineWidth = 1;
+          g.beginPath(); g.moveTo(14 + b, 122); g.lineTo(14 + b + 58, 10); g.stroke();
+        }
+        g.restore();
+      }
+      g.beginPath(); g.arc(64, 64, 54, -2.5, -1.2); g.lineWidth = 4; g.strokeStyle = silver ? 'rgba(255,255,255,.8)' : 'rgba(255,255,255,.55)'; g.stroke();
       if (coinReady) {
         try {
-          g.save(); g.beginPath(); g.arc(64, 64, 45, 0, 6.2832); g.clip(); g.drawImage(coinImg, 20, 18, 88, 88); g.restore();
-          g.beginPath(); g.arc(64, 64, 45, 0, 6.2832); g.lineWidth = 1.5; g.strokeStyle = 'rgba(120,60,4,.35)'; g.stroke();
+          g.save(); g.beginPath(); g.arc(64, 64, 44, 0, 6.2832); g.clip();
+          if (silver) {
+            /* 중앙 붉은 레드마 엠블럼(wild.webp) — 실버 위에서 선명하게 */
+            try { g.shadowColor = 'rgba(8,14,26,.5)'; g.shadowBlur = 8; g.shadowOffsetY = 2; } catch (e0) {}
+            g.drawImage(coinImg, 15, 13, 98, 98);
+          } else {
+            g.drawImage(coinImg, 20, 18, 88, 88);
+          }
+          g.restore();
+          g.beginPath(); g.arc(64, 64, 44, 0, 6.2832); g.lineWidth = 1.5; g.strokeStyle = silver ? 'rgba(60,74,98,.5)' : 'rgba(120,60,4,.35)'; g.stroke();
         } catch (e) {}
       } else {
         g.fillStyle = 'rgba(190,30,40,.9)';
@@ -2626,12 +2882,21 @@
         for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? 12 : 26; g.lineTo(64 + Math.cos(a) * rr, 64 + Math.sin(a) * rr); }
         g.closePath(); g.fill();
       }
-      coinSpriteCv = s; return s;
+      if (silver) {
+        /* 은빛·시안 스파클 글린트 */
+        g.save(); g.globalCompositeOperation = 'lighter';
+        coinStar(g, 102, 26, 11, 'rgba(206,242,255,.95)');
+        coinStar(g, 102, 26, 5, 'rgba(255,255,255,.98)');
+        coinStar(g, 28, 98, 7, 'rgba(255,255,255,.9)');
+        g.restore();
+      }
+      if (silver) coinSpriteSilverCv = s; else coinSpriteCv = s;
+      return s;
     }
     function spawnCoin(x, y, vx, vy, opt) {
       opt = opt || {};
       parts.push({
-        kind: 'coin', x: x, y: y, vx: vx, vy: vy, g: opt.g == null ? 0.40 : opt.g, drag: opt.drag == null ? 0.986 : opt.drag,
+        kind: 'coin', theme: opt.theme || coinThemeNow(), x: x, y: y, vx: vx, vy: vy, g: opt.g == null ? 0.40 : opt.g, drag: opt.drag == null ? 0.986 : opt.drag,
         size: opt.size || (28 + Math.random() * 58), rot: Math.random() * 6.283, vr: (Math.random() - 0.5) * 0.20,
         flip: Math.random() * 6.283, flipSpeed: 0.16 + Math.random() * 0.34,
         life: opt.life || (1.5 + Math.random() * 1.9), age: 0, born: performance.now() + (opt.delay || 0)
@@ -2641,6 +2906,8 @@
     function coinBurst(x, y, n, opt) {
       opt = opt || {};
       var power = opt.power || 1;
+      var theme = opt.theme || coinThemeNow();
+      var silver = theme === 'silver';
       for (var i = 0; i < n; i++) {
         var ang;
         if (opt.up && i % 3 !== 0) ang = -Math.PI / 2 + (Math.random() - 0.5) * 2.2;
@@ -2648,22 +2915,24 @@
         var v = (4.6 + Math.random() * 9.8) * power;
         spawnCoin(x + (Math.random() - 0.5) * 36, y + (Math.random() - 0.5) * 36,
           Math.cos(ang) * v, Math.sin(ang) * v - 1.8 * power,
-          { size: (26 + Math.pow(Math.random(), 1.7) * 66) * (opt.scale || 1), life: 1.5 + Math.random() * 1.9 });
+          { size: (26 + Math.pow(Math.random(), 1.7) * 66) * (opt.scale || 1), life: 1.5 + Math.random() * 1.9, theme: theme });
       }
+      if (silver) sparks(x, y, Math.max(4, Math.min(12, Math.round(n * 0.4))), 'ice');   /* 은빛·시안 스파클 */
       coinBursts++;
       ensureLoop();
     }
     function coinMegaBurst() {
       var r = monitorEl.getBoundingClientRect();
       var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-      coinBurst(cx, cy, 96, { power: 1.35 });
-      coinBurst(window.innerWidth * 0.12, window.innerHeight * 0.22, 16, { power: 1.0 });
-      coinBurst(window.innerWidth * 0.88, window.innerHeight * 0.22, 16, { power: 1.0 });
-      burst(cx, cy, { n: 64, colors: ['gold', 'amber', 'white'], speed: 9.2 });
-      burst(cx, cy, { n: 42, colors: ['red', 'gold', 'magenta'], speed: 7.2, delay: 90 });
-      confettiBurst(cx, cy - r.height * 0.08, 64, ['gold', 'amber', 'red', 'magenta']);
-      confettiBurst(window.innerWidth * 0.07, window.innerHeight * 0.16, 26, ['red', 'gold']);
-      confettiBurst(window.innerWidth * 0.93, window.innerHeight * 0.16, 26, ['gold', 'red']);
+      var theme = coinThemeNow(), silver = theme === 'silver';
+      coinBurst(cx, cy, 96, { power: 1.35, theme: theme });
+      coinBurst(window.innerWidth * 0.12, window.innerHeight * 0.22, 16, { power: 1.0, theme: theme });
+      coinBurst(window.innerWidth * 0.88, window.innerHeight * 0.22, 16, { power: 1.0, theme: theme });
+      burst(cx, cy, { n: 64, colors: silver ? ['ice', 'white', 'cyan'] : ['gold', 'amber', 'white'], speed: 9.2 });
+      burst(cx, cy, { n: 42, colors: silver ? ['cyan', 'white', 'ice'] : ['red', 'gold', 'magenta'], speed: 7.2, delay: 90 });
+      confettiBurst(cx, cy - r.height * 0.08, 64, silver ? ['ice', 'white', 'cyan', 'red'] : ['gold', 'amber', 'red', 'magenta']);
+      confettiBurst(window.innerWidth * 0.07, window.innerHeight * 0.16, 26, silver ? ['ice', 'white'] : ['red', 'gold']);
+      confettiBurst(window.innerWidth * 0.93, window.innerHeight * 0.16, 26, silver ? ['white', 'ice'] : ['gold', 'red']);
       megaBursts++;
       ensureLoop();
     }
@@ -2699,6 +2968,245 @@
         ctx.fillStyle = 'rgba(255,248,220,' + (0.82 * fade).toFixed(3) + ')';
         ctx.beginPath(); ctx.arc(x0, y0, 6, 0, 6.2832); ctx.fill();
       }
+      ctx.restore();
+    }
+
+    var BEAM_PAL = ['#22D3EE', '#3B82F6', '#F472B6', '#A78BFA', '#A3E635', '#FDE68A'];
+    var CLUB_PAL = ['#FF2D55', '#FFD60A', '#00E5FF', '#FF00E5', '#FF3B30', '#FFE45E', '#00F0FF', '#D946EF'];
+    /* v15(3D 빔) — 순수 Canvas2D 광학 렌더(이미지 파일 0)
+       · 'stage5-bust'  : 보드 바깥 원형 궤도에서 나오는 6개의 넓은 입체 원뿔 서치라이트 (108°/s · sin(angle) 원근)
+       · 'jackpot-club' : 보드 뒤 깊은 3D 서치라이트 6 + 보드 위/가장자리 스치는 하이라이트 빔 4 = 10개 (288°/s · 0.28s 컬러 체인지 · 렌즈 플레어 · 먼지 스파클) */
+    var beamDustSprites = {}, beamFlareSprites = {}, beamDustSets = {};
+    function beamHash(n) { var x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+    function beamDustSprite(hex) {
+      if (beamDustSprites[hex]) return beamDustSprites[hex];
+      var c = document.createElement('canvas'); c.width = c.height = 32;
+      var g = c.getContext('2d'); var rgb = hexRgb(hex);
+      var gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+      gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+      gr.addColorStop(0.30, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.55)');
+      gr.addColorStop(1, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
+      g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+      beamDustSprites[hex] = c; return c;
+    }
+    function beamFlareSprite(hex) {
+      if (beamFlareSprites[hex]) return beamFlareSprites[hex];
+      var c = document.createElement('canvas'); c.width = c.height = 128;
+      var g = c.getContext('2d'); var rgb = hexRgb(hex);
+      var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      gr.addColorStop(0, 'rgba(255,255,255,0.98)');
+      gr.addColorStop(0.16, 'rgba(255,255,255,0.80)');
+      gr.addColorStop(0.30, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.55)');
+      gr.addColorStop(0.62, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0.16)');
+      gr.addColorStop(1, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(64, 64, 64, 0, 6.2832); g.fill();
+      g.globalCompositeOperation = 'lighter';
+      for (var k = 0; k < 4; k++) {
+        var an = k * Math.PI / 4, L = k % 2 ? 44 : 62;
+        var lg = g.createLinearGradient(64 - Math.cos(an) * L, 64 - Math.sin(an) * L, 64 + Math.cos(an) * L, 64 + Math.sin(an) * L);
+        lg.addColorStop(0, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
+        lg.addColorStop(0.5, 'rgba(255,255,255,0.9)');
+        lg.addColorStop(1, 'rgba(' + rgb[0] + ',' + rgb[1] + ',' + rgb[2] + ',0)');
+        g.strokeStyle = lg; g.lineWidth = k % 2 ? 1.8 : 2.6;
+        g.beginPath(); g.moveTo(64 - Math.cos(an) * L, 64 - Math.sin(an) * L); g.lineTo(64 + Math.cos(an) * L, 64 + Math.sin(an) * L); g.stroke();
+      }
+      beamFlareSprites[hex] = c; return c;
+    }
+    function beamDustSet(key, n) {
+      if (beamDustSets[key]) return beamDustSets[key];
+      var arr = [], seed = typeof key === 'number' ? key * 97 : (key.length * 131 + key.charCodeAt(0) * 17);
+      for (var k = 0; k < n; k++) {
+        var sd = seed + k * 13.7;
+        arr.push({ a: 0.10 + 0.84 * beamHash(sd + 1), t: -1 + 2 * beamHash(sd + 2), s: 0.7 + 1.6 * beamHash(sd + 3), ph: 6.283 * beamHash(sd + 4), tw: 0.6 + 1.8 * beamHash(sd + 5), sp: 0.4 + 0.9 * beamHash(sd + 6) });
+      }
+      beamDustSets[key] = arr; return arr;
+    }
+    /* apex에서 진행 방향으로 뷰포트 경계까지 거리 (레이는 화면 밖까지 뻗는다) */
+    function beamEdgeDist(ax, ay, dx, dy, pad) {
+      var t = 1e9, p = pad || 0;
+      if (dx > 1e-6) t = Math.min(t, (W + p - ax) / dx); else if (dx < -1e-6) t = Math.min(t, (-p - ax) / dx);
+      if (dy > 1e-6) t = Math.min(t, (H + p - ay) / dy); else if (dy < -1e-6) t = Math.min(t, (-p - ay) / dy);
+      return Math.max(0, t);
+    }
+    /* 입체 원뿔 빔 1개 — 다층 광학: ① 넓은 컬러 헤이즈 외피 ② 중간 볼륨 콘 3겹 ③ 선명한 화이트 코어 ④ 끝단 플레어/디퓨전 ⑤ 공기 중 빛 먼지 보케 */
+    function drawBeamCone(now, o) {
+      var dx = Math.cos(o.ang), dy = Math.sin(o.ang), px = -dy, py = dx;
+      var L = Math.min(o.len, beamEdgeDist(o.ax, o.ay, dx, dy, 60) + 90);
+      if (L < 8) return;
+      var rgb = o.rgb, r = rgb[0], g = rgb[1], b = rgb[2], A = o.alpha;
+      var tanA = Math.tan(o.spread || 0.17);
+      var ex = o.ax + dx * L, ey = o.ay + dy * L;
+      var endHalf = Math.max(6, L * tanA);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      /* ① 외피 헤이즈 — apex 중심 radial gradient로 축 방향 감쇠, 넓은 원뿔 */
+      var shell = ctx.createRadialGradient(o.ax, o.ay, 0, o.ax, o.ay, L);
+      shell.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + (0.34 * A).toFixed(3) + ')');
+      shell.addColorStop(0.28, 'rgba(' + r + ',' + g + ',' + b + ',' + (0.20 * A).toFixed(3) + ')');
+      shell.addColorStop(0.62, 'rgba(' + r + ',' + g + ',' + b + ',' + (0.085 * A).toFixed(3) + ')');
+      shell.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+      ctx.fillStyle = shell;
+      ctx.beginPath();
+      ctx.moveTo(o.ax, o.ay);
+      ctx.lineTo(ex + px * endHalf, ey + py * endHalf);
+      ctx.lineTo(ex - px * endHalf, ey - py * endHalf);
+      ctx.closePath(); ctx.fill();
+      /* ② 중간 볼륨 콘 — 3겹으로 좁혀 가며 밀도 상승 */
+      var mids = [[0.68, 0.26], [0.42, 0.30], [0.24, 0.34]];
+      for (var m = 0; m < mids.length; m++) {
+        var hw = endHalf * mids[m][0];
+        var lg = ctx.createLinearGradient(o.ax, o.ay, ex, ey);
+        lg.addColorStop(0, 'rgba(' + r + ',' + g + ',' + b + ',' + (mids[m][1] * A).toFixed(3) + ')');
+        lg.addColorStop(0.45, 'rgba(' + r + ',' + g + ',' + b + ',' + (mids[m][1] * 0.62 * A).toFixed(3) + ')');
+        lg.addColorStop(0.82, 'rgba(' + r + ',' + g + ',' + b + ',' + (mids[m][1] * 0.22 * A).toFixed(3) + ')');
+        lg.addColorStop(1, 'rgba(' + r + ',' + g + ',' + b + ',0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.moveTo(o.ax, o.ay);
+        ctx.lineTo(ex + px * hw, ey + py * hw); ctx.lineTo(ex - px * hw, ey - py * hw);
+        ctx.closePath(); ctx.fill();
+      }
+      /* 3 선명한 화이트 코어 */
+      var hc = Math.max(1.2, endHalf * 0.085);
+      var cg = ctx.createLinearGradient(o.ax, o.ay, ex, ey);
+      cg.addColorStop(0, 'rgba(255,255,255,' + (0.86 * A).toFixed(3) + ')');
+      cg.addColorStop(0.5, 'rgba(255,255,255,' + (0.52 * A).toFixed(3) + ')');
+      cg.addColorStop(0.86, 'rgba(255,250,240,' + (0.20 * A).toFixed(3) + ')');
+      cg.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = cg;
+      ctx.beginPath(); ctx.moveTo(o.ax, o.ay);
+      ctx.lineTo(ex + px * hc, ey + py * hc); ctx.lineTo(ex - px * hc, ey - py * hc);
+      ctx.closePath(); ctx.fill();
+      /* 4 끝단 플레어 / 디퓨전 */
+      var sp = beamFlareSprite(o.hex);
+      var fr = endHalf * (o.flare || 1.5);
+      ctx.globalAlpha = Math.min(1, 0.72 * A);
+      ctx.drawImage(sp, ex - fr, ey - fr, fr * 2, fr * 2);
+      ctx.globalAlpha = 1;
+      /* 5 공기 중 빛 먼지 보케 — 빔 안을 천천히 떠다니며 반짝인다 */
+      var dust = beamDustSet(o.id, o.dust || 12), ds = beamDustSprite(o.hex);
+      for (var k = 0; k < dust.length; k++) {
+        var d = dust[k];
+        var along = (d.a + now * 0.000012 * d.sp) % 1;
+        if (along < 0.06) continue;
+        var hwAt = along * L * tanA;
+        var sway = Math.sin(now * 0.001 * d.tw + d.ph);
+        var off = d.t * hwAt * 0.82 + sway * 6;
+        var qx = o.ax + dx * (along * L) + px * off;
+        var qy = o.ay + dy * (along * L) + py * off;
+        var tw = 0.35 + 0.65 * Math.abs(Math.sin(now * 0.0016 * d.tw + d.ph));
+        var sz = (3.4 + d.s * 4.2) * (1 + along * 0.5);
+        ctx.globalAlpha = Math.min(1, A * 0.85 * tw * (0.35 + along * 0.75) * (0.55 + 0.45 * d.t));
+        if (ctx.globalAlpha > 0.02) ctx.drawImage(ds, qx - sz, qy - sz, sz * 2, sz * 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+    function drawRotBeams(now) {
+      if (!beamMode) return;
+      var mr = monitorEl.getBoundingClientRect();
+      var cx = mr.left + mr.width / 2, cy = mr.top + mr.height / 2;
+      var club = beamMode === 'jackpot-club';
+      var t = Math.max(0, (now - beamStart) / 1000);
+      var fadeIn = Math.max(0, Math.min(1, (now - beamStart) / 240));
+      var R = Math.hypot(mr.width, mr.height) / 2;
+      var maxLen = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.22;
+      var spin = t * beamSpeedDeg() * Math.PI / 180;
+      var i, ang, depth, front, col, rgb, a;
+      if (!club) {
+        /* ── 5단계 꽝: 보드 바깥 원형 궤도에서 나오는 6개의 넓은 입체 원뿔 서치라이트 ── */
+        var r0 = Math.hypot(mr.width, mr.height) * 0.47;
+        var list = [];
+        for (i = 0; i < 6; i++) {
+          ang = spin + (i / 6) * Math.PI * 2 + 0.08 * Math.sin(t * 1.3 + i * 2.1);
+          depth = Math.sin(ang);                       /* 원근: 뒤(위) -1 → 앞(아래) +1 */
+          list.push({ i: i, ang: ang, depth: depth, front: (depth + 1) / 2 });
+        }
+        list.sort(function (a1, b1) { return a1.depth - b1.depth; });    /* 뒤 → 앞 순서로 그린다 */
+        for (var q = 0; q < list.length; q++) {
+          var o = list[q];
+          col = BEAM_PAL[o.i % BEAM_PAL.length];
+          rgb = hexRgb(col);
+          a = (0.42 + 0.62 * o.front) * fadeIn * (0.86 + 0.14 * Math.sin(t * 2.4 + o.i * 1.1));
+          drawBeamCone(now, {
+            id: 'bust-' + o.i, key: 'bust-' + o.i, hex: col, rgb: rgb, ang: o.ang, alpha: a,
+            ax: cx + Math.cos(o.ang) * r0, ay: cy + Math.sin(o.ang) * r0,
+            len: maxLen * (0.62 + 0.36 * o.front), spread: 0.145 + 0.055 * o.front,
+            flare: 1.35 + 0.55 * o.front, dust: 14
+          });
+        }
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        var bg = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 0.92);
+        bg.addColorStop(0, 'rgba(140,196,255,' + (0.16 * fadeIn).toFixed(3) + ')');
+        bg.addColorStop(0.55, 'rgba(90,150,255,' + (0.07 * fadeIn).toFixed(3) + ')');
+        bg.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(cx, cy, R * 0.92, 0, 6.2832); ctx.fill();
+        ctx.restore();
+        return;
+      }
+      /* ── 5단계 잭팟 나이트클럽: 2레이어 = 보드 뒤 깊은 3D 서치라이트 6 + 보드 위/가장자리 하이라이트 빔 4 = 10개 ── */
+      var beat = Math.floor(t * 3.6);                  /* 0.28초 네온 컬러 체인지 */
+      var backs = [];
+      for (i = 0; i < 6; i++) { ang = spin + (i / 6) * Math.PI * 2; backs.push({ i: i, ang: ang, depth: Math.sin(ang) }); }
+      backs.sort(function (a1, b1) { return a1.depth - b1.depth; });
+      var rB = R * 0.98;                               /* 보드 실루엣 바로 뒤(모서리 바깥) */
+      for (var b2 = 0; b2 < backs.length; b2++) {
+        var ob = backs[b2];
+        var fr = (ob.depth + 1) / 2;
+        col = CLUB_PAL[(((beat + ob.i) % CLUB_PAL.length) + CLUB_PAL.length) % CLUB_PAL.length];
+        rgb = hexRgb(col);
+        a = (0.46 + 0.62 * fr) * fadeIn * (0.78 + 0.22 * Math.sin(t * 9 + ob.i * 1.3));
+        drawBeamCone(now, {
+          id: 'clubB-' + ob.i, hex: col, rgb: rgb, ang: ob.ang + 0.05 * Math.sin(t * 5 + ob.i), alpha: a,
+          ax: cx + Math.cos(ob.ang) * rB, ay: cy + Math.sin(ob.ang) * rB,
+          len: maxLen * (0.78 + 0.30 * fr), spread: 0.17 + 0.075 * fr,
+          flare: 1.25 + 0.5 * fr, dust: 12
+        });
+      }
+      /* 보드 위/가장자리를 스치는 하이라이트 빔 4 — 역회전 스윕, 가늘고 선명 */
+      var edgeAnchors = [[0.5, 0.06], [0.95, 0.5], [0.5, 0.94], [0.05, 0.5]];
+      for (i = 0; i < 4; i++) {
+        var eAng = -spin * 0.62 + (i / 4) * Math.PI * 2 + 0.35;
+        col = CLUB_PAL[(((beat * 2 + i * 2 + 1) % CLUB_PAL.length) + CLUB_PAL.length) % CLUB_PAL.length];
+        rgb = hexRgb(col);
+        var eFront = (Math.sin(eAng) + 1) / 2;
+        a = (0.62 + 0.38 * eFront) * fadeIn * (0.8 + 0.2 * Math.sin(t * 11 + i * 1.7));
+        drawBeamCone(now, {
+          id: 'clubF-' + i, hex: col, rgb: rgb, ang: eAng, alpha: a,
+          ax: mr.left + mr.width * edgeAnchors[i][0], ay: mr.top + mr.height * edgeAnchors[i][1],
+          len: maxLen * 1.05, spread: 0.042 + 0.016 * eFront, flare: 0.85, dust: 8
+        });
+      }
+      /* 광원 렌즈 플레어(보드 뒤 서치라이트 발원지) + 중앙 스파클 글로우 */
+      ctx.save(); ctx.globalCompositeOperation = 'lighter';
+      for (var f2 = 0; f2 < 6; f2++) {
+        var fa = spin + (f2 / 6) * Math.PI * 2;
+        var fr2 = (Math.sin(fa) + 1) / 2;
+        var fc = CLUB_PAL[(((beat + f2) % CLUB_PAL.length) + CLUB_PAL.length) % CLUB_PAL.length];
+        var fl = 26 + 26 * fr2 + 5 * Math.sin(t * 12 + f2 * 2);
+        ctx.globalAlpha = (0.55 + 0.4 * fr2) * fadeIn;
+        ctx.drawImage(beamFlareSprite(fc), cx + Math.cos(fa) * rB - fl, cy + Math.sin(fa) * rB - fl, fl * 2, fl * 2);
+      }
+      ctx.globalAlpha = 1;
+      var cg2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, 250);
+      cg2.addColorStop(0, 'rgba(255,255,255,' + (0.30 * fadeIn).toFixed(3) + ')');
+      cg2.addColorStop(0.35, 'rgba(255,90,190,' + (0.15 * fadeIn).toFixed(3) + ')');
+      cg2.addColorStop(0.7, 'rgba(90,180,255,' + (0.07 * fadeIn).toFixed(3) + ')');
+      cg2.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = cg2; ctx.beginPath(); ctx.arc(cx, cy, 250, 0, 6.2832); ctx.fill();
+      /* 공기 먼지 스파클 24개 — 중앙에서 바깥으로 천천히 떠다닌다 */
+      var spk = beamDustSet('club-spark', 24);
+      for (var k2 = 0; k2 < spk.length; k2++) {
+        var sd = spk[k2];
+        var angS = sd.ph + t * (0.25 + 0.4 * sd.sp);
+        var radS = (0.12 + 0.86 * ((sd.a + t * 0.05 * sd.sp) % 1)) * R * 1.8;
+        var sx2 = cx + Math.cos(angS) * radS, sy2 = cy + Math.sin(angS) * radS * 0.62;
+        if (sx2 < -20 || sx2 > W + 20 || sy2 < -20 || sy2 > H + 20) continue;
+        var tw2 = Math.abs(Math.sin(t * (2.2 + sd.tw) + sd.ph));
+        var sz2 = 4 + sd.s * 7 + tw2 * 5;
+        ctx.globalAlpha = (0.30 + 0.70 * tw2) * fadeIn * Math.max(0, 1 - radS / (R * 2.1));
+        ctx.drawImage(beamFlareSprite(k2 % 2 ? '#FFFFFF' : CLUB_PAL[k2 % CLUB_PAL.length]), sx2 - sz2, sy2 - sz2, sz2 * 2, sz2 * 2);
+      }
+      ctx.globalAlpha = 1;
       ctx.restore();
     }
 
@@ -2738,6 +3246,7 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
       drawSpots(now);
+      drawRotBeams(now);
 
       /* beams */
       for (var b = beams.length - 1; b >= 0; b--) {
@@ -2790,36 +3299,66 @@
         } else if (pt.kind === 'coin') {
           pt.rot += pt.vr * f; pt.flip += pt.flipSpeed * f;
           var sx = 0.26 + 0.74 * Math.abs(Math.cos(pt.flip));
+          var silverPt = pt.theme === 'silver';
           ctx.globalAlpha = Math.min(1, lt * 3.2);
           ctx.save(); ctx.translate(pt.x, pt.y); ctx.rotate(pt.rot);
-          ctx.fillStyle = 'rgba(126,78,6,.95)';
+          ctx.fillStyle = silverPt ? 'rgba(76,90,116,.95)' : 'rgba(126,78,6,.95)';
           ctx.beginPath(); ctx.ellipse(pt.size * 0.055 * (1.15 - sx), 0, pt.size / 2, pt.size / 2, 0, 0, 6.283); ctx.fill();
           ctx.scale(sx, 1);
-          if (pt.size > 56) { ctx.shadowColor = 'rgba(255,196,64,.8)'; ctx.shadowBlur = 10; }
-          ctx.drawImage(coinSprite(), -pt.size / 2, -pt.size / 2, pt.size, pt.size);
+          if (pt.size > 72) { ctx.shadowColor = silverPt ? 'rgba(150,222,255,.88)' : 'rgba(255,196,64,.8)'; ctx.shadowBlur = 8; }
+          ctx.drawImage(coinSprite(pt.theme), -pt.size / 2, -pt.size / 2, pt.size, pt.size);
+          if (silverPt && pt.size > 64) {
+            /* v15 — 큰 실버 동전에만 반짝 글린트 1개(은빛·시안) — 프레임 부담 최소화 */
+            ctx.globalCompositeOperation = 'lighter';
+            var tw = 0.5 + 0.5 * Math.sin(pt.flip * 2.6 + pt.rot * 1.8);
+            ctx.globalAlpha = Math.min(1, lt * 3.2) * (0.35 + 0.65 * tw);
+            ctx.drawImage(sprite('ice'), pt.size * 0.14, -pt.size * 0.5, pt.size * 0.5, pt.size * 0.5);
+            ctx.globalCompositeOperation = 'source-over';
+          }
           ctx.restore();
         }
       }
       ctx.globalAlpha = 1;
-      if (parts.length || beams.length || emitters.length) rafId = requestAnimationFrame(tick);
+      if (parts.length || beams.length || emitters.length || beamMode) rafId = requestAnimationFrame(tick);
       else { running = false; ctx.clearRect(0, 0, W, H); }
     }
 
     function clear() {
       parts.length = 0; beams.length = 0; emitters.length = 0;
-      spotUntil = 0;
+      spotUntil = 0; beamMode = null;
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       running = false;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, H);
     }
     function status() {
-      var coins = 0;
-      for (var i = 0; i < parts.length; i++) if (parts[i].kind === 'coin') coins++;
+      var coins = 0, silverCoins = 0, goldCoins = 0;
+      for (var i = 0; i < parts.length; i++) if (parts[i].kind === 'coin') { coins++; if (parts[i].theme === 'silver') silverCoins++; else goldCoins++; }
       var now = performance.now();
-      return { parts: parts.length, coins: coins, beams: beams.length, emitters: emitters.length, coinCount: coinCount, coinBursts: coinBursts, megaBursts: megaBursts, feverCount: feverCount, feverActive: now < spotUntil, feverRemain: Math.max(0, Math.round(spotUntil - now)) };
+      return { parts: parts.length, coins: coins, silverCoins: silverCoins, goldCoins: goldCoins, coinTheme: coinThemeNow(), beams: beams.length, emitters: emitters.length, coinCount: coinCount, coinBursts: coinBursts, megaBursts: megaBursts, feverCount: feverCount, feverActive: now < spotUntil, feverRemain: Math.max(0, Math.round(spotUntil - now)), beamMode: beamMode, beamDeg: beamMode ? +(((now - beamStart) / 1000 * beamSpeedDeg()) % 360).toFixed(1) : 0, beamSpeed: beamSpeedDeg(), beamCones: beamMode ? (beamMode === 'jackpot-club' ? 10 : 6) : 0, beamStyle: 'volumetric3d' };
     }
-    return { burst: burst, fireworks: fireworks, sparks: sparks, laser: laser, goldShower: goldShower, confettiBurst: confettiBurst, clear: clear, coinBurst: coinBurst, coinMegaBurst: coinMegaBurst, jackpotFever: jackpotFever, status: status };
+    /* 검증용 — 골드/실버 코인 스프라이트 실측(색 분포): 실버는 저채도 밀크·플래티넘 + 중앙 붉은 엠블럼 */
+    function coinDebug() {
+      var out = { theme: coinThemeNow(), imgLoaded: coinReady, goldReady: !!coinSpriteCv, silverReady: !!coinSpriteSilverCv, parts: {} };
+      try {
+        ['gold', 'silver'].forEach(function (t) {
+          var s = coinSprite(t), g2 = s.getContext('2d'), d = g2.getImageData(0, 0, 128, 128).data;
+          var n = 0, sr = 0, sg = 0, sb = 0, silverN = 0, goldN = 0, redN = 0;
+          for (var i = 0; i < d.length; i += 4) {
+            var r = d[i], gg = d[i + 1], b = d[i + 2], a = d[i + 3];
+            if (a < 40) continue; n++; sr += r; sg += gg; sb += b;
+            var mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+            if (mx - mn < 34 && mx > 130) silverN++;                       /* 저채도 밝은 회백·플래티넘 */
+            if (r > 170 && gg > 110 && b < 110 && r - b > 90) goldN++;      /* 금색 */
+            if (r > 130 && gg < 90 && b < 110 && r - gg > 70) redN++;       /* 붉은 엠블럼 */
+          }
+          out.parts[t] = { pixels: n, avg: n ? [Math.round(sr / n), Math.round(sg / n), Math.round(sb / n)] : null,
+            silverFrac: n ? +(silverN / n).toFixed(3) : 0, goldFrac: n ? +(goldN / n).toFixed(3) : 0, redFrac: n ? +(redN / n).toFixed(3) : 0 };
+        });
+      } catch (e) { out.err = String(e); }
+      return out;
+    }
+    return { burst: burst, fireworks: fireworks, sparks: sparks, laser: laser, goldShower: goldShower, confettiBurst: confettiBurst, clear: clear, coinBurst: coinBurst, coinMegaBurst: coinMegaBurst, jackpotFever: jackpotFever, status: status, setCoinTheme: setCoinTheme, coinDebug: coinDebug, coinSprite: coinSprite, setBeamMode: setBeamMode };
   })();
 
   /* ============================================================
@@ -2991,41 +3530,69 @@
     }
   }
 
-  /* v13: 슬립으로 어긋난 1칸을 '중간 심볼 1개 → 레드마(WILD)' 2단 감속 굴림으로 딸깍 맞춘다 (ms: 전체 nudge 시간) */
-  function rollCellToWild(cell, sym, ms) {
-    if (!cell) return;
+  /* v15(3D빔): 슬립으로 어긋난 1칸이 여러 바퀴(opt.turns × 8심볼) 고속 → 중속 → 슬로우 감속으로 돌다가 레드마(WILD)에서 '찰칵' 멈춘다
+     opt: { turns: 바퀴 수, fromSym: 시작 심볼, onDone: 착지 콜백 } · ms: 회전 총 시간 */
+  function rollCellToWild(cell, sym, ms, opt) {
+    opt = opt || {};
+    if (!cell) { if (opt.onDone) setTimeout(opt.onDone, ms || 600); return; }
     var name = SYMS[sym];
+    var dur = Math.max(400, ms || 630);
+    var NS = SYMS.length;                              /* 8심볼 = 1바퀴 */
+    var turns = Math.max(2, opt.turns || 4);
+    var N = turns * NS;                                /* 심볼 칸 수 이동량 */
+    var seq = [opt.fromSym == null ? 0 : opt.fromSym]; /* 0번 = 지금 보이는 어긋난 심볼 (이어서 굴러가 자연스럽게 연결) */
+    var prev = seq[0];
+    for (var k = 1; k < N; k++) {
+      var s = (Math.random() * NS) | 0;
+      if (s === prev) s = (s + 1 + ((Math.random() * (NS - 1)) | 0)) % NS;
+      seq.push(s); prev = s;
+    }
+    seq.push(sym);                                     /* 마지막 칸 = WILD */
+    var h = cell.clientHeight || 60;
+    var gap = Math.max(0, (pitch || 0) - h);
+    var step = h + gap;
+    var roll = document.createElement('div');
+    roll.className = 'slip-roll';
+    for (var q = 0; q < seq.length; q++) {
+      var im = document.createElement('img');
+      im.src = 'icons/' + SYMS[seq[q]] + '.webp'; im.alt = ''; im.draggable = false;
+      im.className = 'slip-seq';
+      im.style.transform = 'translate3d(0,' + (q * step) + 'px,0)';
+      roll.appendChild(im);
+    }
     var oldImg = cell.querySelector('img');
-    var dur = Math.max(240, ms || 630);
-    var midSym = (Math.random() * 7) | 0;
-    var midName = SYMS[midSym];
-    var midImg = null, nu = null;
-    try {
-      midImg = document.createElement('img');
-      midImg.src = 'icons/' + midName + '.webp'; midImg.alt = ''; midImg.draggable = false; midImg.className = 'slip-in slip-mid';
-      cell.appendChild(midImg);
-    } catch (e) {}
     cell.classList.add('slip-rolling');
     if (oldImg) oldImg.classList.add('slip-out');
-    /* 1단: 어긋난 심볼이 빠지고 중간 심볼이 굴러 들어옴 */
-    setTimeout(function () {
-      try {
-        if (oldImg && oldImg.parentNode === cell) oldImg.parentNode.removeChild(oldImg);
-        if (midImg) { cell.setAttribute('data-sym', midName); midImg.className = 'slip-in slip-mid slip-out-mid'; }
-        nu = document.createElement('img');
-        nu.src = 'icons/' + name + '.webp'; nu.alt = ''; nu.draggable = false; nu.className = 'slip-in slip-final';
-        cell.appendChild(nu);
-      } catch (e) {}
-    }, Math.round(dur * 0.42));
-    /* 2단: 레드마(WILD)가 감속하며 착지 */
-    setTimeout(function () {
-      try {
-        if (midImg && midImg.parentNode === cell) midImg.parentNode.removeChild(midImg);
-        if (nu) nu.className = '';
-        cell.setAttribute('data-sym', name);
-        cell.classList.remove('slip-rolling', 'slip-cell');
-      } catch (e) {}
-    }, dur + 20);
+    cell.appendChild(roll);
+    /* 속도 프로파일: 0~a 고속(1.0) → a~b 중속(0.36) → b~1 초긴장 감속(v2·(1-x)^1.8 → 0) */
+    var a = 0.42, b = 0.68, v2 = 0.36, pw = 2.8;
+    var I1 = a, I2 = (b - a) * v2, I3 = v2 * (1 - b) / pw, IT = I1 + I2 + I3;
+    function prog(u) {
+      if (u <= a) return (u) / IT;
+      if (u <= b) return (I1 + (u - a) * v2) / IT;
+      var x = (u - b) / (1 - b);
+      return (I1 + I2 + v2 * (1 - b) * (1 - Math.pow(1 - x, pw)) / pw) / IT;
+    }
+    var t0 = performance.now(), done = false;
+    function fin() {
+      if (done) return; done = true;
+      roll.style.filter = 'none';
+      roll.style.transform = 'translate3d(0,' + (-N * step) + 'px,0)';
+      if (opt.onDone) { try { opt.onDone(); } catch (e) {} }
+    }
+    function frame(now) {
+      if (done) return;
+      var u = clamp((now - t0) / dur, 0, 1);
+      var pos = prog(u) * N;
+      roll.style.transform = 'translate3d(0,' + (-pos * step).toFixed(2) + 'px,0)';
+      /* 속도에 비례한 모션 블러 (px/초 → blur px) */
+      var v = (u < a ? 1 : (u < b ? v2 : v2 * Math.pow(1 - (u - b) / (1 - b), 1.8))) / IT * N * step / (dur / 1000);
+      var bl = Math.min(3.2, v / 1500);
+      roll.style.filter = bl > 0.35 ? 'blur(' + bl.toFixed(2) + 'px)' : 'none';
+      if (u < 1) requestAnimationFrame(frame); else fin();
+    }
+    requestAnimationFrame(frame);
+    setTimeout(function () { if (!done && performance.now() - t0 >= dur + 260) fin(); }, dur + 400);   /* rAF 지연 대비 안전망 */
   }
 
   /* v13: 1칸 슬립 대기 — 금빛 맥동(slipPulse)·미세 진동(tremor)과 함께 점점 빨라지는 미니 클롭/하트 틱(240→110ms) + BGM duck 0.75 */
@@ -3040,8 +3607,9 @@
       if (!st.on) return;
       var el = performance.now() - st.t0;
       if (el >= st.dur) return;
-      var p = clamp(el / st.dur, 0, 1);
-      var per = Math.round(SLIP_TICK_MS.from - (SLIP_TICK_MS.from - SLIP_TICK_MS.to) * p);   /* 240ms → 110ms */
+      var pl = clamp(el / st.dur, 0, 1);
+      var p = Math.pow(pl, 1.55);   /* v15: 초반엔 느긋하게, 마지막에 바짝 조여드는 가속 틱 */
+      var per = Math.round(SLIP_TICK_MS.from - (SLIP_TICK_MS.from - SLIP_TICK_MS.to) * p);   /* 320ms → 90ms */
       if (state.sound) {
         try {
           sfx.clop(0, 0.44 + 0.22 * p, 1.06 + p * 0.18);
@@ -3106,14 +3674,15 @@
           if (opt.onSlip) { try { opt.onSlip(row); } catch (e) {} }
           var cell = strip.children[row];
           if (cell) cell.classList.add('slip-cell');
-          var pauseMs = opt.slipPause == null ? 460 : opt.slipPause;
-          /* v13: 대기 내내 금빛 맥동 + 미세 진동 + 가속 미니 클롭/하트 틱 + BGM duck 0.75 */
+          var spinMs = opt.slipSpin != null ? opt.slipSpin : ((opt.slipPause == null ? 460 : opt.slipPause) + (opt.nudge == null ? 320 : opt.nudge));
+          var turns = opt.slipTurns || 4;
+          /* v15: 멈춘 1칸이 여러 바퀴 고속→중속→슬로우 감속으로 돌며 레드마로 '찰칵' — 회전 내내 금빛 맥동 + 미세 진동 + 가속 틱 + BGM duck 0.75 */
           reel.classList.add('tremor');
-          startSlipTension(c, pauseMs);
-          snudge = setTimeout(function () {
-            var nms = opt.nudge == null ? 320 : opt.nudge;
-            if (cell) rollCellToWild(cell, finals[row], nms);
-            setTimeout(function () {
+          startSlipTension(c, spinMs);
+          (function () {
+              var nms = spinMs;
+              rollCellToWild(cell, finals[row], spinMs, { turns: turns, fromSym: opt.slipSym });
+              snudge = setTimeout(function () {
               stopSlipTension(c);
               if (sdone) return; sdone = true;
               reel.classList.remove('tremor', 'landing', 'slip-hold');
@@ -3130,8 +3699,8 @@
               sfx.stop(c, 1.25);
               if (opt.onSnap) { try { opt.onSnap(row); } catch (e) {} }
               resolve();
-            }, nms + 30);
-          }, pauseMs);
+              }, nms + 30);
+          })();
         }
         if (sanim) sanim.onfinish = landedSlip;
         setTimeout(landedSlip, dur + 140);
@@ -3343,7 +3912,8 @@
     setTimeout(function () { app.classList.remove('shake-big'); }, 560);
   }
 
-  function countUp(total, dur, withCelebrate) {
+  function countUp(total, dur, withCelebrate, keepWinbarMain) {
+    /* v15: keepWinbarMain=true — 카운트업 중에도 승리바 큰 줄(1단계 보너스 지급중..)을 덮지 않는다 */
     return new Promise(function (resolve) {
       var from = state.balance - total;
       var t0 = performance.now();
@@ -3352,12 +3922,12 @@
         var e = 1 - Math.pow(1 - p, 2.4);
         var v = Math.round(total * e);
         balanceEl.textContent = fmt(from + v);
-        wbMain.textContent = '당첨 +' + fmt(v);
+        if (!keepWinbarMain) wbMain.textContent = '당첨 +' + fmt(v);
         if (withCelebrate) cbAmount.textContent = '+' + fmt(v) + ' 레드';
         if (p < 1) requestAnimationFrame(step);
         else {
           balanceEl.textContent = fmt(state.balance);
-          wbMain.textContent = '당첨 +' + fmt(total);
+          if (!keepWinbarMain) wbMain.textContent = '당첨 +' + fmt(total);
           if (withCelebrate) cbAmount.textContent = '+' + fmt(total) + ' 레드';
           resolve();
         }
@@ -3661,34 +4231,32 @@
       bigShake();
     });
 
-    /* ② 2·3·4열: 1칸만 어긋난 채 먼저 멈췄다가, 열마다 다른 행(2열 0행 · 3열 3행 · 4열 2행)에서 1칸 더 돌며 딸깍
-       v13: 슬립 대기를 1.5~2초로 늘려 스릴 연장 — 금빛 맥동 + 미세 진동 + 가속 미니 클롭/하트 틱 + BGM duck 0.75
-       실측 starts 840/1410/1980ms · slipPause 1500/1725/1950ms · nudge 630ms → snap ≈ 3.60 / 4.34 / 5.07s */
-    var starts = [T(SLIP_START_MS[0]), T(SLIP_START_MS[1]), T(SLIP_START_MS[2])];
-    var pauses = [T(SLIP_PAUSE_MS[0]), T(SLIP_PAUSE_MS[1]), T(SLIP_PAUSE_MS[2])];
-    var nudge = T(SLIP_NUDGE_MS);
-    for (var ci = 1; ci <= 3; ci++) {
-      await waitTo(starts[ci - 1]);
-      (function (col) {
-        var row = JACKPOT_SLIP_ROWS[col];
-        var pr = land(col, {
-          m: 5, dur: T(400), mode: 'slip', slipRow: row, slipSym: JACKPOT_SLIP_SYMS[col],
-          slipPause: pauses[col - 1], nudge: nudge,
-          onSlip: function (r) {
-            var e = { t: Math.round(performance.now() - t0), col: col + 1, row: r };
-            jackpotInfo.slipEvents.push(e);
-            ev('slip', e);
-            if (state.sound) sfx.clop(0, 0.6, 1.15);
-          },
-          onSnap: function (r) {
-            ev('snap', { col: col + 1, row: r });
-            markWildAura(col);
-            try { var c0 = cellCenterViewport(r * 4 + col); FX.sparks(c0.x, c0.y, 18, 'gold'); } catch (e2) {}
-            if (state.sound) sfx.stop(col, 1.15);
-          }
-        });
-        jobs.push(pr);
-      })(ci);
+    /* ② 2·3·4열: 1칸만 어긋난 채 먼저 멈췄다가 → 그 1칸이 여러 바퀴 돌며 '찰칵' 레드마로 맞는다
+       v15(3D빔): 2열 ~3,800ms(5바퀴) → 3열 ~5,000ms(7바퀴) → 4열 ~6,400ms(9바퀴) — 순차 진행 = ~15초 빌드업!
+       열마다 다른 행(2열 0행 · 3열 3행 · 4열 2행)에서 어긋난 채 고속→중속→슬로우 감속 후 16/16 완성 */
+    var landDur = T(SLIP_LAND_MS);
+    await waitTo(T(300) + T(520) + 150);             /* 1열 착지 직후 2열 슬립 시작 */
+    for (let ci = 1; ci <= 3; ci++) {
+      if (ci > 1) await wait(SLIP_GAP_MS);
+      var row = JACKPOT_SLIP_ROWS[ci];
+      var pr = land(ci, {
+        m: 5, dur: landDur, mode: 'slip', slipRow: row, slipSym: JACKPOT_SLIP_SYMS[ci],
+        slipSpin: SLIP_SPIN_MS[ci - 1], slipTurns: SLIP_TURNS[ci - 1],
+        onSlip: function (r) {
+          var e = { t: Math.round(performance.now() - t0), col: ci + 1, row: r };
+          jackpotInfo.slipEvents.push(e);
+          ev('slip', e);
+          if (state.sound) sfx.clop(0, 0.6, 1.15);
+        },
+        onSnap: function (r) {
+          ev('snap', { col: ci + 1, row: r });
+          markWildAura(ci);
+          try { var c0 = cellCenterViewport(r * 4 + ci); FX.sparks(c0.x, c0.y, 18, 'gold'); } catch (e2) {}
+          if (state.sound) sfx.stop(ci, 1.15);
+        }
+      });
+      jobs.push(pr);
+      await pr;
     }
     await Promise.all(jobs.slice());
     stopHoof(); stopStageSfx(); stopReachTension(); Bgm.duck(false);
@@ -3711,7 +4279,9 @@
     }
     var feverStartAt = performance.now();
     /* ① 완성 순간 황금 동전 대폭발 + 스포트라이트 시작 (연속 추임새는 15초 피날레 시작과 함께) */
+    bonusMode = false;                               /* v15: 5단계 잭팟 = 황금 레드마 동전 대폭발 */
     FX.coinMegaBurst();
+    FX.setBeamMode('jackpot-club');                  /* v15: 나이트 클럽 초고속 회전 빔 (15초 피날레 끝까지) */
     FX.jackpotFever(JACKPOT_FEVER_MS, { skipMega: true, delayMs: 1150 });
     ev('mega-burst', { coins: FX.status().coinCount });
     await runJackpotFever(res, feverStartAt);
@@ -3780,6 +4350,7 @@
     setWinbar('win jackpot', '👑', '잭팟 완료 +' + fmt(feverState.paid), '올 레드마 16칸 · ' + elapsed + 'ms 피날레');
     FX.fireworks(3);
     await wait(240);
+    FX.setBeamMode(null);                            /* v15: 클럽 빔 OFF */
     hideFeverBar();
     hideCelebrate();
     clearWinVisuals();
@@ -3791,18 +4362,80 @@
   }
 
   /* ---------- 1~4단계 예시 스톱(꽝) — 단계 보너스를 몇 판에 나눠 연속 그림 매칭으로 분할 지급 후 기본색·평시 BGM 복귀 ---------- */
+  /* v15 — 1·2단계 꽝 보너스 시작: ① 해당 단계 BGM 즉시 정지(0.12초 페이드아웃 → stop)
+     ② 그 정지 시각에 A안 축하 음악(1단계 stage1-bonus-fanfare.mp3 · 2단계 stage2-bonus-fanfare.mp3) 단독 시작.
+     반환 { stopPerf, startPerf(팡파레 0초), dur, played, ... } — 3판 타이밍의 기준 시각 */
+  async function startStageBonusFanfare(stage) {
+    var cfg = STAGE_FANFARE[stage], fst = fanfares[stage];
+    var fs = STAGE_FAN_HOLD_SEC;               /* 해당 단계 BGM 페이드아웃 0.26초 */
+    var cross = STAGE_FAN_CROSS_SEC;           /* 팡파레 equal-power fade-in 0.22초 */
+    var lead = STAGE_FAN_CROSS_LEAD;           /* hold 시점 -0.14초부터 fade-in -> 빈틈 0.00초 */
+    var out = { stage: stage, file: cfg.file, gain: cfg.gain, fadeSec: fs, crossSec: cross, crossLeadSec: lead,
+      holdPerf: 0, stopPerf: 0, startPerf: 0, startAc: 0, silentPerf: 0, dur: 0, played: false, preloadWaitMs: 0 };
+    var c0 = state.sound ? ac() : null;
+    if (c0 && !(fst.buf && fst.ctx === c0)) {
+      var w0 = performance.now();
+      try { await loadFanfareBuffer(stage, c0); } catch (e) {}
+      out.preloadWaitMs = Math.round(performance.now() - w0);
+    }
+    var c = (state.sound && AC && AC.state !== 'closed') ? AC : null;
+    if (c && fst.buf && fst.ctx === c) {
+      /* 1단계·2단계·3단계 공통 크로스페이드 전환 — 시각을 AC 시계로 함께 예약 */
+      var holdAc = c.currentTime + lead + 0.005;   /* BGM 페이드아웃 시작(hold) 시각 */
+      var fanAc = holdAc - lead;                   /* 팡파레 0초 = hold -0.14초 */
+      var rec = playStageFanfare(stage, fanAc, { fadeIn: cross });   /* 0.22초 equal-power fade-in 으로 단독 시작 */
+      if (rec) {
+        var silentAc = Bgm.holdForFanfare(fs, cfg.tag, holdAc);       /* hold부터 0.26초 equal-power 페이드아웃 -> 완전 정지 */
+        out.played = true; out.startPerf = rec.startPerf; out.startAc = +rec.startAc.toFixed(4); out.dur = +rec.dur.toFixed(3);
+        out.holdPerf = Math.round(rec.startPerf + lead * 1000);       /* stopPerf = hold(페이드아웃 시작) 시각 — 이전 필드명 호환 */
+        out.stopPerf = out.holdPerf;
+        out.silentPerf = Math.round(out.holdPerf + fs * 1000);
+        out.holdAc = +holdAc.toFixed(4); out.silentAc = +(silentAc || 0).toFixed(4);
+        out.fadeIn = rec.fadeIn; out.expoRamp = !!rec.curveOk;
+        return out;
+      }
+    }
+    var tStop = performance.now();
+    try { Bgm.holdForFanfare(fs, cfg.tag); } catch (e) {}
+    out.holdPerf = Math.round(tStop); out.stopPerf = out.holdPerf;
+    out.startPerf = Math.round(tStop + lead * 1000);
+    out.silentPerf = Math.round(tStop + fs * 1000);
+    return out;
+  }
   async function runStageBonus(stage) {
     var total = 0;
     try { total = Engine.evaluate(DEMO_GRIDS[stage]).total; } catch (e) { total = 0; }
+    var cfg = STAGE_FANFARE[stage] || null;      /* v15: 1단계(빨강)·2단계(주황) 꽝 전용 — A안 축하 음악 · 'N단계 보너스 지급중..' (3~4단계는 기존 그대로) */
+    if (cfg) total = cfg.total;                  /* 스톱 보너스 총액 — 1단계 10,000 · 2단계 100,000 레드 (3판 분할 합계 정확 일치) */
     var N = STAGE_BONUS_ROUNDS;
     var parts = splitParts(total, N);
+    var isFan = !!cfg;
     var startAt = performance.now();
     stageBonusState = { active: true, stage: stage, total: total, paid: 0, rounds: 0, plan: parts.slice(), log: [], startAt: Math.round(startAt), endAt: 0, elapsed: 0 };
-    showFeverBar({ mode: 'stage', kicker: 'STAGE BONUS', title: stage + '단계 예시 스톱 보너스', total: total, paid: 0, sub: '0 / ' + N + '판 · 분할 지급!', animate: true });
-    setWinbar('win high', '🎁', stage + '단계 보너스 분할 지급!', '예시 스톱 · 총 ' + fmt(total) + ' 레드');
+    bonusMode = (stage === 5);                    /* v15: 5단계 꽝 = 실버 레드마 동전 판정 */
+    if (stage === 5) FX.setBeamMode('stage5-bust');   /* v15: 5단계 꽝 = 350° 회전 네온 서치라이트 빔 ON */
+    var fan0 = Math.round(startAt);              /* 팡파레 0초(performance.now 기준) — 강박 타이밍의 기준 */
+    if (isFan) {
+      var fan = await startStageBonusFanfare(stage); /* ① 해당 단계 BGM 즉시 정지 ② A안 단독 재생 */
+      fan0 = fan.startPerf || Math.round(performance.now());
+      stageBonusState.fanfare = fan;
+      stageBonusState.beats = cfg.beats.slice();
+      stageBonusState.label = cfg.label;
+      showFeverBar({ mode: 'stage', kicker: 'STAGE BONUS', title: cfg.label, total: total, paid: 0, sub: '0 / ' + N + '판 · 분할 지급!', animate: true });
+      setWinbar('win high', '🎁', cfg.label, '예시 스톱 · 총 ' + fmt(total) + ' 레드');
+    } else {
+      showFeverBar({ mode: 'stage', kicker: 'STAGE BONUS', title: stage + '단계 예시 스톱 보너스', total: total, paid: 0, sub: '0 / ' + N + '판 · 분할 지급!', animate: true });
+      setWinbar('win high', '🎁', stage + '단계 보너스 분할 지급!', '예시 스톱 · 총 ' + fmt(total) + ' 레드');
+    }
     if (state.sound) { sfx.reachHit(); }
     var roundDur = 1250;
     for (var r = 0; r < N; r++) {
+      if (isFan) {
+        /* 3/3판 '지급 완료'(카운트업 끝)가 A안 강박(1단계 2.20·4.35·6.55 / 2단계 2.175·4.315·6.42초)에 닿도록 — 스핀은 (강박 − 0.9초)에 시작 */
+        var spinAt = fan0 + cfg.beats[r] - cfg.lead;
+        var pre = spinAt - performance.now();
+        if (pre > 0) await wait(pre);
+      }
       startReelSpin(); startHoof();
       var ev = feverSpinResult(r);
       var cfinals = [];
@@ -3823,28 +4456,58 @@
       stageBonusState.paid += amt; stageBonusState.rounds = r + 1;
       stageBonusState.log.push({ round: r + 1, amount: amt, at: Math.round(performance.now() - startAt), lines: ev.lines.length });
       var mr = monitorEl.getBoundingClientRect();
-      FX.coinBurst(mr.left + mr.width * (0.3 + Math.random() * 0.4), mr.top + mr.height * (0.35 + Math.random() * 0.3), 10 + (r === N - 1 ? 14 : 0), { power: 0.9 });
-      FX.sparks(mr.left + mr.width / 2, mr.top + mr.height / 2, 12, 'gold');
+      var silverCoin = stage >= 3;                /* v15 3단계 — 실버 레드마 동전 대폭발 (1·2단계는 기존 골드 그대로) */
+      var coinTheme = silverCoin ? 'silver' : 'gold';
+      if (silverCoin && r === N - 1) {
+        FX.coinMegaBurst();                       /* 3/3판 최종 히트 — 실버 레드마 동전 대폭발 */
+        FX.sparks(mr.left + mr.width / 2, mr.top + mr.height / 2, 22, 'ice');
+      } else {
+        FX.coinBurst(mr.left + mr.width * (0.3 + Math.random() * 0.4), mr.top + mr.height * (0.35 + Math.random() * 0.3), (10 + (r === N - 1 ? 14 : 0)) * (silverCoin ? 2 : 1), { power: silverCoin ? 1.08 : 0.9, theme: coinTheme });
+        FX.sparks(mr.left + mr.width / 2, mr.top + mr.height / 2, silverCoin ? 18 : 12, silverCoin ? 'ice' : 'gold');
+      }
       if (state.sound) { if (r === N - 1) sfx.winHigh(); else sfx.winMid(); }
       animateFeverAccum(stageBonusState.paid - amt, stageBonusState.paid, total, 380, (r + 1) + ' / ' + N + '판 · 누적 ' + fmt(stageBonusState.paid) + ' 레드');
-      await countUp(amt, 380, false);
-      setWinbar('win high', '🎁', '당첨 +' + fmt(amt), (r + 1) + ' / ' + N + '판 · 누적 ' + fmt(stageBonusState.paid) + ' / ' + fmt(total));
-      updateFeverBar(stageBonusState.paid, total, (r + 1) + ' / ' + N + '판 · 누적 ' + fmt(stageBonusState.paid) + ' 레드', stageBonusState.paid / total * 100);
-      var target = startAt + roundDur * (r + 1);
-      var remain = target - performance.now();
-      if (remain > 0) await wait(remain);
+      if (isFan) {
+        /* 승리바 큰 줄은 'N단계 보너스 지급중..' 유지 — 이번 판 지급액은 작은 줄에 */
+        setWinbar('win high', '🎁', cfg.label, '당첨 +' + fmt(amt) + ' · ' + (r + 1) + ' / ' + N + '판 · 누적 ' + fmt(stageBonusState.paid) + ' / ' + fmt(total));
+        await countUp(amt, 380, false, true);
+        updateFeverBar(stageBonusState.paid, total, (r + 1) + ' / ' + N + '판 · 누적 ' + fmt(stageBonusState.paid) + ' 레드', stageBonusState.paid / total * 100);
+        stageBonusState.log[stageBonusState.log.length - 1].doneAt = Math.round(performance.now() - startAt);
+        stageBonusState.log[stageBonusState.log.length - 1].beatAt = fan0 + cfg.beats[r];
+      } else {
+        await countUp(amt, 380, false);
+        setWinbar('win high', '🎁', '당첨 +' + fmt(amt), (r + 1) + ' / ' + N + '판 · 누적 ' + fmt(stageBonusState.paid) + ' / ' + fmt(total));
+        updateFeverBar(stageBonusState.paid, total, (r + 1) + ' / ' + N + '판 · 누적 ' + fmt(stageBonusState.paid) + ' 레드', stageBonusState.paid / total * 100);
+        var target = startAt + roundDur * (r + 1);
+        var remain = target - performance.now();
+        if (remain > 0) await wait(remain);
+      }
     }
     stageBonusState.active = false;
-    stageBonusState.endAt = Math.round(performance.now());
-    stageBonusState.elapsed = stageBonusState.endAt - stageBonusState.startAt;
-    lastStageBonus = stageBonusState;
-    await wait(200);
+    if (isFan) {
+      /* 3/3판 완료(최종 히트: 1단계 6.55초 · 2단계 6.42초) → 축하 음악이 자연스럽게 끝날 때까지(1단계 7.97초 · 2단계 8.80초) → 0단계 시안 기본 복귀 */
+      var endPerf = fan0 + cfg.beats[N - 1] + cfg.coda;
+      var coda = endPerf - performance.now();
+      if (coda > 0) await wait(coda);
+      await wait(80);
+      stageBonusState.endAt = Math.round(performance.now());
+      stageBonusState.elapsed = stageBonusState.endAt - stageBonusState.startAt;
+      lastStageBonus = stageBonusState;
+    } else {
+      stageBonusState.endAt = Math.round(performance.now());
+      stageBonusState.elapsed = stageBonusState.endAt - stageBonusState.startAt;
+      lastStageBonus = stageBonusState;
+      await wait(200);
+    }
     hideFeverBar();
     clearWinVisuals();
     resetStage();
-    setActiveStage(0);        /* 기본색·평시 BGM 복귀 */
+    setActiveStage(0);        /* 기본색·평시 BGM 복귀 (1·2단계는 BGM 홀드 중 → 여기서 단계만 0으로 기록) */
+    if (stage === 5) FX.setBeamMode(null);       /* v15: 5단계 꽝 빔 OFF */
+    bonusMode = false;
     applyStageVisual(0);
     stageChip.hidden = true; finalBadge.hidden = true;
+    if (isFan) { try { Bgm.releaseFanfare(); } catch (e) {} }   /* v15: 팡파레 끝 → 0단계 시안 BGM 다시 켜기 */
   }
 
   /* 스핀 마무리 공용 꼬리 — 자동 스핀 예약·테스트 스텝 진행 */
@@ -4012,8 +4675,9 @@
       if (tier === 4) { setActiveStage(0); applyStageVisual(0); }   /* 비올레드마 자연 잭팟도 기본색·평시 BGM 복귀 */
       for (var c2 = 0; c2 < 4; c2++) reelEls[c2].classList.remove('spot');
     } else {
-      if (activeStage >= 1 && activeStage <= 4) {
-        /* v12: 1~4단계 예시 스톱(꽝) — 단계 보너스를 몇 판에 나눠 연속 그림 매칭으로 분할 지급 후 기본색·평시 BGM 복귀 */
+      if (activeStage >= 1) {
+        /* v12: 1~4단계 예시 스톱(꽝) — 단계 보너스를 몇 판에 나눠 연속 그림 매칭으로 분할 지급 후 기본색·평시 BGM 복귀
+           v15: 5단계 꽝(예시 스톱 보너스 400만)도 같은 경로 — C안 팡파레·실버 동전·350° 빔 */
         await wait(plan >= 1 ? 260 : 120);
         await runStageBonus(activeStage);
       } else {
@@ -4315,7 +4979,7 @@
     STAGE_BGM_FILES: STAGE_BGM_FILES,
     STAGE_BGM_LOOP: STAGE_BGM_LOOP,
     JACKPOT_SLIP_ROWS: JACKPOT_SLIP_ROWS,
-    JACKPOT_SLIP: { starts: [T(SLIP_START_MS[0]), T(SLIP_START_MS[1]), T(SLIP_START_MS[2])], slipPause: [T(SLIP_PAUSE_MS[0]), T(SLIP_PAUSE_MS[1]), T(SLIP_PAUSE_MS[2])], nudge: T(SLIP_NUDGE_MS), slipRows: [JACKPOT_SLIP_ROWS[1], JACKPOT_SLIP_ROWS[2], JACKPOT_SLIP_ROWS[3]], table: [SLIP_START_MS.slice(), SLIP_PAUSE_MS.slice(), SLIP_NUDGE_MS], tick: SLIP_TICK_MS, duckMul: SLIP_DUCK_MUL },
+    JACKPOT_SLIP: { start: T(SLIP_START_MS[0]), spinMs: SLIP_SPIN_MS.slice(), turns: SLIP_TURNS.slice(), landMs: T(SLIP_LAND_MS), gapMs: SLIP_GAP_MS, slipRows: [JACKPOT_SLIP_ROWS[1], JACKPOT_SLIP_ROWS[2], JACKPOT_SLIP_ROWS[3]], tick: SLIP_TICK_MS, duckMul: SLIP_DUCK_MUL },
     get jackpot() {
       return {
         info: jackpotInfo,
@@ -4328,6 +4992,21 @@
     get stageBonus() { return stageBonusState; },
     get lastStageBonus() { return lastStageBonus; },
     STAGE_BONUS_ROUNDS: STAGE_BONUS_ROUNDS,
+    /* v15 — 1·2단계 꽝 전용 A안 축하 음악 검증용 */
+    stage1Fanfare: function () { return fanfareStatus(1); },
+    stage2Fanfare: function () { return fanfareStatus(2); },
+    stage3Fanfare: function () { return fanfareStatus(3); },
+    stage4Fanfare: function () { return fanfareStatus(4); },
+    stage5Fanfare: function () { return fanfareStatus(5); },
+    stageFanfare: function (stage) { return fanfareStatus(stage || 1); },
+    coinDebug: function () { return FX.coinDebug(); },
+    setCoinTheme: function (t) { return FX.setCoinTheme(t); },
+    STAGE1_BONUS: { file: STAGE1_BONUS_FILE, gain: STAGE1_BONUS_GAIN, fadeSec: STAGE_FAN_HOLD_SEC, crossSec: STAGE_FAN_CROSS_SEC, crossLeadSec: STAGE_FAN_CROSS_LEAD, beatsMs: STAGE1_BONUS_BEATS.slice(), leadMs: STAGE1_BONUS_LEAD, codaMs: STAGE1_BONUS_CODA, label: STAGE1_BONUS_LABEL, total: STAGE_BONUS_TOTAL[1] },
+    STAGE2_BONUS: { file: STAGE2_BONUS_FILE, gain: STAGE2_BONUS_GAIN, fadeSec: STAGE_FAN_HOLD_SEC, crossSec: STAGE_FAN_CROSS_SEC, crossLeadSec: STAGE_FAN_CROSS_LEAD, beatsMs: STAGE2_BONUS_BEATS.slice(), leadMs: STAGE2_BONUS_LEAD, codaMs: STAGE2_BONUS_CODA, label: STAGE2_BONUS_LABEL, total: STAGE_BONUS_TOTAL[2] },
+    STAGE3_BONUS: { file: STAGE3_BONUS_FILE, gain: STAGE3_BONUS_GAIN, fadeSec: STAGE_FAN_HOLD_SEC, crossSec: STAGE_FAN_CROSS_SEC, crossLeadSec: STAGE_FAN_CROSS_LEAD, beatsMs: STAGE3_BONUS_BEATS.slice(), leadMs: STAGE3_BONUS_LEAD, codaMs: STAGE3_BONUS_CODA, label: STAGE3_BONUS_LABEL, total: STAGE_BONUS_TOTAL[3] },
+    STAGE4_BONUS: { file: STAGE4_BONUS_FILE, gain: STAGE4_BONUS_GAIN, fadeSec: STAGE_FAN_HOLD_SEC, crossSec: STAGE_FAN_CROSS_SEC, crossLeadSec: STAGE_FAN_CROSS_LEAD, beatsMs: STAGE4_BONUS_BEATS.slice(), leadMs: STAGE4_BONUS_LEAD, codaMs: STAGE4_BONUS_CODA, label: STAGE4_BONUS_LABEL, total: STAGE_BONUS_TOTAL[4] },
+    STAGE5_BONUS: { file: STAGE5_BONUS_FILE, gain: STAGE5_BONUS_GAIN, fadeSec: STAGE_FAN_HOLD_SEC, crossSec: STAGE_FAN_CROSS_SEC, crossLeadSec: STAGE_FAN_CROSS_LEAD, beatsMs: STAGE5_BONUS_BEATS.slice(), leadMs: STAGE5_BONUS_LEAD, codaMs: STAGE5_BONUS_CODA, label: STAGE5_BONUS_LABEL, total: STAGE_BONUS_TOTAL[5] },
+    STAGE_FAN: { holdSec: STAGE_FAN_HOLD_SEC, crossSec: STAGE_FAN_CROSS_SEC, crossLeadSec: STAGE_FAN_CROSS_LEAD },
     demo: {
       enabled: TEST_DEMO_CYCLE,
       get len() { return demoPlan ? demoPlan.total : 0; },
