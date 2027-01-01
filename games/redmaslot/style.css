@@ -800,3 +800,31 @@ html[data-theme="light"] .fb-sub { color: #9A3412; }
 .reels.all-redma-win .cell.win img { animation: iconBreath 1.2s ease-in-out .1s infinite alternate; }
 .reels.all-redma-win .cell.win { animation: cellWin .9s ease-in-out infinite alternate; }
 .fb-accum .fb-total { font-size: .58em; opacity: .86; font-weight: 800; }
+
+/* ============================================================
+   v16 — 예시 진행 표시: ● ON N단계 예시중... (activeStage 1~5 동안만 표시 · 천천히 깜빡임)
+   · 상단 brand-copy 안, 테스트 코스 배지(demoBadge) 옆에 인라인으로 흐르며 좁은 화면에서는 자연스럽게 줄바꿈 — 겹침 0
+   ============================================================ */
+.stage-demo-note {
+  display: inline-flex; align-items: center; gap: 5px; margin: 5px 0 0 6px;
+  padding: 2px 10px 3px; border-radius: 999px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .04em; line-height: 1.2;
+  color: #FDE68A; background: rgba(251,191,36,.13); border: 1px solid rgba(251,191,36,.48);
+  animation: stageDemoPulse 1.6s ease-in-out infinite;
+}
+.stage-demo-note[hidden] { display: none; }
+.stage-demo-note .sdn-led { display: inline-block; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--sdn-color, #FB7185); box-shadow: 0 0 6px 1.5px var(--sdn-glow, rgba(251,113,133,.85)); }
+.stage-demo-note .sdn-on { font-weight: 900; font-size: 10px; letter-spacing: .06em; }
+.stage-demo-note .sdn-text { font-weight: 800; }
+.stage-demo-note[data-stage="1"] { --sdn-color: #FB7185; --sdn-glow: rgba(251,113,133,.85); color: #FECDD3; border-color: rgba(251,113,133,.55); background: rgba(251,113,133,.14); }
+.stage-demo-note[data-stage="2"] { --sdn-color: #FB923C; --sdn-glow: rgba(251,146,60,.85); color: #FED7AA; border-color: rgba(251,146,60,.55); background: rgba(251,146,60,.14); }
+.stage-demo-note[data-stage="3"] { --sdn-color: #FACC15; --sdn-glow: rgba(250,204,21,.85); color: #FEF08A; border-color: rgba(250,204,21,.55); background: rgba(250,204,21,.13); }
+.stage-demo-note[data-stage="4"] { --sdn-color: #4ADE80; --sdn-glow: rgba(74,222,128,.85); color: #BBF7D0; border-color: rgba(74,222,128,.55); background: rgba(74,222,128,.13); }
+.stage-demo-note[data-stage="5"] { --sdn-color: #60A5FA; --sdn-glow: rgba(96,165,250,.9); color: #BFDBFE; border-color: rgba(96,165,250,.58); background: rgba(96,165,250,.15); }
+@keyframes stageDemoPulse { 0%, 100% { opacity: 1; } 50% { opacity: .42; } }
+html[data-theme="light"] .stage-demo-note[data-stage="1"] { color: #9F1239; background: rgba(251,113,133,.16); border-color: rgba(225,29,72,.45); }
+html[data-theme="light"] .stage-demo-note[data-stage="2"] { color: #9A3412; background: rgba(251,146,60,.16); border-color: rgba(234,88,12,.45); }
+html[data-theme="light"] .stage-demo-note[data-stage="3"] { color: #854D0E; background: rgba(250,204,21,.18); border-color: rgba(202,138,4,.5); }
+html[data-theme="light"] .stage-demo-note[data-stage="4"] { color: #166534; background: rgba(74,222,128,.16); border-color: rgba(22,163,74,.45); }
+html[data-theme="light"] .stage-demo-note[data-stage="5"] { color: #1E40AF; background: rgba(96,165,250,.16); border-color: rgba(37,99,235,.45); }
+@media (prefers-reduced-motion: reduce) { .stage-demo-note { animation: none; } }

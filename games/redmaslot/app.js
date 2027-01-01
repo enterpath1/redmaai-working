@@ -23,13 +23,17 @@
   var LS_THEME = 'redma_slot_theme_v1';
   var SYMS = Engine.SYMBOLS;
 
-  /* ★ 테스트 체험 모드 (스위치 한 줄) — true: 1→5단계 잭팟 쇼케이스 순환 / false: 기존 순수 확률 그대로 */
+  /* ★ 테스트 체험 모드 (스위치 한 줄) — true: v16 6코스 테스트 사이클 / false: 실제 운영(순수 확률 + 네트워크 200판 게이트) */
   var TEST_DEMO_CYCLE = true;
-  /* 예고 단계 지속(hold) — 한 단계 색은 최소 10판 ~ 최대 20판(매번 랜덤) 유지 */
+  /* 실제 운영 예고 단계 지속(hold) — 한 단계 색은 최소 10판 ~ 최대 20판(매번 랜덤) 유지 (TEST_DEMO_CYCLE=false 경로 전용) */
   var STAGE_HOLD_MIN = 10;
   var STAGE_HOLD_MAX = 20;
-  /* 1단계 전 리드인(기본 시안) 3~5판 */
-  var DEMO_LEAD_MIN = 3, DEMO_LEAD_MAX = 5;
+  /* v16 — 테스트 6코스 사이클: 코스 1~5 = 1~5단계 꽝(예시 스톱 보너스) · 코스 6 = 5단계 올 레드마 잭팟 → 다시 코스 1로 무한 순환
+     · 0단계 시작 대기 2~3판 · 각 단계 유지(hold) 3~4판 — 6코스를 짧고 경쾌하게 반복 */
+  var DEMO_COURSE_COUNT = 6;
+  var DEMO_COURSE_LABELS = ['', '1단계 꽝', '2단계 꽝', '3단계 꽝', '4단계 꽝', '5단계 꽝', '5단계 잭팟'];
+  var DEMO_LEAD_MIN = 2, DEMO_LEAD_MAX = 3;
+  var DEMO_HOLD_MIN = 3, DEMO_HOLD_MAX = 4;
   /* 1단계(빨강) 예고 문턱 — 4×4·10라인 시뮬레이션 60만 스핀 실측: total ≥ 2,400 & < 3,500 = 6.30% (약 15.9스핀에 1번 · 10~20스핀 구간). 배당은 0줄 변경 */
   var STAGE_1_MIN = 2400;
   /* v12: 올 레드마(16칸 전부 WILD) 잭팟 — 10라인 모두 WILD×4 = 6,000,000 레드 */
@@ -132,10 +136,12 @@
     4: [6,6,6,6, 4,0,7,3, 2,5,0,6, 1,7,4,5], /* 4단계 · 챔피언 백마 4매치 90,000 */
     5: ALL_WILD_GRID                           /* 5단계 · 올 레드마 16칸 잭팟 6,000,000 */
   };
+  /* v16 — 꽝(예시 스톱) 판 안전망 그리드: 당첨 0줄 + 앞 3열 리치 0 (자연 꽝 추첨이 400번 모두 빗나갈 때만 사용) */
+  var DEMO_LOSE_GRID = [3,4,2,0, 0,0,2,2, 1,3,5,4, 7,5,4,3];
 
   /* ---------------- DOM ---------------- */
   var app = $('app'), reelsEl = $('reels'), monitorEl = $('monitor'), moodCv = $('moodLight');
-  var demoBadge = $('demoBadge'), demoStepEl = $('demoStep'), demoTotalEl = $('demoTotal'), demoHoldEl = $('demoHold');
+  var demoBadge = $('demoBadge'), demoCourseEl = $('demoCourse'), demoStepEl = $('demoStep'), demoTotalEl = $('demoTotal'), demoHoldEl = $('demoHold');
   var linesSvg = $('linesSvg'), balanceEl = $('balance'), winbarEl = $('winbar'), wbIco = $('wbIco'), wbMain = $('wbMain'), wbSub = $('wbSub');
   var spinBtn = $('btnSpin'), spinLabel = $('spinLabel');
   var btnAuto10 = $('btnAuto10'), btnAuto50 = $('btnAuto50'), btnRecharge = $('btnRecharge');
@@ -143,6 +149,7 @@
   var themeIco = $('themeIco'), themeTxt = $('themeTxt'), btnInfo = $('btnInfo');
   var btnBack = $('btnBack');
   var stageChip = $('stageChip'), stageStep = $('stageStep'), stageName = $('stageName'), finalBadge = $('finalBadge');
+  var stageDemoNoteEl = $('stageDemoNote'), stageDemoTextEl = $('stageDemoText');
   var celebrateEl = $('celebrate'), cbKicker = $('cbKicker'), cbTitle = $('cbTitle'), cbAmount = $('cbAmount');
   var payModal = $('payModal'), payClose = $('payClose'), payBody = $('payBody');
   var toastEl = $('toast'), flashEl = $('flash');
@@ -166,7 +173,7 @@
 
   var rng = Engine.makeRng();
   var reelEls = [], stripEls = [], pitch = 0;
-  var lastResult = null, forcedGrid = null, demoStep = 1;   /* 테스트 체험 모드: 다음 스핀 번호(1~demoPlan.total) */
+  var lastResult = null, forcedGrid = null, demoStep = 1, demoCourse = 1;   /* v16 테스트 6코스: 현재 코스(1~6) · 다음 스핀 번호(1~demoPlan.total) */
   var running = false;
   var autoTimer = null, celebrateTimer = null, toastTimer = null;
   var tickTimer = null;
@@ -3427,7 +3434,22 @@
      한 판이 끝나도 색은 유지되고, 더 높은 단계로 넘어갈 때만 바뀐다.
      실전에서 예시 스톱(꽝 · 0원)이면 0(시안)으로, 5단계 잭팟 완주 후에도 0(시안)으로 서서히 복귀. */
   var activeStage = 0, stageSpins = 0;
+  /* v16 — 예시 진행 표시: activeStage 1~5 동안 상단에 '● ON N단계 예시중...' 고정 표시(천천히 깜빡임 · CSS stageDemoPulse),
+     예시 종료(activeStage === 0) 되면 즉시 hidden 으로 깔끔하게 숨긴다 (보너스 지급 전·중 모두 포함) */
+  function renderStageDemoNote(level) {
+    if (!stageDemoNoteEl) return;
+    var lv = level | 0;
+    if (lv < 1 || lv > 5) {
+      stageDemoNoteEl.hidden = true;
+      stageDemoNoteEl.removeAttribute('data-stage');
+      return;
+    }
+    stageDemoNoteEl.setAttribute('data-stage', String(lv));
+    if (stageDemoTextEl) stageDemoTextEl.textContent = lv + '단계 예시중...';
+    stageDemoNoteEl.hidden = false;
+  }
   function applyStageVisual(level) {
+    renderStageDemoNote(level);
     if (level === 0) { app.removeAttribute('data-stage'); Mood.reset(); return; }
     app.setAttribute('data-stage', String(level));
     if (level === 1) Mood.set({ palette: 'red', halo: 1.25, dual: 0 });
@@ -4038,40 +4060,85 @@
   }
 
   /* ============================================================
-     테스트 체험 모드 — 1→5단계 잭팟 쇼케이스 순환
-     · 리드인 3~5판(기본 시안) → 1·2·3·4단계가 각각 10~20판(랜덤) 유지 → 5단계 잭팟 → 새 순회
-     · 각 단계 진입 판은 대본 그리드, 그 사이 판은 자연 추첨(현재 단계 이하 예고만) — 색이 중간에 꺼지지 않음
+     v16 — 실제 운영 네트워크 200판 게이트 (미연결 스텁 · TEST_DEMO_CYCLE=false 경로 전용)
+     · 지금은 항상 null 반환 = 기존 순수 확률 그대로(영향 0).
+     · 연결 지점(설계서 work/redmaslot-v16-design/NETWORK-200-DESIGN.md):
+       ① 스핀 시작 시 Supabase RPC increment_slot_spin_and_check() → total_spins · spins_since_jackpot · stage4_open · stage5_open
+       ② 체험/무료 모드: 4단계(고급) · 5단계(올 레드마 잭팟) 결과 차단 → total_spins 누적 200판 도달 시에만 5단계 잭팟 개방
+       ③ 잭팟 당첨 확정 시 서버 RPC 가 spins_since_jackpot = 0 원자적 리셋
+     ============================================================ */
+  var NETWORK_JACKPOT_THRESHOLD = 200;
+  function rollNetworkGate() {
+    return null;   /* 미연결 스텁 — 서버 RPC 연결 시 이 자리에서 게이트 판정 결과를 반환한다 */
+  }
+
+  /* ============================================================
+     v16 — 테스트 체험 모드: 6코스 6단계 사이클 (무한 순환)
+     · 코스 1: 0단계(2~3판) → 1단계(3~4판) → 꽝(1단계 보너스 10,000 · 골드 · A안) → 0단계 복귀
+     · 코스 2: 0 → 1 → 2단계 → 꽝(2단계 보너스 100,000 · 골드 · A안) → 0단계 복귀
+     · 코스 3: 0 → 1 → 2 → 3단계 → 꽝(3단계 보너스 1,000,000 · 실버 · D안) → 0단계 복귀
+     · 코스 4: 0 → 1 → 2 → 3 → 4단계 → 꽝(4단계 보너스 3,000,000 · 실버 · B안) → 0단계 복귀
+     · 코스 5: 0 → 1 → 2 → 3 → 4 → 5단계 → 꽝(5단계 보너스 4,000,000 · 실버 · C안 · 350° 빔) → 0단계 복귀
+     · 코스 6: 0 → 1 → 2 → 3 → 4 → 5단계 → 올 레드마 16칸 잭팟(6,000,000 · 황금 · 5단계 BGM 유지 · 클럽 빔 · 긴 슬립 15.3s) → 코스 1로 순환
+     · 각 단계 진입 판은 대본 그리드(DEMO_GRIDS), 유지 판은 자연 추첨(현재 단계 이하 예고만 · 꽝 없음)
+     · 꽝 판 = 당첨 없는 자연 추첨 → runStageBonus(activeStage) 가 그 단계 보너스를 3판 분할 지급
      ============================================================ */
   var demoPlan = null;
-  function rollDemoSchedule() {
+  function rollDemoSchedule(course) {
+    var c = parseInt(course, 10);
+    if (!(c >= 1 && c <= DEMO_COURSE_COUNT)) c = (demoCourse >= 1 && demoCourse <= DEMO_COURSE_COUNT) ? demoCourse : 1;
+    var stages = Math.min(c, 5);                 /* 코스 1~5: 목표 단계까지 / 코스 6: 5단계까지 오른 뒤 잭팟 */
     var leadIn = DEMO_LEAD_MIN + Math.floor(Math.random() * (DEMO_LEAD_MAX - DEMO_LEAD_MIN + 1));
     var holds = [];
-    /* v12: 1~4단계 + 5단계 홀드까지 각각 10~20판 랜덤 유지 — 5단계 진입 직후 바로 잭팟이 터지지 않는다 */
-    for (var i = 0; i < 5; i++) holds.push(STAGE_HOLD_MIN + Math.floor(Math.random() * (STAGE_HOLD_MAX - STAGE_HOLD_MIN + 1)));
+    for (var i = 0; i < stages; i++) holds.push(DEMO_HOLD_MIN + Math.floor(Math.random() * (DEMO_HOLD_MAX - DEMO_HOLD_MIN + 1)));
     var enters = [], m = leadIn + 1;
-    for (var s = 0; s < 5; s++) { enters.push(m); m += holds[s]; }
-    var jackpotStep = enters[4] + holds[4];   /* 5단계 홀드(10~20판)를 다 채운 뒤 올 레드마 잭팟 판 */
-    demoPlan = { leadIn: leadIn, holds: holds, enters: enters, jackpotStep: jackpotStep, total: jackpotStep };
+    for (var s = 0; s < stages; s++) { enters.push(m); m += holds[s]; }
+    var endStep = m;                             /* 마지막 단계 hold 를 다 채운 다음 판 = 꽝(코스 1~5) 또는 잭팟(코스 6) */
+    var isJackpot = (c === DEMO_COURSE_COUNT);
+    demoCourse = c;
+    demoPlan = {
+      course: c, kind: isJackpot ? 'jackpot' : 'bust', label: DEMO_COURSE_LABELS[c],
+      bustStage: isJackpot ? 0 : c, stages: stages,
+      leadIn: leadIn, holds: holds, enters: enters,
+      bustStep: isJackpot ? 0 : endStep, jackpotStep: isJackpot ? endStep : 0,
+      endStep: endStep, total: endStep
+    };
     return demoPlan;
   }
   function demoStageAt(step) {
     if (!demoPlan) rollDemoSchedule();
     var e = demoPlan.enters;
-    if (step >= e[4]) return 5;
-    if (step >= e[3]) return 4;
-    if (step >= e[2]) return 3;
-    if (step >= e[1]) return 2;
-    if (step >= e[0]) return 1;
+    for (var k = e.length - 1; k >= 0; k--) if (step >= e[k]) return k + 1;
     return 0;
+  }
+  function demoPhase(step) {
+    if (!demoPlan) rollDemoSchedule();
+    if (demoPlan.kind === 'jackpot' && step >= demoPlan.jackpotStep) return 'jackpot';
+    if (demoPlan.kind === 'bust' && step >= demoPlan.bustStep) return 'bust';
+    return 'ramp';
+  }
+  /* 꽝 판 — 당첨 0줄 · 리치 0인 자연 꽝 그리드 (400번 모두 빗나가면 안전망 그리드) */
+  function demoLoseResult() {
+    for (var i = 0; i < 400; i++) {
+      var r = Engine.spin(rng);
+      if (r.total === 0 && !r.lines.length && !r.hasJackpot) {
+        var cols = [0, 1, 2, 3].map(function (c2) { return [r.grid[c2], r.grid[4 + c2], r.grid[8 + c2], r.grid[12 + c2]]; });
+        if (!detectReach(cols).length) return r;
+      }
+    }
+    var g = DEMO_LOSE_GRID.slice();
+    var ev = Engine.evaluate(g); ev.grid = g;
+    return ev;
   }
   function demoSpinResult(step) {
     var s = demoStageAt(step);
-    /* 5단계 홀드를 다 채운 마지막 판 = 올 레드마(16칸) 잭팟 */
-    if (s === 5 && step >= demoPlan.jackpotStep) {
+    /* 코스 마지막 판 — 코스 6: 올 레드마 16칸 잭팟 / 코스 1~5: 꽝(예시 스톱 보너스) */
+    if (demoPlan.kind === 'jackpot' && step >= demoPlan.jackpotStep) {
       var ag = DEMO_GRIDS[5];
       var aev = Engine.evaluate(ag); aev.grid = ag.slice();
       return aev;
     }
+    if (demoPlan.kind === 'bust' && step >= demoPlan.bustStep) return demoLoseResult();
     /* 5단계 진입 판 = 챔피언 백마 4매치(90,000) — 5단계 진입 기대감 */
     if (s === 5 && step === demoPlan.enters[4]) {
       var g5 = DEMO_GRIDS[4];
@@ -4098,13 +4165,10 @@
     if (!TEST_DEMO_CYCLE) { demoBadge.hidden = true; return; }
     if (!demoPlan) rollDemoSchedule();
     demoBadge.hidden = false;
+    if (demoCourseEl) demoCourseEl.textContent = '코스 ' + demoPlan.course + '/' + DEMO_COURSE_COUNT;
     if (demoStepEl) demoStepEl.textContent = String(step);
     if (demoTotalEl) demoTotalEl.textContent = String(demoPlan.total);
-    if (demoHoldEl) {
-      var s = demoStageAt(step);
-      if (s === 5 && step >= demoPlan.jackpotStep) demoHoldEl.textContent = ' · JACKPOT';
-      else demoHoldEl.textContent = s ? (' · ' + s + '단계 ' + (step - demoPlan.enters[s - 1] + 1) + '판') : '';
-    }
+    if (demoHoldEl) demoHoldEl.textContent = ' · ' + demoPlan.label;   /* 배지에 현재 코스 목표를 한눈에: '코스 1/6 · 1단계 꽝' */
   }
 
   /* ============================================================
@@ -4514,8 +4578,14 @@
   function finishSpin(demoOn, demoIdx) {
     if (demoOn) {
       if (!demoPlan) rollDemoSchedule();
-      if (demoIdx >= demoPlan.total) { rollDemoSchedule(); demoStep = 1; }
-      else demoStep = demoIdx + 1;
+      if (demoIdx >= demoPlan.total) {
+        /* 코스 종료 — 다음 코스로 순환(6 → 1) · 새 코스 스케줄을 뽑고 1판부터 */
+        rollDemoSchedule(demoPlan.course >= DEMO_COURSE_COUNT ? 1 : demoPlan.course + 1);
+        demoStep = 1;
+      } else {
+        demoStep = demoIdx + 1;
+      }
+      renderDemoBadge(demoStep);
     }
     state.busy = false; state.spinning = false;
     updateActions();
@@ -4565,7 +4635,15 @@
     } else if (demoOn) {
       res = demoSpinResult(demoIdx);
     } else {
-      res = Engine.spin(rng);
+      /* v16 — 실제 운영(네트워크 200판) 게이트 진입점: 현재 스텁은 null → 기존 순수 확률 그대로(영향 0).
+         연결 시 rollNetworkGate() 가 서버 RPC 판정(4·5단계 잭팟 차단 · 200판 도달 시 5단계 개방) 결과를 돌려준다 */
+      var netGate = rollNetworkGate();
+      if (netGate && netGate.forcedGrid) {
+        var ng = netGate.forcedGrid.slice();
+        res = Engine.evaluate(ng); res.grid = ng;
+      } else {
+        res = Engine.spin(rng);
+      }
     }
     lastResult = res;
     var plan = planTeaser(res);
@@ -4575,7 +4653,7 @@
     /* v12: 16칸 전부 레드마 WILD → 올 레드마 잭팟 연출 · 5단계 진입 판 → 파랑 점등 */
     var allWild = !!(res.grid && res.grid.length === 16 && res.grid.every(function (s) { return s === 7; }));
     var jackpotSeq = !!(plan === 5 && res.hasJackpot && allWild);
-    var stage5Entry = !!(demoOn && demoPlan && demoIdx === demoPlan.enters[4]);
+    var stage5Entry = !!(demoOn && demoPlan && demoPlan.enters.length >= 5 && demoIdx === demoPlan.enters[4]);
 
     startReelSpin();
     startHoof();
@@ -5009,13 +5087,44 @@
     STAGE_FAN: { holdSec: STAGE_FAN_HOLD_SEC, crossSec: STAGE_FAN_CROSS_SEC, crossLeadSec: STAGE_FAN_CROSS_LEAD },
     demo: {
       enabled: TEST_DEMO_CYCLE,
+      COURSES: DEMO_COURSE_COUNT,
+      LABELS: DEMO_COURSE_LABELS.slice(),
+      get course() { return demoPlan ? demoPlan.course : demoCourse; },
+      get kind() { return demoPlan ? demoPlan.kind : ''; },
+      get label() { return demoPlan ? demoPlan.label : ''; },
+      get phase() { return demoPhase(demoStep); },
       get len() { return demoPlan ? demoPlan.total : 0; },
       get plan() { return demoPlan; },
-      get milestones() { var o = {}; if (demoPlan) { for (var s = 1; s <= 4; s++) o[demoPlan.enters[s - 1]] = { stage: s, grid: DEMO_GRIDS[s] }; o[demoPlan.jackpotStep] = { stage: 5, grid: DEMO_GRIDS[5] }; } return o; },
-      reroll: rollDemoSchedule,
+      get milestones() {
+        var o = {};
+        if (demoPlan) {
+          for (var s = 1; s <= demoPlan.stages; s++) o[demoPlan.enters[s - 1]] = { stage: s, grid: (s === 5 ? DEMO_GRIDS[4] : DEMO_GRIDS[s]) };
+          if (demoPlan.kind === 'jackpot') o[demoPlan.jackpotStep] = { stage: 5, grid: DEMO_GRIDS[5], kind: 'jackpot' };
+          else o[demoPlan.bustStep] = { stage: demoPlan.bustStage, grid: null, kind: 'bust' };
+        }
+        return o;
+      },
+      reroll: function () { return rollDemoSchedule(demoCourse); },
+      startCourse: function (n) {
+        var c = clamp(parseInt(n, 10) || 1, 1, DEMO_COURSE_COUNT);
+        demoStep = 1;
+        var p = rollDemoSchedule(c);
+        renderDemoBadge(demoStep);
+        return p;
+      },
       get step() { return demoStep; },
       setStep: function (n) { demoStep = clamp(parseInt(n, 10) || 1, 1, (demoPlan ? demoPlan.total : 1)); renderDemoBadge(demoStep); },
       get on() { return reachState.on; }
+    },
+    NETWORK_JACKPOT_THRESHOLD: NETWORK_JACKPOT_THRESHOLD,
+    rollNetworkGate: rollNetworkGate,
+    DEMO_HOLD: { min: DEMO_HOLD_MIN, max: DEMO_HOLD_MAX, leadMin: DEMO_LEAD_MIN, leadMax: DEMO_LEAD_MAX },
+    stageDemoNote: function () {
+      var el = stageDemoNoteEl; if (!el) return null;
+      var cs = window.getComputedStyle(el); var led = el.querySelector('.sdn-led');
+      return { hidden: el.hidden, visible: !el.hidden && cs.display !== 'none', text: stageDemoTextEl ? stageDemoTextEl.textContent : '', stage: el.getAttribute('data-stage'),
+        animName: cs.animationName, animDur: cs.animationDuration, opacity: +(+cs.opacity).toFixed(3),
+        ledColor: led ? window.getComputedStyle(led).backgroundColor : null };
     },
     get busy() { return state.busy; },
     get activeStage() { return activeStage; },
