@@ -2224,6 +2224,12 @@
        0.50초/보폭 → 9.2유닛 ≈ 7.4m/보폭(실제 경주마 6.5~7.5m) · 초당 2보폭. 예시장 걷기는 기존 9.5fps × 1.5 → 16f/1.12초(걸음 1.1초). */
     var CLASSIC_RACE_CYCLE = 0.50;
     var CLASSIC_WALK_MUL = 1.5;
+    /* 🏁 v61 마지막 직선 다리 스퍼트 — 경기장 진행(위치·경주 시간·물리)은 그대로 두고, 마지막 직선 주로(마지막 커브 종료 → 결승선)에서
+       말 스프라이트의 다리 프레임 진행만 1.0× → 1.45× 로 램프 인해 결승선까지 유지하고, 결승선 통과 뒤(runout) 1.0× 로 식는다.
+       트랙 L=70 · T_CENTER=4L+2πR=493.6 → 마지막 직선 = 한 바퀴의 마지막 L/T_CENTER(≈14.18%) 구간(2바퀴면 pos 0.9291~1.0). 서울 클래식·사이버 스타디움 공통 */
+    var SPURT_MUL = 1.45;
+    var SPURT_RAMP = 0.55;          /* 직선 진입 뒤 이 비율(55%)까지 1.0× → 1.45× 램프 인, 결승선까지 최대 배율 유지 */
+    var SPURT_FADE_RUNOUT = 0.012;  /* 골인 뒤 runout 이 이 값에 이르면 배율 1.0× (대략 1.6초) */
     function pickAngleKindBy(bounds, center, hys, v, cur) {
       var idx = 0;
       while (idx < bounds.length && v >= bounds[idx]) idx++;
@@ -2555,7 +2561,7 @@
     var CYBER_FLAT_ACROSS = 0.52;  /* 눕힘 모드에서 말 몸통 너비(위에서 본 실제 비율에 가깝게) */
     var CYBER_FLAT_POSE_TILT = 10 * Math.PI / 180;  /* run 클립 갤럽 자세(등뼈가 앞쪽으로 솟은 그림)만큼 접선에서 보정 — 눕혔을 때 등뼈가 차선과 나란히 */
     var hdrmPhase = '', hdrmSubj = null, hdrmPadIdx = -1;      /* 헤드룸 가드가 볼 말 — 예시장은 소개 중인 1두만 */
-    function updateCyberBillboards(phase, poseDt, dtRaw, rpSpeed, leadP, snapAngles) {
+    function updateCyberBillboards(phase, poseDt, dtRaw, rpSpeed, leadP, snapAngles, laps) {
       hdrmPhase = phase; hdrmSubj = null;
       /* 테마별 스프라이트 세트 — ⚡ 사이버 스타디움=cyber, 🏟 서울 클래식=classicSet (고른 테마의 묶음만 사용) */
       var _TT = THEMES[themeIdx] || {};
@@ -2623,6 +2629,7 @@
         kind = view.kind;
         var m = view.clip;
         var angKind = (kind !== 'run' && kind !== 'walk');
+        var spurt = 1;
         /* 프레임 진행 — 예시장 천천히 걷기 / 주행 질주 (선두가 살짝 더 빠르게) / 각도 클립은 클립 fps 로 */
         if (mode === 'run') {
           var f = 1;
@@ -2634,7 +2641,18 @@
           else if (phase === 'result') f = 0.34;
           /* 🏟 서울 클래식은 클립별 자연 주기가 제각각(1.0~1.83초)이라 m.fps 대신 보폭 주기(초)를 공통 목표로 맞춘다 */
           var framesPerSec = isClassic ? (m.frames / CLASSIC_RACE_CYCLE) : (angKind ? (m.fps || 24) : 24);
-          cy.cyc += poseDt * framesPerSec * f * (kind === 'corner' ? 1.18 : 1);
+          /* v61 🏁 마지막 직선 — 물리(pos)는 그대로, 다리 프레임 진행 속도만 1.0× → 1.45× (결승선 통과 뒤 1.0× 로 복귀) */
+          if (e.sim && (phase === 'racing' || phase === 'replay')) {
+            if (e.sim.finished) {
+              spurt = 1 + (SPURT_MUL - 1) * (1 - smoothstep(0, SPURT_FADE_RUNOUT, e.sim.runout || 0));
+            } else {
+              var _laps = Math.max(1, laps || 1);
+              var _strFrac = TRACK.L / T_CENTER;                                     /* 마지막 직선 길이 비율 ≈ 0.1418 */
+              var _k = ((e.sim.pos || 0) * _laps - (_laps - _strFrac)) / _strFrac;    /* 마지막 직선 안 진행 0..1 */
+              if (_k > 0) spurt = 1 + (SPURT_MUL - 1) * smoothstep(0, SPURT_RAMP, _k);
+            }
+          }
+          cy.cyc += poseDt * framesPerSec * f * (kind === 'corner' ? 1.18 : 1) * spurt;
         } else if (mode === 'walk') {
           cy.cyc += poseDt * 9.5 * (isClassic ? CLASSIC_WALK_MUL : 1);
         } else {
@@ -2710,7 +2728,7 @@
         else cy.shadow.scale.set(wWorld * 0.78, wWorld * 0.40, 1);
         cy.shadow.visible = (mode === 'run' || mode === 'walk');
         cy.frame = frame; cy.clip = kind; cy.flip = flip; cy.visible = true;
-        lastCyber.push({ no: e.no, coat: cy.coat, silk: (e.horse && e.horse.silk) ? e.horse.silk.body : '', clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), sang: Math.round(hm._cyAng != null ? hm._cyAng : viewDeg), top: topMode ? 1 : 0, pitch: Math.round(camPitch * 10) / 10, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, footY: topMode ? 0.06 : Math.round((hWorld * 0.5 + 0.01 - footWorld - hWorld * 0.5) * 1000) / 1000, footPad: clipFootPad(SET, m), bodyHidden: !hm.body.visible });
+        lastCyber.push({ no: e.no, coat: cy.coat, silk: (e.horse && e.horse.silk) ? e.horse.silk.body : '', clip: kind, frame: frame, flip: flip, ang: Math.round(viewDeg), sang: Math.round(hm._cyAng != null ? hm._cyAng : viewDeg), top: topMode ? 1 : 0, pitch: Math.round(camPitch * 10) / 10, x: Math.round(rx * 10) / 10, z: Math.round(rz * 10) / 10, footY: topMode ? 0.06 : Math.round((hWorld * 0.5 + 0.01 - footWorld - hWorld * 0.5) * 1000) / 1000, footPad: clipFootPad(SET, m), bodyHidden: !hm.body.visible, spurt: Math.round(spurt * 1000) / 1000, cyc: Math.round(cy.cyc * 1000) / 1000, pos: e.sim ? Math.round(e.sim.pos * 10000) / 10000 : null });
       }
       return true;
     }
@@ -3156,16 +3174,19 @@
     var _dummy = new THREE.Object3D();
     var _npA = new THREE.Vector3(), _npB = new THREE.Vector3();
 
-    /* 주행 중 이름표 캡슐 — PC 전에만 · 마명만(v59: 번호 원 삭제 — 마번은 헬멧 위 칩 하나만).
-       경주 중에는 상위 5두 후보, 결승 리플레이·결과는 1·2·3착 후보.
+    /* 이름표 캡슐 — PC 전에만 · 마명만(v59: 번호 원 삭제 — 마번은 헬멧 위 칩 하나만).
+       경주 중에는 상위 5두 후보, 결승 리플레이·결과는 1·2·3착 후보, 예시장(v61)은 지금 단독 소개 중인 말 1두.
        화면에 투영한 사각형이 겹치거나 화면 밖으로 나가면 자동으로 생략(겹침 0). */
-    function updateNamePlates(st, phase, list, podArr) {
+    function updateNamePlates(st, phase, list, podArr, padFocusIdx) {
       var shown = [];
       var cand = {};
-      var showPhase = (phase === 'racing' || phase === 'replay' || phase === 'result');
+      var showPhase = (phase === 'racing' || phase === 'replay' || phase === 'result' || phase === 'paddock');
       if (!narrow && showPhase) {
         if (phase === 'racing') {
           for (var i = 0; i < list.length && i < 5; i++) cand[list[i].idx] = true;   /* 상위 5두 (밀집하면 겹침 검사에서 3두 안쪽만 남는다) */
+        } else if (phase === 'paddock') {
+          /* v61 🏟 예시장 — 헬멧 위 원형 번호 칩은 그대로 두고, 그 옆에 마명 캡슐(번호 없음)을 단독 소개 중인 말에 붙인다 */
+          if (padFocusIdx != null) cand[padFocusIdx] = true;
         } else {
           for (var p = 0; p < podArr.length && p < 3; p++) cand[podArr[p].idx] = true;   /* 1·2·3착 */
         }
@@ -3584,7 +3605,7 @@
 
       /* 4-b) ⚡ 사이버 스타디움 — 말·기수 스프라이트 빌보드 갱신 (카메라 확정 후) */
       hdrmPadIdx = (phase === 'paddock' && st.padIdx != null) ? st.padIdx : -1;
-      cyberVehicle = updateCyberBillboards(phase, poseDt, dt, rp ? rp.speed : 0.25, raceP, camCut);
+      cyberVehicle = updateCyberBillboards(phase, poseDt, dt, rp ? rp.speed : 0.25, raceP, camCut, laps);
       if (cyberVehicle) applyCyberHeadroom();
 
       /* 5) 하늘 돔은 카메라를 따라 */
@@ -3631,8 +3652,8 @@
         crowdMesh.instanceMatrix.needsUpdate = true;
       }
 
-      /* 6-b) 주행 중 이름표 캡슐 (PC 전용 · 상위 5두 / 1·2·3착, 겹치면 자동 생략) */
-      updateNamePlates(st, phase, list, podArr);
+      /* 6-b) 이름표 캡슐 (PC 전용 · 주행 상위 5두 / 리플레이·결과 1·2·3착 / 예시장 단독 소개 1두, 겹치면 자동 생략) */
+      updateNamePlates(st, phase, list, podArr, ctx.padSubj ? ctx.padSubj.idx : null);
 
       var ss2Views = 0;
       for (var ssi = 0; ssi < horses.length; ssi++) {
