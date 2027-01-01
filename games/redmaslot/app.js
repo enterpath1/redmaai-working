@@ -4780,7 +4780,9 @@
     }
     lastResult = res;
     var plan = planTeaser(res);
-    if (res.isRedma4Entry) plan = 0;   /* v26: 레드마 4개 진입 판은 착지 전 1~4단계 불 절대 금지 — 4개 다 맞고 배너 끝난 뒤에만 1단계 ON */
+    /* v26/v28: ① 레드마4 진입 판은 착지 전 1~4단계 불 절대 금지
+                ② 정식 운영 모드에서 아직 예시 시작 전(activeStage === 0)에는 일반 소당첨으로 1~4단계가 저절로 켜지지 않도록 완전 잠금! */
+    if (res.isRedma4Entry || (!demoOn && activeStage === 0)) plan = 0;
     var colFinals = [];
     for (var c = 0; c < 4; c++) colFinals.push([res.grid[c], res.grid[4 + c], res.grid[8 + c], res.grid[12 + c]]);
     var reachRows = detectReach(colFinals);
