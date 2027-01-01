@@ -4477,6 +4477,17 @@
         var sa = shark.a * (0.86 + 0.14 * shark.jaw);
         if (shark.lunge) cy += shark.lunge.side === 'left' ? 6 : -6;
         poseidonSharkDraw(ctx, shark.x, cy, len, shark.dir, { bend: 0.105, phase: shark.phase, jaw: shark.jaw, alpha: 0.97 * sa, bright: 0.5 + 0.3 * shark.jaw, tilt: shark.tilt });
+        /* 심해 속에서도 윤곽이 보이도록 은은한 생물 발광 후광 */
+        ctx.save(); ctx.globalCompositeOperation = 'lighter';
+        for (var gi = 0; gi < 5; gi++) {
+          var gx2 = shark.x + shark.dir * len * (-0.30 + gi * 0.16);
+          var gr2 = len * (0.11 + 0.03 * (gi % 2));
+          var gg = ctx.createRadialGradient(gx2, cy, 0, gx2, cy, gr2);
+          gg.addColorStop(0, 'rgba(96,214,246,' + (0.13 * shark.a).toFixed(3) + ')');
+          gg.addColorStop(1, 'rgba(60,170,230,0)');
+          ctx.fillStyle = gg; ctx.beginPath(); ctx.arc(gx2, cy, gr2, 0, 6.2832); ctx.fill();
+        }
+        ctx.restore();
         /* 눈빛 */
         var ex = shark.x + shark.dir * len * 0.365, ey = cy - len * 0.038;
         ctx.save(); ctx.globalCompositeOperation = 'lighter';
