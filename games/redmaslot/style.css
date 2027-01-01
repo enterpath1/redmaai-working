@@ -830,3 +830,66 @@ html[data-theme="light"] .stage-demo-note[data-stage="3"] { color: #854D0E; back
 html[data-theme="light"] .stage-demo-note[data-stage="4"] { color: #166534; background: rgba(74,222,128,.16); border-color: rgba(22,163,74,.45); }
 html[data-theme="light"] .stage-demo-note[data-stage="5"] { color: #1E40AF; background: rgba(96,165,250,.16); border-color: rgba(37,99,235,.45); }
 @media (prefers-reduced-motion: reduce) { .stage-demo-note { animation: none; } }
+
+/* v20: 잭팟 슬림 LED 전광판 (4×4 릴 프레임 바로 위 — JACKPOT 6,000,000 + 최근 당첨 전체 닉네임) */
+.jp-marquee {
+  position: relative; z-index: 20;
+  width: min(100%, 420px); margin: 2px auto 8px;
+  padding: 6px 14px 5px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(28,16,18,.96) 0%, rgba(14,10,16,.98) 100%);
+  border: 1.5px solid rgba(251,191,36,.82);
+  box-shadow:
+    inset 0 1px 0 rgba(255,237,160,.35),
+    0 4px 16px rgba(0,0,0,.62),
+    0 0 18px rgba(245,158,11,.24),
+    0 0 28px rgba(225,29,72,.18);
+  text-align: center;
+  overflow: hidden;
+}
+.jp-marquee::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 20%, rgba(253,224,71,.12) 48%, transparent 72%);
+  animation: jpSweep 3.8s ease-in-out infinite;
+}
+@keyframes jpSweep { 0%, 100% { transform: translateX(-110%); } 55% { transform: translateX(110%); } }
+.jp-top {
+  position: relative; display: flex; align-items: baseline; justify-content: center; gap: 6px;
+  line-height: 1.1; white-space: nowrap;
+}
+.jp-label {
+  font-size: 13px; font-weight: 900; letter-spacing: .12em;
+  color: #FDE68A; text-shadow: 0 0 10px rgba(251,191,36,.75), 0 0 2px rgba(225,29,72,.6);
+}
+.jp-amt {
+  font-size: 20px; font-weight: 900; letter-spacing: .04em; font-variant-numeric: tabular-nums;
+  color: #FEF3C7;
+  text-shadow: 0 0 12px rgba(245,158,11,.9), 0 0 24px rgba(225,29,72,.55);
+}
+.jp-crown { font-size: 13px; filter: drop-shadow(0 0 4px rgba(251,191,36,.7)); }
+.jp-spark { font-size: 10px; color: #FCD34D; opacity: .9; }
+.jp-winner {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 5px;
+  margin-top: 3px; padding-top: 3px;
+  border-top: 1px solid rgba(251,191,36,.22);
+  font-size: 11px; font-weight: 700; letter-spacing: .01em; line-height: 1.25;
+  color: #FDE68A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.jp-dot {
+  display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%;
+  background: #FBBF24; box-shadow: 0 0 6px 1px rgba(251,191,36,.9);
+}
+.jp-winner.has-win .jp-dot { background: #FB7185; box-shadow: 0 0 8px 2px rgba(251,113,133,.95); }
+.jp-w-ico { font-size: 11px; flex: none; }
+.jp-w-text { overflow: hidden; text-overflow: ellipsis; }
+html[data-theme="light"] .jp-marquee {
+  background: linear-gradient(180deg, #2A161A 0%, #160F18 100%);
+  border-color: #D97706;
+  box-shadow: 0 4px 14px rgba(15,23,42,.22), 0 0 12px rgba(217,119,6,.25);
+}
+@media (max-width: 400px) {
+  .jp-marquee { padding: 5px 10px 4px; margin: 2px auto 6px; }
+  .jp-label { font-size: 11.5px; letter-spacing: .09em; }
+  .jp-amt { font-size: 17.5px; }
+  .jp-winner { font-size: 10.2px; }
+}
+@media (prefers-reduced-motion: reduce) { .jp-marquee::before { animation: none; opacity: 0; } }

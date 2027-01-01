@@ -8,7 +8,7 @@
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <style>
 /* 버전 배지 — 클릭·레이아웃에 영향 없음 */
 .ver-badge{position:fixed;right:9px;bottom:9px;z-index:65;pointer-events:none;user-select:none;padding:2px 7px;border-radius:999px;font:700 10px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.05em;color:rgba(226,232,240,.72);background:rgba(5,8,15,.5);border:1px solid rgba(148,163,184,.28);opacity:.85}
@@ -52,7 +52,7 @@ html[data-theme="light"] .audio-guide{color:#92400E;background:rgba(255,251,235,
     <div class="brand-row">
       <div class="brand-copy">
         <div class="eyebrow" aria-hidden="true"><i></i><i></i></div>
-        <h1 class="brand-title">REDMA SLOT <span class="title-ver" id="titleVer" aria-label="버전 v19">v19</span></h1>
+        <h1 class="brand-title">REDMA SLOT <span class="title-ver" id="titleVer" aria-label="버전 v20">v20</span></h1>
         <p class="brand-sub">4×4 · 10 LINES</p>
         <span class="demo-badge" id="demoBadge" hidden aria-live="polite">테스트 <b id="demoCourse">코스 1/6</b><span class="demo-hold" id="demoHold"> · 1단계 꽝</span> <span class="demo-prog">(<b id="demoStep">1</b>/<span id="demoTotal">10</span>)</span></span>
         <span class="stage-demo-note" id="stageDemoNote" hidden aria-live="polite"><i class="sdn-led" aria-hidden="true"></i><b class="sdn-on">ON</b><span class="sdn-text" id="stageDemoText">1단계 예시중...</span></span>
@@ -65,9 +65,25 @@ html[data-theme="light"] .audio-guide{color:#92400E;background:rgba(255,251,235,
 
   <main class="stage">
     <div class="stage-chip" id="stageChip" hidden aria-live="polite">
-      <span class="sc-step" id="stageStep">1단계</span><span class="sc-sep" aria-hidden="true">·</span><span class="sc-name" id="stageName">출발 신호</span>
+      <span class="sc-step" id="stageStep">1단계</span><span class="sc-sep" aria-hidden="true">·</span><span class="sc-name" id="stageName">화이팅</span>
     </div>
     <div class="final-badge" id="finalBadge" hidden aria-hidden="true"><span>FINAL</span><span>CHANCE!</span></div>
+
+    <div class="jp-marquee" id="jpMarquee" aria-label="잭팟 전광판">
+      <div class="jp-top">
+        <span class="jp-spark" aria-hidden="true">✦</span>
+        <span class="jp-crown" aria-hidden="true">👑</span>
+        <span class="jp-label">JACKPOT</span>
+        <span class="jp-amt" id="jpAmt">6,000,000</span>
+        <span class="jp-crown" aria-hidden="true">👑</span>
+        <span class="jp-spark" aria-hidden="true">✦</span>
+      </div>
+      <div class="jp-winner" id="jpWinner" aria-live="polite">
+        <i class="jp-dot" aria-hidden="true"></i>
+        <span class="jp-w-ico" aria-hidden="true">🏆</span>
+        <span class="jp-w-text" id="jpWinnerText">최근 당첨 기록 없음</span>
+      </div>
+    </div>
 
     <section class="monitor" id="monitor" aria-label="레드마 슬롯 4×4 릴">
       <canvas class="mood" id="moodLight" aria-hidden="true"></canvas>
@@ -145,11 +161,11 @@ html[data-theme="light"] .audio-guide{color:#92400E;background:rgba(255,251,235,
 <div class="flash" id="flash" aria-hidden="true"></div>
 <canvas id="fxCanvas" aria-hidden="true"></canvas>
 <div class="toast" id="toast" hidden></div>
-<span class="ver-badge" id="verBadge" aria-label="버전 v19" title="레드마 슬롯 v16">v19</span>
+<span class="ver-badge" id="verBadge" aria-label="버전 v20" title="레드마 슬롯 v16">v20</span>
 <button type="button" class="audio-guide" id="audioGuide" hidden aria-label="소리가 멈췄습니다. 탭하여 소리 켜기"><span aria-hidden="true">🔇</span> 탭하여 소리 켜기</button>
 
 <script src="engine.js"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 <script src="../_shared/daily-ranking.js" data-game="redmaslot"></script>
 </body>
 </html>

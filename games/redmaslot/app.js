@@ -150,6 +150,43 @@
   var btnBack = $('btnBack');
   var stageChip = $('stageChip'), stageStep = $('stageStep'), stageName = $('stageName'), finalBadge = $('finalBadge');
   var stageDemoNoteEl = $('stageDemoNote'), stageDemoTextEl = $('stageDemoText');
+  var LS_LAST_JP = 'redmaslot_last_jackpot_v1';
+  var jpWinnerEl = $('jpWinner'), jpWinnerTextEl = $('jpWinnerText');
+  function getFullPlayerNick() {
+    try {
+      var u = new URLSearchParams(location.search).get('nick');
+      if (u && u.trim()) return u.trim();
+    } catch (e) {}
+    try {
+      var keys = ['redma_nickname', 'redmaai_nickname', 'nickname', 'user_nickname', 'rg_nickname'];
+      for (var i = 0; i < keys.length; i++) {
+        var v = localStorage.getItem(keys[i]);
+        if (v && v.trim()) return v.trim();
+      }
+    } catch (e) {}
+    return '플레이어';
+  }
+  function renderLastJackpot() {
+    if (!jpWinnerTextEl) return;
+    var rec = null;
+    try { rec = JSON.parse(localStorage.getItem(LS_LAST_JP) || 'null'); } catch (e) { rec = null; }
+    if (rec && rec.nick && rec.amount) {
+      jpWinnerTextEl.textContent = '최근 당첨 ' + rec.nick + ' · ' + fmt(rec.amount) + (rec.time ? ' (' + rec.time + ')' : '');
+      if (jpWinnerEl) jpWinnerEl.classList.add('has-win');
+    } else {
+      jpWinnerTextEl.textContent = '최근 당첨 기록 없음';
+      if (jpWinnerEl) jpWinnerEl.classList.remove('has-win');
+    }
+  }
+  function recordLastJackpot(amount) {
+    var now = new Date();
+    var hh = String(now.getHours()).padStart(2, '0');
+    var mm = String(now.getMinutes()).padStart(2, '0');
+    var rec = { nick: getFullPlayerNick(), amount: Math.round(amount), time: hh + ':' + mm, at: now.toISOString() };
+    try { localStorage.setItem(LS_LAST_JP, JSON.stringify(rec)); } catch (e) {}
+    renderLastJackpot();
+  }
+  renderLastJackpot();
   var celebrateEl = $('celebrate'), cbKicker = $('cbKicker'), cbTitle = $('cbTitle'), cbAmount = $('cbAmount');
   var payModal = $('payModal'), payClose = $('payClose'), payBody = $('payBody');
   var toastEl = $('toast'), flashEl = $('flash');
@@ -4411,6 +4448,7 @@
     feverState.active = false; feverState.elapsed = elapsed;
     if (jackpotInfo && jackpotInfo.fever) { jackpotInfo.fever.elapsed = elapsed; jackpotInfo.fever.paid = feverState.paid; }
     updateFeverBar(feverState.paid, total, N + '판 분할 지급 완료 · 총 ' + fmt(feverState.paid) + ' 레드!', 100);
+    recordLastJackpot(feverState.paid);              /* v20: 실제 잭팟 완료 시 전광판 최근 당첨자(닉네임 전체 공개) 갱신 */
     setWinbar('win jackpot', '👑', '잭팟 완료 +' + fmt(feverState.paid), '올 레드마 16칸 · ' + elapsed + 'ms 피날레');
     FX.fireworks(3);
     await wait(240);
