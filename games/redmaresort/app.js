@@ -14,7 +14,7 @@ import { CARD_DEFS_SVG, cardFaceHTML, cardBackSVG, allCardFaceSrcs, chipSVG, mar
 const $ = (id) => document.getElementById(id);
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const mqMobile = window.matchMedia('(orientation: portrait), (max-width: 760px)');
+const mqMobile = window.matchMedia('(orientation: portrait), (max-width: 960px)');
 const isMobile = () => mqMobile.matches;
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -37,6 +37,7 @@ const els = {
   topbar: $('topbar'),
   bottombar: $('bottombar'),
   opening: $('opening'),
+  openingFrame: document.querySelector('.opening-frame'),
   video: $('openingVideo'),
   skipBtn: $('skipBtn'),
   soundOnBtn: $('soundOnBtn'),
@@ -62,13 +63,31 @@ const els = {
   quickOpen: $('quickOpen'),
   squeezeHint: $('squeezeHint'),
   tableControls: $('tableControls'),
+  openPrompt: $('openPrompt'),
   shoeInfo: $('shoeInfo'),
   chips: $('chips'),
   cancelBtn: $('cancelBtn'),
   rebetBtn: $('rebetBtn'),
   dealBtn: $('dealBtn'),
+  bankValue: $('bankValue'),
+  bankBet: $('bankBet'),
+  bankBetValue: $('bankBetValue'),
+  bigroadPanel: $('bigroadPanel'),
   bigroadSvg: $('bigroadSvg'),
   bigroadScroll: $('bigroadScroll'),
+  vipRoad: $('vipRoad'),
+  vrScroll: $('vrScroll'),
+  vrSvg: $('vrSvg'),
+  vrExpand: $('vrExpand'),
+  roadModal: $('roadModal'),
+  roadModalClose: $('roadModalClose'),
+  brModalScroll: $('brModalScroll'),
+  brModalSvg: $('brModalSvg'),
+  scaleDownBtn: $('scaleDownBtn'),
+  scaleUpBtn: $('scaleUpBtn'),
+  scaleValue: $('scaleValue'),
+  scaleFlash: $('scaleFlash'),
+  fullscreenBtn: $('fullscreenBtn'),
   menu: $('menu'),
   menuResetAll: $('menuResetAll'),
   menuRefillNote: $('menuRefillNote'),
@@ -82,6 +101,20 @@ const seed = seedRaw != null && seedRaw !== '' && Number.isFinite(Number(seedRaw
 const audio = new BaccaratAudio({ storage });
 const adapter = new LocalTableAdapter({ storage, seed });
 let snap = adapter.getSnapshot();
+
+/* table/card display scale (80–120% steps) — persisted in localStorage */
+const SCALE_KEY = 'redmaresort_scale_v1';
+const SCALE_STEPS = [85, 92, 100, 108, 115];
+function loadScalePercent() {
+  try {
+    const raw = storage && storage.getItem(SCALE_KEY);
+    const n = Math.round(Number(raw));
+    if (SCALE_STEPS.includes(n)) return n;
+  } catch (_e) {
+    /* ignore */
+  }
+  return 100;
+}
 
 const view = {
   introState: 'boot', // 'intro' → 'morph' → 'live'
@@ -103,6 +136,11 @@ const view = {
   resetArmed: false,
   resetTimer: null,
   anchorSlideTimer: null,
+  scalePercent: 100,
+  scale: 1,
+  scaleFlashTimer: null,
+  relayoutTimer: null,
+  roadModalOpen: false,
 };
 
 /* ============================================================================
@@ -127,6 +165,14 @@ function render(s) {
   els.balanceValue.textContent = formatRed(activeSeat.balance);
   els.balanceBtn.classList.toggle('is-low', activeSeat.balance < MIN_CHIP && s.phase === 'betting');
 
+  // bottom dock bank readout (active seat balance + current wager)
+  if (els.bankValue) els.bankValue.textContent = formatRed(activeSeat.balance);
+  if (els.bankBet) {
+    const wagered = activeSeat.totalBet > 0;
+    els.bankBet.hidden = !wagered;
+    if (wagered && els.bankBetValue) els.bankBetValue.textContent = formatRed(activeSeat.totalBet);
+  }
+
   // sound state
   els.soundBtn.setAttribute('aria-pressed', audio.isMuted() ? 'true' : 'false');
 
@@ -141,16 +187,23 @@ function render(s) {
   // seat tabs (2P)
   renderSeatTabs(s);
 
-  // buttons
+  // opening hand: 4 cards are already face-down on the table → CTA says 오픈 · 쪼기
+  const openingReady = !!(s.round && s.round.predealt && !s.round.resolved);
   const betting = s.phase === 'betting' && view.introDone && !view.busy;
-  els.dealBtn.disabled = !(betting && s.seats.some((st) => st.totalBet > 0));
+  const anyBet = s.seats.some((st) => st.totalBet > 0);
+  els.dealBtn.disabled = openingReady ? !betting : !(betting && anyBet);
+  const dealLabel = openingReady ? '오픈 · 쪼기' : 'DEAL';
+  if (els.dealBtn.textContent !== dealLabel) els.dealBtn.textContent = dealLabel;
+  els.dealBtn.setAttribute('aria-label', openingReady ? '오픈 · 쪼기' : '딜 시작');
   els.cancelBtn.disabled = !(betting && activeSeat.totalBet > 0);
   els.rebetBtn.disabled = !(betting && totalOf(activeSeat.lastBets) > 0);
+
+  if (els.openPrompt) els.openPrompt.hidden = !(openingReady && betting);
 
   // shoe counter + round
   els.shoeInfo.textContent = `SHOE ${s.shoe.remaining}/${s.shoe.total} · R ${s.roundNo}`;
 
-  // big road
+  // big road (inline mobile strip + desktop panel + open modal)
   renderBigRoad(s);
 
   // menu refill caption
@@ -197,20 +250,100 @@ function renderSeatTabs(s) {
     .join('');
 }
 
+function roadCounts(history) {
+  const out = { p: 0, b: 0, t: 0, pair: 0, total: 0 };
+  for (const h of history || []) {
+    out.total += 1;
+    if (h.winner === 'player') out.p += 1;
+    else if (h.winner === 'banker') out.b += 1;
+    else if (h.winner === 'tie') out.t += 1;
+    if (h.playerPair) out.pair += 1;
+    if (h.bankerPair) out.pair += 1;
+  }
+  return out;
+}
+
+/** Paint one Big Road surface: `minCols` columns fill the box width exactly (no stray scroll);
+ *  when history grows past them the fixed-size grid scrolls to the latest column on the right. */
+function paintRoadSurface(svgEl, scrollEl, road, { minCols = 12, targetCell = null } = {}) {
+  if (!svgEl || !scrollEl) return false;
+  const cs = getComputedStyle(scrollEl);
+  const usable = scrollEl.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  if (!(usable > 20)) return false;
+  let cols = minCols;
+  if (targetCell) cols = Math.max(cols, Math.ceil(usable / targetCell));
+  const baseCols = (road.cols || 0) + 1;
+  const totalCols = Math.max(cols, baseCols);
+  const cellPx = usable / cols;
+  const { svg } = bigRoadSVG(road, { visibleCols: totalCols });
+  const wpx = Math.floor(totalCols * cellPx);
+  const hpx = Math.round(72 * (cellPx / 12));
+  svgEl.setAttribute('viewBox', `0 0 ${totalCols * 12} 72`);
+  svgEl.setAttribute('width', String(wpx));
+  svgEl.setAttribute('height', String(hpx));
+  svgEl.style.width = `${wpx}px`;
+  svgEl.style.height = `${hpx}px`;
+  svgEl.innerHTML = svg;
+  requestAnimationFrame(() => {
+    scrollEl.scrollLeft = totalCols > cols ? scrollEl.scrollWidth : 0;
+  });
+  return true;
+}
+
 function renderBigRoad(s) {
   const road = buildBigRoad(s.history);
-  const visibleCols = isMobile() ? 28 : 24;
-  const key = `${s.history.length}|${visibleCols}`;
+  const stats = roadCounts(s.history);
+
+  // stat pills (inline mobile strip, desktop right panel, expand modal)
+  for (const el of document.querySelectorAll('[data-br]')) {
+    const k = el.dataset.br;
+    if (k in stats) el.textContent = String(stats[k]);
+  }
+  for (const el of document.querySelectorAll('[data-brtotal]')) el.textContent = `총 ${stats.total}판`;
+
+  const mobile = isMobile();
+  const key = [
+    s.history.length,
+    mobile ? 'm' : 'd',
+    view.roadModalOpen ? 'o' : 'c',
+    els.vrScroll ? els.vrScroll.clientWidth : 0,
+    els.bigroadScroll ? els.bigroadScroll.clientHeight : 0,
+    els.brModalScroll ? els.brModalScroll.clientWidth : 0,
+  ].join('|');
   if (key === view.roadKey) return;
   view.roadKey = key;
-  const { svg, width, height } = bigRoadSVG(road, { visibleCols });
-  els.bigroadSvg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  els.bigroadSvg.setAttribute('width', String(width));
-  els.bigroadSvg.setAttribute('height', String(height));
-  els.bigroadSvg.innerHTML = svg;
-  requestAnimationFrame(() => {
-    els.bigroadScroll.scrollLeft = els.bigroadScroll.scrollWidth;
-  });
+
+  if (mobile) {
+    // enlarged inline strip in the bottom dock — 6 rows fill the strip height (~16px cells)
+    const h = els.bigroadScroll.clientHeight || 96;
+    paintRoadSurface(els.bigroadSvg, els.bigroadScroll, road, { minCols: 10, targetCell: h / 6 });
+  } else {
+    // VIP right-hand panel — 12 columns fill the panel width → big crisp cells
+    paintRoadSurface(els.vrSvg, els.vrScroll, road, { minCols: 12 });
+  }
+
+  if (view.roadModalOpen) {
+    paintRoadSurface(els.brModalSvg, els.brModalScroll, road, {
+      minCols: isMobile() ? 8 : 16,
+      targetCell: isMobile() ? 38 : 52,
+    });
+  }
+}
+
+function openRoadModal() {
+  if (!view.introDone || view.roadModalOpen) return;
+  view.roadModalOpen = true;
+  els.roadModal.hidden = false;
+  view.roadKey = '';
+  renderBigRoad(adapter.getSnapshot());
+  if (!audio.isMuted()) audio.play('click');
+}
+
+function closeRoadModal() {
+  if (!view.roadModalOpen) return;
+  view.roadModalOpen = false;
+  els.roadModal.hidden = true;
+  view.roadKey = '';
 }
 
 /* ============================================================================
@@ -222,16 +355,25 @@ function slotEl(key) {
 
 const SLOT_KEYS = ['p1', 'p2', 'p3', 'b1', 'b2', 'b3'];
 
-function createCardEl(card) {
+function createCardEl() {
   const el = document.createElement('div');
   el.className = 'card is-down';
+  // Face values stay OUT of the DOM until the card is actually revealed/squeezed
+  // (pre-dealt cards must not leak their rank through markup or attributes).
   el.innerHTML = `
-    <div class="card-face-layer">${card ? cardFaceHTML(card) : ''}</div>
+    <div class="card-face-layer"></div>
     <div class="card-curl"></div>
     <div class="card-back-layer">${cardBackSVG()}</div>
     <div class="card-flap">${cardBackSVG()}</div>
     <div class="card-sheen"></div>`;
   return el;
+}
+
+/** Put the real deck face under a card right before it flips / is squeezed. */
+function materializeFace(cardEl, card) {
+  if (!cardEl || !card) return;
+  const layer = cardEl.querySelector('.card-face-layer');
+  if (layer && !layer.firstChild) layer.innerHTML = cardFaceHTML(card);
 }
 
 /** Warm the browser cache with all 52 card faces (instant flips, no pop-in). */
@@ -268,7 +410,7 @@ function ensureAnchorCard() {
   const slot = slotEl('p1');
   if (!slot) return null;
   if (slot.querySelector('.card.is-anchor')) return slot.querySelector('.card.is-anchor');
-  const card = createCardEl(null);
+  const card = createCardEl();
   card.classList.add('is-anchor', 'has-photo');
   card.insertAdjacentHTML('beforeend', `<img class="anchor-photo" src="assets/opening-card-real.png" alt="" draggable="false">`);
   slot.innerHTML = '';
@@ -361,7 +503,7 @@ function startRound(round) {
   }
   if (keepAnchor) {
     // Reuse the SAME anchor element in place — it becomes PLAYER's 1st card.
-    anchorEl.querySelector('.card-face-layer').innerHTML = cardFaceHTML(round.dealOrder[0].card);
+    anchorEl.querySelector('.card-face-layer').innerHTML = '';
     anchorEl.classList.remove('has-photo', 'is-morphing', 'is-up', 'is-squeezing', 'is-dealing');
     anchorEl.style.removeProperty('--peel');
     // stays on the exact movie-frame rect until PLAYER's 2nd card is dealt
@@ -374,10 +516,63 @@ function startRound(round) {
   paintBadges(round);
 }
 
+/**
+ * Opening hand (v3): after the film morph, P1 (the anchor) is already on the
+ * table — auto-deal the remaining 3 face-down cards in authentic alternating
+ * order: B1 → P2 (P1 glides into the horizontal row) → B2. Zero clicks needed.
+ */
+async function runOpeningDealSequence(round) {
+  const token = view.seq;
+  const slots = view.slots;
+  const p1Card = slotEl('p1').querySelector('.card');
+  if (p1Card) {
+    p1Card.classList.remove('anchor-pulse');
+    void p1Card.offsetWidth;
+    p1Card.classList.add('anchor-pulse');
+    setTimeout(() => p1Card.classList.remove('anchor-pulse'), 620);
+  }
+  audio.play('chipStack');
+  await wait(190);
+  if (token !== view.seq) return;
+
+  for (const idx of [1, 2, 3]) {
+    if (token !== view.seq) return;
+    const item = slots[idx];
+    if (!item) continue;
+    const slot = slotEl(item.key);
+    const card = createCardEl();
+    slot.appendChild(card);
+    card.classList.add('is-dealing');
+    setTimeout(() => card.classList.remove('is-dealing'), 420);
+    // PLAYER's 2nd card lands → the movie anchor glides into its row slot
+    if (item.key === 'p2' && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
+    audio.play('card');
+    await wait(255);
+  }
+  await wait(220);
+}
+
+async function autoDealOpeningHand() {
+  if (!view.introDone || view.busy) return;
+  const s = adapter.getSnapshot();
+  if (s.phase !== 'betting' || s.round != null || !view.anchorActive) return;
+  const res = adapter.sendAction({ type: 'DEAL_OPENING' });
+  if (!res.ok) return;
+  const round = adapter.getSnapshot().round;
+  view.busy = true;
+  startRound(round);
+  render(adapter.getSnapshot());
+  await runOpeningDealSequence(round);
+  view.busy = false;
+  render(adapter.getSnapshot());
+}
+
 async function flipReveal(key, token) {
   const slot = slotEl(key);
   const card = slot && slot.querySelector('.card');
   if (!card) return;
+  const item = view.slots.find((s) => s.key === key);
+  if (item) materializeFace(card, item.card);
   audio.play('flip');
   card.classList.remove('is-down');
   card.classList.add('is-up');
@@ -388,40 +583,42 @@ async function flipReveal(key, token) {
   await wait(120);
 }
 
-async function runDealSequence(round) {
+async function runDealSequence(round, { predealt = false } = {}) {
   const token = view.seq;
   const slots = view.slots;
   const lastIdx = slots.length - 1;
   const anchorP1 = view.anchorInSlot;
 
-  // 1) base four cards slide in (the opening-hand anchor card stays in place)
-  for (let i = 0; i < 4; i++) {
-    if (token !== view.seq) return;
-    const item = slots[i];
-    if (i === 0 && anchorP1) {
-      const c = slotEl('p1').querySelector('.card');
-      if (c) {
-        c.classList.remove('anchor-pulse');
-        void c.offsetWidth;
-        c.classList.add('anchor-pulse');
-        setTimeout(() => c.classList.remove('anchor-pulse'), 620);
+  if (!predealt) {
+    // 1) base four cards slide in (the opening-hand anchor card stays in place)
+    for (let i = 0; i < 4; i++) {
+      if (token !== view.seq) return;
+      const item = slots[i];
+      if (i === 0 && anchorP1) {
+        const c = slotEl('p1').querySelector('.card');
+        if (c) {
+          c.classList.remove('anchor-pulse');
+          void c.offsetWidth;
+          c.classList.add('anchor-pulse');
+          setTimeout(() => c.classList.remove('anchor-pulse'), 620);
+        }
+        audio.play('chipStack');
+        await wait(220);
+        continue;
       }
-      audio.play('chipStack');
-      await wait(220);
-      continue;
+      const slot = slotEl(item.key);
+      const card = createCardEl();
+      slot.appendChild(card);
+      card.classList.add('is-dealing');
+      setTimeout(() => card.classList.remove('is-dealing'), 420);
+      // PLAYER's 2nd card has landed → the anchor glides left into the row
+      if (i === 2 && item.side === 'P' && item.idx === 2 && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
+      audio.play('card');
+      await wait(215);
     }
-    const slot = slotEl(item.key);
-    const card = createCardEl(item.card);
-    slot.appendChild(card);
-    card.classList.add('is-dealing');
-    setTimeout(() => card.classList.remove('is-dealing'), 420);
-    // PLAYER's 2nd card has landed → the anchor glides left into the row
-    if (i === 2 && item.side === 'P' && item.idx === 2 && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
-    audio.play('card');
-    await wait(215);
+    await wait(280);
+    if (token !== view.seq) return;
   }
-  await wait(280);
-  if (token !== view.seq) return;
 
   // 2) auto-reveal every card except the final one
   for (let i = 0; i < lastIdx; i++) {
@@ -430,7 +627,7 @@ async function runDealSequence(round) {
     if (i >= 4) {
       const slot = slotEl(item.key);
       if (!slot.querySelector('.card')) {
-        const card = createCardEl(item.card);
+        const card = createCardEl();
         slot.appendChild(card);
         card.classList.add('is-dealing');
         setTimeout(() => card.classList.remove('is-dealing'), 420);
@@ -447,7 +644,7 @@ async function runDealSequence(round) {
   if (lastIdx >= 4) {
     const slot = slotEl(finalItem.key);
     if (!slot.querySelector('.card')) {
-      const card = createCardEl(finalItem.card);
+      const card = createCardEl();
       slot.appendChild(card);
       card.classList.add('is-dealing');
       setTimeout(() => card.classList.remove('is-dealing'), 420);
@@ -468,6 +665,7 @@ function beginSqueeze(item, idx, round) {
   adapter.sendAction({ type: 'BEGIN_SQUEEZE' });
   const slot = slotEl(item.key);
   const card = slot.querySelector('.card');
+  materializeFace(card, item.card);
   const s = { key: item.key, idx, card, slot, round, done: false, peel: 0, drag: null };
   view.squeeze = s;
   slot.classList.add('is-squeeze-slot');
@@ -657,6 +855,11 @@ function showResult(s) {
   els.balanceValue.classList.remove('bump');
   void els.balanceValue.offsetWidth;
   els.balanceValue.classList.add('bump');
+  if (els.bankValue) {
+    els.bankValue.classList.remove('bump');
+    void els.bankValue.offsetWidth;
+    els.bankValue.classList.add('bump');
+  }
 
   if (s.shoe.reshuffled) {
     toast('컷 카드 도달 — 새 슈를 섞었습니다');
@@ -673,16 +876,50 @@ function hideBanner() {
 }
 
 /* ============================================================================
- * DEAL
+ * DEAL / OPEN
  * ========================================================================== */
+/**
+ * Opening hand is already face-down on the table (P1 anchor, B1, P2, B2).
+ * Clicking 오픈 resolved it (3rd cards drawn per rules) — keep those EXACT card
+ * nodes, widen the spread if a 3rd card appeared, then run the reveal/squeeze.
+ */
+function prepareRevealRound(round) {
+  view.seq += 1;
+  hideBanner();
+  view.shownRoundId = round.id;
+  view.slots = assignSlots(round);
+  view.revealed = new Set();
+  view.squeeze = null;
+  els.quickOpen.hidden = true;
+  els.squeezeHint.hidden = true;
+  els.cardsLayer.querySelectorAll('.slot').forEach((sl) => sl.classList.remove('is-squeeze-slot'));
+  view.anchorInSlot = false;
+  view.anchorActive = false;
+
+  const pcount = round.playerCards.length;
+  const bcount = round.bankerCards.length;
+  const spreadChanged =
+    els.cardsLayer.dataset.pcount !== String(pcount) || els.cardsLayer.dataset.bcount !== String(bcount);
+  els.cardsLayer.dataset.pcount = String(pcount);
+  els.cardsLayer.dataset.bcount = String(bcount);
+  if (spreadChanged) {
+    // a 3rd card appeared → glide the two-card row into the 3-card spread
+    els.cardsLayer.classList.add('is-relayout');
+    if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
+    view.relayoutTimer = setTimeout(() => els.cardsLayer.classList.remove('is-relayout'), 480);
+  }
+  paintBadges(round);
+}
+
 async function onDealClick() {
   if (!view.introDone || view.busy) return;
   if (snap.phase !== 'betting') return;
   audio.unlock();
+  const openingReady = !!(snap.round && snap.round.predealt && !snap.round.resolved);
   const res = adapter.sendAction({ type: 'DEAL' });
   if (!res.ok) {
     if (res.reason === 'nobets') {
-      toast('칩을 골라 베팅한 뒤 DEAL을 눌러 주세요');
+      toast(openingReady ? '칩을 먼저 베팅해 주세요' : '칩을 골라 베팅한 뒤 DEAL을 눌러 주세요');
       shakeEl(els.dealBtn);
     } else {
       toast('지금은 딜할 수 없습니다');
@@ -692,9 +929,16 @@ async function onDealClick() {
   }
   const round = adapter.getSnapshot().round;
   view.busy = true;
-  startRound(round);
-  render(adapter.getSnapshot());
-  await runDealSequence(round);
+  if (round.predealt) {
+    // the exact 4 face-down cards are already on the table → reveal/squeeze, NO re-deal
+    prepareRevealRound(round);
+    render(adapter.getSnapshot());
+    await runDealSequence(round, { predealt: true });
+  } else {
+    startRound(round);
+    render(adapter.getSnapshot());
+    await runDealSequence(round);
+  }
   view.busy = false;
   render(adapter.getSnapshot());
 }
@@ -709,6 +953,7 @@ async function startOpening({ first = false } = {}) {
   view.introState = 'intro';
   view.introDone = false;
   els.app.dataset.intro = 'intro';
+  layoutBox();
   if (!first && isMobile()) els.app.dataset.lifted = '0';
   els.opening.classList.remove('is-hidden');
   els.soundOnBtn.hidden = true;
@@ -822,37 +1067,137 @@ async function finishIntro(reason) {
   els.app.dataset.intro = 'live';
   view.introState = 'live';
   view.introDone = true;
+  layoutBox(); // saved table scale applies once the match-cut has finished
+  view.roadKey = '';
   render(adapter.getSnapshot());
+  if (token !== openingToken) return;
+  // v3: right after the morph/pullback the opening hand auto-deals (B1 → P2 → B2)
+  await autoDealOpeningHand();
 }
 
 /* ============================================================================
- * DESKTOP TABLE FIT
- * Keeps the 16:9 felt frame fully visible (never crops PLAYER/BANKER on 16:10
- * or 4:3 screens) while still filling 16:9 exactly. Mobile uses CSS flow.
+ * DESKTOP TABLE FIT — 2/3 game stage | 1/3 VIP Big Road panel
+ * The 16:9 felt fits inside the left stage; the scale control (85–115%) resizes
+ * it around the stage centre (clipped by the pane, never touching the panel).
+ * The opening film frame sits on the exact 100% felt rect → seamless match cut.
  * ========================================================================== */
 function layoutBox() {
   if (isMobile()) {
     els.feltBox.style.cssText = '';
     els.app.dataset.fit = 'mobile';
+    if (els.openingFrame) els.openingFrame.style.cssText = '';
     return;
   }
-  const W = window.innerWidth;
-  const H = window.innerHeight;
-  const topH = els.topbar ? els.topbar.offsetHeight : 52;
-  const botH = els.bottombar ? els.bottombar.offsetHeight : 96;
+  const stage = els.stage.getBoundingClientRect();
+  const stageW = stage.width || window.innerWidth;
+  const stageH = stage.height || window.innerHeight;
   const aspect = 1344 / 756;
-  const bw = Math.min(W, H * aspect);
-  const bh = bw / aspect;
-  const availH = Math.max(0, H - topH - botH);
-  const bx = (W - bw) / 2;
-  const by = bh <= availH ? topH + (availH - bh) / 2 : (H - bh) / 2;
+  const scale = view.introState === 'live' ? view.scale : 1; // match-cut always at 100%
+  const bw0 = Math.min(stageW, stageH * aspect);
+  const bh0 = bw0 / aspect;
+  const bw = bw0 * scale;
+  const bh = bh0 * scale;
+  const bx = (stageW - bw) / 2;
+  const by = (stageH - bh) / 2;
   els.feltBox.style.width = `${bw}px`;
   els.feltBox.style.height = `${bh}px`;
   els.feltBox.style.left = `${bx}px`;
   els.feltBox.style.top = `${by}px`;
   els.feltBox.style.transform = 'none';
-  const fills = Math.abs(bw - W) < 1 && Math.abs(bh - H) < 1;
+  const fills = scale === 1 && Math.abs(bw - stageW) < 1 && Math.abs(bh - stageH) < 1;
   els.app.dataset.fit = fills ? 'fill' : 'fit';
+  if (els.openingFrame) {
+    els.openingFrame.style.left = `${stage.left + bx}px`;
+    els.openingFrame.style.top = `${stage.top + by}px`;
+    els.openingFrame.style.width = `${bw}px`;
+    els.openingFrame.style.height = `${bh}px`;
+  }
+}
+
+/* ============================================================================
+ * SCALE CONTROL (− / +) & FULLSCREEN (⛶)
+ * ========================================================================== */
+function applyScale(percent, { persist = true, flash = false } = {}) {
+  let p = Math.round(Number(percent));
+  if (!SCALE_STEPS.includes(p)) p = 100;
+  view.scalePercent = p;
+  view.scale = p / 100;
+  els.app.style.setProperty('--table-scale', String(view.scale));
+  if (els.scaleValue) els.scaleValue.textContent = `${p}%`;
+  if (els.scaleDownBtn) els.scaleDownBtn.disabled = p <= SCALE_STEPS[0];
+  if (els.scaleUpBtn) els.scaleUpBtn.disabled = p >= SCALE_STEPS[SCALE_STEPS.length - 1];
+  if (persist) {
+    try {
+      if (storage) storage.setItem(SCALE_KEY, String(p));
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+  layoutBox();
+  view.roadKey = '';
+  if (flash) {
+    if (els.scaleValue) {
+      els.scaleValue.classList.remove('bump');
+      void els.scaleValue.offsetWidth;
+      els.scaleValue.classList.add('bump');
+    }
+    if (els.scaleFlash) {
+      els.scaleFlash.textContent = `${p}%`;
+      els.scaleFlash.classList.remove('is-show');
+      void els.scaleFlash.offsetWidth;
+      els.scaleFlash.classList.add('is-show');
+      if (view.scaleFlashTimer) clearTimeout(view.scaleFlashTimer);
+      view.scaleFlashTimer = setTimeout(() => els.scaleFlash.classList.remove('is-show'), 900);
+    }
+  }
+}
+
+function stepScale(dir) {
+  const idx = SCALE_STEPS.indexOf(view.scalePercent);
+  const next = SCALE_STEPS[clamp((idx < 0 ? 2 : idx) + dir, 0, SCALE_STEPS.length - 1)];
+  if (next === view.scalePercent) return;
+  audio.unlock();
+  audio.play('click');
+  applyScale(next, { flash: true });
+  render(adapter.getSnapshot());
+}
+
+function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function syncFullscreenBtn() {
+  if (!els.fullscreenBtn) return;
+  const on = isFullscreen();
+  els.fullscreenBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  els.fullscreenBtn.setAttribute('aria-label', on ? '전체 화면 종료' : '전체 화면');
+  els.fullscreenBtn.classList.toggle('is-on', on);
+}
+
+async function toggleFullscreen() {
+  audio.unlock();
+  audio.play('click');
+  try {
+    if (isFullscreen()) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) await exit.call(document);
+    } else {
+      const root = document.documentElement;
+      const req = root.requestFullscreen || root.webkitRequestFullscreen;
+      if (!req) {
+        toast('이 브라우저는 전체 화면을 지원하지 않습니다');
+        return;
+      }
+      await req.call(root);
+    }
+  } catch (_e) {
+    toast('전체 화면을 사용할 수 없습니다');
+  }
+  setTimeout(() => {
+    layoutBox();
+    view.roadKey = '';
+    render(adapter.getSnapshot());
+  }, 60);
 }
 
 /* ============================================================================
@@ -964,7 +1309,8 @@ function onMenuAction(name, btn) {
       view.roadKey = '';
       hideBanner();
       if (view.anchorSlideTimer) clearTimeout(view.anchorSlideTimer);
-      els.cardsLayer.classList.remove('is-anchor-sliding');
+      if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
+      els.cardsLayer.classList.remove('is-anchor-sliding', 'is-relayout');
       els.cardsLayer.dataset.parked = '0';
       els.cardsLayer.dataset.pcount = '0';
       els.cardsLayer.dataset.bcount = '0';
@@ -1049,6 +1395,39 @@ function bindEvents() {
   });
 
   els.dealBtn.addEventListener('click', onDealClick);
+
+  // scale control (− / +) + fullscreen
+  if (els.scaleDownBtn) els.scaleDownBtn.addEventListener('click', () => stepScale(-1));
+  if (els.scaleUpBtn) els.scaleUpBtn.addEventListener('click', () => stepScale(1));
+  if (els.fullscreenBtn) els.fullscreenBtn.addEventListener('click', toggleFullscreen);
+  document.addEventListener('fullscreenchange', () => {
+    syncFullscreenBtn();
+    setTimeout(() => {
+      layoutBox();
+      view.roadKey = '';
+      render(adapter.getSnapshot());
+    }, 40);
+  });
+  document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
+
+  // Big Road: tap/click the inline box (mobile strip or desktop panel) → expand modal
+  const openRoad = () => openRoadModal();
+  if (els.bigroadPanel) {
+    els.bigroadPanel.addEventListener('click', openRoad);
+    els.bigroadPanel.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        openRoad();
+      }
+    });
+  }
+  if (els.vipRoad) els.vipRoad.addEventListener('click', openRoad);
+  if (els.roadModalClose) els.roadModalClose.addEventListener('click', closeRoadModal);
+  if (els.roadModal) {
+    els.roadModal.addEventListener('click', (e) => {
+      if (e.target === els.roadModal) closeRoadModal();
+    });
+  }
   els.quickOpen.addEventListener('click', () => {
     if (view.squeeze) finishSqueeze(view.squeeze, 'button');
   });
@@ -1088,6 +1467,10 @@ function bindEvents() {
   });
 
   window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && view.roadModalOpen) {
+      closeRoadModal();
+      return;
+    }
     if (!els.menu.hidden && e.key === 'Escape') {
       closeMenu();
       return;
@@ -1133,7 +1516,11 @@ function bindEvents() {
     });
   });
 
-  window.addEventListener('resize', layoutBox);
+  window.addEventListener('resize', () => {
+    layoutBox();
+    view.roadKey = '';
+    render(adapter.getSnapshot());
+  });
   window.addEventListener('orientationchange', () => setTimeout(layoutBox, 60));
   if (mqMobile.addEventListener) {
     mqMobile.addEventListener('change', () => {
@@ -1149,7 +1536,8 @@ function bindEvents() {
  * ========================================================================== */
 buildChipRack();
 bindEvents();
-layoutBox();
+applyScale(loadScalePercent(), { persist: false });
+syncFullscreenBtn();
 adapter.subscribe(render);
 preloadCardFaces();
 
@@ -1161,6 +1549,9 @@ window.__redmaBaccarat = {
   getSnapshot: () => adapter.getSnapshot(),
   sendAction: (a) => adapter.sendAction(a),
   isMobile,
+  applyScale: (p) => applyScale(p, { flash: true }),
+  openRoadModal,
+  closeRoadModal,
 };
 
 els.app.dataset.intro = 'intro';

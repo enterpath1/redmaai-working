@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -64,6 +64,14 @@
         <span id="balanceValue" class="balance-value">1,000,000</span>
         <span class="balance-unit">레드</span>
         <span class="balance-plus" aria-hidden="true">+</span>
+      </button>
+      <div class="scale-ctl" role="group" aria-label="화면 크기 조절">
+        <button type="button" id="scaleDownBtn" class="scale-btn" aria-label="화면 축소">−</button>
+        <span id="scaleValue" class="scale-val" aria-live="polite">100%</span>
+        <button type="button" id="scaleUpBtn" class="scale-btn" aria-label="화면 확대">+</button>
+      </div>
+      <button type="button" id="fullscreenBtn" class="icon-btn" aria-label="전체 화면" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4.5H4.5V9M15 4.5h4.5V9M9 19.5H4.5V15M15 19.5h4.5V15"/></svg>
       </button>
       <button type="button" id="soundBtn" class="icon-btn" aria-label="소리 켜기/끄기" aria-pressed="false">
         <span class="ico ico-sound-on"><svg viewBox="0 0 24 24"><path d="M4 9.4h3.3L12 5.4v13.2L7.3 14.6H4z" fill="currentColor"/><path d="M15.2 9.2c1.2 1.2 1.2 4.4 0 5.6M17.8 6.9c2.6 2.3 2.6 7.9 0 10.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
@@ -147,25 +155,101 @@
         </div>
 
         <div id="shoeInfo" class="shoe-info hud">SHOE 416/416 · R 0</div>
+        <div id="openPrompt" class="open-prompt hud" hidden>베팅 후 카드를 오픈하세요</div>
       </div>
     </div>
   </main>
 
-  <!-- ═══════════ BOTTOM BAR ═══════════ -->
+  <!-- ═══════════ BOTTOM DOCK (left game column) ═══════════ -->
   <footer id="bottombar" class="bottombar hud">
-    <div class="chips" id="chips" role="group" aria-label="칩 선택"></div>
+    <div class="dock-left">
+      <div class="bank" id="bankBox" aria-label="보유 금액">
+        <div class="bank-main">
+          <span class="bank-label">보유</span>
+          <span class="bank-value" id="bankValue">1,000,000</span>
+          <span class="bank-unit">레드</span>
+        </div>
+        <div class="bank-bet" id="bankBet" hidden>
+          <span class="bank-bet-label">베팅</span>
+          <b class="bank-bet-value" id="bankBetValue">0</b>
+        </div>
+      </div>
+      <div class="chips" id="chips" role="group" aria-label="칩 선택"></div>
+    </div>
     <div class="actions">
       <button type="button" id="cancelBtn" class="ghost-btn" aria-label="베팅 취소">취소</button>
       <button type="button" id="rebetBtn" class="ghost-btn" aria-label="지난 베팅 다시 걸기">리벳</button>
       <button type="button" id="dealBtn" class="deal-btn" aria-label="딜 시작">DEAL</button>
     </div>
-    <div class="bigroad-panel" aria-label="출목표">
-      <div class="bigroad-head"><span>출목표</span><i>BIG ROAD</i></div>
+    <div id="bigroadPanel" class="bigroad-panel hud" tabindex="0" aria-label="출목표 빅로드 — 눌러서 크게 보기">
+      <div class="bigroad-head">
+        <span class="bigroad-title">출목표 <i>BIG ROAD</i></span>
+        <span class="bigroad-total" data-brtotal>총 0판</span>
+        <span class="bigroad-stats">
+          <span class="br-stat br-p"><i></i>P <b data-br="p">0</b></span>
+          <span class="br-stat br-b"><i></i>B <b data-br="b">0</b></span>
+          <span class="br-stat br-t"><i></i>T <b data-br="t">0</b></span>
+          <span class="br-stat br-pair">페어 <b data-br="pair">0</b></span>
+        </span>
+        <button type="button" class="br-expand" aria-label="빅로드 크게 보기">⤢</button>
+      </div>
       <div class="bigroad-scroll" id="bigroadScroll">
         <svg id="bigroadSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 72"></svg>
       </div>
     </div>
   </footer>
+
+  <!-- ═══════════ VIP BIG ROAD PANEL (PC 2/3 + 1/3 split · right column) ═══════════ -->
+  <aside id="vipRoad" class="vip-road hud" aria-label="출목표 빅로드">
+    <header class="vr-head">
+      <div class="vr-topline">
+        <div class="vr-title"><span>출목표</span><i>BIG ROAD</i></div>
+        <span class="vr-total" data-brtotal>총 0판</span>
+        <button type="button" id="vrExpand" class="vr-expand" aria-label="빅로드 크게 보기">⤢ 크게 보기</button>
+      </div>
+      <div class="vr-stats">
+        <span class="vr-stat vr-p"><i></i>P <b data-br="p">0</b></span>
+        <span class="vr-stat vr-b"><i></i>B <b data-br="b">0</b></span>
+        <span class="vr-stat vr-t"><i></i>T <b data-br="t">0</b></span>
+        <span class="vr-stat vr-pair">페어 <b data-br="pair">0</b></span>
+      </div>
+    </header>
+    <div class="vr-body" id="vrScroll" title="눌러서 크게 보기">
+      <svg id="vrSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 72"></svg>
+    </div>
+    <footer class="vr-legend">
+      <span><i class="lg-dot lg-p"></i>플레이어</span>
+      <span><i class="lg-dot lg-b"></i>뱅커</span>
+      <span><i class="lg-slash"></i>타이</span>
+      <span><i class="lg-pair"></i>페어</span>
+    </footer>
+  </aside>
+
+  <!-- ═══════════ BIG ROAD EXPAND MODAL ═══════════ -->
+  <div id="roadModal" class="road-modal" hidden role="dialog" aria-modal="true" aria-label="출목표 빅로드 크게 보기">
+    <div class="road-modal-card">
+      <header class="rm-head">
+        <div class="rm-title"><span>출목표</span><i>BIG ROAD</i></div>
+        <div class="rm-stats">
+          <span class="vr-stat vr-p"><i></i>P <b data-br="p">0</b></span>
+          <span class="vr-stat vr-b"><i></i>B <b data-br="b">0</b></span>
+          <span class="vr-stat vr-t"><i></i>T <b data-br="t">0</b></span>
+          <span class="vr-stat vr-total" data-brtotal>총 0판</span>
+          <span class="vr-stat vr-pair">페어 <b data-br="pair">0</b></span>
+        </div>
+        <button type="button" id="roadModalClose" class="rm-close" aria-label="닫기">닫기 ✕</button>
+      </header>
+      <div class="rm-body" id="brModalScroll">
+        <svg id="brModalSvg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 288 72"></svg>
+      </div>
+      <footer class="vr-legend">
+        <span><i class="lg-dot lg-p"></i>플레이어</span>
+        <span><i class="lg-dot lg-b"></i>뱅커</span>
+        <span><i class="lg-slash"></i>타이</span>
+        <span><i class="lg-pair"></i>페어</span>
+      </footer>
+    </div>
+  </div>
 
   <!-- ═══════════ MENU ═══════════ -->
   <div id="menu" class="menu" role="menu" hidden>
@@ -176,8 +260,9 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="scaleFlash" class="scale-flash" aria-hidden="true">100%</div>
 </div>
 
-<script type="module" src="app.js?v=2"></script>
+<script type="module" src="app.js?v=3"></script>
 </body>
 </html>

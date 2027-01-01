@@ -92,6 +92,14 @@ export function cardBackSVG() {
     <rect x="21" y="21" width="168" height="251" rx="6" fill="url(#rf-back-pattern)" opacity="0.92"/>
     <rect x="21" y="21" width="168" height="251" rx="6" fill="none" stroke="#c9a35c" stroke-width="1.2"/>
 
+    <!-- REDMA RESORT wordmark — upright above, mirrored below (symmetric casino card back) -->
+    <g fill="#b89242">
+      <text x="105" y="51" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="13" textLength="104" lengthAdjust="spacingAndGlyphs">REDMA RESORT</text>
+      <g transform="rotate(180 105 146.5)">
+        <text x="105" y="51" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="13" textLength="104" lengthAdjust="spacingAndGlyphs">REDMA RESORT</text>
+      </g>
+    </g>
+
     <!-- central medallion -->
     <ellipse cx="105" cy="146.5" rx="45" ry="77" fill="url(#rf-medallion)" stroke="url(#rf-gold-line)" stroke-width="3"/>
     <ellipse cx="105" cy="146.5" rx="37.5" ry="69.5" fill="none" stroke="#d0ad6c" stroke-width="1.1"/>

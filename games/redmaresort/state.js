@@ -18,6 +18,8 @@
 import {
   Shoe,
   playRound,
+  drawOpeningHand,
+  completeRound,
   calculatePayout,
   buildBigRoad,
   BET_SPOTS,
@@ -285,6 +287,45 @@ export class LocalTableAdapter extends TransportAdapter {
       }
 
       /* ---- dealing ---- */
+      // Opening hand (v3): pre-deal P1, B1, P2, B2 FACE-DOWN right after the
+      // opening film morph. The round stays in 'betting' phase so the player
+      // can place bets on these exact cards; DEAL then completes it (3rd-card
+      // rules + payouts) without drawing the first four again.
+      case 'DEAL_OPENING': {
+        if (st.phase !== 'betting') {
+          res = { ok: false, reason: 'busy' };
+          break;
+        }
+        if (st.round != null) {
+          res = { ok: false, reason: 'round-exists' };
+          break;
+        }
+        const base = drawOpeningHand(this.shoe);
+        st.roundSeq += 1;
+        st.round = {
+          id: st.roundSeq,
+          roundNo: st.roundNo + 1,
+          playerCards: base.playerCards,
+          bankerCards: base.bankerCards,
+          dealOrder: base.dealOrder,
+          playerTotal: null,
+          bankerTotal: null,
+          winner: null,
+          playerPair: false,
+          bankerPair: false,
+          natural: false,
+          hasPlayerThird: false,
+          hasBankerThird: false,
+          predealt: true,
+          resolved: false,
+          payouts: [],
+          shoeRemainingAfter: this.shoe.remaining,
+        };
+        st.shoeReshuffled = false;
+        res = { ok: true };
+        break;
+      }
+
       case 'DEAL': {
         if (st.phase !== 'betting') {
           res = { ok: false, reason: 'busy' };
@@ -295,7 +336,27 @@ export class LocalTableAdapter extends TransportAdapter {
           res = { ok: false, reason: 'nobets' };
           break;
         }
-        const outcome = playRound(this.shoe);
+        const pendingOpen = !!(st.round && st.round.predealt && !st.round.resolved);
+        let outcome;
+        let round;
+        if (pendingOpen) {
+          // Complete the already-dealt opening hand: only the 3rd card(s) are drawn.
+          outcome = completeRound(this.shoe, {
+            playerCards: st.round.playerCards,
+            bankerCards: st.round.bankerCards,
+            dealOrder: st.round.dealOrder,
+          });
+          round = st.round;
+        } else {
+          outcome = playRound(this.shoe);
+          st.roundSeq += 1;
+          round = {
+            id: st.roundSeq,
+            roundNo: st.roundNo + 1,
+            predealt: false,
+          };
+          st.round = round;
+        }
         const payouts = this._seats.slice(0, st.mode).map((seat) => {
           const p = calculatePayout(seat.bets, outcome);
           return {
@@ -310,24 +371,20 @@ export class LocalTableAdapter extends TransportAdapter {
           this._seats[i].payout = 0;
           this._seats[i].net = 0;
         }
-        st.roundSeq += 1;
-        st.round = {
-          id: st.roundSeq,
-          roundNo: st.roundNo + 1,
-          playerCards: outcome.playerCards,
-          bankerCards: outcome.bankerCards,
-          dealOrder: outcome.dealOrder,
-          playerTotal: outcome.playerTotal,
-          bankerTotal: outcome.bankerTotal,
-          winner: outcome.winner,
-          playerPair: outcome.playerPair,
-          bankerPair: outcome.bankerPair,
-          natural: outcome.natural,
-          hasPlayerThird: !!outcome.playerThirdCard,
-          hasBankerThird: !!outcome.bankerThirdCard,
-          payouts,
-          shoeRemainingAfter: this.shoe.remaining,
-        };
+        round.playerCards = outcome.playerCards;
+        round.bankerCards = outcome.bankerCards;
+        round.dealOrder = outcome.dealOrder;
+        round.playerTotal = outcome.playerTotal;
+        round.bankerTotal = outcome.bankerTotal;
+        round.winner = outcome.winner;
+        round.playerPair = outcome.playerPair;
+        round.bankerPair = outcome.bankerPair;
+        round.natural = outcome.natural;
+        round.hasPlayerThird = !!outcome.playerThirdCard;
+        round.hasBankerThird = !!outcome.bankerThirdCard;
+        round.resolved = true;
+        round.payouts = payouts;
+        round.shoeRemainingAfter = this.shoe.remaining;
         st.phase = 'dealing';
         st.shoeReshuffled = false;
         res = { ok: true };

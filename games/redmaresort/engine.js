@@ -213,11 +213,12 @@ export function parseCard(str) {
 
 /* ------------------------------------------------------------- round ----- */
 /**
- * Play one complete Punto Banco round from a shoe.
- * Deal order is P1, B1, P2, B2, [P3], [B3] — returned in `dealOrder` so the
- * UI can animate the exact dealing sequence.
+ * Draw the initial four cards of a hand — P1, B1, P2, B2 — from the shoe.
+ * Used by the opening hand: the cards are pre-dealt FACE-DOWN right after the
+ * opening film morph, then completed later by completeRound() once the player
+ * has placed a bet and opens them (zero re-dealing, same exact cards).
  */
-export function playRound(shoe) {
+export function drawOpeningHand(shoe) {
   if (shoe && typeof shoe.ensure === 'function') shoe.ensure(20);
 
   const p1 = shoe.draw();
@@ -225,14 +226,27 @@ export function playRound(shoe) {
   const p2 = shoe.draw();
   const b2 = shoe.draw();
 
-  const playerCards = [p1, p2];
-  const bankerCards = [b1, b2];
-  const dealOrder = [
-    { side: 'P', card: p1 },
-    { side: 'B', card: b1 },
-    { side: 'P', card: p2 },
-    { side: 'B', card: b2 },
-  ];
+  return {
+    playerCards: [p1, p2],
+    bankerCards: [b1, b2],
+    dealOrder: [
+      { side: 'P', card: p1 },
+      { side: 'B', card: b1 },
+      { side: 'P', card: p2 },
+      { side: 'B', card: b2 },
+    ],
+  };
+}
+
+/**
+ * Complete a hand whose initial four cards were already drawn (drawOpeningHand):
+ * applies natural / Player / Banker third-card rules strictly per official
+ * Punto Banco and scores the hand. Only the 3rd card(s) are drawn from the shoe.
+ */
+export function completeRound(shoe, base) {
+  const playerCards = base.playerCards.slice(0, 2);
+  const bankerCards = base.bankerCards.slice(0, 2);
+  const dealOrder = base.dealOrder.slice(0, 4);
 
   const playerPair = isPair(playerCards);
   const bankerPair = isPair(bankerCards);
@@ -275,6 +289,15 @@ export function playRound(shoe) {
     playerThirdCard,
     bankerThirdCard,
   };
+}
+
+/**
+ * Play one complete Punto Banco round from a shoe.
+ * Deal order is P1, B1, P2, B2, [P3], [B3] — returned in `dealOrder` so the
+ * UI can animate the exact dealing sequence.
+ */
+export function playRound(shoe) {
+  return completeRound(shoe, drawOpeningHand(shoe));
 }
 
 /* ------------------------------------------------------------ payouts ---- */
