@@ -5,15 +5,17 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=14';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=14';
-import { BaccaratAudio } from './audio.js?v=14';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=15';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=15';
+import { BaccaratAudio } from './audio.js?v=15';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
   cardFaceSrc,
   cardBackSVG,
   allCardFaceSrcs,
+  indexVeilSrc,
+  allIndexVeilSrcs,
   chipSVG,
   betStackHTML,
   chipStackFor,
@@ -27,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=14';
+} from './cards.js?v=15';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -62,8 +64,26 @@ const els = {
   soundOnBtn: $('soundOnBtn'),
   openingProgress: $('openingProgress'),
   soundBtn: $('soundBtn'),
-  replayBtn: $('replayBtn'),
-  menuBtn: $('menuBtn'),
+  // v15 — ⚙ 설정 drawer
+  settingsBtn: $('settingsBtn'),
+  settings: $('settings'),
+  settingsBackdrop: $('settingsBackdrop'),
+  settingsClose: $('settingsClose'),
+  settingsBody: $('settingsBody'),
+  guideCard: $('guideCard'),
+  guideToggle: $('guideToggle'),
+  guideBody: $('guideBody'),
+  openModeBtns: Array.from(document.querySelectorAll('[data-open-mode]')),
+  openModeNote: $('openModeNote'),
+  setSoundToggle: $('setSoundToggle'),
+  setBgmToggle: $('setBgmToggle'),
+  setTrackBtns: Array.from(document.querySelectorAll('#settings [data-bgm-track]')),
+  setReplay: $('setReplay'),
+  setRefill: $('setRefill'),
+  setRefillNote: $('setRefillNote'),
+  setClearHistory: $('setClearHistory'),
+  setResetAll: $('setResetAll'),
+  setResetLabel: $('setResetLabel'),
   balanceBtn: $('balanceBtn'),
   balanceValue: $('balanceValue'),
   betPill: $('betPill'),
@@ -138,22 +158,15 @@ const els = {
   scaleValue: $('scaleValue'),
   scaleFlash: $('scaleFlash'),
   fullscreenBtn: $('fullscreenBtn'),
-  menu: $('menu'),
-  menuResetAll: $('menuResetAll'),
-  menuRefillNote: $('menuRefillNote'),
   toast: $('toast'),
   winnerFx: $('winnerFx'),
   winnerTrack: $('winnerTrack'),
   naturalFx: $('naturalFx'),
-  feltPicker: $('feltPicker'),
-  feltPickerBtn: $('feltPickerBtn'),
   feltSwatches: $('feltSwatches'),
   dealerTray: $('dealerTray'),
   dealerTrayWell: $('dealerTrayWell'),
   chipFly: $('chipFly'),
   bgmAudio: $('bgmAudio'),
-  menuBgmState: $('menuBgmState'),
-  menuTrackBtns: Array.from(document.querySelectorAll('[data-bgm-track]')),
 };
 
 const storage = safeStorage();
@@ -277,10 +290,11 @@ function render(s) {
   // v9 — black dealing shoe: card stack thickness follows the shoe counter
   updateShoe(s);
 
-  // menu refill caption
-  if (els.menuRefillNote) {
-    els.menuRefillNote.textContent = `${activeSeat.name} · ${formatRed(activeSeat.balance)} → +${formatRed(REFILL_AMOUNT)} 레드`;
+  // v15 — ⚙ 설정 '리필' 캡션 + 패널이 열려 있으면 설정 상태 동기화
+  if (els.setRefillNote) {
+    els.setRefillNote.textContent = `${activeSeat.name} · ${formatRed(activeSeat.balance)} → +${formatRed(REFILL_AMOUNT)} 레드`;
   }
+  if (settingsOpen()) syncSettingsUI();
 
   // fresh table (boot / reset) → the movie's anchor card waits on PLAYER
   if (!view.busy && s.round == null && view.anchorActive) ensureAnchorCard();
@@ -498,8 +512,8 @@ function createCardEl() {
   el.innerHTML = `
     <div class="card-front">
       <div class="card-face-layer"></div>
-      <div class="card-index-mask card-index-mask-tl"><img class="idx-frost-img" alt="" draggable="false"></div>
-      <div class="card-index-mask card-index-mask-br"><img class="idx-frost-img" alt="" draggable="false"></div>
+      <div class="card-index-mask card-index-mask-tl"><img class="idx-veil-img" alt="" draggable="false"></div>
+      <div class="card-index-mask card-index-mask-br"><img class="idx-veil-img" alt="" draggable="false"></div>
     </div>
     <div class="card-curl-clip"><div class="card-curl"></div></div>
     <div class="card-back-layer">${cardBackSVG()}</div>
@@ -553,16 +567,17 @@ function materializeFace(cardEl, card) {
   const layer = cardEl.querySelector('.card-face-layer');
   if (layer && !layer.firstChild) {
     layer.innerHTML = cardFaceHTML(card);
-    // v14 — the ivory frosted index veils overlay a blurred copy of the SAME face
-    for (const im of cardEl.querySelectorAll('.card-index-mask .idx-frost-img')) {
-      im.src = cardFaceSrc(card);
-    }
+    // v15 — tight ivory-frost corner veils: one baked image per corner (rank glyph + small pip only)
+    const tl = cardEl.querySelector('.card-index-mask-tl .idx-veil-img');
+    if (tl) tl.src = indexVeilSrc(card, 'tl');
+    const br = cardEl.querySelector('.card-index-mask-br .idx-veil-img');
+    if (br) br.src = indexVeilSrc(card, 'br');
   }
 }
 
-/** Warm the browser cache with all 52 card faces (instant flips, no pop-in). */
+/** Warm the browser cache with all 52 card faces + the 104 corner veils (instant flips, no pop-in). */
 function preloadCardFaces() {
-  for (const src of allCardFaceSrcs()) {
+  for (const src of allCardFaceSrcs().concat(allIndexVeilSrcs())) {
     const im = new Image();
     im.decoding = 'async';
     im.src = src;
@@ -967,10 +982,9 @@ function frameSqueezeCard(card) {
   card.style.setProperty('--sq-x', `${dx.toFixed(1)}px`);
   card.style.setProperty('--sq-y', `${dy.toFixed(1)}px`);
   card.style.setProperty('--sq-scale', scale.toFixed(3));
-  // v14 — ivory-frost index veil blur: 5% of the card's own (unscaled) width, so after the
-  // squeeze scale it renders as ≈ 10–16 px regardless of viewport (desktop ≈ 5.4px local,
-  // mobile ≈ 2.6px local — the same soft frosted glass on every screen).
-  card.style.setProperty('--idx-blur', `${Math.max(2.4, (card.offsetWidth || cr.width) * 0.05).toFixed(2)}px`);
+  // v15 — the ivory-frost index veils are baked per card (assets/cards/idx/{card}-{tl,br}.png:
+  // ivory 0.965 over the face blurred with σ = 6.5% of the card width) and clipped to the corner
+  // rank glyph + small pip only — no artwork pixel is touched.
   return { travel: landscapeH, landscapeH };
 }
 
@@ -2059,30 +2073,77 @@ function buildChipRack() {
   });
 }
 
-function updateBgmMenu() {
-  if (els.menuBgmState) {
-    const on = audio.isBgmEnabled();
-    els.menuBgmState.textContent = on ? 'ON' : 'OFF';
-    els.menuBgmState.classList.toggle('is-on', on);
-    els.menuBgmState.classList.toggle('is-off', !on);
+/* ============================================================================
+ * v15 — ⚙ 설정 DRAWER (테이블 색 · 카드 오픈 방식 · 게임 설명 · 사운드/BGM · 게임 관리)
+ * ========================================================================== */
+function settingsOpen() {
+  return !!(els.settings && els.settings.classList.contains('is-open'));
+}
+
+/** Keep every control inside the ⚙ 설정 panel in step with the live state. */
+function syncSettingsUI() {
+  // 01 · table felt swatches
+  if (els.feltSwatches) {
+    for (const b of els.feltSwatches.querySelectorAll('.set-felt')) {
+      const on = b.dataset.felt === els.app.dataset.felt;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+  }
+  // 02 · card open mode segment
+  for (const b of els.openModeBtns || []) {
+    const on = b.dataset.openMode === openMode;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  // 04 · sound · BGM
+  const muted = audio.isMuted();
+  if (els.setSoundToggle) {
+    els.setSoundToggle.classList.toggle('is-on', !muted);
+    els.setSoundToggle.setAttribute('aria-checked', muted ? 'false' : 'true');
+  }
+  const bgmOn = audio.isBgmEnabled();
+  if (els.setBgmToggle) {
+    els.setBgmToggle.classList.toggle('is-on', bgmOn);
+    els.setBgmToggle.setAttribute('aria-checked', bgmOn ? 'true' : 'false');
   }
   const track = audio.getBgmTrack();
-  for (const b of els.menuTrackBtns || []) {
+  for (const b of els.setTrackBtns || []) {
     const sel = b.dataset.bgmTrack === track;
     b.classList.toggle('is-active', sel);
-    b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+    b.setAttribute('aria-checked', sel ? 'true' : 'false');
+    b.classList.toggle('is-off', !bgmOn);
   }
 }
 
-function toggleMenu(force) {
-  const show = force != null ? force : els.menu.hidden;
-  if (show) {
-    updateBgmMenu();
-    els.menu.hidden = false;
-    els.menuBtn.setAttribute('aria-expanded', 'true');
-  } else {
-    closeMenu();
+function openSettings({ flashRefill = false } = {}) {
+  if (!els.settings) return;
+  syncSettingsUI();
+  els.settings.classList.add('is-open');
+  if (els.settingsBackdrop) els.settingsBackdrop.classList.add('is-open');
+  els.settings.setAttribute('aria-hidden', 'false');
+  if (els.settingsBtn) els.settingsBtn.setAttribute('aria-expanded', 'true');
+  if (els.settingsBody) els.settingsBody.scrollTop = 0;
+  if (flashRefill && els.setRefill) {
+    els.setRefill.classList.remove('is-flash');
+    void els.setRefill.offsetWidth;
+    els.setRefill.classList.add('is-flash');
   }
+}
+
+function closeSettings() {
+  if (!els.settings) return;
+  disarmReset();
+  els.settings.classList.remove('is-open');
+  if (els.settingsBackdrop) els.settingsBackdrop.classList.remove('is-open');
+  els.settings.setAttribute('aria-hidden', 'true');
+  if (els.settingsBtn) els.settingsBtn.setAttribute('aria-expanded', 'false');
+}
+
+function toggleSettings(force) {
+  const show = force != null ? force : !settingsOpen();
+  if (show) openSettings();
+  else closeSettings();
 }
 
 function disarmReset() {
@@ -2091,85 +2152,40 @@ function disarmReset() {
     clearTimeout(view.resetTimer);
     view.resetTimer = null;
   }
-  if (els.menuResetAll) {
-    els.menuResetAll.classList.remove('is-confirm');
-    els.menuResetAll.firstChild.textContent = '전체 초기화 ';
-  }
+  if (els.setResetAll) els.setResetAll.classList.remove('is-confirm');
+  if (els.setResetLabel) els.setResetLabel.textContent = '전체 초기화';
 }
 
-function closeMenu() {
-  els.menu.hidden = true;
-  els.menuBtn.setAttribute('aria-expanded', 'false');
-  disarmReset();
-}
-
-function onMenuAction(name, btn) {
-  if (name === 'refill') {
-    if (!view.introDone || view.busy) return;
-    const res = adapter.sendAction({ type: 'REFILL' });
-    if (res.ok && res.added > 0) {
-      audio.play('chip');
-      toast(`+${formatRed(res.added)} 레드 리필 완료`);
-    } else if (res.ok) {
-      toast(`최대 보유 한도(${formatRed(MAX_BALANCE)} 레드)입니다`);
-    } else {
-      toast('지금은 리필할 수 없습니다');
-    }
-    closeMenu();
-  } else if (name === 'bgm') {
-    const on = audio.setBgmEnabled(!audio.isBgmEnabled());
-    updateBgmMenu();
-    toast(on ? '바탕음악을 켰습니다' : '바탕음악을 껐습니다');
-    closeMenu();
-  } else if (name === 'replay') {
-    closeMenu();
-    if (!view.busy && snap.phase === 'betting' && view.introState === 'live') startOpening({ first: false });
-  } else if (name === 'clearhistory') {
-    adapter.sendAction({ type: 'HISTORY_CLEAR' });
-    toast('출목표를 지웠습니다');
-    closeMenu();
-  } else if (name === 'resetall') {
-    if (!view.resetArmed) {
-      view.resetArmed = true;
-      btn.classList.add('is-confirm');
-      btn.firstChild.textContent = '정말 초기화할까요? 다시 누르기 ';
-      view.resetTimer = setTimeout(disarmReset, 3600);
-      audio.play('click');
-      return;
-    }
-    disarmReset();
-    const res = adapter.sendAction({ type: 'RESET_ALL' });
-    if (res.ok) {
-      view.seq += 1;
-      view.anchorActive = false;
-      view.anchorInSlot = false;
-      view.shownRoundId = 0;
-      view.slots = [];
-      view.revealed = new Set();
-      view.squeeze = null;
-      view.squeezeQueue = [];
-      view.squeezeQueueSides = [];
-      view.squeezeQueueIndex = -1;
-      view.betSideTotals = null;
-      view.roadKey = '';
-      hideBanner();
-      if (view.anchorSlideTimer) clearTimeout(view.anchorSlideTimer);
-      if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
-      els.cardsLayer.classList.remove('is-anchor-sliding', 'is-relayout');
-      els.cardsLayer.dataset.parked = '0';
-      els.cardsLayer.dataset.pcount = '0';
-      els.cardsLayer.dataset.bcount = '0';
-      els.cardsLayer.querySelectorAll('.slot').forEach((sl) => {
-        sl.innerHTML = '';
-        sl.classList.remove('is-squeeze-slot');
-      });
-      paintBadges(null);
-      audio.play('shuffle');
-      toast('전체 초기화 완료');
-    }
-    closeMenu();
-    render(adapter.getSnapshot());
-  }
+function doResetAll() {
+  const res = adapter.sendAction({ type: 'RESET_ALL' });
+  if (!res.ok) return;
+  view.seq += 1;
+  view.anchorActive = false;
+  view.anchorInSlot = false;
+  view.shownRoundId = 0;
+  view.slots = [];
+  view.revealed = new Set();
+  view.squeeze = null;
+  view.squeezeQueue = [];
+  view.squeezeQueueSides = [];
+  view.squeezeQueueIndex = -1;
+  view.betSideTotals = null;
+  view.roadKey = '';
+  hideBanner();
+  if (view.anchorSlideTimer) clearTimeout(view.anchorSlideTimer);
+  if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
+  els.cardsLayer.classList.remove('is-anchor-sliding', 'is-relayout');
+  els.cardsLayer.dataset.parked = '0';
+  els.cardsLayer.dataset.pcount = '0';
+  els.cardsLayer.dataset.bcount = '0';
+  els.cardsLayer.querySelectorAll('.slot').forEach((sl) => {
+    sl.innerHTML = '';
+    sl.classList.remove('is-squeeze-slot');
+  });
+  paintBadges(null);
+  audio.play('shuffle');
+  toast('전체 초기화 완료');
+  render(adapter.getSnapshot());
 }
 
 function bindEvents() {
@@ -2255,8 +2271,8 @@ function bindEvents() {
     }
   });
 
-  els.dealBtn.addEventListener('click', () => onDealClick('squeeze', els.dealBtn));
-  if (els.squeezeBtn) els.squeezeBtn.addEventListener('click', () => onDealClick('squeeze', els.squeezeBtn));
+  els.dealBtn.addEventListener('click', () => onDealClick(currentRevealMode(), els.dealBtn));
+  if (els.squeezeBtn) els.squeezeBtn.addEventListener('click', () => onDealClick(currentRevealMode(), els.squeezeBtn));
 
   // scale control (− / +) + fullscreen
   if (els.scaleDownBtn) els.scaleDownBtn.addEventListener('click', () => stepScale(-1));
@@ -2298,54 +2314,151 @@ function bindEvents() {
     const muted = audio.toggle();
     if (!muted) audio.play('click');
     els.soundBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+    if (settingsOpen()) syncSettingsUI();
   });
 
-  els.replayBtn.addEventListener('click', () => {
-    if (view.busy || snap.phase !== 'betting' || view.introState !== 'live') return;
-    audio.unlock();
-    startOpening({ first: false });
-  });
-
-  els.menuBtn.addEventListener('click', (e) => {
+  // v15 — ⚙ 설정 drawer open / close
+  els.settingsBtn.addEventListener('click', (e) => {
     e.stopPropagation();
+    audio.unlock();
     audio.play('click');
-    toggleMenu();
+    toggleSettings();
   });
   els.balanceBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!view.introDone) return;
     audio.unlock();
-    toggleMenu(true);
+    if (settingsOpen()) closeSettings();
+    else openSettings({ flashRefill: true });
   });
-  els.menu.addEventListener('click', (e) => {
-    const btn = e.target.closest('[data-menu]');
-    if (!btn) return;
-    onMenuAction(btn.dataset.menu, btn);
-  });
-  // v13 — BGM 트랙 고르기 (적토마 미스틱 / 벨벳 느와르 재즈) — 메뉴는 열어 둔 채 선택만 바뀐다
-  els.menu.addEventListener('click', (e) => {
-    const tb = e.target.closest('[data-bgm-track]');
-    if (!tb) return;
-    e.stopPropagation();
-    const id = audio.setBgmTrack(tb.dataset.bgmTrack);
-    updateBgmMenu();
-    audio.unlock();
+  els.settingsClose.addEventListener('click', () => {
     audio.play('click');
-    toast(id === 'mystic' ? 'BGM · 적토마 미스틱' : 'BGM · 벨벳 느와르 재즈');
+    closeSettings();
   });
-  document.addEventListener('pointerdown', (e) => {
-    if (els.menu.hidden) return;
-    if (e.target.closest('#menu') || e.target.closest('#menuBtn') || e.target.closest('#balanceBtn')) return;
-    closeMenu();
-  });
+  if (els.settingsBackdrop) els.settingsBackdrop.addEventListener('click', () => closeSettings());
+
+  // 01 · 테이블 색 — 스와치 카드를 누르면 즉시 적용 + localStorage
+  if (els.feltSwatches) {
+    els.feltSwatches.addEventListener('click', (e) => {
+      const b = e.target.closest('.set-felt');
+      if (!b) return;
+      e.stopPropagation();
+      applyFelt(b.dataset.felt);
+      audio.play('click');
+      const f = FELTS.find((x) => x.id === b.dataset.felt);
+      toast(`테이블 색 · ${f ? f.name : ''}`);
+    });
+  }
+
+  // 02 · 카드 오픈 방식 — 스퀴즈 / 자동오픈
+  for (const b of els.openModeBtns || []) {
+    b.addEventListener('click', () => {
+      applyOpenMode(b.dataset.openMode);
+      audio.unlock();
+      audio.play('click');
+      toast(openMode === 'auto' ? '카드 오픈 · 자동오픈' : '카드 오픈 · 스퀴즈');
+    });
+  }
+
+  // 03 · 게임 설명 아코디언
+  if (els.guideToggle) {
+    els.guideToggle.addEventListener('click', () => {
+      const show = els.guideBody.hidden;
+      els.guideBody.hidden = !show;
+      els.guideToggle.setAttribute('aria-expanded', show ? 'true' : 'false');
+      els.guideCard.classList.toggle('is-open', show);
+      audio.play('click');
+    });
+  }
+
+  // 04 · 사운드 · BGM
+  if (els.setSoundToggle) {
+    els.setSoundToggle.addEventListener('click', () => {
+      audio.unlock();
+      const muted = audio.toggle();
+      if (!muted) audio.play('click');
+      els.soundBtn.setAttribute('aria-pressed', muted ? 'true' : 'false');
+      syncSettingsUI();
+      toast(muted ? '효과음을 껐습니다' : '효과음을 켰습니다');
+    });
+  }
+  if (els.setBgmToggle) {
+    els.setBgmToggle.addEventListener('click', () => {
+      audio.unlock();
+      const on = audio.setBgmEnabled(!audio.isBgmEnabled());
+      audio.play('click');
+      syncSettingsUI();
+      toast(on ? '배경음악을 켰습니다' : '배경음악을 껐습니다');
+    });
+  }
+  for (const tb of els.setTrackBtns || []) {
+    tb.addEventListener('click', () => {
+      const id = audio.setBgmTrack(tb.dataset.bgmTrack);
+      audio.unlock();
+      audio.play('click');
+      syncSettingsUI();
+      toast(id === 'mystic' ? 'BGM · 적토마 미스틱' : 'BGM · 벨벳 느와르 재즈');
+    });
+  }
+  if (els.setReplay) {
+    els.setReplay.addEventListener('click', () => {
+      if (view.busy || snap.phase !== 'betting' || view.introState !== 'live') {
+        toast('지금은 오프닝을 다시 볼 수 없습니다');
+        return;
+      }
+      audio.unlock();
+      closeSettings();
+      startOpening({ first: false });
+    });
+  }
+
+  // 05 · 게임 관리
+  if (els.setRefill) {
+    els.setRefill.addEventListener('click', () => {
+      if (!view.introDone || view.busy) return;
+      const res = adapter.sendAction({ type: 'REFILL' });
+      if (res.ok && res.added > 0) {
+        audio.play('chip');
+        toast(`+${formatRed(res.added)} 레드 리필 완료`);
+      } else if (res.ok) {
+        toast(`최대 보유 한도(${formatRed(MAX_BALANCE)} 레드)입니다`);
+      } else {
+        toast('지금은 리필할 수 없습니다');
+      }
+      syncSettingsUI();
+    });
+  }
+  if (els.setClearHistory) {
+    els.setClearHistory.addEventListener('click', () => {
+      adapter.sendAction({ type: 'HISTORY_CLEAR' });
+      audio.play('click');
+      toast('출목표를 지웠습니다');
+      syncSettingsUI();
+    });
+  }
+  if (els.setResetAll) {
+    els.setResetAll.addEventListener('click', () => {
+      if (!view.resetArmed) {
+        view.resetArmed = true;
+        els.setResetAll.classList.add('is-confirm');
+        if (els.setResetLabel) els.setResetLabel.textContent = '정말 초기화할까요? 다시 누르기';
+        view.resetTimer = setTimeout(disarmReset, 3600);
+        audio.play('click');
+        return;
+      }
+      disarmReset();
+      doResetAll();
+      closeSettings();
+    });
+  }
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && view.roadModalOpen) {
       closeRoadModal();
       return;
     }
-    if (!els.menu.hidden && e.key === 'Escape') {
-      closeMenu();
+    if (settingsOpen() && e.key === 'Escape') {
+      closeSettings();
       return;
     }
     if (view.squeeze && !view.squeeze.done && (e.code === 'Space' || e.key === ' ' || e.key === 'Enter')) {
@@ -2508,48 +2621,69 @@ function applyFelt(id, { persist = true } = {}) {
     }
   }
   if (els.feltSwatches) {
-    for (const b of els.feltSwatches.querySelectorAll('.felt-swatch')) {
+    for (const b of els.feltSwatches.querySelectorAll('.set-felt')) {
       const on = b.dataset.felt === felt;
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-checked', on ? 'true' : 'false');
     }
   }
-  if (els.feltPickerBtn) els.feltPickerBtn.dataset.felt = felt;
 }
-function buildFeltPicker() {
-  if (!els.feltPicker || !els.feltSwatches) return;
+function buildFeltSwatches() {
+  if (!els.feltSwatches) return;
   els.feltSwatches.innerHTML = FELTS.map(
-    (f) => `<button type="button" class="felt-swatch" role="radio" aria-checked="false" data-felt="${f.id}" aria-label="${f.name} 펠트" title="${f.name}"><i class="felt-dot felt-dot-${f.id}"></i></button>`
+    (f) =>
+      `<button type="button" class="set-felt" role="radio" aria-checked="false" data-felt="${f.id}" aria-label="${f.name} 테이블 색" title="${f.name}"><i class="set-felt-dot" aria-hidden="true"></i><span class="set-felt-name">${f.name}</span></button>`
   ).join('');
-  const open = (on) => {
-    els.feltPicker.classList.toggle('is-open', on);
-    if (els.feltPickerBtn) els.feltPickerBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
-  };
-  const hoverable = window.matchMedia('(hover: hover) and (pointer: fine)');
-  if (els.feltPickerBtn) {
-    els.feltPickerBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      // hover devices: a click right after hover-open must not toggle it shut
-      if (hoverable.matches) open(true);
-      else open(!els.feltPicker.classList.contains('is-open'));
-    });
-  }
-  if (hoverable.matches) {
-    els.feltPicker.addEventListener('pointerenter', () => open(true));
-    els.feltPicker.addEventListener('pointerleave', () => open(false));
-  }
-  els.feltSwatches.addEventListener('click', (e) => {
-    const b = e.target.closest('.felt-swatch');
-    if (!b) return;
-    e.stopPropagation();
-    applyFelt(b.dataset.felt);
-    audio.play('click');
-    if (!hoverable.matches) open(false);
-  });
-  document.addEventListener('pointerdown', (e) => {
-    if (!els.feltPicker.contains(e.target)) open(false);
-  });
   applyFelt(loadFelt(), { persist: false });
+}
+
+/* ============================================================================
+ * v15 — CARD OPEN MODE (자동오픈 = default · 스퀴즈 = manual squeeze · localStorage)
+ * ========================================================================== */
+const OPEN_MODE_KEY = 'redmaresort_open_mode_v1';
+const OPEN_MODE_NOTE = {
+  squeeze: '카드를 아래에서 위로 끌어 올려 한 장씩 직접 공개합니다.',
+  auto: '베팅 후 OPEN을 누르면 스퀴즈 없이 카드가 순서대로 자동 공개됩니다.',
+};
+/** v15 — 기본값은 자동오픈(auto). 스퀴즈는 ⚙ 설정에서 골라 바꾼다 (localStorage에 저장). */
+const DEFAULT_OPEN_MODE = 'auto';
+function loadOpenMode() {
+  try {
+    const raw = storage && storage.getItem(OPEN_MODE_KEY);
+    if (raw === 'auto' || raw === 'squeeze') return raw;
+  } catch (_e) {
+    /* ignore */
+  }
+  return DEFAULT_OPEN_MODE;
+}
+let openMode = loadOpenMode();
+function applyOpenMode(mode, { persist = true } = {}) {
+  openMode = mode === 'auto' ? 'auto' : 'squeeze';
+  els.app.dataset.openMode = openMode;
+  if (persist) {
+    try {
+      if (storage) storage.setItem(OPEN_MODE_KEY, openMode);
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+  for (const b of els.openModeBtns || []) {
+    const on = b.dataset.openMode === openMode;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-checked', on ? 'true' : 'false');
+  }
+  if (els.openModeNote) els.openModeNote.textContent = OPEN_MODE_NOTE[openMode];
+  if (els.squeezeBtn) {
+    els.squeezeBtn.textContent = openMode === 'auto' ? 'OPEN' : 'SQUEEZE';
+    els.squeezeBtn.setAttribute(
+      'aria-label',
+      openMode === 'auto' ? '자동 오픈 — 카드 자동 공개' : 'SQUEEZE — 카드 아래쪽을 위로 끌어올려 공개'
+    );
+  }
+}
+/** Run-mode handed to onDealClick: 'open' skips the squeeze (auto open). */
+function currentRevealMode() {
+  return openMode === 'auto' ? 'open' : 'squeeze';
 }
 
 /* ============================================================================
@@ -2558,8 +2692,9 @@ function buildFeltPicker() {
 buildTableArt();
 buildBetBoard();
 buildDealerTray();
-buildFeltPicker();
-updateBgmMenu();
+buildFeltSwatches();
+applyOpenMode(openMode, { persist: false });
+syncSettingsUI();
 syncPromptHost();
 buildChipRack();
 bindEvents();
@@ -2575,7 +2710,13 @@ window.__redmaBaccarat = {
   view,
   getBgmState: () => audio.getBgmState(),
   getBgmTrack: () => audio.getBgmTrack(),
-  setBgmTrack: (id) => { const t = audio.setBgmTrack(id); updateBgmMenu(); return t; },
+  setBgmTrack: (id) => { const t = audio.setBgmTrack(id); syncSettingsUI(); return t; },
+  getOpenMode: () => openMode,
+  applyOpenMode: (m, opts) => { applyOpenMode(m, opts); return openMode; },
+  openSettings,
+  closeSettings,
+  isSettingsOpen: settingsOpen,
+  syncSettingsUI,
   getSnapshot: () => adapter.getSnapshot(),
   sendAction: (a) => adapter.sendAction(a),
   isMobile,

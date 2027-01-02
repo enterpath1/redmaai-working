@@ -22,7 +22,7 @@
  *    (`redmaresort_bgm_track_v1` = 'mystic' default | 'velvet').
  * ========================================================================== */
 
-import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=14';
+import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=15';
 
 const MUTE_KEY = 'redmaresort_baccarat_muted';
 const BGM_KEY = 'redmaresort_bgm_v1';

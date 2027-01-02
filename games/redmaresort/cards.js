@@ -27,6 +27,20 @@ export function cardFaceSrc(card) {
   return `${CARD_FACE_DIR}${card.r}${card.s}.png`;
 }
 
+/* v15 — tight ivory-frost index veils (one baked RGBA image per card corner):
+   assets/cards/idx/{code}-tl.png / {code}-br.png — covers ONLY the corner rank glyph +
+   small suit pip; no artwork pixel receives any veil alpha. */
+export const INDEX_VEIL_DIR = 'assets/cards/idx/';
+export function indexVeilSrc(card, corner = 'tl') {
+  return `${INDEX_VEIL_DIR}${card.r}${card.s}-${corner === 'br' ? 'br' : 'tl'}.png`;
+}
+/** All 104 corner-veil URLs (52 cards × tl / br) — preloaded with the faces. */
+export function allIndexVeilSrcs() {
+  const out = [];
+  for (const r of CARD_RANKS) for (const s of CARD_SUITS) { out.push(indexVeilSrc({ r, s }, 'tl')); out.push(indexVeilSrc({ r, s }, 'br')); }
+  return out;
+}
+
 /** All 52 front-face URLs (used to preload the deck at boot). */
 export function allCardFaceSrcs() {
   const out = [];

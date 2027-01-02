@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -83,20 +83,13 @@
         <span class="ico ico-sound-on"><svg viewBox="0 0 24 24"><path d="M4 9.4h3.3L12 5.4v13.2L7.3 14.6H4z" fill="currentColor"/><path d="M15.2 9.2c1.2 1.2 1.2 4.4 0 5.6M17.8 6.9c2.6 2.3 2.6 7.9 0 10.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></span>
         <span class="ico ico-sound-off"><svg viewBox="0 0 24 24"><path d="M4 9.4h3.3L12 5.4v13.2L7.3 14.6H4z" fill="currentColor"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
       </button>
-      <button type="button" id="replayBtn" class="icon-btn" aria-label="오프닝 다시보기">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.2"/><path d="M4.5 4.8v3.6H8"/><path d="M12 8.4v4l2.7 1.5"/></svg>
-      </button>
-      <button type="button" id="menuBtn" class="icon-btn" aria-label="메뉴" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4.5 7h15M4.5 12h15M4.5 17h15"/></svg>
+      <!-- v15 — ⚙ 설정: 테이블 색 · 카드 오픈 방식 · 게임 설명 · 사운드/BGM · 게임 관리 (구 ☰ 메뉴·오프닝 버튼·좌상단 색 스와치 통합) -->
+      <button type="button" id="settingsBtn" class="settings-btn" aria-label="설정" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.55 1.55 0 0 0 .31 1.71l.05.05a1.88 1.88 0 1 1-2.66 2.66l-.05-.05a1.55 1.55 0 0 0-1.71-.31 1.55 1.55 0 0 0-.94 1.42v.14a1.88 1.88 0 1 1-3.76 0v-.07a1.55 1.55 0 0 0-1-1.42 1.55 1.55 0 0 0-1.71.31l-.05.05a1.88 1.88 0 1 1-2.66-2.66l.05-.05a1.55 1.55 0 0 0 .31-1.71 1.55 1.55 0 0 0-1.42-.94H3.32a1.88 1.88 0 1 1 0-3.76h.07a1.55 1.55 0 0 0 1.42-1 1.55 1.55 0 0 0-.31-1.71l-.05-.05A1.88 1.88 0 1 1 7.11 4.1l.05.05a1.55 1.55 0 0 0 1.71.31h.07a1.55 1.55 0 0 0 .94-1.42V2.9a1.88 1.88 0 1 1 3.76 0v.07a1.55 1.55 0 0 0 .94 1.42 1.55 1.55 0 0 0 1.71-.31l.05-.05a1.88 1.88 0 1 1 2.66 2.66l-.05.05a1.55 1.55 0 0 0-.31 1.71v.07a1.55 1.55 0 0 0 1.42.94h.14a1.88 1.88 0 1 1 0 3.76h-.07a1.55 1.55 0 0 0-1.42.94z"/></svg>
+        <span class="settings-btn-label">설정</span>
       </button>
     </div>
   </header>
-
-  <!-- v10 — table felt colour picker (5 luxury felts · hover on PC / tap on mobile) -->
-  <div id="feltPicker" class="felt-picker hud" role="group" aria-label="테이블 펠트 색상">
-    <button type="button" id="feltPickerBtn" class="felt-swatch-btn" aria-label="테이블 색상 바꾸기" aria-haspopup="true" aria-expanded="false" title="테이블 색상"><i></i></button>
-    <div id="feltSwatches" class="felt-swatches" role="radiogroup" aria-label="펠트 색상 선택"></div>
-  </div>
 
   <!-- ═══════════ STAGE ═══════════ -->
   <main id="stage" class="stage">
@@ -330,7 +323,7 @@
               <div class="dock-buttons">
                 <button type="button" id="dealBtn" class="deal-btn deal-neutral" aria-label="딜 시작">DEAL</button>
                 <div id="revealSplit" class="reveal-split hud" role="group" aria-label="카드 공개 — SQUEEZE" hidden>
-                  <button type="button" id="squeezeBtn" class="deal-btn squeeze-btn" aria-label="SQUEEZE — 카드 아래쪽을 위로 끌어올려 공개">SQUEEZE</button>
+                  <button type="button" id="squeezeBtn" class="deal-btn squeeze-btn" aria-label="자동 오픈 — 카드 자동 공개">OPEN</button>
                 </div>
               </div>
             </div>
@@ -407,22 +400,125 @@
     </div>
   </div>
 
-  <!-- ═══════════ MENU ═══════════ -->
-  <div id="menu" class="menu" role="menu" hidden>
-    <button type="button" role="menuitem" data-menu="refill">＋ 리필 <small id="menuRefillNote">현재 좌석 → +100,000,000 레드</small></button>
-    <button type="button" role="menuitem" data-menu="replay">▶ 오프닝 다시보기</button>
-    <button type="button" role="menuitem" data-menu="bgm" id="menuBgm">♪ 바탕음악 (BGM) <small id="menuBgmState" class="is-on">ON</small></button>
-    <!-- v13 — BGM 트랙 선택: 적토마 미스틱(기본) / 벨벳 느와르 재즈 -->
-    <div class="menu-track" role="group" aria-label="바탕음악 트랙 선택">
-      <span class="menu-track-label">♪ BGM 트랙</span>
-      <div class="menu-track-opts">
-        <button type="button" class="menu-track-btn is-active" data-bgm-track="mystic" id="menuTrackMystic" aria-pressed="true"><b>적토마 미스틱</b><i>기본 · 75 BPM</i></button>
-        <button type="button" class="menu-track-btn" data-bgm-track="velvet" id="menuTrackVelvet" aria-pressed="false"><b>벨벳 느와르 재즈</b><i>72 BPM · 앰비언트</i></button>
-      </div>
+  <!-- ═══════════ v15 · SETTINGS DRAWER (⚙ 설정) ═══════════ -->
+  <div id="settingsBackdrop" class="set-backdrop" aria-hidden="true"></div>
+  <aside id="settings" class="set-panel" role="dialog" aria-modal="true" aria-label="설정" aria-hidden="true">
+    <header class="set-head">
+      <div class="set-title"><span class="set-gear" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.55 1.55 0 0 0 .31 1.71l.05.05a1.88 1.88 0 1 1-2.66 2.66l-.05-.05a1.55 1.55 0 0 0-1.71-.31 1.55 1.55 0 0 0-.94 1.42v.14a1.88 1.88 0 1 1-3.76 0v-.07a1.55 1.55 0 0 0-1-1.42 1.55 1.55 0 0 0-1.71.31l-.05.05a1.88 1.88 0 1 1-2.66-2.66l.05-.05a1.55 1.55 0 0 0 .31-1.71 1.55 1.55 0 0 0-1.42-.94H3.32a1.88 1.88 0 1 1 0-3.76h.07a1.55 1.55 0 0 0 1.42-1 1.55 1.55 0 0 0-.31-1.71l-.05-.05A1.88 1.88 0 1 1 7.11 4.1l.05.05a1.55 1.55 0 0 0 1.71.31h.07a1.55 1.55 0 0 0 .94-1.42V2.9a1.88 1.88 0 1 1 3.76 0v.07a1.55 1.55 0 0 0 .94 1.42 1.55 1.55 0 0 0 1.71-.31l.05-.05a1.88 1.88 0 1 1 2.66 2.66l-.05.05a1.55 1.55 0 0 0-.31 1.71v.07a1.55 1.55 0 0 0 1.42.94h.14a1.88 1.88 0 1 1 0 3.76h-.07a1.55 1.55 0 0 0-1.42.94z"/></svg>
+      </span><span>설정</span><i>SETTINGS</i></div>
+      <button type="button" id="settingsClose" class="set-close" aria-label="설정 닫기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </header>
+
+    <div id="settingsBody" class="set-body">
+
+      <!-- 01 · 테이블 색 -->
+      <section class="set-sec" aria-labelledby="setSecFelt">
+        <h3 class="set-sec-title" id="setSecFelt"><i>01</i> 테이블 색</h3>
+        <div id="feltSwatches" class="set-felts" role="radiogroup" aria-label="테이블 색상 선택"></div>
+      </section>
+
+      <!-- 02 · 카드 오픈 방식 -->
+      <section class="set-sec" aria-labelledby="setSecOpen">
+        <h3 class="set-sec-title" id="setSecOpen"><i>02</i> 카드 오픈 방식</h3>
+        <div class="set-seg" role="radiogroup" aria-label="카드 오픈 방식 선택">
+          <button type="button" class="set-seg-btn" data-open-mode="squeeze" role="radio" aria-checked="false"><b>스퀴즈</b><i>직접 밀어서 공개</i></button>
+          <button type="button" class="set-seg-btn is-active" data-open-mode="auto" role="radio" aria-checked="true"><b>자동오픈</b><i>누르면 자동 공개</i></button>
+        </div>
+        <p id="openModeNote" class="set-note">베팅 후 OPEN을 누르면 스퀴즈 없이 카드가 순서대로 자동 공개됩니다.</p>
+      </section>
+
+      <!-- 03 · 게임 설명 -->
+      <section class="set-sec" aria-labelledby="setSecGuide">
+        <h3 class="set-sec-title" id="setSecGuide"><i>03</i> 게임 설명</h3>
+        <div id="guideCard" class="set-guide">
+          <button type="button" id="guideToggle" class="set-guide-head" aria-expanded="false" aria-controls="guideBody">
+            <span class="sg-suit" aria-hidden="true">♠</span>
+            <span class="sg-ttl"><b>바카라 게임 설명</b><i>목표 · 내추럴 · 3번째 카드 · 배당</i></span>
+            <span class="sg-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></span>
+          </button>
+          <div id="guideBody" class="set-guide-body" hidden>
+            <div class="gd-block">
+              <h4>게임 목표</h4>
+              <p><b class="gd-p">PLAYER</b>와 <b class="gd-b">BANKER</b> 중 카드 합계가 <b>9</b>에 더 가까운 쪽이 이깁니다.</p>
+              <ul class="gd-cards">
+                <li><b>A</b><span>1</span></li>
+                <li><b>2 ~ 9</b><span>숫자 그대로</span></li>
+                <li><b>10 · J · Q · K</b><span>0</span></li>
+              </ul>
+              <p class="gd-tip">합계가 10을 넘으면 <b>끝자리</b>만 셉니다. 예) 7 + 8 = 15 → <b>5</b></p>
+            </div>
+            <div class="gd-block">
+              <h4>내추럴 <i>NATURAL</i></h4>
+              <p>첫 두 장의 합이 <b>8</b> 또는 <b>9</b>면 <b>내추럴</b> — 추가 카드 없이 즉시 승부가 납니다.</p>
+            </div>
+            <div class="gd-block">
+              <h4>3번째 카드</h4>
+              <p class="gd-sub"><b class="gd-p">PLAYER</b></p>
+              <div class="gd-chips">
+                <span class="gd-chip is-draw"><b>0 ~ 5</b> 한 장 더</span>
+                <span class="gd-chip"><b>6 ~ 7</b> 그대로</span>
+              </div>
+              <p class="gd-sub"><b class="gd-b">BANKER</b> <i>플레이어가 3번째 카드를 받았을 때</i></p>
+              <table class="gd-table">
+                <tr><th>뱅커 합계</th><th>3번째 카드</th></tr>
+                <tr><td>0 ~ 2</td><td>항상 받음</td></tr>
+                <tr><td>3</td><td>플레이어 3번째가 8이 아니면</td></tr>
+                <tr><td>4</td><td>플레이어 3번째가 2 ~ 7이면</td></tr>
+                <tr><td>5</td><td>플레이어 3번째가 4 ~ 7이면</td></tr>
+                <tr><td>6</td><td>플레이어 3번째가 6 ~ 7이면</td></tr>
+                <tr><td>7</td><td>받지 않음</td></tr>
+              </table>
+              <p class="gd-tip">플레이어가 멈추면(6~7) 뱅커는 <b>0~5에서 받고 6~7에서 멈춥니다.</b></p>
+            </div>
+            <div class="gd-block">
+              <h4>베팅과 배당 <i>PAYOUT</i></h4>
+              <table class="gd-table gd-odds">
+                <tr><th>베팅</th><th>배당</th></tr>
+                <tr><td><b class="gd-p">PLAYER</b></td><td>1 : 1</td></tr>
+                <tr><td><b class="gd-b">BANKER</b></td><td>0.95 : 1</td></tr>
+                <tr><td><b class="gd-t">TIE</b></td><td>8 : 1</td></tr>
+                <tr><td><b class="gd-p">P. PAIR</b></td><td>11 : 1</td></tr>
+                <tr><td><b class="gd-b">B. PAIR</b></td><td>11 : 1</td></tr>
+              </table>
+              <p class="gd-tip"><b>BANKER</b>는 5% 수수료를 뺀 0.95:1. <b>PAIR</b>는 각 사이드의 <b>첫 두 장</b>이 같은 숫자면 적중이며 내추럴·TIE에서도 따로 정산됩니다. <b>TIE</b>가 나오면 PLAYER·BANKER 베팅은 그대로 돌려받습니다.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 · 사운드 · BGM -->
+      <section class="set-sec" aria-labelledby="setSecSound">
+        <h3 class="set-sec-title" id="setSecSound"><i>04</i> 사운드 · BGM</h3>
+        <div class="set-row">
+          <span class="set-row-lbl">효과음 <small>음소거</small></span>
+          <button type="button" id="setSoundToggle" class="set-sw" role="switch" aria-checked="true" aria-label="효과음 켜기/끄기"><i></i></button>
+        </div>
+        <div class="set-row">
+          <span class="set-row-lbl">배경음악 <small>BGM</small></span>
+          <button type="button" id="setBgmToggle" class="set-sw" role="switch" aria-checked="true" aria-label="배경음악 켜기/끄기"><i></i></button>
+        </div>
+        <div class="set-tracks" role="radiogroup" aria-label="BGM 트랙 선택">
+          <button type="button" class="set-track" data-bgm-track="mystic" role="radio" aria-checked="true"><b>적토마 미스틱</b><i>75 BPM · 미스틱 루프</i></button>
+          <button type="button" class="set-track" data-bgm-track="velvet" role="radio" aria-checked="false"><b>벨벳 느와르 재즈</b><i>72 BPM · 앰비언트</i></button>
+        </div>
+        <button type="button" id="setReplay" class="set-line-btn"><span class="sl-play" aria-hidden="true">▶</span> 오프닝 다시보기</button>
+      </section>
+
+      <!-- 05 · 게임 관리 -->
+      <section class="set-sec" aria-labelledby="setSecManage">
+        <h3 class="set-sec-title" id="setSecManage"><i>05</i> 게임 관리</h3>
+        <button type="button" id="setRefill" class="set-mng set-mng-refill">＋ 리필 <small id="setRefillNote">현재 좌석 → +100,000,000 레드</small></button>
+        <div class="set-mng-row">
+          <button type="button" id="setClearHistory" class="set-mng">출목표 지우기</button>
+          <button type="button" id="setResetAll" class="set-mng set-mng-danger"><span id="setResetLabel">전체 초기화</span></button>
+        </div>
+      </section>
+
     </div>
-    <button type="button" role="menuitem" data-menu="clearhistory">출목표 지우기</button>
-    <button type="button" role="menuitem" data-menu="resetall" id="menuResetAll">전체 초기화 <small>잔액 · 출목표</small></button>
-  </div>
+  </aside>
 
   <!-- v10 — winner celebration: the winning horse gallops across the table (pointer-events: none) -->
   <div id="winnerFx" class="winner-fx" aria-hidden="true">
@@ -450,6 +546,6 @@
   <audio id="bgmAudio" class="bgm-audio" src="assets/bgm-velvet-noir.mp3" loop preload="auto" playsinline aria-hidden="true"></audio>
 </div>
 
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>
