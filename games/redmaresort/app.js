@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=18';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=18';
-import { BaccaratAudio } from './audio.js?v=18';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=19';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=19';
+import { BaccaratAudio } from './audio.js?v=19';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=18';
+} from './cards.js?v=19';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
