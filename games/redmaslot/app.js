@@ -8593,12 +8593,13 @@
   btnBack.addEventListener('click', function (ev) {
     ev.preventDefault();
     if (EMBED && window.parent !== window) {
-      /* 허브·멀티 슬롯 부모에게 '뒤로' 위임 (허브=레드겜 닫기 / 멀티=대기 창으로) */
+      /* 멀티 슬롯(부모 iframe)에게 '뒤로' 위임 (허브=레드겜 닫기 / 멀티=대기 창으로) */
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_THEMED) { window.location.href = 'lobby.html?v=54'; return; }   /* v50: 대기 창 캐시 버스팅 */
-    location.href = '../../index.html#redgame';
+    /* 2027-01-03 — 스탠드얼론 · 게임 팝업 iframe 모두: 슬롯 대기창(lobby.html)으로 복귀.
+       홈페이지를 iframe 안에 중첩 로딩하지 않는다 (← 대기 창 은 항상 슬롯 대기창으로). */
+    window.location.href = 'lobby.html?v=54';
   });
 
   /* ---------------- 배당표 모달 ---------------- */

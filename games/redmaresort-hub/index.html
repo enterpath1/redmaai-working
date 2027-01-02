@@ -5,22 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#060403">
 <title>REDMA RESORT · 로비</title>
-<meta name="description" content="REDMA RESORT 통합 로비 — BACCARAT · REDMA SLOTS">
+<meta name="description" content="REDMA RESORT 통합 로비 — BACCARAT · VIP SLOTS">
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="preload" as="image" href="assets/exterior-lively.webp" imagesrcset="assets/exterior-lively-960.webp 960w, assets/exterior-lively-1280.webp 1280w, assets/exterior-lively.webp 1920w" imagesizes="100vw">
-<link rel="preload" as="image" href="assets/lobby-hub.webp" imagesrcset="assets/lobby-hub-960.webp 960w, assets/lobby-hub-1280.webp 1280w, assets/lobby-hub.webp 1920w" imagesizes="100vw">
 <style>
 /* ============================================================================
-   REDMA RESORT · 통합 로비 허브 v1
-   - Step 1 : 정면 직진 시네마틱 오프닝 (외관 → 회전문 돌리-인 → 샴페인 크로스페이드 → 로비)
-   - Step 2 : 양갈래 인터랙티브 허브 (BACCARAT | REDMA SLOTS)
+   REDMA RESORT · 통합 로비 허브 v3 (2027-01-03 · 시네마틱 필름 전환)
+   - Cut 1   : opening-v8.mp4(= opening-v14-stabilized) 계단 → REDMA RESORT 타이틀
+               정지 프레임(실측 f159~f182 · 6.625s~7.583s)에서 멈춤
+   - Choice  : 정지 프레임 위 샴페인 골드 유리 BACCARAT | VIP SLOTS 페이드인
+   - BACCARAT: 같은 필름 이어 재생(BACC|ARAT 문 → 테이블) → ../redmaresort/index.html?v=28&skipintro=1
+   - VIP SLOTS: vip-slots-opening-v2.mp4 CUT2~4(f200≈8.333s~) 재생 → ../redmaslot/lobby.html?v=54
+                (로비 v54 자동 오프닝은 sessionStorage 플래그로 생략 — 영상 2번 반복 0)
+   - Return  : ?return=1 · 같은 탭 재입장 · 게임 화면 referrer → 계단 생략, 타이틀 정지+선택 즉시
    ========================================================================== */
 :root{
   --gold:#e9c987; --gold-hi:#fff1cf; --gold-deep:#b98a45;
-  --cyan:#7fe4ff; --coral:#ff8a6e;
   --ink:#060403;
   --sans:'Noto Sans CJK KR','Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
   --serif:Georgia,'Times New Roman','Noto Serif CJK KR','Nanum Myeongjo',serif;
@@ -31,159 +33,129 @@ body{font-family:var(--sans);color:#f3e6c8;-webkit-font-smoothing:antialiased;te
 a{color:inherit}
 button{font-family:inherit}
 
-#app{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%, #0d0906 0%, #060403 62%, #030201 100%)}
+#app{position:fixed;inset:0;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%, #120c07 0%, #060403 62%, #030201 100%)}
 
-/* ─────────── 월드 (1344×756 = 원본 시안 픽셀 1:1 좌표계) ─────────── */
-#world{position:absolute;left:0;top:0;width:1344px;height:756px;transform-origin:0 0;will-change:transform;z-index:2}
-#world img.scene{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;user-select:none;-webkit-user-drag:none}
-#imgExt{z-index:1}
-#lobbyLayer{position:absolute;inset:0;z-index:1;opacity:0;will-change:opacity}
-#lobbyLayer img.scene{position:absolute;inset:0;width:100%;height:100%}
-
-/* 따뜻한 금빛 조명 블룸 — 외관 회전문 위 (월드 좌표) */
-#bloom{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0;mix-blend-mode:screen;will-change:opacity;
-  background:radial-gradient(ellipse 430px 330px at 672px 545px, rgba(255,220,150,.78) 0%, rgba(255,182,92,.36) 36%, rgba(255,150,60,0) 72%);}
-
-/* 슬롯 머신 화면 미세 컬러 펄스 (로비 레이어 안, 월드 좌표) */
-.slotfx{position:absolute;inset:0;z-index:2;pointer-events:none;mix-blend-mode:screen}
-.slotfx i{position:absolute;display:block;border-radius:50%;opacity:0;filter:blur(14px);animation:slotPulse 5.6s ease-in-out infinite;will-change:opacity,transform}
-@keyframes slotPulse{
-  0%,100%{opacity:0;transform:scale(.86)}
-  42%{opacity:var(--pk,.20);transform:scale(1.06)}
-  58%{opacity:var(--pk,.20);transform:scale(1.02)}
-}
-
-/* ─────────── 게이트 (SVG 오버레이, viewBox = 월드 좌표) ─────────── */
-#gates{position:absolute;inset:0;width:100%;height:100%;z-index:6;overflow:visible;transition:opacity .6s ease}
-html[data-phase="loading"] #gates,
-html[data-phase="opening"] #gates{opacity:0;pointer-events:none}
-html[data-phase="transit"] #gates{opacity:0;pointer-events:none;transition:opacity .3s ease}
-.gate{cursor:pointer;outline:none}
-.gate path,.gate ellipse{pointer-events:none}
-.gate .gate-hit{fill:rgba(0,0,0,.001);pointer-events:all}
-.gate-bloom{opacity:0;transform-box:fill-box;transform-origin:center;transform:scale(.88);transition:opacity .55s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
-.gate-glow{fill:none;stroke-width:5;filter:url(#fBlur6);--b0:.26;--b1:.56;animation:breathGlow 5.6s ease-in-out infinite}
-.gate-bacc .gate-glow{stroke:#ffc978}
-.gate-slot .gate-glow{stroke:#7fe4ff;--b0:.22;--b1:.52;animation-duration:6.6s}
-.gate-edge{fill:none;stroke-width:2.1;stroke-linejoin:round;stroke-linecap:round;--e0:.42;--e1:.78;animation:breathEdge 5.6s ease-in-out infinite}
-.gate-bacc .gate-edge{stroke:url(#gGoldEdge)}
-.gate-slot .gate-edge{stroke:url(#gNeonEdge);animation-duration:6.6s}
-.gate-spark{fill:none;stroke:#fff6df;stroke-width:2.2;stroke-linecap:round;stroke-dasharray:64 980;filter:url(#fBlur2);opacity:.55;animation:sparkTravel 8s linear infinite}
-.gate-slot .gate-spark{stroke:#eafcff;animation-delay:-2.4s}
-@keyframes breathGlow{0%,100%{opacity:var(--b0)}50%{opacity:var(--b1)}}
-@keyframes breathEdge{0%,100%{opacity:var(--e0)}50%{opacity:var(--e1)}}
-@keyframes sparkTravel{from{stroke-dashoffset:60}to{stroke-dashoffset:-1000}}
-.gate:hover .gate-bloom,.gate.is-hot .gate-bloom{opacity:.95;transform:scale(1.06)}
-.gate:hover .gate-glow,.gate.is-hot .gate-glow{--b0:.85;--b1:.98}
-.gate:hover .gate-edge,.gate.is-hot .gate-edge{--e0:.9;--e1:1}
-.gate:focus-visible .gate-edge{--e0:1;--e1:1;stroke-width:3}
-.gate:active .gate-bloom{opacity:1;transform:scale(1.1)}
-
-/* ─────────── 유리 라벨 (월드 좌표) ─────────── */
-.gate-label{position:absolute;z-index:8;display:inline-flex;align-items:center;gap:10px;
-  padding:9px 20px 9px 22px;border-radius:999px;white-space:nowrap;text-decoration:none;
-  font-family:var(--serif);font-size:16px;font-weight:600;letter-spacing:.2em;line-height:1;
-  transform:translateX(-50%) translateY(var(--ly,0px)) scale(var(--ls,1));
-  transition:opacity .6s ease,transform .35s cubic-bezier(.2,.7,.2,1),box-shadow .35s ease,border-color .35s ease,background .35s ease;
-  -webkit-backdrop-filter:blur(10px) saturate(1.25);backdrop-filter:blur(10px) saturate(1.25);
-  opacity:0;pointer-events:none;cursor:pointer;outline:none}
-html[data-phase="hub"] .gate-label{opacity:1;pointer-events:auto}
-.lab-bacc{color:#f9e9c2;text-shadow:0 0 16px rgba(255,198,112,.4);
-  background:linear-gradient(180deg,rgba(34,25,13,.56),rgba(11,8,5,.66));
-  border:1px solid rgba(228,188,114,.48);
-  box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,238,200,.24),0 0 24px rgba(228,168,80,.18)}
-.lab-slot{color:#eefaff;text-shadow:0 0 16px rgba(120,224,255,.45);
-  background:linear-gradient(180deg,rgba(16,34,46,.56),rgba(8,10,14,.66));
-  border:1px solid rgba(122,218,255,.48);
-  box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(208,244,255,.22),0 0 24px rgba(96,198,255,.18)}
-.gate-label .arw{display:inline-block;font-family:var(--sans);font-weight:400;letter-spacing:0;font-size:15px;transition:transform .35s cubic-bezier(.2,.7,.2,1);opacity:.85}
-.lab-bacc:hover,.lab-bacc.is-hot,.lab-bacc:focus-visible{--ly:-3px;border-color:rgba(255,222,158,.9);color:#fff6dd;
-  box-shadow:0 12px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,242,212,.34),0 0 34px rgba(255,190,96,.42)}
-.lab-slot:hover,.lab-slot.is-hot,.lab-slot:focus-visible{--ly:-3px;border-color:rgba(170,236,255,.92);color:#ffffff;
-  box-shadow:0 12px 30px rgba(0,0,0,.5),inset 0 1px 0 rgba(220,248,255,.34),0 0 34px rgba(102,210,255,.42)}
-.gate-label:hover .arw,.gate-label.is-hot .arw{transform:translateX(5px)}
-html[data-phase="transit"] .gate-label{opacity:0;transition:opacity .25s ease}
-
-/* ─────────── 화면 공간 효과 ─────────── */
-#dust{position:fixed;inset:0;width:100%;height:100%;z-index:5;pointer-events:none}
-#vignette{position:fixed;inset:0;z-index:6;pointer-events:none;
+/* ─────────── 시네마틱 필름 레이어 ─────────── */
+#stage{position:absolute;inset:0;z-index:2;overflow:hidden}
+.film{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:cover;object-position:50% 50%;background:#060403;
+  transition:opacity .55s ease}
+.film.is-off{opacity:0;visibility:hidden}
+.film.is-out{opacity:0}
+#shade{position:absolute;inset:0;pointer-events:none;z-index:3;
   background:
-    radial-gradient(118% 96% at 50% 46%, rgba(0,0,0,0) 50%, rgba(0,0,0,.36) 84%, rgba(0,0,0,.58) 100%),
-    linear-gradient(180deg, rgba(4,3,2,.66) 0%, rgba(4,3,2,.18) 8%, rgba(4,3,2,0) 16%, rgba(4,3,2,0) 80%, rgba(4,3,2,.5) 100%);}
-#grain{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>");
-  background-size:160px 160px}
-#flash{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;mix-blend-mode:screen;will-change:opacity;
-  background:radial-gradient(circle at 50% 56%, #fff7e6 0%, #ffe3ad 20%, rgba(255,204,132,.62) 42%, rgba(140,84,28,0) 74%)}
-#gateGlow{position:fixed;inset:0;z-index:12;pointer-events:none;opacity:0;mix-blend-mode:screen;will-change:opacity}
+    radial-gradient(118% 96% at 50% 46%, rgba(0,0,0,0) 52%, rgba(0,0,0,.34) 86%, rgba(0,0,0,.56) 100%),
+    linear-gradient(180deg, rgba(4,3,2,.55) 0%, rgba(4,3,2,.10) 10%, rgba(4,3,2,0) 20%, rgba(4,3,2,0) 78%, rgba(4,3,2,.42) 100%);}
+#flash{position:absolute;inset:0;z-index:6;pointer-events:none;opacity:0;mix-blend-mode:screen;
+  background:radial-gradient(circle at 50% 52%, #fff7e6 0%, #ffe3ad 22%, rgba(255,204,132,.55) 46%, rgba(140,84,28,0) 76%);
+  transition:opacity .42s ease}
+#flash.is-on{opacity:.96;transition:opacity .12s ease}
+
+/* 세로 모바일 — 필름은 16:9 시네마 밴드(타이틀 전체 보임), 선택 버튼은 하단 도크 */
+@media (orientation: portrait) and (max-width: 900px){
+  #stage::before{content:"";position:absolute;left:0;right:0;top:calc(32% - 260px);height:520px;pointer-events:none;z-index:1;
+    background:radial-gradient(closest-side, rgba(110,72,28,.62), rgba(6,4,3,0));}
+  .film{inset:auto;left:50%;top:32%;width:128vw;height:auto;aspect-ratio:16/9;transform:translate(-50%,-50%);object-fit:cover}
+  #shade{background:
+    radial-gradient(120% 80% at 50% 40%, rgba(0,0,0,0) 55%, rgba(0,0,0,.35) 100%),
+    linear-gradient(180deg, rgba(4,3,2,.55) 0%, rgba(4,3,2,.10) 10%, rgba(4,3,2,0) 22%, rgba(4,3,2,0) 70%, rgba(4,3,2,.5) 100%);}
+}
 
 /* ─────────── 상단 초슬림 바 ─────────── */
 #topbar{position:fixed;top:0;left:0;right:0;z-index:30;height:calc(54px + env(safe-area-inset-top,0px));
   padding:env(safe-area-inset-top,0px) 20px 0;display:flex;align-items:center;justify-content:space-between;pointer-events:none;
   transition:opacity .35s ease}
 #topbar > *{pointer-events:auto}
-html[data-phase="transit"] #topbar{opacity:0;pointer-events:none}
-html[data-phase="transit"] #topbar > *{pointer-events:none}
+html[data-phase="to-bacc"] #topbar, html[data-phase="to-slot"] #topbar, html[data-phase="nav"] #topbar{opacity:0;pointer-events:none}
+html[data-phase="to-bacc"] #topbar > *, html[data-phase="to-slot"] #topbar > *, html[data-phase="nav"] #topbar > *{pointer-events:none}
+.top-left{display:flex;align-items:center;gap:10px;min-width:0}
 .brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:#f4e0b2;
   font-family:var(--serif);font-size:15px;font-weight:600;letter-spacing:.3em;line-height:1;
   text-shadow:0 2px 14px rgba(0,0,0,.75),0 0 22px rgba(230,170,80,.22);white-space:nowrap}
 .brand-gem{font-size:10px;color:#e9b96a;transform:translateY(-1px);text-shadow:0 0 12px rgba(255,190,90,.9);letter-spacing:0}
 .top-actions{display:flex;align-items:center;gap:8px}
 .tbtn{appearance:none;display:inline-flex;align-items:center;gap:6px;padding:9px 14px;border-radius:999px;cursor:pointer;
-  font-size:12.5px;font-weight:500;letter-spacing:.03em;line-height:1;color:#ecd7a8;
+  font-size:12.5px;font-weight:500;letter-spacing:.03em;line-height:1;color:#ecd7a8;white-space:nowrap;text-decoration:none;
   border:1px solid rgba(226,196,132,.32);background:rgba(16,12,8,.46);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   transition:border-color .25s,color .25s,background .25s,box-shadow .25s,opacity .25s}
 .tbtn:hover{border-color:rgba(245,214,150,.72);color:#fff3d8;background:rgba(30,22,12,.62)}
 .tbtn:focus-visible{outline:2px solid rgba(245,214,150,.8);outline-offset:2px}
 .tbtn.on{color:#fff0c8;border-color:rgba(245,206,120,.78);box-shadow:0 0 18px rgba(240,180,90,.28)}
-html[data-phase="opening"] #replayBtn{opacity:.42}
+/* 상단 좌측 ← 레드겜으로 (2027-01-03) — 모바일에서도 겹침 0 */
+.tbtn.back{color:#f9e9c2;border-color:rgba(232,198,132,.46);background:rgba(16,12,8,.52);font-weight:600}
+.tbtn.back:hover{border-color:rgba(255,222,158,.94);color:#fff6dd;background:rgba(34,24,12,.72)}
+.tbtn.back .arw-back{font-family:var(--sans);letter-spacing:0;font-size:14px;line-height:1}
 #soundBtn .spk{font-size:13px;line-height:1}
 html.mode-portrait #topbar{height:calc(50px + env(safe-area-inset-top,0px));padding-left:14px;padding-right:12px}
-html.mode-portrait .brand{font-size:13px;letter-spacing:.24em;gap:7px}
-html.mode-portrait #replayBtn{padding:8px 10px}
-html.mode-portrait #replayBtn .txt{display:none}
+html.mode-portrait .brand{font-size:11px;letter-spacing:.08em;gap:4px}
 html.mode-portrait .tbtn{font-size:12px;padding:8px 11px}
-html.mode-portrait .gate-label{--ls:1;font-size:15px;letter-spacing:.13em;padding:8px 13px 8px 15px;gap:6px}
-html.mode-portrait .gate-label .arw{font-size:14px}
+html.mode-portrait .top-left{gap:6px}
+html.mode-portrait .tbtn.back{padding:8px 9px;font-size:11px;gap:3px}
+html.mode-portrait .tbtn.back .arw-back{font-size:12px}
+@media (max-width: 380px){
+  html.mode-portrait #soundBtn .txt{display:none}
+  html.mode-portrait #soundBtn{padding:8px 10px}
+}
 
-/* ─────────── 오프닝 UI (스킵 · 진행선) ─────────── */
+/* ─────────── 선택 버튼 — 샴페인 골드 유리 (타이틀 정지 프레임 위) ─────────── */
+#choice{position:fixed;left:50%;top:63.5%;transform:translateX(-50%);z-index:12;
+  display:flex;align-items:center;justify-content:center;gap:26px;pointer-events:none}
+.pick{position:relative;display:inline-flex;align-items:center;gap:12px;padding:18px 32px 18px 28px;border-radius:16px;text-decoration:none;cursor:pointer;white-space:nowrap;
+  font-family:var(--serif);font-weight:600;font-size:21px;letter-spacing:.24em;line-height:1;color:#fff3d8;
+  background:linear-gradient(165deg, rgba(255,238,202,.34) 0%, rgba(233,201,135,.18) 40%, rgba(122,84,34,.22) 100%);
+  border:1px solid rgba(255,226,172,.66);
+  box-shadow:0 16px 42px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,247,225,.62), inset 0 -1px 0 rgba(120,80,30,.38), 0 0 36px rgba(240,190,110,.22);
+  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  text-shadow:0 1px 2px rgba(0,0,0,.55),0 0 18px rgba(255,205,130,.32);
+  opacity:0;transform:translateY(16px) scale(.98);pointer-events:none;
+  transition:opacity .6s ease, transform .6s cubic-bezier(.2,.7,.2,1), box-shadow .3s ease, border-color .3s ease, color .3s ease}
+.pick::after{content:"";position:absolute;left:1px;right:1px;top:1px;height:48%;border-radius:15px 15px 44px 44px / 15px 15px 24px 24px;
+  background:linear-gradient(180deg, rgba(255,255,255,.26), rgba(255,255,255,0));pointer-events:none}
+html[data-phase="choice"] .pick{opacity:1;transform:none;pointer-events:auto}
+html[data-phase="choice"] .pick.slot{transition-delay:.13s}
+html[data-phase="to-bacc"] .pick, html[data-phase="to-slot"] .pick{transition-duration:.2s;transition-delay:0s}
+.pick .pick-ico{font-family:var(--sans);font-size:18px;letter-spacing:0;opacity:.92;transform:translateY(-1px)}
+.pick .pick-t{display:inline-block}
+.pick .pick-arw{font-family:var(--sans);font-weight:400;letter-spacing:0;font-size:19px;opacity:.85;transition:transform .3s cubic-bezier(.2,.7,.2,1)}
+.pick:hover,.pick:focus-visible{transform:translateY(-3px);border-color:rgba(255,240,206,.98);color:#fff8e6;
+  box-shadow:0 20px 46px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,250,235,.75), inset 0 -1px 0 rgba(120,80,30,.38), 0 0 48px rgba(255,200,110,.45)}
+.pick:hover .pick-arw,.pick:focus-visible .pick-arw{transform:translateX(5px)}
+.pick:focus-visible{outline:2px solid rgba(255,232,184,.85);outline-offset:3px}
+.pick.slot{background:linear-gradient(165deg, rgba(255,242,224,.34) 0%, rgba(244,190,150,.18) 40%, rgba(140,74,52,.24) 100%);border-color:rgba(255,222,186,.68)}
+
+/* 세로 모바일 — 하단 2버튼 도크 */
+@media (orientation: portrait) and (max-width: 900px){
+  #choice{top:auto;bottom:calc(30px + env(safe-area-inset-bottom,0px));left:0;right:0;transform:none;padding:0 14px;gap:10px}
+  .pick{flex:1;justify-content:center;padding:21px 6px;border-radius:15px;font-size:15.5px;letter-spacing:.13em;gap:7px}
+  .pick .pick-ico{font-size:14px}
+  .pick .pick-arw{font-size:16px}
+}
+
+/* ─────────── 오프닝 건너뛰기 · 다시보기 ─────────── */
 #skipBtn{position:fixed;right:22px;bottom:24px;z-index:34;appearance:none;cursor:pointer;
   display:inline-flex;align-items:center;gap:8px;padding:11px 18px;border-radius:999px;
-  font-size:13px;font-weight:500;letter-spacing:.06em;color:#f6e6c2;
+  font-size:13px;font-weight:500;letter-spacing:.06em;color:#f6e6c2;white-space:nowrap;
   border:1px solid rgba(232,198,132,.5);background:rgba(16,11,7,.55);
   -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
   box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,236,196,.18);
   transition:opacity .35s ease,border-color .25s,background .25s}
 #skipBtn:hover{border-color:rgba(255,224,160,.9);background:rgba(34,24,12,.7)}
 #skipBtn:focus-visible{outline:2px solid rgba(245,214,150,.8);outline-offset:2px}
-html:not([data-phase="opening"]) #skipBtn{opacity:0;pointer-events:none}
-#opProg{position:fixed;left:0;bottom:0;height:2px;width:0;z-index:35;pointer-events:none;
-  background:linear-gradient(90deg,#8a6428,#f5d590 60%,#fff0cd);
-  box-shadow:0 0 12px rgba(255,200,110,.65);transition:opacity .4s ease}
-html:not([data-phase="opening"]) #opProg{opacity:0}
+html:not([data-phase="intro"]):not([data-phase="to-bacc"]):not([data-phase="to-slot"]) #skipBtn{opacity:0;pointer-events:none}
 html.mode-portrait #skipBtn{right:auto;left:50%;transform:translateX(-50%);bottom:calc(26px + env(safe-area-inset-bottom,0px))}
 
-/* ─────────── 모바일 하단 2버튼 도크 (세로 모드) ─────────── */
-#dock{display:none}
-html.mode-portrait #dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:25;gap:10px;align-items:stretch;
-  padding:10px 12px calc(12px + env(safe-area-inset-bottom,0px));
-  background:#060403;transition:opacity .45s ease,transform .45s ease}
-html.mode-portrait #dock::before{content:"";position:absolute;left:0;right:0;bottom:100%;height:70px;pointer-events:none;
-  background:linear-gradient(180deg,rgba(6,4,3,0),rgba(6,4,3,.62) 55%,rgba(6,4,3,.96))}
-html:not([data-phase="hub"]) #dock{opacity:0;transform:translateY(26px);pointer-events:none}
-.dock-btn{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:58px;border-radius:15px;
-  text-decoration:none;font-family:var(--serif);font-size:15px;font-weight:600;letter-spacing:.13em;line-height:1;
-  transition:transform .12s ease,box-shadow .3s ease,filter .3s ease;outline:none}
-.dock-btn:active{transform:scale(.965)}
-.dock-btn:focus-visible{outline:2px solid rgba(245,214,150,.85);outline-offset:2px}
-.dock-btn .ico{font-size:15px;opacity:.9;letter-spacing:0;transform:translateY(-1px)}
-.dock-btn.bacc{color:#f9e9c2;background:linear-gradient(180deg,rgba(66,46,18,.74),rgba(26,18,9,.9));
-  border:1px solid rgba(232,190,110,.56);
-  box-shadow:0 6px 20px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,238,200,.24),0 0 22px rgba(226,170,80,.18)}
-.dock-btn.slot{color:#eaf9ff;background:linear-gradient(180deg,rgba(14,40,56,.72),rgba(9,15,22,.9));
-  border:1px solid rgba(120,220,255,.52);
-  box-shadow:0 6px 20px rgba(0,0,0,.5),inset 0 1px 0 rgba(200,244,255,.22),0 0 22px rgba(90,200,255,.16)}
+#replayBtn{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:33;appearance:none;cursor:pointer;
+  padding:7px 14px;border-radius:999px;font-size:12.5px;letter-spacing:.04em;color:#ecd7a8;white-space:nowrap;
+  border:1px solid rgba(226,196,132,.28);background:rgba(10,8,6,.42);
+  -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);text-shadow:0 1px 6px rgba(0,0,0,.6);
+  transition:opacity .4s ease,border-color .25s,color .25s}
+#replayBtn:hover{border-color:rgba(245,214,150,.7);color:#fff3d8}
+#replayBtn:focus-visible{outline:2px solid rgba(245,214,150,.8);outline-offset:2px}
+html:not([data-phase="choice"]) #replayBtn{opacity:0;pointer-events:none}
+@media (orientation: portrait) and (max-width: 900px){
+  /* 세로 모바일: 오프닝 다시보기 는 도크(하단 2버튼) 위에 — 겹침 0 */
+  #replayBtn{bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+}
 
 /* ─────────── 로딩 커튼 ─────────── */
 #curtain{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 50% 42%,#120c07 0%,#060403 62%,#020101 100%);
@@ -196,131 +168,52 @@ html:not([data-phase="loading"]) #curtain{opacity:0;pointer-events:none}
 @keyframes curPulse{0%,100%{opacity:.55}50%{opacity:1}}
 
 @media (prefers-reduced-motion:reduce){
-  .gate-glow,.gate-edge,.gate-spark,.slotfx i,.cur-txt{animation:none}
-  .gate-edge{opacity:.7}.gate-glow{opacity:.45}
+  .cur-txt{animation:none}
+  .pick{transition-duration:.01s}
+  .film{transition-duration:.01s}
 }
 </style>
 </head>
 <body>
 <div id="app">
 
-  <!-- ═══════════ 월드 : 외관 → 로비 (1344×756 원본 좌표) ═══════════ -->
-  <div id="world">
-    <img id="imgExt" class="scene" alt="" draggable="false"
-         src="assets/exterior-lively.webp"
-         srcset="assets/exterior-lively-960.webp 960w, assets/exterior-lively-1280.webp 1280w, assets/exterior-lively.webp 1920w"
-         sizes="100vw" fetchpriority="high" decoding="async">
-
-    <div id="lobbyLayer">
-      <img id="imgLob" class="scene" alt="REDMA RESORT 로비 — BACCARAT와 REDMA SLOTS 입구" draggable="false"
-           src="assets/lobby-hub.webp"
-           srcset="assets/lobby-hub-960.webp 960w, assets/lobby-hub-1280.webp 1280w, assets/lobby-hub.webp 1920w"
-           sizes="100vw" decoding="async">
-      <!-- 슬롯 머신 화면 미세 컬러 펄스 -->
-      <div class="slotfx" aria-hidden="true">
-        <i style="left:880px;top:380px;width:92px;height:92px;background:radial-gradient(circle,rgba(88,220,255,.9),rgba(88,220,255,0) 70%);--pk:.20;animation-delay:-.4s"></i>
-        <i style="left:950px;top:376px;width:104px;height:104px;background:radial-gradient(circle,rgba(255,111,180,.9),rgba(255,111,180,0) 70%);--pk:.17;animation-delay:-2.1s"></i>
-        <i style="left:1028px;top:356px;width:118px;height:118px;background:radial-gradient(circle,rgba(255,207,106,.9),rgba(255,207,106,0) 70%);--pk:.18;animation-delay:-3.3s"></i>
-        <i style="left:1112px;top:372px;width:108px;height:108px;background:radial-gradient(circle,rgba(255,122,92,.9),rgba(255,122,92,0) 70%);--pk:.16;animation-delay:-1.2s"></i>
-        <i style="left:1206px;top:388px;width:120px;height:120px;background:radial-gradient(circle,rgba(111,182,255,.9),rgba(111,182,255,0) 70%);--pk:.18;animation-delay:-4.4s"></i>
-        <i style="left:1244px;top:306px;width:112px;height:112px;background:radial-gradient(circle,rgba(255,95,168,.9),rgba(255,95,168,0) 70%);--pk:.15;animation-delay:-5.2s"></i>
-        <!-- 슬롯 아치 안쪽 복도 머신 -->
-        <i style="left:706px;top:326px;width:74px;height:74px;background:radial-gradient(circle,rgba(95,230,255,.9),rgba(95,230,255,0) 70%);--pk:.17;animation-delay:-1.6s"></i>
-        <i style="left:744px;top:344px;width:78px;height:78px;background:radial-gradient(circle,rgba(255,107,90,.9),rgba(255,107,90,0) 70%);--pk:.16;animation-delay:-3.8s"></i>
-        <i style="left:780px;top:332px;width:70px;height:70px;background:radial-gradient(circle,rgba(255,207,106,.9),rgba(255,207,106,0) 70%);--pk:.14;animation-delay:-.9s"></i>
-      </div>
-    </div>
-
-    <!-- 외관 회전문 금빛 블룸 -->
-    <div id="bloom" aria-hidden="true"></div>
-
-    <!-- 양갈래 입장 게이트 (SVG 오버레이 · viewBox = 월드 좌표) -->
-    <svg id="gates" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
-         viewBox="0 0 1344 756" preserveAspectRatio="none" aria-label="로비 입장 게이트">
-      <defs>
-        <radialGradient id="gGoldBloom" cx="50%" cy="48%" r="62%">
-          <stop offset="0" stop-color="#ffe6ae" stop-opacity=".62"/>
-          <stop offset=".46" stop-color="#f2b45a" stop-opacity=".28"/>
-          <stop offset="1" stop-color="#f2b45a" stop-opacity="0"/>
-        </radialGradient>
-        <radialGradient id="gNeonBloom" cx="50%" cy="48%" r="62%">
-          <stop offset="0" stop-color="#9fedff" stop-opacity=".46"/>
-          <stop offset=".5" stop-color="#ff7b62" stop-opacity=".24"/>
-          <stop offset="1" stop-color="#ff7b62" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="gGoldEdge" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stop-color="#fff2cf"/>
-          <stop offset=".45" stop-color="#e2b266"/>
-          <stop offset="1" stop-color="#b9853c"/>
-        </linearGradient>
-        <linearGradient id="gNeonEdge" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stop-color="#a4f1ff"/>
-          <stop offset=".5" stop-color="#ffa189"/>
-          <stop offset="1" stop-color="#a4f1ff"/>
-        </linearGradient>
-        <filter id="fBlur2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6"/></filter>
-        <filter id="fBlur6" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="6"/></filter>
-      </defs>
-
-      <!-- ══ 왼쪽 · BACCARAT 금색 양문 (cx 567 · x 466–668 · y 151–462) ══ -->
-      <a id="gateBacc" class="gate gate-bacc" data-gate="bacc" href="../redmaresort/index.html?v=19"
-         xlink:href="../redmaresort/index.html?v=19" aria-label="BACCARAT — 바카라 살롱으로 입장">
-        <ellipse class="gate-bloom" cx="567" cy="322" rx="164" ry="206" fill="url(#gGoldBloom)"/>
-        <path class="gate-hit" d="M466 462 L466 252 A101 101 0 0 1 668 252 L668 462 Z"/>
-        <path class="gate-glow" d="M466 462 L466 252 A101 101 0 0 1 668 252 L668 462 Z"/>
-        <path class="gate-edge" d="M466 462 L466 252 A101 101 0 0 1 668 252 L668 462 Z"/>
-        <path class="gate-spark" d="M466 462 L466 252 A101 101 0 0 1 668 252 L668 462 Z"/>
-      </a>
-
-      <!-- ══ 오른쪽 · REDMA SLOTS 네온 아치 (cx 776 · x 689–863 · y 156–462) ══ -->
-      <a id="gateSlot" class="gate gate-slot" data-gate="slot" href="../redmaslot/lobby.html?v=49"
-         xlink:href="../redmaslot/lobby.html?v=49" aria-label="REDMA SLOTS — 슬롯 로비로 입장">
-        <ellipse class="gate-bloom" cx="776" cy="322" rx="146" ry="200" fill="url(#gNeonBloom)"/>
-        <path class="gate-hit" d="M689 462 L689 243 A87 87 0 0 1 863 243 L863 462 Z"/>
-        <path class="gate-glow" d="M689 462 L689 243 A87 87 0 0 1 863 243 L863 462 Z"/>
-        <path class="gate-edge" d="M689 462 L689 243 A87 87 0 0 1 863 243 L863 462 Z"/>
-        <path class="gate-spark" d="M689 462 L689 243 A87 87 0 0 1 863 243 L863 462 Z"/>
-      </a>
-    </svg>
-
-    <!-- 유리 라벨 -->
-    <a class="gate-label lab-bacc" data-gate="bacc" href="../redmaresort/index.html?v=19"
-       style="left:567px;top:473px" aria-label="BACCARAT 입장">BACCARAT <span class="arw">→</span></a>
-    <a class="gate-label lab-slot" data-gate="slot" href="../redmaslot/lobby.html?v=49"
-       style="left:776px;top:473px" aria-label="REDMA SLOTS 입장">REDMA SLOTS <span class="arw">→</span></a>
+  <!-- ═══════════ 시네마틱 필름 (Cut 1 → 타이틀 정지 → 이어 재생) ═══════════ -->
+  <div id="stage" aria-hidden="true">
+    <video id="film" class="film" playsinline preload="auto" disablepictureinpicture
+           src="../redmaresort/assets/opening-v8.mp4?v=28"></video>
+    <video id="filmSlot" class="film is-off" playsinline preload="none" disablepictureinpicture></video>
+    <div id="shade"></div>
+    <div id="flash"></div>
   </div>
 
-  <!-- ═══════════ 화면 공간 연출 ═══════════ -->
-  <canvas id="dust" aria-hidden="true"></canvas>
-  <div id="vignette" aria-hidden="true"></div>
-  <div id="grain" aria-hidden="true"></div>
-  <div id="flash" aria-hidden="true"></div>
-  <div id="gateGlow" aria-hidden="true"></div>
+  <!-- ═══════════ 선택 — 샴페인 골드 유리 BACCARAT | VIP SLOTS ═══════════ -->
+  <div id="choice" role="group" aria-label="입장할 게임 선택">
+    <a id="pickBacc" class="pick bacc" data-gate="bacc" href="../redmaresort/index.html?v=28&amp;skipintro=1" aria-label="BACCARAT — 바카라 살롱으로 입장">
+      <span class="pick-ico" aria-hidden="true">♠</span><span class="pick-t">BACCARAT</span><span class="pick-arw" aria-hidden="true">→</span>
+    </a>
+    <a id="pickSlot" class="pick slot" data-gate="slot" href="../redmaslot/lobby.html?v=54" aria-label="VIP SLOTS — 슬롯 로비로 입장">
+      <span class="pick-ico" aria-hidden="true">✦</span><span class="pick-t">VIP SLOTS</span><span class="pick-arw" aria-hidden="true">→</span>
+    </a>
+  </div>
 
   <!-- ═══════════ 상단 초슬림 바 ═══════════ -->
   <header id="topbar">
-    <a class="brand" href="./" aria-label="REDMA RESORT 로비">
-      <span class="brand-gem">◆</span><span class="brand-name">REDMA RESORT</span>
-    </a>
+    <div class="top-left">
+      <a id="backBtn" class="tbtn back" href="../../index.html" aria-label="레드겜으로 돌아가기"><span class="arw-back" aria-hidden="true">←</span> <span class="txt">레드겜으로</span></a>
+      <a class="brand" href="./" aria-label="REDMA RESORT 로비">
+        <span class="brand-gem">◆</span><span class="brand-name">REDMA RESORT</span>
+      </a>
+    </div>
     <div class="top-actions">
-      <button id="replayBtn" class="tbtn" type="button" aria-label="오프닝 다시보기">↻ <span class="txt">오프닝 다시보기</span></button>
-      <button id="soundBtn" class="tbtn" type="button" aria-pressed="false" aria-label="사운드 켜기/끄기"><span class="spk">🔊</span> <span class="txt">사운드 OFF</span></button>
+      <button id="soundBtn" class="tbtn" type="button" aria-pressed="false" aria-label="사운드 켜기/끄기"><span class="spk" aria-hidden="true">🔊</span> <span class="txt">사운드 OFF</span></button>
     </div>
   </header>
 
-  <!-- ═══════════ 오프닝 UI ═══════════ -->
+  <!-- ═══════════ 오프닝 건너뛰기 (우측 하단) ═══════════ -->
   <button id="skipBtn" type="button">건너뛰기 <span aria-hidden="true">→</span></button>
-  <div id="opProg" aria-hidden="true"></div>
 
-  <!-- ═══════════ 모바일 하단 2버튼 도크 ═══════════ -->
-  <nav id="dock" aria-label="입장할 게임 선택">
-    <a class="dock-btn bacc" data-gate="bacc" href="../redmaresort/index.html?v=19">
-      <span class="ico" aria-hidden="true">♠</span><span>BACCARAT</span>
-    </a>
-    <a class="dock-btn slot" data-gate="slot" href="../redmaslot/lobby.html?v=49">
-      <span class="ico" aria-hidden="true">✦</span><span>REDMA SLOTS</span>
-    </a>
-  </nav>
+  <!-- ═══════════ 오프닝 다시보기 (하단 작게 · 선택 화면) ═══════════ -->
+  <button id="replayBtn" type="button" aria-label="오프닝 다시보기">🎬 오프닝 다시보기</button>
 
   <!-- ═══════════ 로딩 커튼 ═══════════ -->
   <div id="curtain" aria-hidden="true">
@@ -332,383 +225,315 @@ html:not([data-phase="loading"]) #curtain{opacity:0;pointer-events:none}
   </div>
 </div>
 
-<script type="module">
+<script>
+(function(){
+'use strict';
 /* ============================================================================
-   REDMA RESORT · 통합 로비 허브 v1 — 컨트롤러
+   REDMA RESORT · 통합 로비 허브 v3 — 컨트롤러 (2027-01-03)
+   실측 타임라인 (24fps · 1280×720)
+   · opening-v8.mp4 (= opening-v14-stabilized, 646f · 27.29s)
+       타이틀 정지 구간 f159~f182 = 6.625s~7.583s (정지 프레임 마지막 = f182)
+       → 전환은 f183 (7.625s) 부터
+   · vip-slots-opening-v2.mp4 (488f · 20.33s)
+       CUT1 f0~f199(타이틀) · CUT2~4 f200~f487 = 8.333s~20.333s
    ========================================================================== */
-const W = 1344, H = 756;                 // 월드 = 원본 시안 픽셀 (16:9)
-const GATES = {
-  bacc: { x: 567, y: 352, dest: '../redmaresort/index.html?v=19', rgb: '255,200,120' },
-  slot: { x: 776, y: 352, dest: '../redmaslot/lobby.html?v=49',   rgb: '110,220,255' },
-};
-/* 오프닝 타임라인 (ms) — 총 ~4.46초 */
-const TL = { pushEnd: 3350, xfStart: 3350, settleStart: 3900, end: 4460 };
-const PORTRAIT_CROP_W = 430;   // 세로 모드에서 양쪽 문을 한 화면에 담는 크롭 폭(원본 px)
-const PORTRAIT_CX = 664.5;     // 두 아치의 좌우 중심 (466..863)
-const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const FINE_POINTER = matchMedia('(hover: hover) and (pointer: fine)').matches;
+var FILM = document.getElementById('film');
+var FILM_SLOT = document.getElementById('filmSlot');
+var flash = document.getElementById('flash');
+var skipBtn = document.getElementById('skipBtn');
+var replayBtn = document.getElementById('replayBtn');
+var soundBtn = document.getElementById('soundBtn');
+var pickBacc = document.getElementById('pickBacc');
+var pickSlot = document.getElementById('pickSlot');
+var backBtn = document.getElementById('backBtn');
+var html = document.documentElement;
 
-const $ = (s) => document.querySelector(s);
-const html = document.documentElement;
-const world = $('#world'), imgExt = $('#imgExt'), lobbyLayer = $('#lobbyLayer');
-const bloom = $('#bloom'), flash = $('#flash'), gateGlow = $('#gateGlow'), opProg = $('#opProg');
-const topbar = $('#topbar'), dock = $('#dock'), skipBtn = $('#skipBtn'), replayBtn = $('#replayBtn'), soundBtn = $('#soundBtn');
-const curtain = $('#curtain');
-const gateEls = Array.from(document.querySelectorAll('.gate, .gate-label, .dock-btn'));
+var FREEZE_STOP = 7.50;   /* 이 시점에 닿으면 일시정지 (f180 — 오버슈트 여유 2프레임) */
+var FREEZE_PIN  = 7.54;   /* 타이틀 정지 프레임 고정 (f181) — f183 전환 전 */
+var FREEZE_MAX  = 7.61;   /* 넘어서 멈췄으면 FREEZE_PIN 으로 되돌림 */
+var SLOT_START  = 8.36;   /* vip-slots CUT2 첫 프레임 f200(8.333s) 직후 */
+var BACC_URL = '../redmaresort/index.html?v=28&skipintro=1';  /* 바카라 v28 은 소문자 skipintro=1 을 판정 → 테이블 바로 오픈(영상 2번 반복 0) */
+var SLOT_URL = '../redmaslot/lobby.html?v=54';
+var SLOT_VIDEO = '../redmaslot/assets/vip-slots-opening-v2.mp4?v=54';
+var SLOT_SEEN_KEY = 'redmaslot_vip_intro_seen_v1';   /* 로비 v54 자동 오프닝 1회 플래그 — 허브가 CUT2~4를 이어 보여주므로 미리 심는다 */
+var HUB_SEEN_KEY = 'redma_resort_hub_seen_v1';       /* 같은 탭에서 한 번 계단을 오르면 다음 입장은 타이틀 정지 화면부터 */
 
-const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
-const smooth = (x) => { x = clamp01(x); return x * x * (3 - 2 * x); };
-const lerp = (a, b, e) => a + (b - a) * e;
-const lerpFrame = (a, b, e) => ({ s: a.s * Math.pow(b.s / a.s, e), cx: lerp(a.cx, b.cx, e), cy: lerp(a.cy, b.cy, e) });
+var phase = 'loading';
+var soundOn = false;      /* 원하는 사운드 상태 (자동재생 차단 시 false = 음소거 재생) */
+var navigated = false;
+var navTimer = 0;
+var slotArmed = false;
 
-const mqPortrait = matchMedia('(orientation: portrait) and (max-width: 900px)');
-
-/* ─────────── 뷰포트 계측 / 기준 프레임 ─────────── */
-let vw = innerWidth, vh = innerHeight, portrait = false;
-const metrics = { topH: 50, dockH: 0, areaTop: 0, areaBot: vh, areaH: vh, fy: vh / 2, baseS: 1 };
-const cam = { s: 1, tx: 0, ty: 0, cx: W / 2, cy: H / 2 };
-let lastFrame = { s: 1, cx: W / 2, cy: H / 2 };
-
-function measure() {
-  vw = innerWidth; vh = innerHeight;
-  portrait = mqPortrait.matches;
-  html.classList.toggle('mode-portrait', portrait);
-  metrics.topH = topbar.offsetHeight || (portrait ? 50 : 54);
-  metrics.dockH = portrait ? (dock.offsetHeight || 0) : 0;
-  metrics.areaTop = 0;
-  metrics.areaBot = portrait ? vh - metrics.dockH : vh;
-  metrics.areaH = metrics.areaBot - metrics.areaTop;
-  metrics.fy = (metrics.areaTop + metrics.areaBot) / 2;
-  metrics.baseS = portrait
-    ? Math.min(vw / PORTRAIT_CROP_W, metrics.areaH / H)
-    : Math.max(vw / W, vh / H);
-  resizeCanvas();
+function setPhase(p){ phase = p; html.dataset.phase = p; }
+function sleep(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+function qs(name){ try { return new URLSearchParams(location.search).get(name); } catch(e){ return null; } }
+function waitEvent(el, name, ms){
+  return new Promise(function(resolve){
+    var done = false;
+    function ok(){ if(done) return; done = true; el.removeEventListener(name, ok); resolve(true); }
+    el.addEventListener(name, ok, { once: true });
+    setTimeout(ok, ms || 1000);
+  });
 }
-function baseFrame() {
-  return { s: metrics.baseS, cx: portrait ? PORTRAIT_CX : W / 2, cy: H / 2 };
+function activeFilm(){ return phase === 'to-slot' ? FILM_SLOT : FILM; }
+function syncSound(){
+  var f = activeFilm();
+  var audible = !!(f && !f.muted);
+  soundBtn.classList.toggle('on', audible);
+  soundBtn.setAttribute('aria-pressed', audible ? 'true' : 'false');
+  var t = soundBtn.querySelector('.txt'); if (t) t.textContent = audible ? '사운드 ON' : '사운드 OFF';
 }
+function applySound(v){ try { v.muted = !soundOn; } catch(e){} }
 
-/* 카메라 적용 — 프레임 {s, cx, cy}: 월드점(cx,cy) → 화면 중앙(뷰포트 중앙/세로모드는 도크 위 영역 중앙) */
-function applyFrame(s, cx, cy) {
-  let tx = vw / 2 - cx * s;
-  let ty = metrics.fy - cy * s;
-  // 가로: 이미지가 화면보다 크면 빈틈 없이 클램프, 작으면 중앙 정렬
-  if (W * s >= vw) tx = Math.min(0, Math.max(vw - W * s, tx)); else tx = (vw - W * s) / 2;
-  // 세로
-  if (!portrait) {
-    if (H * s >= vh) ty = Math.min(0, Math.max(vh - H * s, ty)); else ty = (vh - H * s) / 2;
-  } else {
-    if (H * s <= metrics.areaH) ty = metrics.areaTop + (metrics.areaH - H * s) / 2;
-    else ty = Math.min(metrics.areaTop, Math.max(metrics.areaBot - H * s, ty));
-  }
-  world.style.transform = 'translate3d(' + tx.toFixed(2) + 'px,' + ty.toFixed(2) + 'px,0) scale(' + s.toFixed(5) + ')';
-  cam.s = s; cam.tx = tx; cam.ty = ty; cam.cx = cx; cam.cy = cy;
+/* 복귀 판정 — ?return=1 · 같은 탭 재입장 · 게임 화면(바카라/슬롯)에서 돌아온 referrer */
+function isReturnVisit(){
+  if (qs('return') === '1') return true;
+  try { if (sessionStorage.getItem(HUB_SEEN_KEY) === '1') return true; } catch(e){}
+  var ref = document.referrer || '';
+  if (!ref) return false;
+  try {
+    var u = new URL(ref);
+    if (u.origin === location.origin && /\/(redmaresort|redmaslot)\//.test(u.pathname)) return true;
+  } catch(e){}
+  return false;
 }
+function markHubSeen(){ try { sessionStorage.setItem(HUB_SEEN_KEY, '1'); } catch(e){} }
 
-/* ─────────── 상태 ─────────── */
-let phase = 'loading';        // loading → opening → hub → transit → nav
-let opT0 = 0;
-let transit = null;
-let snap = null;              // 스킵 직후 짧은 안착 보간
-let hoverTarget = 0, hoverBoost = 0;
-let lastT = performance.now();
-
-function setPhase(p) { phase = p; html.dataset.phase = p; }
-
-/* ─────────── 오프닝 ─────────── */
-function startOpening() {
-  transit = null; snap = null; hoverTarget = 0; hoverBoost = 0;
-  clearHot();
-  setPhase('opening');
-  opT0 = performance.now();
-  imgExt.style.opacity = '1';
-  lobbyLayer.style.opacity = '0';
-  bloom.style.opacity = '0';
-  flash.style.opacity = '0';
-  gateGlow.style.opacity = '0';
-  opProg.style.width = '0%';
-}
-
-function openingTick(now) {
-  const t = now - opT0;
-  const base = baseFrame();
-  const fExt = { s: base.s * 1.42, cx: 672, cy: 545 };                    // 회전문 정면 돌리-인 끝
-  const fIn = { s: base.s * 1.20, cx: base.cx, cy: base.cy + 42 };        // 로비 도착 직후 프레임
-  let f;
-  if (t <= TL.pushEnd) {
-    f = lerpFrame(base, fExt, smooth(t / TL.pushEnd));
-  } else if (t <= TL.settleStart) {
-    f = lerpFrame(fExt, fIn, smooth((t - TL.xfStart) / (TL.settleStart - TL.xfStart)));
-  } else {
-    const e = 1 - Math.pow(1 - clamp01((t - TL.settleStart) / (TL.end - TL.settleStart)), 3);
-    f = lerpFrame(fIn, base, e);
-  }
-  // 레이어 불투명도 · 블룸 · 크로스페이드 섬광 (겹침 구간을 짧게 눌러 깔끔한 샴페인 플래시로 관통)
-  const extOp = 1 - smooth((t - TL.xfStart) / 230);
-  const lobOp = smooth((t - (TL.xfStart + 70)) / 260);
-  const fl = clamp01((t - 3430) / (3840 - 3430));
-  const flashOp = Math.pow(Math.sin(Math.PI * fl), 1.25) * 0.98;
-  const bloomOp = smooth((t - 500) / 2200) * 0.9 * (1 - smooth((t - TL.xfStart) / 340));
-  imgExt.style.opacity = extOp.toFixed(3);
-  lobbyLayer.style.opacity = lobOp.toFixed(3);
-  bloom.style.opacity = bloomOp.toFixed(3);
-  flash.style.opacity = flashOp.toFixed(3);
-  opProg.style.width = (Math.min(1, t / TL.end) * 100).toFixed(2) + '%';
-  if (t >= TL.end) finishOpening();
-  return f;
-}
-
-function finishOpening() {
-  if (phase !== 'opening') return;
-  snap = { from: { s: lastFrame.s, cx: lastFrame.cx, cy: lastFrame.cy }, t0: performance.now(), dur: 300 };
-  setPhase('hub');
-  imgExt.style.opacity = '0';
-  lobbyLayer.style.opacity = '1';
-  bloom.style.opacity = '0';
-  flash.style.opacity = '0';
-  gateGlow.style.opacity = '0';
-  opProg.style.width = '0%';
-}
-
-/* ─────────── 게이트 진입 (1.1초 직진 줌인 → 이동) ─────────── */
-function enterGate(key) {
-  if (phase !== 'hub' || transit) return false;
-  const g = GATES[key];
-  if (!g) return false;
-  if (REDUCED) { location.href = g.dest; return true; }
-  transit = { t0: performance.now(), dur: 1100, g, from: { s: lastFrame.s, cx: lastFrame.cx, cy: lastFrame.cy } };
-  setPhase('transit');
-  gateGlow.style.background = 'radial-gradient(circle at 50% 52%, rgba(' + g.rgb + ',.95) 0%, rgba(' + g.rgb + ',.5) 24%, rgba(' + g.rgb + ',.12) 48%, rgba(' + g.rgb + ',0) 70%)';
-  gateGlow.style.opacity = '0';
-  clearHot();
-  return true;
-}
-
-function transitTick(now) {
-  const tr = transit;
-  const p = clamp01((now - tr.t0) / tr.dur);
-  const e = p * p;                                    // 가속하는 직진 돌리-인
-  const f = {
-    s: tr.from.s * Math.pow(5.4, e),
-    cx: lerp(tr.from.cx, tr.g.x, e),
-    cy: lerp(tr.from.cy, tr.g.y, e),
-  };
-  gateGlow.style.opacity = (Math.pow(p, 1.5) * 0.95).toFixed(3);
-  if (p >= 1 && phase === 'transit') { setPhase('nav'); location.href = tr.g.dest; }
-  return f;
-}
-
-/* ─────────── 메인 루프 ─────────── */
-function tick(now) {
-  requestAnimationFrame(tick);
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastT) / 1000));
-  lastT = now;
-  let f = null;
-
-  if (phase === 'opening') {
-    f = openingTick(now);
-  } else if (phase === 'transit' && transit) {
-    f = transitTick(now);
-  } else {
-    const b = baseFrame();
-    if (snap) {
-      const p = clamp01((now - snap.t0) / snap.dur);
-      f = lerpFrame(snap.from, b, 1 - Math.pow(1 - p, 3));
-      if (p >= 1) snap = null;
-    } else {
-      hoverBoost += (hoverTarget - hoverBoost) * Math.min(1, dt * 7);
-      f = { s: b.s * (1 + 0.012 * hoverBoost), cx: b.cx, cy: b.cy };
+/* ─────────── 선택 화면 (타이틀 정지 프레임 + BACCARAT | VIP SLOTS 페이드인) ─────────── */
+function enterChoice(){
+  if (phase === 'choice') return;
+  markHubSeen();
+  try { FILM.pause(); } catch(e){}
+  if (phase !== 'to-slot') {
+    var t = FILM.currentTime || 0;
+    if (t > FREEZE_MAX || t < FREEZE_STOP - 0.3) {
+      try { FILM.currentTime = FREEZE_PIN; } catch(e){}
+    } else if (Math.abs(t - FREEZE_PIN) > 0.06) {
+      try { FILM.currentTime = FREEZE_PIN; } catch(e){}
     }
   }
-  if (f) { lastFrame = f; applyFrame(f.s, f.cx, f.cy); }
-  drawDust(now, dt);
+  setPhase('choice');
+  armSlotVideo();
+  syncSound();
 }
 
-/* ─────────── 금빛 더스트 / 보케 (샹들리에 앵커, 월드 좌표 → 카메라 투영) ─────────── */
-const dustCv = $('#dust');
-const dctx = dustCv.getContext('2d');
-const DUST_DPR = Math.min(window.devicePixelRatio || 1, 1.5);
-const ANCH_EXT = [[430, 192], [566, 182], [776, 182], [930, 192], [672, 118], [668, 318], [300, 226], [1040, 226]];
-const ANCH_LOB = [[58, 152], [300, 256], [1050, 264], [1306, 150], [690, 16], [200, 300], [470, 142], [900, 150], [1150, 300]];
-
-function makeSprite(rgb, r) {
-  const c = document.createElement('canvas');
-  const sz = Math.max(2, Math.ceil(r * 2 * DUST_DPR));
-  c.width = sz; c.height = sz;
-  const g = c.getContext('2d');
-  const grd = g.createRadialGradient(sz / 2, sz / 2, 0, sz / 2, sz / 2, sz / 2);
-  grd.addColorStop(0, 'rgba(' + rgb + ',1)');
-  grd.addColorStop(.35, 'rgba(' + rgb + ',.5)');
-  grd.addColorStop(1, 'rgba(' + rgb + ',0)');
-  g.fillStyle = grd; g.beginPath(); g.arc(sz / 2, sz / 2, sz / 2, 0, Math.PI * 2); g.fill();
-  return c;
-}
-const SPRITES = [
-  makeSprite('255,232,190', 2.4),
-  makeSprite('255,214,150', 4.2),
-  makeSprite('255,206,138', 7.2),
-  makeSprite('255,226,170', 11.5),
-];
-const DUST = [];
-function sceneAnchors() { return (phase === 'opening' && opT0 && (performance.now() - opT0) < TL.xfStart) ? ANCH_EXT : ANCH_LOB; }
-function spawnDust(p) {
-  const anchors = sceneAnchors();
-  const a = anchors[(Math.random() * anchors.length) | 0];
-  p.ax = a[0] + (Math.random() - .5) * 120;
-  p.ay = a[1] + (Math.random() - .5) * 90;
-  p.rise = 3 + Math.random() * 9;
-  p.sway = 3 + Math.random() * 9;
-  p.swf = .3 + Math.random() * .8;
-  p.ph = Math.random() * Math.PI * 2;
-  p.ttl = 4.5 + Math.random() * 5.5;
-  p.age = Math.random() * p.ttl * .9;
-  const r = Math.random();
-  p.sprite = r < .62 ? 0 : r < .86 ? 1 : r < .96 ? 2 : 3;
-  p.al = .08 + Math.random() * .20;
-}
-for (let i = 0; i < 64; i++) { const p = {}; spawnDust(p); DUST.push(p); }
-
-let dustDirty = true;
-function resizeCanvas() {
-  dustCv.width = Math.max(1, Math.round(vw * DUST_DPR));
-  dustCv.height = Math.max(1, Math.round(vh * DUST_DPR));
-  dustDirty = true;
-}
-function drawDust(now, dt) {
-  const cw = dustCv.width, ch = dustCv.height;
-  dctx.setTransform(1, 0, 0, 1, 0, 0);
-  dctx.globalCompositeOperation = 'source-over';
-  dctx.clearRect(0, 0, cw, ch);
-  dctx.globalCompositeOperation = 'lighter';
-  for (let i = 0; i < DUST.length; i++) {
-    const p = DUST[i];
-    p.age += dt;
-    if (p.age >= p.ttl) spawnDust(p);
-    const sxw = p.ax * cam.s + cam.tx;
-    const syw = p.ay * cam.s + cam.ty - p.rise * p.age;
-    if (sxw < -40 || sxw > vw + 40 || syw < -40 || syw > vh + 40) continue;
-    const x = (sxw + Math.sin(p.age * p.swf * 2 + p.ph) * p.sway) * DUST_DPR;
-    const y = syw * DUST_DPR;
-    const env = Math.min(1, p.age / .9) * Math.min(1, (p.ttl - p.age) / 1.6);
-    const a = p.al * env;
-    if (a < .004) continue;
-    const sp = SPRITES[p.sprite];
-    const sz = sp.width * (.82 + .36 * (0.5 + 0.5 * Math.sin(p.age * 1.6 + p.ph)));
-    dctx.globalAlpha = a;
-    dctx.drawImage(sp, x - sz / 2, y - sz / 2, sz, sz);
+/* ─────────── Cut 1 재생 (계단 → REDMA RESORT 타이틀) ─────────── */
+async function startIntro(){
+  clearTimeout(navTimer);
+  navigated = false;
+  setPhase('intro');
+  FILM_SLOT.classList.add('is-off');
+  FILM.classList.remove('is-off', 'is-out');
+  flash.classList.remove('is-on');
+  try { FILM.pause(); } catch(e){}
+  try { FILM.currentTime = 0; } catch(e){}
+  FILM.muted = false;
+  try {
+    await FILM.play();
+    soundOn = true;
+  } catch(e1){
+    FILM.muted = true;
+    try { await FILM.play(); soundOn = false; }
+    catch(e2){
+      soundOn = false;
+      syncSound();
+      enterChoice();          /* 자동재생 불가 → 선택 화면은 바로 */
+      return 'fail';
+    }
   }
-  dctx.globalAlpha = 1;
+  syncSound();
+  return soundOn ? 'sound' : 'muted';
 }
 
-/* ─────────── 게이트 인터랙션 ─────────── */
-function setHot(key, on) {
-  document.querySelectorAll('[data-gate="' + key + '"]').forEach((el) => el.classList.toggle('is-hot', on));
+/* ─────────── VIP SLOTS 필름(CUT2~4) 미리 준비 ─────────── */
+function armSlotVideo(){
+  if (slotArmed) return;
+  slotArmed = true;
+  try {
+    FILM_SLOT.preload = 'auto';
+    FILM_SLOT.src = SLOT_VIDEO;
+    FILM_SLOT.load();
+  } catch(e){}
 }
-function clearHot() { document.querySelectorAll('.is-hot').forEach((el) => el.classList.remove('is-hot')); }
+function seekTo(v, t){
+  return new Promise(function(resolve){
+    var done = false;
+    function ok(){ if(done) return; done = true; v.removeEventListener('seeked', ok); resolve(true); }
+    v.addEventListener('seeked', ok, { once: true });
+    try { v.currentTime = t; } catch(e){ ok(); }
+    setTimeout(ok, 900);
+  });
+}
 
-gateEls.forEach((el) => {
-  const key = el.dataset.gate;
-  el.addEventListener('click', (e) => {
-    e.preventDefault();
-    if (enterGate(key) && el.blur) el.blur();
-  });
-  el.addEventListener('pointerenter', (e) => {
-    if (e.pointerType === 'touch') return;
-    setHot(key, true);
-    if (FINE_POINTER && phase === 'hub') hoverTarget = 1;
-  });
-  el.addEventListener('pointerleave', () => {
-    setHot(key, false);
-    hoverTarget = 0;
-  });
-  el.addEventListener('pointerdown', (e) => {
-    if (e.pointerType === 'touch') { setHot(key, true); setTimeout(() => setHot(key, false), 450); }
-  });
-  el.addEventListener('focus', () => setHot(key, true));
-  el.addEventListener('blur', () => setHot(key, false));
+/* ─────────── BACCARAT 선택 → 같은 필름 이어 재생 (BACC|ARAT 문 → 테이블) ─────────── */
+async function chooseBacc(e){
+  if (e) e.preventDefault();
+  if (phase !== 'choice') return;
+  setPhase('to-bacc');
+  try { if (FILM.currentTime < FREEZE_STOP) FILM.currentTime = FREEZE_PIN; } catch(err){}
+  applySound(FILM);
+  try { await FILM.play(); } catch(err){ finishToBacc(); return; }
+  syncSound();
+  /* 안전 타임아웃 — ended 가 안 오면 남은 길이 + 여유 뒤 이동 */
+  var remain = (isFinite(FILM.duration) ? Math.max(0.2, FILM.duration - FILM.currentTime) : 20) * 1000;
+  clearTimeout(navTimer);
+  navTimer = setTimeout(finishToBacc, remain + 2500);
+}
+function finishToBacc(){
+  if (navigated) return;
+  navigated = true;
+  clearTimeout(navTimer);
+  FILM.classList.add('is-out');
+  setPhase('nav');
+  location.href = BACC_URL;
+}
+
+/* ─────────── VIP SLOTS 선택 → vip-slots CUT2~4 (문 → 슬롯 2대 → SPIN → 골드 디졸브) ─────────── */
+async function chooseSlot(e){
+  if (e) e.preventDefault();
+  if (phase !== 'choice') return;
+  setPhase('to-slot');
+  clearTimeout(navTimer);
+  flash.classList.add('is-on');
+  var t0 = performance.now();
+  try {
+    if (FILM_SLOT.readyState < 1) await waitEvent(FILM_SLOT, 'loadedmetadata', 2200);
+    if (FILM_SLOT.readyState >= 1) {
+      await seekTo(FILM_SLOT, SLOT_START);
+      if (Math.abs((FILM_SLOT.currentTime || 0) - SLOT_START) > 0.45) await seekTo(FILM_SLOT, SLOT_START);
+    }
+  } catch(err){}
+  var held = performance.now() - t0;
+  if (held < 280) await sleep(280 - held);
+  FILM.classList.add('is-off');
+  FILM_SLOT.classList.remove('is-off', 'is-out');
+  applySound(FILM_SLOT);
+  try { await FILM_SLOT.play(); } catch(err){ finishToSlot(); return; }
+  syncSound();
+  await sleep(140);
+  flash.classList.remove('is-on');
+  var remain = (isFinite(FILM_SLOT.duration) ? Math.max(0.3, FILM_SLOT.duration - (FILM_SLOT.currentTime || 0)) : 12) * 1000;
+  navTimer = setTimeout(finishToSlot, remain + 2500);
+}
+function finishToSlot(){
+  if (navigated) return;
+  navigated = true;
+  clearTimeout(navTimer);
+  try { sessionStorage.setItem(SLOT_SEEN_KEY, '1'); } catch(e){}   /* 로비 v54 오프닝 재생 생략 */
+  setPhase('nav');
+  location.href = SLOT_URL;
+}
+
+/* ─────────── 건너뛰기 · 다시보기 · 사운드 · 페이지 복원 ─────────── */
+skipBtn.addEventListener('click', function(){
+  if (phase === 'intro') enterChoice();                       /* 계단 생략 → 타이틀 정지+선택 */
+  else if (phase === 'to-bacc') finishToBacc();
+  else if (phase === 'to-slot') finishToSlot();
+});
+replayBtn.addEventListener('click', function(){
+  if (phase !== 'choice') return;
+  FILM_SLOT.classList.add('is-off');
+  startIntro();
+});
+soundBtn.addEventListener('click', function(){
+  soundOn = !soundOn;
+  var f = activeFilm();
+  applySound(f);
+  if (soundOn) { try { f.play().catch(function(){}); } catch(e){} }
+  syncSound();
+});
+pickBacc.addEventListener('click', chooseBacc);
+pickSlot.addEventListener('click', chooseSlot);
+
+/* ← 레드겜으로 — 최상위 창이면 그냥 링크(../../index.html).
+   게임 팝업(iframe) 안이면 홈페이지를 iframe 안에 중첩 로딩하지 않는다:
+   부모 창에 모달/팝업 닫기를 요청(REDMA_CLOSE_GAME · rg-back)하고, 부모가 ACK 를 주지 않을 때만
+   500ms 뒤 최상위 창을 홈으로 보낸다 (부모가 모달을 숨겨도 iframe 은 살아있어 ACK 로 폴백을 막는다). */
+var closeAckTimer = 0;
+window.addEventListener('message', function(ev){
+  var d = ev.data;
+  if (d && typeof d === 'object' && d.type === 'REDMA_CLOSE_GAME_ACK') { clearTimeout(closeAckTimer); closeAckTimer = 0; }
+});
+backBtn.addEventListener('click', function(ev){
+  if (window.self === window.top) return;   /* 최상위 창 — 기본 링크 이동 */
+  ev.preventDefault();
+  try { window.parent.postMessage({ type: 'REDMA_CLOSE_GAME' }, '*'); } catch(e){}
+  try { window.parent.postMessage({ source: 'redgame-redmaresort', type: 'rg-back' }, '*'); } catch(e){}
+  var homeUrl = '';
+  try { homeUrl = new URL('../../index.html', location.href).href; } catch(e){ homeUrl = ''; }
+  clearTimeout(closeAckTimer);
+  closeAckTimer = setTimeout(function(){
+    closeAckTimer = 0;
+    try { if (window.top && homeUrl) { window.top.location.href = homeUrl; return; } } catch(e){}
+    try { if (homeUrl) window.location.href = homeUrl; } catch(e){}
+  }, 500);
 });
 
-/* ─────────── 사운드 (기본 OFF · 적토마 0단계 미스틱 루프) ─────────── */
-let audioCtx = null, bgm = null, soundOn = false, soundBusy = false;
-function syncSoundBtn() {
-  soundOn = !!soundOn;
-  soundBtn.classList.toggle('on', soundOn);
-  soundBtn.setAttribute('aria-pressed', soundOn ? 'true' : 'false');
-  soundBtn.querySelector('.txt').textContent = soundOn ? '사운드 ON' : '사운드 OFF';
-}
-async function toggleSound() {
-  if (soundBusy) return;
-  soundBusy = true;
-  try {
-    if (!soundOn) {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!audioCtx) audioCtx = new AC();
-      if (audioCtx.state === 'suspended') { try { await audioCtx.resume(); } catch (e) {} }
-      if (!bgm) {
-        const mod = await import('../redmaresort/mystic-bgm.js');
-        bgm = new mod.MysticBgm({ volume: 0.16 });
-        bgm.attach(audioCtx);
-      }
-      bgm.start(1.5);
-      soundOn = true;
-    } else {
-      if (bgm) bgm.stop(0.5);
-      soundOn = false;
-    }
-  } catch (e) {
-    console.warn('[hub] sound:', e);
-    soundOn = false;
+FILM.addEventListener('ended', function(){ if (phase === 'to-bacc') finishToBacc(); });
+FILM_SLOT.addEventListener('ended', function(){ if (phase === 'to-slot') finishToSlot(); });
+FILM.addEventListener('error', function(){ if (phase === 'intro' || phase === 'loading') enterChoice(); });
+FILM_SLOT.addEventListener('error', function(){ if (phase === 'to-slot') finishToSlot(); });
+
+window.addEventListener('pageshow', function(ev){
+  if (ev.persisted) {   /* 뒤로가기 bfcache 복원 → 타이틀 정지+선택 화면으로 */
+    navigated = false;
+    clearTimeout(navTimer);
+    FILM.classList.remove('is-off', 'is-out');
+    FILM_SLOT.classList.add('is-off');
+    try { FILM.pause(); } catch(e){}
+    try { FILM.currentTime = FREEZE_PIN; } catch(e){}
+    enterChoice();
   }
-  soundBusy = false;
-  syncSoundBtn();
+});
+
+/* ─────────── 메인 루프 — 정지 프레임 트리거 · 끝단 페이드 ─────────── */
+function tick(){
+  requestAnimationFrame(tick);
+  if (phase === 'intro'){
+    if (!FILM.paused && FILM.currentTime >= FREEZE_STOP) enterChoice();
+  } else if (phase === 'to-bacc'){
+    if (isFinite(FILM.duration) && FILM.currentTime >= FILM.duration - 0.55) FILM.classList.add('is-out');
+    if (FILM.ended) finishToBacc();
+  } else if (phase === 'to-slot'){
+    if (FILM_SLOT.ended) finishToSlot();
+  }
 }
-
-/* ─────────── 버튼 · 리사이즈 ─────────── */
-skipBtn.addEventListener('click', () => { if (phase === 'opening') finishOpening(); });
-replayBtn.addEventListener('click', () => { if (phase === 'hub' || phase === 'opening') startOpening(); });
-soundBtn.addEventListener('click', toggleSound);
-
-let rzT = 0;
-function onResize() { clearTimeout(rzT); rzT = setTimeout(() => { measure(); if (phase === 'hub' || phase === 'loading') { const b = baseFrame(); applyFrame(b.s, b.cx, b.cy); } }, 40); }
-window.addEventListener('resize', onResize);
-window.addEventListener('orientationchange', onResize);
 
 /* ─────────── 부트 ─────────── */
-function decodeImg(img) { return (img && img.decode) ? img.decode().catch(() => {}) : Promise.resolve(); }
-
-function boot() {
-  measure();
-  const b = baseFrame();
-  applyFrame(b.s, b.cx, b.cy);
-  syncSoundBtn();
+async function boot(){
+  var portrait = false;
+  try { portrait = matchMedia('(orientation: portrait) and (max-width: 900px)').matches; } catch(e){}
+  html.classList.toggle('mode-portrait', portrait);
   requestAnimationFrame(tick);
-
-  const ready = Promise.all([decodeImg(imgExt), decodeImg(imgLob)]);
-  const fallback = new Promise((r) => setTimeout(r, 2600));
-  Promise.race([ready, fallback]).then(() => {
-    if (REDUCED) {
-      imgExt.style.opacity = '0'; lobbyLayer.style.opacity = '1';
-      setPhase('hub');
-    } else {
-      startOpening();
-    }
-  });
+  if (FILM.readyState < 2) {
+    await waitEvent(FILM, 'loadeddata', 2600);
+    if (FILM.readyState < 1) await waitEvent(FILM, 'loadedmetadata', 400);
+  }
+  var ret = isReturnVisit() && qs('intro') !== '1';
+  if (ret){
+    /* 복귀 — 계단 생략. 타이틀 정지 프레임으로 바로 시크한 뒤 선택 화면 */
+    try { FILM.currentTime = FREEZE_PIN; } catch(e){}
+    if (FILM.readyState >= 1) await waitEvent(FILM, 'seeked', 700);
+    enterChoice();
+  } else {
+    await startIntro();
+  }
 }
+if (document.readyState === 'complete' || document.readyState === 'interactive') boot();
+else window.addEventListener('DOMContentLoaded', boot, { once: true });
 
 /* 디버그 / 검증용 핸들 */
 window.__resortHub = {
-  get phase() { return phase; },
-  get cam() { return { s: cam.s, tx: cam.tx, ty: cam.ty, cx: cam.cx, cy: cam.cy }; },
-  get metrics() { return Object.assign({}, metrics, { vw, vh, portrait }); },
-  baseFrame, enterGate, skipOpening: finishOpening, replay: startOpening, toggleSound,
-  gateScreenPoint(key) {
-    const g = GATES[key];
-    return { x: g.x * cam.s + cam.tx, y: g.y * cam.s + cam.ty };
-  },
+  get phase(){ return phase; },
+  get t(){ return (phase === 'to-slot' ? FILM_SLOT : FILM).currentTime; },
+  get muted(){ return activeFilm().muted; },
+  get soundOn(){ return soundOn; },
+  freezePin: FREEZE_PIN, freezeStop: FREEZE_STOP, freezeMax: FREEZE_MAX, slotStart: SLOT_START,
+  baccUrl: BACC_URL, slotUrl: SLOT_URL,
+  enterChoice: enterChoice, replay: startIntro,
+  skip: function(){ skipBtn.click(); }
 };
-
-if (document.readyState === 'complete' || document.readyState === 'interactive') boot();
-else window.addEventListener('DOMContentLoaded', boot, { once: true });
+})();
 </script>
 </body>
 </html>

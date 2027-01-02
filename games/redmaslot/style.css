@@ -19,7 +19,7 @@ body {
   background: var(--bg0);
   color: var(--text);
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;   /* 2027-01-03: hidden 은 body 를 스크롤 컨테이너로 만들어 sticky 상단 바를 깨뜨림 → clip (sticky 유지 · 가로 스크롤 0) */
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none; user-select: none;
   touch-action: manipulation;
@@ -117,7 +117,14 @@ body {
 }
 
 /* ---------------- 상단 헤더 ---------------- */
-.topbar { display: flex; flex-direction: column; gap: 8px; }
+/* 2027-01-03 — 상단 바를 항상 화면 안에 고정(스크롤해도 ← 대기 창 이 사라지지 않는다). 테마 --bg0 기반 유리 배경. */
+.topbar { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 0; z-index: 40;
+  margin: 0 -8px; padding: 4px 8px 6px; border-radius: 0 0 16px 16px;
+  background: var(--bg0);
+  background: color-mix(in srgb, var(--bg0) 78%, transparent);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2);
+  box-shadow: 0 12px 20px -16px rgba(0,0,0,.72); }
+html[data-machine="poseidon"] .topbar, html[data-machine="yain"] .topbar, html[data-machine="casino"] .topbar { box-shadow: 0 12px 20px -16px rgba(0,0,0,.8); }
 .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; }
 .back-link {
   display: inline-flex; align-items: center; gap: 4px;

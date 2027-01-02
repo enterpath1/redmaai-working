@@ -565,7 +565,7 @@
   <div class="wrap">
     <header class="hdr">
       <div>
-        <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
+        <button type="button" class="back-btn" id="btnHubBack" aria-label="REDMA RESORT 로비로 돌아가기">← REDMA RESORT</button>
         <h1 class="title">레드마 슬롯 <span class="ver">v54</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
@@ -852,13 +852,9 @@
     window.location.href = 'multi.html?m=' + sel.join(',') + '&' + V;
   });
   document.getElementById('btnHubBack').addEventListener('click', function () {
-    try {
-      if (window.parent && window.parent !== window) {
-        window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*');
-        return;
-      }
-    } catch (e) {}
-    window.location.href = '../../index.html#games';
+    /* 2027-01-03 — 스탠드얼론 · 게임 팝업 iframe 모두 같은 화면 흐름 안에서 REDMA RESORT 통합 로비 대기창으로 복귀.
+       홈페이지를 iframe 안에 중첩 로딩하지 않는다 ("?return=1" → 계단 생략 · 타이틀 정지+선택 즉시). */
+    window.location.href = '../redmaresort-hub/index.html?return=1';
   });
 
   /* 실시간 연동: 다른 창(머신 iframe 등)의 localStorage 변경 + 1초 폴링 */
