@@ -212,6 +212,10 @@ export const PAIR_ZONES = [
   { bet: 'bankerPair', cls: 'z-banker', side: 'B', title: 'B. PAIR', label: '뱅커 페어 베팅 (11:1)', cx: 1008 },
 ];
 
+/** v11 — TIE cell standing on top of the centre divider (calm emerald ink, 8:1). */
+export const TIE_ZONE = { bet: 'tie', cls: 'z-tie', title: 'TIE', label: '타이 베팅 (8:1)', cx: 672 };
+
+
 /** Desktop felt-board SVG (mockup 1344 × 226 → 100cqw × 16.81cqw). */
 export function betBoardFeltSVG() {
   const halves = BET_HALVES.map(
@@ -230,6 +234,13 @@ export function betBoardFeltSVG() {
     </g>`
   ).join('\n');
 
+  const tie = `<g class="zone-g tie-zone ${TIE_ZONE.cls}" data-bet="${TIE_ZONE.bet}" role="button" tabindex="0" aria-label="${TIE_ZONE.label}">
+      <rect class="zone-hit tie-hit" x="${TIE_ZONE.cx - 112}" y="24" width="224" height="68" rx="17"/>
+      <rect class="tie-frame" x="${TIE_ZONE.cx - 112}" y="24" width="224" height="68" rx="17"/>
+      <text class="tie-title" x="${TIE_ZONE.cx - 26}" y="68" text-anchor="middle" font-size="25" letter-spacing="5">${TIE_ZONE.title}</text>
+      <text class="tie-odds" x="${TIE_ZONE.cx + 52}" y="68" text-anchor="middle" font-size="19" letter-spacing="1.5">8:1</text>
+    </g>`;
+
   return `<svg class="board-svg" viewBox="0 0 1344 226" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <defs>
       <linearGradient id="bb-divider" x1="0" y1="0" x2="0" y2="1">
@@ -239,9 +250,10 @@ export function betBoardFeltSVG() {
         <stop offset="1" stop-color="#e8dab2" stop-opacity="0"/>
       </linearGradient>
     </defs>
-    <rect class="felt-divider" x="671.4" y="22" width="1.2" height="190" fill="url(#bb-divider)"/>
+    <rect class="felt-divider" x="671.4" y="102" width="1.2" height="110" fill="url(#bb-divider)"/>
     ${halves}
     ${pairs}
+    ${tie}
   </svg>`;
 }
 
@@ -259,8 +271,13 @@ export function betBoardMobileHTML() {
       <span class="z-labels"><span class="z-title">${h.title}</span></span>
       <span class="zone-markers is-empty" data-markers="${h.bet}"></span>
     </div>`;
+  const tie = `<div class="zone-g mb-zone mb-tie z-tie" data-bet="${TIE_ZONE.bet}" role="button" tabindex="0" aria-label="${TIE_ZONE.label}">
+      <span class="z-labels"><span class="z-title z-pair-title">${TIE_ZONE.title}</span><span class="z-pair-odds">8:1</span></span>
+      <span class="zone-markers is-empty" data-markers="${TIE_ZONE.bet}"></span>
+    </div>`;
   return [
     pair(PAIR_ZONES[0]),
+    tie,
     pair(PAIR_ZONES[1]),
     '<div class="mb-divider" aria-hidden="true"></div>',
     half(BET_HALVES[0]),

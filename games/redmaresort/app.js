@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=10';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=10';
-import { BaccaratAudio } from './audio.js?v=10';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=11';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=11';
+import { BaccaratAudio } from './audio.js?v=11';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -15,16 +15,18 @@ import {
   allCardFaceSrcs,
   chipSVG,
   betStackHTML,
+  chipStackFor,
   CHIP_COLORS,
   betBoardFeltSVG,
   betBoardMobileHTML,
   BET_HALVES,
   PAIR_ZONES,
+  TIE_ZONE,
   beadPlateSVG,
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=10';
+} from './cards.js?v=11';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -144,6 +146,12 @@ const els = {
   feltPicker: $('feltPicker'),
   feltPickerBtn: $('feltPickerBtn'),
   feltSwatches: $('feltSwatches'),
+  dealerTray: $('dealerTray'),
+  dealerTrayWell: $('dealerTrayWell'),
+  chipFly: $('chipFly'),
+  sqHands: $('sqHands'),
+  sqHandLeft: document.querySelector('#sqHands .sq-hand-left'),
+  sqHandRight: document.querySelector('#sqHands .sq-hand-right'),
 };
 
 const storage = safeStorage();
@@ -193,6 +201,7 @@ const view = {
   scaleFlashTimer: null,
   relayoutTimer: null,
   roadModalOpen: false,
+  squeezeHands: null,
   // v8 — 20s Evolution-style betting countdown
 };
 
@@ -651,6 +660,7 @@ function startRound(round) {
   view.slots = assignSlots(round);
   view.revealed = new Set();
   view.squeeze = null;
+  stopSqueezeHands(true);
   els.quickOpen.hidden = true;
   els.squeezeHint.hidden = true;
   els.cardsLayer.querySelectorAll('.slot').forEach((sl) => sl.classList.remove('is-squeeze-slot'));
@@ -858,6 +868,8 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
 
 /** Shared settle: pay seats, push Big Road entry, show the result banner. */
 function settleRound(round) {
+  // v11 — house win: sweep the losing chips across the felt into the dealer tray
+  sweepRoundChips(round);
   adapter.sendAction({ type: 'SETTLE' });
   const fresh = adapter.getSnapshot();
   showResult(fresh);
@@ -924,7 +936,117 @@ function beginSqueeze(item, idx, round) {
   paintPeel(card, 0);
   card.classList.add('is-squeezing');
   audio.play('chipStack');
+  startSqueezeHands(s);
   bindSqueeze(s);
+}
+
+/* ------------------------------------------------- v11 two-hand squeeze --- */
+/**
+ * v11 — Macau two-thumb squeeze. Two real photographic hands (left + right)
+ * pinch the ends of the horizontal card: the thumbs sit on the left / right
+ * lower corners and hide the numeric indices while the bottom edge rolls up,
+ * so only the centre picture (pips) shows. They drift up with the peel and,
+ * on the reveal, slide softly outwards to both sides and fade away.
+ */
+const SQ_HAND = {
+  scale: 1.3, // hand box height = scale × landscape card height (asset 558px tall)
+  tipX: 0.3, // thumb tip reaches 30% in from each card end (hides the index block)
+  cy: 0.87, // thumb pad centre over the lower corner index (0..1 of card height)
+  rise: 0.035, // hands drift up with the peel (× card height)
+  fadeInMs: 430, // appear once the card has glided to the front (0.55s glide)
+  exitMs: 520,
+  spread: 0.3, // each hand slides outwards by this × its own width while leaving
+};
+// per-asset geometry (normalised: thumb tip at 50% of the asset height)
+const SQ_HAND_GEO = {
+  left: { w: 533 / 558, h: 558 / 558, tipX: 0.991 },
+  right: { w: 569 / 558, h: 614 / 558, tipX: 0.007 },
+};
+
+function stopSqueezeHands(instant = true) {
+  const H = view.squeezeHands;
+  if (H && H.raf) cancelAnimationFrame(H.raf);
+  view.squeezeHands = null;
+  if (!els.sqHands) return;
+  els.sqHands.classList.remove('is-on');
+  for (const el of [els.sqHandLeft, els.sqHandRight]) {
+    if (!el) continue;
+    el.style.opacity = '';
+    if (instant) el.style.transform = '';
+  }
+}
+
+function leaveSqueezeHands(s) {
+  const H = view.squeezeHands;
+  if (H && H.s === s && !H.leaveAt) H.leaveAt = performance.now();
+}
+
+function startSqueezeHands(s) {
+  stopSqueezeHands(true);
+  if (!els.sqHands || !els.sqHandLeft || !els.sqHandRight) return;
+  const H = { s, start: performance.now(), shown: false, leaveAt: 0, raf: 0 };
+  view.squeezeHands = H;
+  els.sqHandLeft.style.opacity = '';
+  els.sqHandRight.style.opacity = '';
+
+  const step = (now) => {
+    if (view.squeezeHands !== H) return;
+    const card = s.card;
+    if (!card || !card.isConnected) {
+      stopSqueezeHands(true);
+      return;
+    }
+    if (!H.shown) {
+      if (H.leaveAt) {
+        stopSqueezeHands(true);
+        return;
+      }
+      if (now - H.start < SQ_HAND.fadeInMs) {
+        H.raf = requestAnimationFrame(step);
+        return;
+      }
+      H.shown = true;
+      els.sqHands.classList.add('is-on');
+    }
+    const r = card.getBoundingClientRect();
+    if (!(r.width > 0) || !(r.width > r.height)) {
+      H.raf = requestAnimationFrame(step);
+      return;
+    }
+    const w = r.width;
+    const h = r.height;
+    const k = (SQ_HAND.scale * h) / 558; // asset px → screen px
+    const peel = clamp(Number(s.peel) || 0, 0, 1);
+    const e = H.leaveAt ? clamp((now - H.leaveAt) / SQ_HAND.exitMs, 0, 1) : 0;
+    const ease = 1 - Math.pow(1 - e, 3);
+    const fade = 1 - clamp((e - 0.22) / 0.78, 0, 1);
+    const cy = r.top + SQ_HAND.cy * h - SQ_HAND.rise * h * peel;
+
+    const GL = SQ_HAND_GEO.left;
+    const LW = GL.w * 558 * k;
+    const LH = GL.h * 558 * k;
+    const lx = r.left + SQ_HAND.tipX * w - LW * GL.tipX - ease * SQ_HAND.spread * LW;
+    const ly = cy - LH * 0.5 - ease * 0.06 * LH;
+    els.sqHandLeft.style.width = `${LW.toFixed(1)}px`;
+    els.sqHandLeft.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) rotate(${(-ease * 7).toFixed(2)}deg)`;
+    els.sqHandLeft.style.opacity = e > 0 ? String(fade.toFixed(3)) : '';
+
+    const GR = SQ_HAND_GEO.right;
+    const RW = GR.w * 558 * k;
+    const RH = GR.h * 558 * k;
+    const rx = r.left + (1 - SQ_HAND.tipX) * w - RW * GR.tipX + ease * SQ_HAND.spread * RW;
+    const ry = cy - RH * 0.5 - ease * 0.06 * RH;
+    els.sqHandRight.style.width = `${RW.toFixed(1)}px`;
+    els.sqHandRight.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0) rotate(${(ease * 7).toFixed(2)}deg)`;
+    els.sqHandRight.style.opacity = e > 0 ? String(fade.toFixed(3)) : '';
+
+    if (H.leaveAt && e >= 1) {
+      stopSqueezeHands(true);
+      return;
+    }
+    H.raf = requestAnimationFrame(step);
+  };
+  H.raf = requestAnimationFrame(step);
 }
 
 function bindSqueeze(s) {
@@ -1008,6 +1130,7 @@ function animatePeelTo(s, from, to, ms) {
     const k = clamp((now - t0) / ms, 0, 1);
     const e = 1 - Math.pow(1 - k, 3);
     const p = from + (to - from) * e;
+    s.peel = p;
     paintPeel(s.card, p);
     if (k < 1) requestAnimationFrame(step);
   };
@@ -1024,6 +1147,8 @@ async function finishSqueeze(s, via) {
   }
   els.quickOpen.hidden = true;
   els.squeezeHint.hidden = true;
+  // v11 — the two squeeze hands spread outwards and fade as the card opens
+  leaveSqueezeHands(s);
 
   const card = s.card;
   const token = view.seq;
@@ -1078,6 +1203,168 @@ function playWinnerHorse() {
     winnerFxTimer.id = 0;
   }, 4800);
 }
+
+/* ------------------------------------------------- v11 dealer chip tray --- */
+/** Top-centre dealer tray: five real denomination chip stacks in a black acrylic rack. */
+function buildDealerTray() {
+  if (!els.dealerTrayWell) return;
+  const cols = [10000, 50000, 100000, 500000, 1000000];
+  els.dealerTrayWell.innerHTML = cols
+    .map((d) => {
+      const c = CHIP_COLORS[d];
+      return `<span class="tray-col" data-denom="${d}">
+        <i class="tray-lip" style="--j:2;--cd:${c.deep};--ce:${c.edge}"></i>
+        <i class="tray-lip" style="--j:1;--cd:${c.color};--ce:${c.edge}"></i>
+        <span class="tray-chip">${chipSVG(d)}</span>
+      </span>`;
+    })
+    .join('');
+}
+
+/**
+ * v11 — chip sweep after every settled hand (runs BEFORE SETTLE clears the bet markers,
+ * so the real chip rectangles are used; the flying clones live in the fixed #chipFly layer):
+ *   · house win  → the losing bet chips glide slowly (~0.85–0.95s) across the felt
+ *                  into the top-centre DEALER CHIP TRAY, then the tray pulses.
+ *   · player win → the winning bet chips glide gently (~0.9–1.05s, smooth ease-out)
+ *                  down into the player's own chip dock, with the dealer's payout
+ *                  chips leaving the tray and joining them on the way down.
+ */
+const CHIP_FLY = {
+  lose: { base: 850, extra: 100, stagger: 40, lead: 40, ease: 'cubic-bezier(0.42, 0.0, 0.24, 1)' },
+  win: { base: 920, extra: 130, stagger: 55, lead: 60, ease: 'cubic-bezier(0.32, 0.04, 0.2, 1)' },
+  pay: { base: 1000, extra: 60, stagger: 90, lead: 190, ease: 'cubic-bezier(0.32, 0.04, 0.2, 1)' },
+};
+
+function sweepRoundChips(round) {
+  const layer = els.chipFly;
+  const tray = els.dealerTray;
+  const dock = els.chips;
+  if (!layer || !round || !Array.isArray(round.payouts)) return;
+  const center = (el, fy = 0.5) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (!(r.width > 0) || !(r.height > 0)) return null;
+    return { x: r.left + r.width * 0.5, y: r.top + r.height * fy };
+  };
+  const trayP = center(tray, 0.52);
+  const dockP = center(dock, 0.5);
+  const flies = [];
+  round.payouts.forEach((pay, seatIdx) => {
+    const spots = pay.spots || {};
+    for (const spot of BET_SPOTS) {
+      const sp = spots[spot];
+      if (!sp || !(sp.stake > 0)) continue;
+      if (sp.outcome !== 'lose' && sp.outcome !== 'win') continue;
+      const box = els.betBoard.querySelector(`[data-markers="${spot}"]`);
+      const stack = box ? box.querySelector(`.bet-stack[data-seat="${seatIdx + 1}"]`) : null;
+      if (!stack) continue;
+      const chips = Array.from(stack.querySelectorAll('.stack-chip'));
+      const to = sp.outcome === 'lose' ? trayP : dockP;
+      if (!to) continue;
+      for (const chip of chips) {
+        const r = chip.getBoundingClientRect();
+        if (!(r.width > 0)) continue;
+        flies.push({ html: chip.innerHTML, r, to, kind: sp.outcome === 'lose' ? 'lose' : 'win' });
+      }
+      // dealer pays a win: a payout chip leaves the tray and joins the chips down to the player
+      if (sp.outcome === 'win' && trayP && dockP && sp.profit > 0) {
+        const base = chips.length ? chips[chips.length - 1].getBoundingClientRect() : null;
+        const w = base && base.width > 0 ? base.width : 34;
+        const pays = chipStackFor(sp.profit).slice(0, 2);
+        pays.forEach((denom, k) => {
+          flies.push({
+            html: chipSVG(denom),
+            r: { left: trayP.x - w / 2, top: trayP.y - w / 2 + (k ? 3 : 0), width: w, height: w },
+            to: dockP,
+            kind: 'pay',
+          });
+        });
+      }
+    }
+  });
+  if (!flies.length) return;
+
+  layer.innerHTML = '';
+  const idx = { lose: 0, win: 0, pay: 0 };
+  const nodes = flies.map((f) => {
+    const n = document.createElement('span');
+    n.className = `fly-chip is-${f.kind}`;
+    n.style.left = `${f.r.left.toFixed(1)}px`;
+    n.style.top = `${f.r.top.toFixed(1)}px`;
+    n.style.width = `${f.r.width.toFixed(1)}px`;
+    n.style.height = `${f.r.height.toFixed(1)}px`;
+    n.innerHTML = f.html;
+    layer.appendChild(n);
+    const j = idx[f.kind]++;
+    return { n, r: f.r, to: f.to, kind: f.kind, j };
+  });
+
+  requestAnimationFrame(() => {
+    let trayEnd = 0;
+    let dockEnd = 0;
+    nodes.forEach(({ n, r, to, kind, j }) => {
+      const cfg = CHIP_FLY[kind];
+      const dx = to.x - (r.left + r.width / 2);
+      const dy = to.y - (r.top + r.height / 2);
+      const delay = cfg.lead + j * cfg.stagger;
+      const dur = cfg.base + Math.min(cfg.extra, j * 35);
+      const arc = (j % 2 ? 1 : -1) * (kind === 'lose' ? 16 + (j % 3) * 8 : 12 + (j % 3) * 7);
+      const end = delay + dur;
+      if (kind === 'lose') trayEnd = Math.max(trayEnd, end);
+      else dockEnd = Math.max(dockEnd, end);
+      let frames;
+      if (kind === 'lose') {
+        frames = [
+          { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1, offset: 0 },
+          { transform: `translate(${(dx * 0.48).toFixed(1)}px, ${(dy * 0.52 + arc).toFixed(1)}px) scale(0.9) rotate(${(arc * 0.7).toFixed(1)}deg)`, opacity: 1, offset: 0.55 },
+          { transform: `translate(${(dx * 0.92).toFixed(1)}px, ${(dy * 0.94).toFixed(1)}px) scale(0.6) rotate(${(arc * 1.2).toFixed(1)}deg)`, opacity: 0.96, offset: 0.9 },
+          { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.36) rotate(${(arc * 1.4).toFixed(1)}deg)`, opacity: 0, offset: 1 },
+        ];
+      } else if (kind === 'win') {
+        frames = [
+          { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1, offset: 0 },
+          { transform: `translate(${(dx * 0.5).toFixed(1)}px, ${(dy * 0.5 + arc).toFixed(1)}px) scale(0.9) rotate(${(arc * 0.7).toFixed(1)}deg)`, opacity: 1, offset: 0.5 },
+          { transform: `translate(${(dx * 0.95).toFixed(1)}px, ${(dy * 0.95).toFixed(1)}px) scale(0.72) rotate(${(arc * 1.1).toFixed(1)}deg)`, opacity: 0.92, offset: 0.86 },
+          { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.52) rotate(${(arc * 1.2).toFixed(1)}deg)`, opacity: 0, offset: 1 },
+        ];
+      } else {
+        frames = [
+          { transform: 'translate(0px, 0px) scale(0.52) rotate(0deg)', opacity: 0, offset: 0 },
+          { transform: `translate(${(dx * 0.06).toFixed(1)}px, ${(dy * 0.05).toFixed(1)}px) scale(0.8) rotate(0deg)`, opacity: 1, offset: 0.14 },
+          { transform: `translate(${(dx * 0.55).toFixed(1)}px, ${(dy * 0.52 + arc).toFixed(1)}px) scale(0.82) rotate(${(arc * 0.6).toFixed(1)}deg)`, opacity: 1, offset: 0.52 },
+          { transform: `translate(${(dx * 0.96).toFixed(1)}px, ${(dy * 0.96).toFixed(1)}px) scale(0.72) rotate(${(arc * 1.0).toFixed(1)}deg)`, opacity: 0.92, offset: 0.88 },
+          { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.52) rotate(${(arc * 1.1).toFixed(1)}deg)`, opacity: 0, offset: 1 },
+        ];
+      }
+      const anim = n.animate(frames, { duration: dur, delay, easing: cfg.ease, fill: 'forwards' });
+      anim.onfinish = () => n.remove();
+    });
+    if (trayEnd > 0) {
+      setTimeout(() => {
+        if (!els.dealerTray) return;
+        els.dealerTray.classList.remove('is-hit');
+        void els.dealerTray.offsetWidth;
+        els.dealerTray.classList.add('is-hit');
+        audio.play('chip');
+        setTimeout(() => els.dealerTray.classList.remove('is-hit'), 640);
+      }, Math.max(0, trayEnd - 90));
+    }
+    if (dockEnd > 0) {
+      setTimeout(() => {
+        audio.play('chip');
+        if (els.chips) {
+          els.chips.classList.remove('is-land');
+          void els.chips.offsetWidth;
+          els.chips.classList.add('is-land');
+          setTimeout(() => els.chips && els.chips.classList.remove('is-land'), 520);
+        }
+      }, Math.max(0, dockEnd - 60));
+    }
+  });
+  audio.play('chipStack');
+}
+
 
 function showResult(s) {
   const lr = s.lastResult;
@@ -1176,6 +1463,7 @@ function prepareRevealRound(round) {
   view.slots = assignSlots(round);
   view.revealed = new Set();
   view.squeeze = null;
+  stopSqueezeHands(true);
   els.quickOpen.hidden = true;
   els.squeezeHint.hidden = true;
   els.cardsLayer.querySelectorAll('.slot').forEach((sl) => sl.classList.remove('is-squeeze-slot'));
@@ -1227,6 +1515,7 @@ async function onDealClick(revealMode = 'squeeze', sourceEl = els.dealBtn) {
   }
   // v9 — release the finished squeeze so the next opening hand auto-deals
   view.squeeze = null;
+  stopSqueezeHands(true);
   view.busy = false;
   render(adapter.getSnapshot());
 }
@@ -1618,6 +1907,7 @@ function onMenuAction(name, btn) {
       view.slots = [];
       view.revealed = new Set();
       view.squeeze = null;
+      stopSqueezeHands(true);
       view.roadKey = '';
       hideBanner();
       if (view.anchorSlideTimer) clearTimeout(view.anchorSlideTimer);
@@ -1902,14 +2192,16 @@ function buildBetBoard() {
   const markers = BET_HALVES.map((z) => {
     const left = z.bet === 'player' ? 25 : 75;
     // v10 — pair cells now sit above the words → main-bet chips rest below the words
-    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:73%"></div>`;
+    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:82%"></div>`;
   }).join('');
   // v10 — pair cell chip markers sit on the P. PAIR / B. PAIR cells above the words
   const pairMarkers = PAIR_ZONES.map((z, i) => {
     const left = i === 0 ? 25 : 75;
-    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:13%"></div>`;
+    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:7%"></div>`;
   }).join('');
-  els.betBoard.innerHTML = betBoardFeltSVG() + markers + pairMarkers;
+  // v11 — TIE cell chip markers sit on the TIE cell above the centre divider
+  const tieMarkers = `<div class="zone-markers is-empty" data-markers="${TIE_ZONE.bet}" style="left:50%;top:7%"></div>`;
+  els.betBoard.innerHTML = betBoardFeltSVG() + markers + pairMarkers + tieMarkers;
 }
 
 const promptHome = els.openPrompt ? els.openPrompt.parentElement : null;
@@ -2011,6 +2303,7 @@ function buildFeltPicker() {
  * ========================================================================== */
 buildTableArt();
 buildBetBoard();
+buildDealerTray();
 buildFeltPicker();
 syncPromptHost();
 buildChipRack();

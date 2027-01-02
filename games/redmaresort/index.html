@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -253,6 +253,13 @@
               <i id="shoeMouth" class="shoe-mouth"></i>
             </div>
 
+            <!-- v11 — DEALER CHIP TRAY (top centre): on a house win the losing chips slide into it -->
+            <div id="dealerTray" class="dealer-tray hud" aria-hidden="true">
+              <div class="tray-shell">
+                <div id="dealerTrayWell" class="tray-well"></div>
+              </div>
+            </div>
+
             <!-- 2P seat selector tabs -->
             <div id="seatTabs" class="seat-tabs" role="group" aria-label="좌석 선택" hidden></div>
 
@@ -421,10 +428,19 @@
     </div>
   </div>
 
+  <!-- v11 — two real hands pinching the horizontal SQUEEZE card (Macau two-thumb squeeze, pointer-events: none) -->
+  <div id="sqHands" class="sq-hands" aria-hidden="true">
+    <img class="sq-hand sq-hand-left" src="assets/squeeze-hand-left.webp" alt="" draggable="false" decoding="sync">
+    <img class="sq-hand sq-hand-right" src="assets/squeeze-hand-right.webp" alt="" draggable="false" decoding="sync">
+  </div>
+
+  <!-- v11 — house-win chip collection: losing chips fly into the dealer tray -->
+  <div id="chipFly" class="chip-fly" aria-hidden="true"></div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="scaleFlash" class="scale-flash" aria-hidden="true">100%</div>
 </div>
 
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

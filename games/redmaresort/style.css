@@ -72,6 +72,8 @@ button:disabled { cursor: default; }
   --lbl-b: #ec6f72;
   --lbl-p-op: 0.6;
   --lbl-b-op: 0.66;
+  --lbl-t: #79d7a8;
+  --lbl-t-op: 0.64;
   background: var(--felt-app);
   transition: background 0.25s ease;
 }
@@ -955,6 +957,20 @@ button:disabled { cursor: default; }
 .pair-zone.has-bet .pair-title,
 .pair-zone:hover .pair-odds,
 .pair-zone.has-bet .pair-odds { fill-opacity: 0.92; }
+/* v11 — TIE cell standing on the centre divider (calm emerald ink, thin rule like the pair cells) */
+.tie-zone .tie-frame { fill: none; stroke: rgba(232, 218, 178, 0.3); stroke-width: 1.2; transition: stroke 0.16s, fill 0.16s; }
+.tie-zone:hover .tie-frame { stroke: rgba(232, 218, 178, 0.58); fill: rgba(255, 255, 255, 0.03); }
+.tie-zone.has-bet .tie-frame { stroke: rgba(232, 218, 178, 0.5); fill: rgba(255, 255, 255, 0.025); }
+.tie-zone:active .tie-frame,
+.tie-zone.is-flash .tie-frame { fill: rgba(255, 255, 255, 0.07); }
+.tie-zone .tie-title,
+.tie-zone .tie-odds { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; pointer-events: none; transition: fill-opacity 0.16s; fill: var(--lbl-t); }
+.tie-zone .tie-title { fill-opacity: var(--lbl-t-op); }
+.tie-zone .tie-odds { fill-opacity: 0.9; }
+.tie-zone:hover .tie-title,
+.tie-zone.has-bet .tie-title,
+.tie-zone:hover .tie-odds,
+.tie-zone.has-bet .tie-odds { fill-opacity: 0.94; }
 .zone-g:hover .z-title,
 .zone-g.has-bet .z-title { fill-opacity: 0.78; }
 .zone-g:active .z-title,
@@ -984,9 +1000,10 @@ button:disabled { cursor: default; }
 .seat-stack { display: flex; flex-direction: column; align-items: center; }
 .stack-rot { transform: rotate(var(--rot, 0deg)); }
 
-.bet-stack { position: relative; display: flex; flex-direction: column; align-items: center; }
-.stack-chip { display: block; width: var(--chip); height: var(--chip); position: relative; z-index: calc(10 - var(--k)); }
-.stack-chip + .stack-chip { margin-top: calc(var(--chip) * -0.62); }
+/* v11 — multiple chips on a bet spot fan out HORIZONTALLY (left → right), never a tall column */
+.bet-stack { position: relative; display: flex; flex-direction: row; align-items: center; justify-content: center; }
+.stack-chip { display: block; width: var(--chip); height: var(--chip); position: relative; z-index: calc(10 - var(--k)); flex: none; }
+.stack-chip + .stack-chip { margin-top: 0; margin-left: calc(var(--chip) * -0.32); }
 .stack-chip .chip-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0.16cqw 0.22cqw rgba(0, 0, 0, 0.55)); }
 .seat-tag {
   display: none;
@@ -1478,6 +1495,113 @@ button:disabled { cursor: default; }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
 }
 
+/* ══════════════════════════ v11 TWO-HAND MACAU SQUEEZE ══════════════════════════ */
+/* two real hands (left/right thumb) pinch the ends of the horizontal SQUEEZE card;
+   JS keeps them locked to the card's live rect and slides them out on the reveal. */
+.sq-hands {
+  position: fixed;
+  inset: 0;
+  z-index: 62;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.sq-hands.is-on { opacity: 1; }
+.sq-hand {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: auto;
+  max-width: none;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+  pointer-events: none;
+  user-select: none;
+  filter: drop-shadow(0 0.7cqw 1.1cqw rgba(0, 0, 0, 0.5));
+}
+.sq-hand-left { filter: drop-shadow(-0.3cqw 0.8cqw 1.1cqw rgba(0, 0, 0, 0.52)); }
+.sq-hand-right { filter: drop-shadow(0.3cqw 0.8cqw 1.1cqw rgba(0, 0, 0, 0.52)); }
+
+/* ══════════════════════════ v11 DEALER CHIP TRAY ══════════════════════════ */
+.dealer-tray {
+  position: absolute;
+  left: 50%;
+  top: 2.45cqw;
+  transform: translateX(-50%);
+  width: 27cqw;
+  height: 3.95cqw;
+  z-index: 9;
+  pointer-events: none;
+}
+.tray-shell {
+  position: absolute;
+  inset: 0;
+  border-radius: 0.95cqw;
+  padding: 0.36cqw 0.6cqw 0.5cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #343b40 0%, #12171a 30%, #050708 100%);
+  border: 0.09cqw solid rgba(214, 184, 120, 0.58);
+  box-shadow: 0 0.5cqw 1.15cqw rgba(0, 0, 0, 0.64), inset 0 0.1cqw 0 rgba(255, 255, 255, 0.2), inset 0 -0.16cqw 0.28cqw rgba(0, 0, 0, 0.72);
+}
+.tray-well {
+  position: relative;
+  flex: 1 1 auto;
+  height: 100%;
+  border-radius: 0.6cqw;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 0.3cqw 0.42cqw 0;
+  background: linear-gradient(180deg, rgba(2, 6, 5, 0.94) 0%, rgba(14, 38, 28, 0.74) 52%, rgba(2, 6, 5, 0.94) 100%);
+  box-shadow: inset 0 0.24cqw 0.4cqw rgba(0, 0, 0, 0.88), inset 0 -0.08cqw 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.tray-col { position: relative; width: 2.05cqw; height: 3.05cqw; flex: none; }
+.tray-chip { position: absolute; left: 0; top: 0; width: 2.05cqw; height: 2.05cqw; z-index: 3; }
+.tray-chip .chip-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0.1cqw 0.14cqw rgba(0, 0, 0, 0.6)); }
+.tray-lip {
+  position: absolute;
+  left: 0;
+  top: calc(var(--j) * 0.17cqw);
+  width: 2.05cqw;
+  height: 2.05cqw;
+  border-radius: 50%;
+  background: var(--cd);
+  border: 0.14cqw dashed var(--ce);
+  box-sizing: border-box;
+  z-index: calc(3 - var(--j));
+}
+.dealer-tray.is-hit .tray-shell { animation: trayHit 0.56s var(--ease-out); }
+@keyframes trayHit {
+  0% { box-shadow: 0 0.5cqw 1.15cqw rgba(0, 0, 0, 0.64), 0 0 0 rgba(246, 220, 150, 0); }
+  32% { box-shadow: 0 0.5cqw 1.15cqw rgba(0, 0, 0, 0.64), 0 0 1.7cqw 0.12cqw rgba(246, 220, 150, 0.8); }
+  100% { box-shadow: 0 0.5cqw 1.15cqw rgba(0, 0, 0, 0.64), 0 0 0 rgba(246, 220, 150, 0); }
+}
+
+/* house-win chip sweep layer */
+.chip-fly {
+  position: fixed;
+  inset: 0;
+  z-index: 58;
+  pointer-events: none;
+  overflow: hidden;
+}
+.chip-fly .fly-chip {
+  position: absolute;
+  transform-origin: 50% 50%;
+  will-change: transform, opacity;
+}
+.chip-fly .fly-chip .chip-svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 0.18cqw 0.24cqw rgba(0, 0, 0, 0.55)); }
+/* the player's chip dock gives a quiet glow when won chips settle into it */
+.chips.is-land { animation: dockLand 0.5s var(--ease-out); }
+@keyframes dockLand {
+  0% { filter: drop-shadow(0 0 0 rgba(246, 220, 150, 0)); }
+  38% { filter: drop-shadow(0 0 0.9cqw rgba(246, 220, 150, 0.78)); }
+  100% { filter: drop-shadow(0 0 0 rgba(246, 220, 150, 0)); }
+}
+
 /* ══════════════════════════ SHORT LANDSCAPE DESKTOP ══════════════════════════ */
 @media (orientation: landscape) and (min-width: 961px) and (max-width: 1180px) {
   .brand-sub { display: none; }
@@ -1658,6 +1782,13 @@ button:disabled { cursor: default; }
   .shoe-info { left: 2.6cqw; right: auto; top: 1.4cqw; font-size: 2.1cqw; opacity: 0.6; }
   /* v9 — compact black shoe, top-right of the table band (clear of cards & roads) */
   .shoe-box { right: 1.2cqw; top: 2.6cqw; width: 14cqw; }
+  /* v11 — dealer chip tray: compact at the very top centre of the band */
+  .dealer-tray { top: 0.75cqw; width: 28cqw; height: 4.35cqw; }
+  .tray-shell { border-radius: 1.5cqw; padding: 0.45cqw 0.8cqw 0.6cqw; border-width: 1px; }
+  .tray-well { border-radius: 0.9cqw; padding: 0.4cqw 0.66cqw 0; }
+  .tray-col { width: 2.45cqw; height: 3.3cqw; }
+  .tray-chip { width: 2.45cqw; height: 2.45cqw; }
+  .tray-lip { width: 2.45cqw; height: 2.45cqw; top: calc(var(--j) * 0.22cqw); border-width: 0.18cqw; }
 
   /* v9 — mobile felt betting floor: clean green felt, one thin centre line, PLAYER | BANKER */
   .bet-board {
@@ -1673,7 +1804,7 @@ button:disabled { cursor: default; }
     min-height: 132px;
     max-height: 236px;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(62px, 0.46fr) minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
     border-radius: 14px;
     overflow: hidden;
@@ -1685,7 +1816,9 @@ button:disabled { cursor: default; }
   }
   .bet-board .mb-divider {
     grid-column: 2;
-    grid-row: 1 / span 2;
+    grid-row: 2;
+    justify-self: center;
+    width: 1px;
     align-self: stretch;
     margin: 10% 0;
     background: linear-gradient(180deg, rgba(232, 218, 178, 0) 0%, rgba(232, 218, 178, 0.42) 16%, rgba(232, 218, 178, 0.42) 84%, rgba(232, 218, 178, 0) 100%);
@@ -1707,12 +1840,26 @@ button:disabled { cursor: default; }
   .bet-board .mb-pair { grid-row: 1; gap: 0; justify-content: center; padding: 5px 0 4px; border-bottom: 1px solid rgba(232, 218, 178, 0.2); }
   .bet-board .mb-pair.z-player { grid-column: 1; }
   .bet-board .mb-pair.z-banker { grid-column: 3; }
+  /* v11 — mobile TIE cell: centre column, top row, on top of the divider */
+  .bet-board .mb-tie { grid-column: 2; grid-row: 1; gap: 0; justify-content: center; padding: 5px 0 4px; border-bottom: 1px solid rgba(232, 218, 178, 0.2); }
+  .bet-board .mb-tie .z-labels { flex-direction: row; align-items: baseline; gap: 4px; }
+  .bet-board .mb-tie .z-title { font-size: 13.5px; letter-spacing: 0.08em; }
+  .bet-board .mb-tie .z-pair-odds { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 10.5px; letter-spacing: 0.02em; }
+  .bet-board .mb-tie.z-tie .z-title { color: var(--lbl-t); opacity: 0.72; }
+  .bet-board .mb-tie .z-pair-odds { color: var(--lbl-t); opacity: 0.62; }
+  .bet-board .mb-tie:active .z-title,
+  .bet-board .mb-tie.is-flash .z-title { color: rgba(255, 248, 228, 0.92); opacity: 1; }
+  .bet-board .mb-tie.has-bet .z-title { color: rgba(255, 248, 228, 0.86); opacity: 1; }
+  /* v11 — mobile chips sit IN FLOW under the cell label (horizontal row), never over the words */
+  .bet-board .mb-tie .zone-markers { position: static; left: auto; top: auto; transform: none; }
   .bet-board .mb-pair .z-labels { flex-direction: row; align-items: baseline; gap: 5px; }
   .bet-board .mb-pair .z-title { font-size: 14px; letter-spacing: 0.13em; }
   .bet-board .mb-pair .z-pair-odds { font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 11.5px; letter-spacing: 0.02em; }
   .bet-board .mb-pair.z-player .z-pair-odds { color: var(--lbl-p); opacity: 0.56; }
   .bet-board .mb-pair.z-banker .z-pair-odds { color: var(--lbl-b); opacity: 0.6; }
-  .bet-board .mb-pair .zone-markers { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  .bet-board .mb-pair .zone-markers { position: static; left: auto; top: auto; transform: none; }
+  .bet-board .mb-zone .zone-markers { flex: none; }
+  .bet-board .mb-pair, .bet-board .mb-tie { gap: 4px; padding: 4px 0 5px; }
   .bet-board .mb-zone:active { background: rgba(255, 255, 255, 0.06); }
   .bet-board .mb-zone.is-flash { background: rgba(255, 255, 255, 0.09); }
   .bet-board .mb-zone.has-bet { background: rgba(255, 255, 255, 0.025); }
