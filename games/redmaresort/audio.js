@@ -22,7 +22,7 @@
  *    (`redmaresort_bgm_track_v1` = 'mystic' default | 'velvet').
  * ========================================================================== */
 
-import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=24';
+import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=25';
 
 const MUTE_KEY = 'redmaresort_baccarat_muted';
 const BGM_KEY = 'redmaresort_bgm_v1';
@@ -58,6 +58,18 @@ export const JACKPOT_SPARK = {
   durSec: 1.5,       // 등장 순간의 은은한 전기 지지직(1.5초)
   humPeak: 0.04,
   cracklePeak: 0.075,
+};
+/* v25 — REDMA JACKPOT MISSION ×10 이벤트 BGM (stage4-green.mp3 · 37.26 s 루프 · 1,492,900 B)
+   이벤트 시작 → 평상시 mystic-bgm 0.4 s 페이드아웃 → 이벤트 BGM 0.4 s 페이드인 (loop · volume 0.28 · master 경유 → 🔊 음소거 연동)
+   그 판 정산 / 슈 셔플 → 이벤트 BGM 0.8 s 페이드아웃 정지 + 평상시 mystic-bgm 0.8 s 페이드인 복귀 */
+export const EVENT_BGM = {
+  src: 'assets/jackpot-event-bgm.mp3?v=25',
+  volume: 0.28,      // master(0.9) 통과 → 실효 ~0.25 — 말 울음(0.92)이 또렷하게 위에 겹치는 선
+  fadeIn: 0.4,       // s — 이벤트 시작 페이드 인 (+ 평상시 BGM 페이드 아웃)
+  fadeOut: 0.8,      // s — 정산/셔플 시 페이드 아웃
+  returnFade: 0.8,   // s — 평상시 mystic-bgm 복귀 페이드 인
+  duckMul: 0.5,      // 말 울음·내추럴 팡파레 동안 잠시 0.5배
+  duckHoldMs: 1700,
 };
 export function normalizeBgmTrack(id) {
   return id === 'velvet' ? 'velvet' : 'mystic';
@@ -121,6 +133,22 @@ export class BaccaratAudio {
       neighPlaying: false,
       sparkPlays: 0,
       sparkBlocked: 0,
+      lastEvent: null,
+    };
+    // v25 — REDMA JACKPOT MISSION ×10 이벤트 BGM (loop · Web Audio buffer → master → 🔊 음소거 연동)
+    this.eventBgm = {
+      buffer: null,
+      promise: null,
+      source: null,
+      gain: null,
+      wanted: false,      // 이벤트 진행 중 (정산/셔플 전까지)
+      playing: false,
+      pendingStart: false,
+      plays: 0,
+      blocked: 0,
+      starts: 0,
+      stops: 0,
+      _stopTimer: null,
       lastEvent: null,
     };
     if (bgm) this.attachBgm(bgm);
@@ -293,11 +321,22 @@ export class BaccaratAudio {
     }
   }
 
-  /** v13 — 내추럴 승리 순간 BGM을 잠시 mul배(0.5)로 덕킹 → holdMs 뒤 복귀. */
+  /** v13 — 내추럴 승리 음성/팡파레·말 울음 동안 BGM을 잠시 mul배(0.5)로 덕킹한 뒤 복귀. */
   duckBgm(mul = 0.5, holdMs = 1500) {
     const m = Math.max(0.1, Math.min(1, Number(mul) || 0.5));
     this.bgmDuck = m;
-    if (this.bgmTrack === 'mystic' && this.mystic) {
+    if (this.eventBgm.playing && this.eventBgm.gain && this.ctx) {
+      // v25 — 이벤트 BGM 재생 중이면 그쪽을 살짝 덕킹한다 (말 울음이 위에 또렷하게)
+      try {
+        const now = this.ctx.currentTime;
+        const g = this.eventBgm.gain.gain;
+        g.cancelScheduledValues(now);
+        g.setValueAtTime(Math.max(0.0001, Number(g.value) || 0.0001), now);
+        g.linearRampToValueAtTime(Math.max(0.0001, EVENT_BGM.volume * m), now + 0.12);
+        g.setValueAtTime(Math.max(0.0001, EVENT_BGM.volume * m), now + holdMs / 1000);
+        g.linearRampToValueAtTime(EVENT_BGM.volume, now + holdMs / 1000 + 0.45);
+      } catch (_e) { /* ignore */ }
+    } else if (this.bgmTrack === 'mystic' && this.mystic) {
       this.mystic.duck(m, holdMs / 1000);
     } else if (this.bgm && !this.bgm.paused) {
       this._fadeBgmTo(BGM_VOLUME * m, 0.12);
@@ -306,7 +345,15 @@ export class BaccaratAudio {
     this._duckTimer = setTimeout(() => {
       this._duckTimer = null;
       this.bgmDuck = 1;
-      if (this.bgmTrack === 'mystic' && this.mystic) this.mystic.unduck();
+      if (this.eventBgm.playing && this.eventBgm.gain && this.ctx) {
+        try {
+          const now = this.ctx.currentTime;
+          const g = this.eventBgm.gain.gain;
+          g.cancelScheduledValues(now);
+          g.setValueAtTime(Math.max(0.0001, Number(g.value) || 0.0001), now);
+          g.linearRampToValueAtTime(EVENT_BGM.volume, now + 0.45);
+        } catch (_e) { /* ignore */ }
+      } else if (this.bgmTrack === 'mystic' && this.mystic) this.mystic.unduck();
       else if (this.bgm && !this.bgm.paused && this._bgmWanted()) this._fadeBgmTo(BGM_VOLUME, 0.45);
     }, holdMs);
   }
@@ -489,7 +536,188 @@ export class BaccaratAudio {
       muted: this.muted,
       ctxState: this.ctx ? this.ctx.state : 'none',
       lastEvent: this.jackpot.lastEvent,
+      eventBgmPlaying: this.eventBgm.playing,
+      eventBgm: this.getEventBgmState(),
     };
+  }
+
+  /* ------------------------------------------ v25 JACKPOT event BGM ---- */
+  getEventBgmState() {
+    const ev = this.eventBgm;
+    return {
+      src: EVENT_BGM.src,
+      wanted: ev.wanted,
+      playing: ev.playing,
+      pendingStart: ev.pendingStart,
+      bufferReady: !!ev.buffer,
+      duration: ev.buffer ? Number(ev.buffer.duration.toFixed(2)) : 0,
+      volume: EVENT_BGM.volume,
+      fadeIn: EVENT_BGM.fadeIn,
+      fadeOut: EVENT_BGM.fadeOut,
+      returnFade: EVENT_BGM.returnFade,
+      gain: ev.gain ? Number(Number(ev.gain.gain.value).toFixed(4)) : 0,
+      loop: true,
+      plays: ev.plays,
+      stops: ev.stops,
+      blocked: ev.blocked,
+      lastEvent: ev.lastEvent,
+      normalBgmWanted: this._bgmWanted(),
+      mystic: this.mystic ? this.mystic.getState() : null,
+    };
+  }
+
+  _loadEventBgm(ctx = this.ctx) {
+    if (!ctx || ctx.state === 'closed') return Promise.reject(new Error('no-ctx'));
+    if (this.eventBgm.buffer) return Promise.resolve(this.eventBgm.buffer);
+    if (this.eventBgm.promise) return this.eventBgm.promise;
+    const p = fetch(EVENT_BGM.src)
+      .then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+      .then((ab) => new Promise((res, rej) => {
+        try {
+          const pr = ctx.decodeAudioData(ab, (b) => res(b), (e) => rej(e || new Error('decode')));
+          if (pr && pr.then) pr.then(res, rej);
+        } catch (e) { rej(e); }
+      }))
+      .then((buf) => {
+        if (this.ctx === ctx) this.eventBgm.buffer = buf;
+        this.eventBgm.promise = null;
+        return buf;
+      }, (err) => { this.eventBgm.promise = null; throw err; });
+    this.eventBgm.promise = p;
+    return p;
+  }
+
+  /** v25 — 이벤트 시작: 평상시 BGM 0.4s 페이드아웃 → 이벤트 BGM 0.4s 페이드인 (loop · master 경유). */
+  startEventBgm() {
+    const ev = this.eventBgm;
+    if (ev.wanted) { this._syncEventBgm(); return ev.playing; }
+    ev.wanted = true;
+    ev.lastEvent = 'wanted';
+    // 1) 평상시 BGM (mystic / velvet)을 0.4 s 부드럽게 페이드아웃
+    if (this.bgmTrack === 'mystic') this._mysticStop(EVENT_BGM.fadeIn, false);
+    else if (this.bgm && !this.bgm.paused) this._bgmStop(EVENT_BGM.fadeIn);
+    this._syncEventBgm();
+    return ev.playing;
+  }
+
+  /** v25 — 정산/셔플: 이벤트 BGM 0.8s 페이드아웃 정지 + 평상시 BGM 0.8s 페이드인 복귀. */
+  stopEventBgm(fadeSec = EVENT_BGM.fadeOut) {
+    const ev = this.eventBgm;
+    const wasActive = ev.wanted || ev.playing || ev.pendingStart || !!ev.source;
+    ev.wanted = false;
+    ev.pendingStart = false;
+    if (!wasActive) return false;
+    ev.lastEvent = 'stop';
+    ev.stops++;
+    this._fadeEventOut(fadeSec);
+    this._resumeNormalBgm(EVENT_BGM.returnFade);
+    return true;
+  }
+
+  _resumeNormalBgm(fade = EVENT_BGM.returnFade) {
+    const wanted = this.bgmZone === 'live' && this.bgmEnabled && !this.muted;
+    if (!wanted) return;
+    if (this.bgmTrack === 'mystic') this._mysticStart(fade);
+    else if (this.bgm) this._bgmPlay(fade);
+  }
+
+  _syncEventBgm() {
+    const ev = this.eventBgm;
+    const want = ev.wanted && this.bgmZone === 'live' && this.bgmEnabled && !this.muted;
+    if (!want) {
+      if (ev.playing || ev.source || ev.pendingStart) this._fadeEventOut(EVENT_BGM.fadeIn);
+      return;
+    }
+    if (ev.playing || ev.pendingStart) return;
+    if (!this.ctx) this.unlock();
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') { ev.blocked++; return; }
+    if (ev.buffer) { this._startEventSource(ctx, ev.buffer); return; }
+    ev.pendingStart = true;
+    this._loadEventBgm(ctx)
+      .then((buf) => {
+        ev.pendingStart = false;
+        if (!ev.wanted || this.muted || this.ctx !== ctx) return;
+        this._startEventSource(ctx, buf);
+      })
+      .catch(() => { ev.pendingStart = false; ev.blocked++; ev.lastEvent = 'blocked'; });
+  }
+
+  _startEventSource(ctx, buf) {
+    const ev = this.eventBgm;
+    if (!buf || !this.master || this.ctx !== ctx || !ev.wanted || this.muted) return false;
+    this._stopEventSource();
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = ctx.createGain();
+      const now = ctx.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(EVENT_BGM.volume, now + EVENT_BGM.fadeIn);
+      src.connect(g);
+      g.connect(this.master);
+      src.onended = () => {
+        if (ev.source === src) {
+          ev.source = null;
+          ev.gain = null;
+          ev.playing = false;
+        }
+      };
+      src.start(now);
+      ev.source = src;
+      ev.gain = g;
+      ev.playing = true;
+      ev.plays++;
+      ev.starts++;
+      ev.lastEvent = 'start';
+      return true;
+    } catch (_e) {
+      ev.blocked++;
+      return false;
+    }
+  }
+
+  _fadeEventOut(fadeSec, done) {
+    const ev = this.eventBgm;
+    const src = ev.source;
+    const g = ev.gain;
+    const ctx = this.ctx;
+    clearTimeout(ev._stopTimer);
+    ev._stopTimer = null;
+    if (!src || !g || !ctx || ctx.state === 'closed') {
+      this._stopEventSource();
+      if (done) done();
+      return;
+    }
+    const fade = Math.max(0.02, Number(fadeSec) || EVENT_BGM.fadeOut);
+    const now = ctx.currentTime;
+    try {
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(Math.max(0.0001, Number(g.gain.value) || 0.0001), now);
+      g.gain.linearRampToValueAtTime(0.0001, now + fade);
+    } catch (_e) { /* ignore */ }
+    ev.lastEvent = 'fading';
+    ev._stopTimer = setTimeout(() => {
+      ev._stopTimer = null;
+      if (ev.source === src) this._stopEventSource();
+      if (done) done();
+    }, Math.round(fade * 1000) + 40);
+  }
+
+  _stopEventSource() {
+    const ev = this.eventBgm;
+    clearTimeout(ev._stopTimer);
+    ev._stopTimer = null;
+    const src = ev.source;
+    ev.source = null;
+    ev.gain = null;
+    ev.playing = false;
+    if (src) {
+      try { src.onended = null; src.stop(); } catch (_e) { /* ignore */ }
+      try { src.disconnect(); } catch (_e) { /* ignore */ }
+    }
   }
 
   /* --------------------------------------------------------- v12 BGM ----- */
@@ -621,7 +849,7 @@ export class BaccaratAudio {
   }
 
   _bgmWanted() {
-    return this.bgmZone === 'live' && this.bgmEnabled && !this.muted;
+    return this.bgmZone === 'live' && this.bgmEnabled && !this.muted && !this.eventBgm.wanted;
   }
 
   _syncBgm() {
@@ -632,13 +860,16 @@ export class BaccaratAudio {
       if (this.bgm && !this.bgm.paused) this._bgmStop(BGM_FADE_OUT);
       if (wanted) this._mysticStart(BGM_FADE_IN);
       else this._mysticStop(BGM_FADE_OUT, this.bgmZone === 'intro');
-      return;
+    } else {
+      // velvet noir MP3 track
+      this._mysticStop(BGM_FADE_OUT, this.bgmZone === 'intro');
+      if (this.bgm) {
+        if (wanted) this._bgmPlay(BGM_FADE_IN);
+        else this._bgmStop(BGM_FADE_OUT);
+      }
     }
-    // velvet noir MP3 track
-    this._mysticStop(BGM_FADE_OUT, this.bgmZone === 'intro');
-    if (!this.bgm) return;
-    if (wanted) this._bgmPlay(BGM_FADE_IN);
-    else this._bgmStop(BGM_FADE_OUT);
+    // v25 — JACKPOT 이벤트 BGM은 mute/bgmEnabled/zone 변화를 따라간다
+    this._syncEventBgm();
   }
 
   _mysticStart(fade = BGM_FADE_IN) {
@@ -803,6 +1034,8 @@ export class BaccaratAudio {
     try { this._loadVoice('player', this.ctx).catch(() => {}); this._loadVoice('banker', this.ctx).catch(() => {}); } catch (_e) { /* ignore */ }
     // v23 — warm the JACKPOT horse neigh buffer (tiny 1.6 s MP3)
     try { this._loadNeigh(this.ctx).catch(() => {}); } catch (_e) { /* ignore */ }
+    // v25 — warm the JACKPOT event BGM buffer (stage4-green·37 s loop) so the mission starts instantly
+    try { this._loadEventBgm(this.ctx).catch(() => {}); } catch (_e) { /* ignore */ }
     // a real gesture unlocks the BGM bed too (autoplay policy)
     if (this._bgmWanted()) this._syncBgm();
     return true;

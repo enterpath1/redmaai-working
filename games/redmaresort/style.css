@@ -623,54 +623,55 @@ button:disabled { cursor: default; }
 }
 .card.is-squeezing.is-up::after { display: none; }
 
-/* ══════════════════════════ v24 SQUEEZE — COVER TWIST (덮힌 뚜껑 좌·우 비틀어 쪼기) ══════════════════════════
+/* ══════════════════════════ v25 SQUEEZE — LIFT + TWIST SIMULTANEOUS BLEND (들기+비틀기 실시간 동시 연동) ══════════════════════════
    The card BODY (`.card-front` = face art · number · pips) is never touched — 0 px moves.
    Only the COVER that lies on top of it (`.card-back-layer` + the curl/flap sheets, all
-   inset:0 siblings inside `.card-inner`) follows a LEFT / RIGHT drag:
-     · the cover is cut open from the dragged side (`--peel` now runs along the card's local Y:
-       screen left = local top (y=0), screen right = local bottom (y=100%)) and
-     · swings like a hinged lid by up to ±22° (`--twist-rot`) with a small screen-X slide
-       (`--twist-ty` — local +Y of the −90° turned card is screen +X), hinged on the OPPOSITE
-       bottom corner so the dragged-side corner lifts first:
-       `is-twist-left` = dragged left (dx < 0) → screen bottom-right hinge lifts the LEFT edge,
-       `is-twist-right` = dragged right (dx > 0) → screen bottom-left hinge lifts the RIGHT edge.
-       Both vars are painted live from app.js. */
-.card.is-squeezing.is-twist .card-back-layer,
-.card.is-squeezing.is-twist .card-curl-clip,
-.card.is-squeezing.is-twist .card-flap-clip {
+   inset:0 siblings inside `.card-inner`) follows the drag — every frame, with NO axis lock:
+     · peel = peelUp (drag up, −dy) + peelX (drag left/right, |dx|) → one `--peel` (0..1) that keeps
+       lifting / opening the cover.  The cut axis is simply the direction the drag STARTED with
+       (`is-cut-left` / `is-cut-right` = horizontal cut from the dragged side; otherwise the v24
+       bottom→top cut), so a lift followed by a twist keeps the lift and keeps opening.
+     · the lid ALSO swings live from the horizontal drag dx at any time — up to ±22° (`--twist-rot`)
+       with a small screen-X slide (`--twist-ty` — local +Y of the −90° turned card is screen +X),
+       ease-out, hinged on the opposite bottom corner (`is-rot-left` = rotated + → origin 0% 100% ·
+       `is-rot-right` = rotated − → origin 0% 0%).  Reversing direction passes smoothly through 0°.
+   Every var is painted live from app.js (paintSqueezeLid). */
+.card.is-squeezing.is-twisting .card-back-layer,
+.card.is-squeezing.is-twisting .card-curl-clip,
+.card.is-squeezing.is-twisting .card-flap-clip {
   transform: rotate(var(--twist-rot, 0deg)) translateY(var(--twist-ty, 0px));
   will-change: transform;
 }
 /* screen bottom-left corner = local (0%, 0%) · screen bottom-right corner = local (0%, 100%) */
-.card.is-squeezing.is-twist-left .card-back-layer,
-.card.is-squeezing.is-twist-left .card-curl-clip,
-.card.is-squeezing.is-twist-left .card-flap-clip { transform-origin: 0% 100%; }
-.card.is-squeezing.is-twist-right .card-back-layer,
-.card.is-squeezing.is-twist-right .card-curl-clip,
-.card.is-squeezing.is-twist-right .card-flap-clip { transform-origin: 0% 0%; }
-/* cover cut along the drag side: left = opened from local y=0, right = opened from local y=100% */
-.card.is-squeezing.is-twist-left .card-back-layer { clip-path: polygon(0 var(--cut), 100% var(--cut), 100% 100%, 0 100%); }
-.card.is-squeezing.is-twist-right .card-back-layer { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
-.card.is-squeezing.is-twist-left .card-curl {
+.card.is-squeezing.is-rot-left .card-back-layer,
+.card.is-squeezing.is-rot-left .card-curl-clip,
+.card.is-squeezing.is-rot-left .card-flap-clip { transform-origin: 0% 100%; }
+.card.is-squeezing.is-rot-right .card-back-layer,
+.card.is-squeezing.is-rot-right .card-curl-clip,
+.card.is-squeezing.is-rot-right .card-flap-clip { transform-origin: 0% 0%; }
+/* horizontal cut (drag started sideways): left = opened from local y=0, right = opened from local y=100% */
+.card.is-squeezing.is-cut-left .card-back-layer { clip-path: polygon(0 var(--cut), 100% var(--cut), 100% 100%, 0 100%); }
+.card.is-squeezing.is-cut-right .card-back-layer { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+.card.is-squeezing.is-cut-left .card-curl {
   clip-path: inset(0 0 calc(100% - var(--cut)) 0);
   background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.3) 82%, rgba(0, 0, 0, 0.52) 100%);
 }
-.card.is-squeezing.is-twist-right .card-curl {
+.card.is-squeezing.is-cut-right .card-curl {
   clip-path: inset(calc(100% - var(--cut)) 0 0 0);
   background: linear-gradient(0deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.3) 82%, rgba(0, 0, 0, 0.52) 100%);
 }
-.card.is-squeezing.is-twist-left .card-flap {
+.card.is-squeezing.is-cut-left .card-flap {
   clip-path: inset(var(--cut) 0 calc(100% - var(--flap-end, 0%)) 0);
   background: linear-gradient(180deg, #efe2c2 0%, #fdf8ea 28%, #e3d2ad 58%, #a8905f 100%);
 }
-.card.is-squeezing.is-twist-right .card-flap {
+.card.is-squeezing.is-cut-right .card-flap {
   clip-path: inset(calc(100% - var(--flap-end, 0%)) 0 var(--cut) 0);
   background: linear-gradient(0deg, #efe2c2 0%, #fdf8ea 28%, #e3d2ad 58%, #a8905f 100%);
 }
-.card.is-squeezing.is-twist-left .card-flap::after {
+.card.is-squeezing.is-cut-left .card-flap::after {
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.38) 0%, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.08) 58%, rgba(0, 0, 0, 0.34) 100%);
 }
-.card.is-squeezing.is-twist-right .card-flap::after {
+.card.is-squeezing.is-cut-right .card-flap::after {
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.38) 0%, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.08) 58%, rgba(0, 0, 0, 0.34) 100%);
 }
 
@@ -2451,18 +2452,25 @@ button:disabled { cursor: default; }
 }
 .jp-arc-canvas.is-on { opacity: 1; }
 
-/* table-wide short quake (0.7s) — PLAYER / BANKER / letters / lines / cards all shake together */
-.table-zone.is-jp-shake { animation: jpTableShake 0.7s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+/* table-wide short quake — PLAYER / BANKER / letters / lines / cards all shake together
+   v25 — 태승님 제보('전기는 생겼는데.. 왜 테이블 자체가 들썩이지 않지??') → 누가 봐도 확! 들썩이는 시원한 진동:
+   ±11 px 좌우 · ±8 px 상하 · rotate ±0.95° · scale 1.022 — 초반 강하게 쿵! 쿵! 쿵! → 후반 자연스럽게 감쇠 (총 1.05 s) */
+.table-zone.is-jp-shake {
+  animation: jpTableShake 1.05s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+  transform-origin: center center;
+  will-change: transform;
+}
 @keyframes jpTableShake {
   0% { transform: translate(0, 0) rotate(0deg) scale(1); }
-  8% { transform: translate(-3px, 2px) rotate(-0.22deg) scale(1.006); }
-  17% { transform: translate(3px, -2px) rotate(0.2deg) scale(1.006); }
-  27% { transform: translate(-2.6px, -1.6px) rotate(-0.18deg) scale(1.006); }
-  38% { transform: translate(2.4px, 2px) rotate(0.16deg) scale(1.006); }
-  50% { transform: translate(-1.8px, 1.2px) rotate(-0.12deg) scale(1.004); }
-  62% { transform: translate(1.5px, -1.2px) rotate(0.1deg) scale(1.004); }
-  74% { transform: translate(-1px, 0.8px) rotate(-0.06deg) scale(1.002); }
-  86% { transform: translate(0.6px, -0.5px) rotate(0.03deg) scale(1.002); }
+  6% { transform: translate(-11px, 8px) rotate(-0.95deg) scale(1.022); }
+  14% { transform: translate(10px, -8px) rotate(0.9deg) scale(1.022); }
+  23% { transform: translate(-9.5px, -6.5px) rotate(-0.8deg) scale(1.018); }
+  33% { transform: translate(8.5px, 6px) rotate(0.72deg) scale(1.016); }
+  44% { transform: translate(-6.5px, 4.5px) rotate(-0.55deg) scale(1.012); }
+  56% { transform: translate(4.6px, -3.4px) rotate(0.4deg) scale(1.009); }
+  68% { transform: translate(-3px, 2.2px) rotate(-0.26deg) scale(1.006); }
+  80% { transform: translate(1.7px, -1.2px) rotate(0.14deg) scale(1.003); }
+  91% { transform: translate(-0.6px, 0.4px) rotate(-0.05deg) scale(1.001); }
   100% { transform: translate(0, 0) rotate(0deg) scale(1); }
 }
 
