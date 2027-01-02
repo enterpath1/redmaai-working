@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0A0E17">
 <title>[W] 레드마 슬롯 · 대기 창</title>
-<link rel="stylesheet" href="space-bg.css?v=52">
+<link rel="stylesheet" href="space-bg.css?v=53">
 <style>
   :root {
     --bg: #080C15;
@@ -439,9 +439,121 @@
     box-shadow: 0 14px 30px -12px rgba(0,0,0,.7);
   }
   .lobby-toast[hidden] { display: none; }
+
+  /* ============================================================
+     v53 — VIP SLOTS 오프닝 영상 (lobby.html 진입 시 1회 · 은은한 크로스페이드 → 대기 창)
+     ============================================================ */
+  .vip-intro {
+    position: fixed; inset: 0; z-index: 200;
+    background: #000;
+    opacity: 1;
+    overflow: hidden;
+    touch-action: none;
+    transition: opacity 1s cubic-bezier(.4, 0, .2, 1);
+  }
+  .vip-intro[hidden] { display: none; }
+  .vip-intro.is-skip-out { transition-duration: .55s; opacity: 0; pointer-events: none; }
+  .vip-intro.is-fade-out { transition-duration: 1s; opacity: 0; pointer-events: none; }
+  .vip-intro-video {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; object-position: center; display: block;
+    background: #000;
+  }
+  /* 전환 마감 — 미세한 골드 글로우 디졸브 (영상이 끝나며 대기 창으로 넘어갈 때만) */
+  .vip-intro-glow {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background:
+      radial-gradient(58% 58% at 50% 56%, rgba(253, 224, 71, .58) 0%, rgba(251, 191, 36, .24) 38%, rgba(251, 191, 36, 0) 72%),
+      radial-gradient(100% 100% at 50% 50%, rgba(225, 29, 72, .18) 0%, rgba(0, 0, 0, 0) 62%);
+    mix-blend-mode: screen;
+  }
+  .vip-intro.is-fade-out .vip-intro-glow { animation: vipGoldDissolve 1.05s ease-out forwards; }
+  .vip-intro.is-skip-out .vip-intro-glow { opacity: 0; }
+  @keyframes vipGoldDissolve {
+    0% { opacity: 0; }
+    38% { opacity: .9; }
+    100% { opacity: 0; }
+  }
+  .vip-intro-vig {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0,0,0,.42) 0%, rgba(0,0,0,0) 16%, rgba(0,0,0,0) 72%, rgba(0,0,0,.66) 100%);
+    transition: opacity 1s ease;
+  }
+  .vip-intro.is-fade-out .vip-intro-vig,
+  .vip-intro.is-skip-out .vip-intro-vig { opacity: 0; }
+  /* 우상단 — 깔끔한 건너뛰기 */
+  .vip-intro-skip {
+    position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; z-index: 2;
+    height: 38px; padding: 0 16px; border-radius: 999px;
+    font-size: 13px; font-weight: 800; letter-spacing: .02em; white-space: nowrap;
+    color: #FDE68A; background: rgba(6, 10, 20, .62);
+    border: 1px solid rgba(251, 191, 36, .62);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .7);
+    cursor: pointer;
+    transition: background .15s ease, transform .12s ease;
+  }
+  .vip-intro-skip:hover { background: rgba(18, 24, 38, .82); }
+  .vip-intro-skip:active { transform: scale(.96); }
+  /* 우하단 — 조용한 소리 켜기 (소리 자동재생이 막혔을 때만 조용히 등장) */
+  .vip-intro-sound {
+    position: absolute; right: 14px; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); z-index: 2;
+    height: 36px; padding: 0 15px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
+    color: #FDE68A; background: rgba(6, 10, 20, .66);
+    border: 1px solid rgba(253, 230, 138, .52);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .8);
+    cursor: pointer;
+    transition: transform .12s ease, background .15s ease;
+  }
+  .vip-intro-sound:hover { background: rgba(18, 24, 38, .84); }
+  .vip-intro-sound:active { transform: scale(.96); }
+  .vip-intro-sound[hidden] { display: none; }
+  .vip-intro-progress {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 3px; z-index: 2;
+    background: rgba(255, 255, 255, .10); pointer-events: none;
+  }
+  .vip-intro-progress i {
+    display: block; height: 100%; width: 0%;
+    background: linear-gradient(90deg, #B45309, #FBBF24 60%, #FDE68A);
+    box-shadow: 0 0 10px rgba(251, 191, 36, .65);
+  }
+  body.vip-locked { overflow: hidden; }
+  @media (max-width: 480px) {
+    .vip-intro-skip { height: 36px; padding: 0 14px; font-size: 12.5px; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; }
+    .vip-intro-sound { height: 34px; padding: 0 13px; font-size: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); right: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .vip-intro, .vip-intro-vig { transition-duration: .3s; }
+    .vip-intro.is-fade-out .vip-intro-glow { animation: none; opacity: 0; }
+  }
+  /* v53 — 대기 창 상단 작은 '🎬 오프닝 다시보기' 버튼 */
+  .vip-replay-row { display: flex; justify-content: flex-end; margin: 7px 0 -2px; }
+  .vip-replay-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 11px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
+    color: #FDE68A; background: rgba(15, 23, 42, .72);
+    border: 1px solid rgba(251, 191, 36, .42);
+    box-shadow: inset 0 1px 0 rgba(255, 237, 160, .16), 0 4px 12px -8px rgba(0, 0, 0, .8);
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, transform .12s ease;
+  }
+  .vip-replay-btn:hover { border-color: rgba(251, 191, 36, .85); background: rgba(24, 34, 54, .88); }
+  .vip-replay-btn:active { transform: scale(.96); }
 </style>
 </head>
 <body>
+  <!-- v53 — VIP SLOTS 오프닝 영상 (lobby.html 진입 시 1회 · 은은한 크로스페이드 → 대기 창) -->
+  <div class="vip-intro" id="vipIntro" hidden aria-label="VIP SLOTS 오프닝 영상">
+    <video class="vip-intro-video" id="vipIntroVideo" src="assets/vip-slots-opening-v1.mp4?v=53" playsinline preload="auto" disablepictureinpicture></video>
+    <div class="vip-intro-glow" aria-hidden="true"></div>
+    <div class="vip-intro-vig" aria-hidden="true"></div>
+    <button type="button" class="vip-intro-skip" id="vipIntroSkip">건너뛰기 →</button>
+    <button type="button" class="vip-intro-sound" id="vipIntroSound" hidden>🔊 소리 켜기</button>
+    <div class="vip-intro-progress" aria-hidden="true"><i id="vipIntroProgress"></i></div>
+  </div>
   <!-- v39 — 사이버틱 우주 배경 (성운·궤도 링·별빛·유성·빛입자) : 화면 고정 · 클릭 방해 0 -->
   <div class="rsb" id="redmaSpaceBg" aria-hidden="true">
     <i class="rsb-neb rsb-neb-1"></i><i class="rsb-neb rsb-neb-2"></i><i class="rsb-neb rsb-neb-3"></i>
@@ -453,10 +565,15 @@
     <header class="hdr">
       <div>
         <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
-        <h1 class="title">레드마 슬롯 <span class="ver">v52</span></h1>
+        <h1 class="title">레드마 슬롯 <span class="ver">v53</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
     </header>
+
+    <!-- v53 — 작은 '오프닝 다시보기' 버튼 (언제든 처음부터 다시 재생) -->
+    <div class="vip-replay-row">
+      <button type="button" class="vip-replay-btn" id="btnVipReplay" aria-label="VIP SLOTS 오프닝 영상 다시보기">🎬 오프닝 다시보기</button>
+    </div>
 
     <!-- v35 — 오픈 머신 4대(적토마·포세이돈·야인시대·카지노 로열) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
     <section class="grand" id="grandBox" aria-label="오픈 머신 4대 합산 그랜드 잭팟">
@@ -532,11 +649,11 @@
 
   <div class="lobby-toast" id="lobbyToast" role="status" hidden></div>
 
-<script src="space-bg.js?v=52"></script>
+<script src="space-bg.js?v=53"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=52';
+  var V = 'v=53';
 
   /* ============================================================
      잭팟 풀 · 최근 당첨 기록 (각 머신이 app.js 에서 쓰는 키 그대로 읽는다)
@@ -750,6 +867,205 @@
   window.addEventListener('resize', fitTickerSpeed);
   renderJackpots();
   window.addEventListener('load', function () { fitTickerSpeed(); });
+
+  /* ============================================================
+     v53 — VIP SLOTS 오프닝 영상 인트로
+     · 진입 시 자동재생: 먼저 소리 있는 재생 시도 → 브라우저가 막으면
+       무음 자동재생 + 우하단 '🔊 소리 켜기' (에러·멈춤 0)
+     · 전환 마감: ended 또는 마지막 1.2초 도달 → 1.0s opacity 1→0
+       + 미세한 골드 글로우 디졸브 → 뒤에 준비된 대기 창이 스르륵 드러남
+     · 건너뛰기 → 즉시 0.55s 부드러운 페이드 아웃
+     · 한 세션에 1번만 자동 재생: sessionStorage['redmaslot_vip_intro_seen_v1']
+     · ?intro=1 강제 재생 · '🎬 오프닝 다시보기' 클릭 시 언제든 처음부터
+     ============================================================ */
+  var VIP_SEEN_KEY = 'redmaslot_vip_intro_seen_v1';
+  var VIP_FADE_LEAD = 1.2;      /* 마지막 1.2초 구간에 도달하면 전환 시작 */
+  var VIP_FADE_MS = 1000;       /* 자연 전환 페이드 0.9~1.1s */
+  var VIP_SKIP_FADE_MS = 550;   /* 건너뛰기 페이드 0.55s */
+  var introEl = document.getElementById('vipIntro');
+  var introVideo = document.getElementById('vipIntroVideo');
+  var introSkip = document.getElementById('vipIntroSkip');
+  var introSound = document.getElementById('vipIntroSound');
+  var introProgress = document.getElementById('vipIntroProgress');
+  var btnVipReplay = document.getElementById('btnVipReplay');
+  var intro = { active: false, fading: false, phase: null, seq: 0, raf: 0, fadeTimer: 0, stallTimer: 0, startedAt: 0, fadeStartedAt: 0 };
+
+  function vipSeen() { try { return sessionStorage.getItem(VIP_SEEN_KEY) === '1'; } catch (e) { return false; } }
+  function vipMarkSeen() { try { sessionStorage.setItem(VIP_SEEN_KEY, '1'); } catch (e) {} }
+
+  function vipStopTimers() {
+    if (intro.raf) { cancelAnimationFrame(intro.raf); intro.raf = 0; }
+    if (intro.fadeTimer) { clearTimeout(intro.fadeTimer); intro.fadeTimer = 0; }
+    if (intro.stallTimer) { clearTimeout(intro.stallTimer); intro.stallTimer = 0; }
+  }
+
+  /* 오버레이 종료 — 영상 정지·숨김 → 뒤의 대기 창이 그대로 남는다 */
+  function vipFinishOverlay() {
+    vipStopTimers();
+    intro.active = false; intro.fading = false;
+    try { introVideo.pause(); } catch (e) {}
+    introEl.classList.remove('is-fade-out', 'is-skip-out');
+    introEl.classList.add('is-done');
+    introEl.style.opacity = '0';
+    introEl.hidden = true;
+    document.body.classList.remove('vip-locked');
+    try { introVideo.currentTime = 0; } catch (e) {}
+    if (introProgress) introProgress.style.width = '0%';
+    if (introSound) { introSound.hidden = true; introSound.textContent = '🔊 소리 켜기'; }
+    intro.phase = 'done';
+  }
+
+  /* 페이드 아웃 시작: mode = 'skip'(0.55s) · 'tail'(마지막 1.2초) · 'ended' · 'stall'/'error' */
+  function vipFadeOut(mode) {
+    if (!intro.active || intro.fading) return;
+    intro.fading = true;
+    intro.phase = mode === 'skip' ? 'skip' : (mode === 'tail' || mode === 'ended' ? 'fade' : 'fallback');
+    intro.fadeStartedAt = performance.now();
+    if (intro.raf) { cancelAnimationFrame(intro.raf); intro.raf = 0; }
+    if (intro.stallTimer) { clearTimeout(intro.stallTimer); intro.stallTimer = 0; }
+    var isSkip = (mode === 'skip');
+    /* 한 프레임 뒤 클래스 적용 → CSS transition 이 확실히 걸린다 */
+    requestAnimationFrame(function () {
+      introEl.style.opacity = '';
+      introEl.classList.add(isSkip ? 'is-skip-out' : 'is-fade-out');
+    });
+    intro.fadeTimer = setTimeout(vipFinishOverlay, (isSkip ? VIP_SKIP_FADE_MS : VIP_FADE_MS) + 60);
+  }
+
+  /* 매 프레임: 진행 바 + 마지막 1.2초 도달 감지 (ended 이벤트와 함께 이중 안전장치) */
+  function vipTick() {
+    if (!intro.active || intro.fading) { intro.raf = 0; return; }
+    var v = introVideo, d = v.duration, t = v.currentTime || 0;
+    if (introProgress && isFinite(d) && d > 0) {
+      introProgress.style.width = Math.max(0, Math.min(100, (t / d) * 100)).toFixed(2) + '%';
+    }
+    if (isFinite(d) && d > VIP_FADE_LEAD + 0.2 && t >= d - VIP_FADE_LEAD) { vipFadeOut('tail'); return; }
+    if (v.ended) { vipFadeOut('ended'); return; }
+    intro.raf = requestAnimationFrame(vipTick);
+  }
+
+  function vipArmStall(seq) {
+    if (intro.stallTimer) clearTimeout(intro.stallTimer);
+    intro.stallTimer = setTimeout(function () {
+      if (seq !== intro.seq || !intro.active || intro.fading) return;
+      if (introVideo.readyState < 2) vipFadeOut('stall');
+    }, 7000);
+  }
+
+  function vipStart(opts) {
+    opts = opts || {};
+    if (!introEl || !introVideo) return;
+    vipStopTimers();
+    intro.seq++;
+    var seq = intro.seq;
+    var v = introVideo;
+    introEl.classList.remove('is-fade-out', 'is-skip-out', 'is-done');
+    introEl.style.opacity = '';
+    intro.active = true; intro.fading = false; intro.phase = 'playing';
+    intro.startedAt = performance.now(); intro.fadeStartedAt = 0;
+    introEl.hidden = false;
+    document.body.classList.add('vip-locked');
+    if (introSound) { introSound.hidden = true; introSound.textContent = '🔊 소리 켜기'; }
+    if (introProgress) introProgress.style.width = '0%';
+    if (opts.markSeen !== false) vipMarkSeen();
+    try { v.pause(); } catch (e) {}
+    try { v.currentTime = 0; } catch (e) {}
+    try { v.volume = 1; } catch (e) {}
+    v.muted = false;
+
+    function armPlayback() {
+      if (seq !== intro.seq || !intro.active || intro.fading) return;
+      vipArmStall(seq);
+      intro.raf = requestAnimationFrame(vipTick);
+    }
+
+    /* 1) 소리 있는 자동재생 먼저 시도 */
+    var p;
+    try { p = v.play(); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () {
+      if (seq !== intro.seq || !intro.active || intro.fading) return;
+      if (introSound) introSound.hidden = true;   /* 소리까지 재생됨 — 버튼 불필요 */
+      armPlayback();
+    }).catch(function () {
+      if (seq !== intro.seq || !intro.active || intro.fading) return;
+      /* 2) 브라우저가 소리 있는 자동재생을 막음 → 무음 자동재생 + '🔊 소리 켜기' */
+      v.muted = true;
+      var mp;
+      try { mp = v.play(); } catch (e2) { mp = Promise.reject(e2); }
+      Promise.resolve(mp).then(function () {
+        if (seq !== intro.seq || !intro.active || intro.fading) return;
+        if (introSound) { introSound.hidden = false; introSound.textContent = '🔊 소리 켜기'; }
+        armPlayback();
+      }).catch(function () {
+        if (seq !== intro.seq || !intro.active || intro.fading) return;
+        /* 3) 무음 자동재생도 막힘 → '▶ 재생' 버튼 + 7초 뒤 자동으로 대기 창 전환 (멈춤 0) */
+        if (introSound) { introSound.hidden = false; introSound.textContent = '▶ 재생'; }
+        armPlayback();
+        if (intro.stallTimer) clearTimeout(intro.stallTimer);
+        intro.stallTimer = setTimeout(function () {
+          if (seq !== intro.seq || !intro.active || intro.fading) return;
+          if ((introVideo.currentTime || 0) < 0.05) vipFadeOut('stall');
+        }, 7000);
+      });
+    });
+  }
+
+  /* 우하단 소리 켜기 — 무음 자동재생 중 클릭하면 소리를 켜고 이어서 재생 */
+  if (introSound) introSound.addEventListener('click', function () {
+    if (!intro.active || intro.fading) return;
+    var v = introVideo, seq = intro.seq;
+    v.muted = false;
+    try { v.volume = 1; } catch (e) {}
+    var p;
+    try { p = v.play(); } catch (e) { p = Promise.reject(e); }
+    Promise.resolve(p).then(function () {
+      if (seq !== intro.seq || !intro.active) return;
+      introSound.hidden = true;
+      introSound.textContent = '🔊 소리 켜기';
+      vipArmStall(seq);
+      if (!intro.raf && !intro.fading) intro.raf = requestAnimationFrame(vipTick);
+    }).catch(function () {
+      if (seq !== intro.seq || !intro.active) return;
+      /* 소리 켜기가 거부돼도 무음으로라도 이어서 재생 — 멈춤 0 */
+      v.muted = true;
+      try { v.play(); } catch (e2) {}
+      introSound.textContent = '🔊 소리 켜기';
+      if (!intro.raf && !intro.fading) intro.raf = requestAnimationFrame(vipTick);
+    });
+  });
+
+  /* 우상단 건너뛰기 → 즉시 0.55s 페이드 아웃 → 대기 창 */
+  if (introSkip) introSkip.addEventListener('click', function () { vipFadeOut('skip'); });
+  window.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && intro.active && !intro.fading) vipFadeOut('skip');
+  });
+
+  /* 영상 자체 종료(ended) · 로드 실패(error) 안전 처리 */
+  introVideo.addEventListener('ended', function () { if (intro.active && !intro.fading) vipFadeOut('ended'); });
+  introVideo.addEventListener('error', function () { if (intro.active && !intro.fading) vipFadeOut('error'); });
+
+  /* '🎬 오프닝 다시보기' — 클릭 시 언제든 처음부터 다시 재생 */
+  if (btnVipReplay) btnVipReplay.addEventListener('click', function () { vipStart({ markSeen: true }); });
+
+  /* 진입 판정: ?intro=1 강제 재생 · 같은 세션 재방문이면 자동 재생 없음 */
+  var introQ = null;
+  try { introQ = new URLSearchParams(location.search).get('intro'); } catch (e) {}
+  if (introQ === '1' || !vipSeen()) {
+    vipStart({ markSeen: true });
+  } else {
+    introEl.hidden = true;
+  }
+
+  /* 검증용 읽기 전용 상태 (동작 영향 0) */
+  window.__redmasVipIntro = {
+    get active() { return intro.active; },
+    get fading() { return intro.fading; },
+    get phase() { return intro.phase; },
+    get seen() { return vipSeen(); },
+    get startedAt() { return intro.startedAt; },
+    get fadeStartedAt() { return intro.fadeStartedAt; },
+    fadeMs: VIP_FADE_MS, skipFadeMs: VIP_SKIP_FADE_MS, fadeLead: VIP_FADE_LEAD, seenKey: VIP_SEEN_KEY
+  };
 })();
 </script>
 </body>
