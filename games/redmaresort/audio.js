@@ -22,7 +22,7 @@
  *    (`redmaresort_bgm_track_v1` = 'mystic' default | 'velvet').
  * ========================================================================== */
 
-import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=28';
+import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=29';
 
 const MUTE_KEY = 'redmaresort_baccarat_muted';
 const BGM_KEY = 'redmaresort_bgm_v1';
@@ -63,7 +63,7 @@ export const JACKPOT_SPARK = {
    이벤트 시작 → 평상시 mystic-bgm 0.4 s 페이드아웃 → 이벤트 BGM 0.4 s 페이드인 (loop · volume 0.28 · master 경유 → 🔊 음소거 연동)
    그 판 정산 / 슈 셔플 → 이벤트 BGM 0.8 s 페이드아웃 정지 + 평상시 mystic-bgm 0.8 s 페이드인 복귀 */
 export const EVENT_BGM = {
-  src: 'assets/jackpot-event-bgm.mp3?v=28',
+  src: 'assets/jackpot-event-bgm.mp3?v=29',
   volume: 0.28,      // master(0.9) 통과 → 실효 ~0.25 — 말 울음(0.92)이 또렷하게 위에 겹치는 선
   fadeIn: 0.4,       // s — 이벤트 시작 페이드 인 (+ 평상시 BGM 페이드 아웃)
   fadeOut: 0.8,      // s — 정산/셔플 시 페이드 아웃

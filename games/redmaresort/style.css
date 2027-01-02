@@ -623,57 +623,11 @@ button:disabled { cursor: default; }
 }
 .card.is-squeezing.is-up::after { display: none; }
 
-/* ══════════════════════════ v25 SQUEEZE — LIFT + TWIST SIMULTANEOUS BLEND (들기+비틀기 실시간 동시 연동) ══════════════════════════
-   The card BODY (`.card-front` = face art · number · pips) is never touched — 0 px moves.
-   Only the COVER that lies on top of it (`.card-back-layer` + the curl/flap sheets, all
-   inset:0 siblings inside `.card-inner`) follows the drag — every frame, with NO axis lock:
-     · peel = peelUp (drag up, −dy) + peelX (drag left/right, |dx|) → one `--peel` (0..1) that keeps
-       lifting / opening the cover.  The cut axis is simply the direction the drag STARTED with
-       (`is-cut-left` / `is-cut-right` = horizontal cut from the dragged side; otherwise the v24
-       bottom→top cut), so a lift followed by a twist keeps the lift and keeps opening.
-     · the lid ALSO swings live from the horizontal drag dx at any time — up to ±22° (`--twist-rot`)
-       with a small screen-X slide (`--twist-ty` — local +Y of the −90° turned card is screen +X),
-       ease-out, hinged on the opposite bottom corner (`is-rot-left` = rotated + → origin 0% 100% ·
-       `is-rot-right` = rotated − → origin 0% 0%).  Reversing direction passes smoothly through 0°.
-   Every var is painted live from app.js (paintSqueezeLid). */
-.card.is-squeezing.is-twisting .card-back-layer,
-.card.is-squeezing.is-twisting .card-curl-clip,
-.card.is-squeezing.is-twisting .card-flap-clip {
-  transform: rotate(var(--twist-rot, 0deg)) translateY(var(--twist-ty, 0px));
-  will-change: transform;
-}
-/* screen bottom-left corner = local (0%, 0%) · screen bottom-right corner = local (0%, 100%) */
-.card.is-squeezing.is-rot-left .card-back-layer,
-.card.is-squeezing.is-rot-left .card-curl-clip,
-.card.is-squeezing.is-rot-left .card-flap-clip { transform-origin: 0% 100%; }
-.card.is-squeezing.is-rot-right .card-back-layer,
-.card.is-squeezing.is-rot-right .card-curl-clip,
-.card.is-squeezing.is-rot-right .card-flap-clip { transform-origin: 0% 0%; }
-/* horizontal cut (drag started sideways): left = opened from local y=0, right = opened from local y=100% */
-.card.is-squeezing.is-cut-left .card-back-layer { clip-path: polygon(0 var(--cut), 100% var(--cut), 100% 100%, 0 100%); }
-.card.is-squeezing.is-cut-right .card-back-layer { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
-.card.is-squeezing.is-cut-left .card-curl {
-  clip-path: inset(0 0 calc(100% - var(--cut)) 0);
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.3) 82%, rgba(0, 0, 0, 0.52) 100%);
-}
-.card.is-squeezing.is-cut-right .card-curl {
-  clip-path: inset(calc(100% - var(--cut)) 0 0 0);
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.3) 82%, rgba(0, 0, 0, 0.52) 100%);
-}
-.card.is-squeezing.is-cut-left .card-flap {
-  clip-path: inset(var(--cut) 0 calc(100% - var(--flap-end, 0%)) 0);
-  background: linear-gradient(180deg, #efe2c2 0%, #fdf8ea 28%, #e3d2ad 58%, #a8905f 100%);
-}
-.card.is-squeezing.is-cut-right .card-flap {
-  clip-path: inset(calc(100% - var(--flap-end, 0%)) 0 var(--cut) 0);
-  background: linear-gradient(0deg, #efe2c2 0%, #fdf8ea 28%, #e3d2ad 58%, #a8905f 100%);
-}
-.card.is-squeezing.is-cut-left .card-flap::after {
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.38) 0%, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.08) 58%, rgba(0, 0, 0, 0.34) 100%);
-}
-.card.is-squeezing.is-cut-right .card-flap::after {
-  background: linear-gradient(0deg, rgba(0, 0, 0, 0.38) 0%, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.08) 58%, rgba(0, 0, 0, 0.34) 100%);
-}
+/* ══════════════════════════ v29 SQUEEZE — 위로만(UP-ONLY) ══════════════════════════
+   v24·v25의 좌·우 비틀기(회전 ±22° · 가로 이동 · 가로 컷 · |dx| 릴리스 오픈) 규칙을 전부 제거했다.
+   덮힌 뚜껑(.card-back-layer · .card-curl · .card-flap)은 app.js `paintPeel()` 이 그리는
+   `--peel`(위로 끌어올린 거리 −dy ÷ travel, 0..1) 하나로만 아래→위로 말려 올라간다.
+   카드 몸통(.card-front)은 0px 고정. */
 
 /* ══════════════════════════ v15 TIGHT IVORY-FROST INDEX VEIL (SQUEEZE) ══════════════════════════ */
 /* While SQUEEZING (before the card opens) the two corner indexes are veiled by an IVORY FROSTED
