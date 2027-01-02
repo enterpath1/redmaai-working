@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -412,6 +412,14 @@
     <button type="button" role="menuitem" data-menu="refill">＋ 리필 <small id="menuRefillNote">현재 좌석 → +100,000,000 레드</small></button>
     <button type="button" role="menuitem" data-menu="replay">▶ 오프닝 다시보기</button>
     <button type="button" role="menuitem" data-menu="bgm" id="menuBgm">♪ 바탕음악 (BGM) <small id="menuBgmState" class="is-on">ON</small></button>
+    <!-- v13 — BGM 트랙 선택: 적토마 미스틱(기본) / 벨벳 느와르 재즈 -->
+    <div class="menu-track" role="group" aria-label="바탕음악 트랙 선택">
+      <span class="menu-track-label">♪ BGM 트랙</span>
+      <div class="menu-track-opts">
+        <button type="button" class="menu-track-btn is-active" data-bgm-track="mystic" id="menuTrackMystic" aria-pressed="true"><b>적토마 미스틱</b><i>기본 · 75 BPM</i></button>
+        <button type="button" class="menu-track-btn" data-bgm-track="velvet" id="menuTrackVelvet" aria-pressed="false"><b>벨벳 느와르 재즈</b><i>72 BPM · 앰비언트</i></button>
+      </div>
+    </div>
     <button type="button" role="menuitem" data-menu="clearhistory">출목표 지우기</button>
     <button type="button" role="menuitem" data-menu="resetall" id="menuResetAll">전체 초기화 <small>잔액 · 출목표</small></button>
   </div>
@@ -429,11 +437,8 @@
     </div>
   </div>
 
-  <!-- v11 — two real hands pinching the horizontal SQUEEZE card (Macau two-thumb squeeze, pointer-events: none) -->
-  <div id="sqHands" class="sq-hands" aria-hidden="true">
-    <img class="sq-hand sq-hand-left" src="assets/squeeze-hand-left.webp" alt="" draggable="false" decoding="sync">
-    <img class="sq-hand sq-hand-right" src="assets/squeeze-hand-right.webp" alt="" draggable="false" decoding="sync">
-  </div>
+  <!-- v13 — natural-win celebration: fireworks spark bursts + classic card shower (cinematic canvas, pointer-events: none) -->
+  <canvas id="naturalFx" class="natural-fx" aria-hidden="true"></canvas>
 
   <!-- v11 — house-win chip collection: losing chips fly into the dealer tray -->
   <div id="chipFly" class="chip-fly" aria-hidden="true"></div>
@@ -441,10 +446,10 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="scaleFlash" class="scale-flash" aria-hidden="true">100%</div>
 
-  <!-- v12 — ambient BGM bed (B안 · Velvet Noir, 72 BPM · 147 s seamless loop · starts on the live table, 1.5 s fade-in) -->
+  <!-- v12 — ambient BGM track 2: Velvet Noir (72 BPM · 147 s loop) — v13 기본은 mystic-bgm.js 실시간 합성 적토마 미스틱 루프 -->
   <audio id="bgmAudio" class="bgm-audio" src="assets/bgm-velvet-noir.mp3" loop preload="auto" playsinline aria-hidden="true"></audio>
 </div>
 
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

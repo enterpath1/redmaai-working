@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=12';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=12';
-import { BaccaratAudio } from './audio.js?v=12';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=13';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=13';
+import { BaccaratAudio } from './audio.js?v=13';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -26,7 +26,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=12';
+} from './cards.js?v=13';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -143,6 +143,7 @@ const els = {
   toast: $('toast'),
   winnerFx: $('winnerFx'),
   winnerTrack: $('winnerTrack'),
+  naturalFx: $('naturalFx'),
   feltPicker: $('feltPicker'),
   feltPickerBtn: $('feltPickerBtn'),
   feltSwatches: $('feltSwatches'),
@@ -151,9 +152,7 @@ const els = {
   chipFly: $('chipFly'),
   bgmAudio: $('bgmAudio'),
   menuBgmState: $('menuBgmState'),
-  sqHands: $('sqHands'),
-  sqHandLeft: document.querySelector('#sqHands .sq-hand-left'),
-  sqHandRight: document.querySelector('#sqHands .sq-hand-right'),
+  menuTrackBtns: Array.from(document.querySelectorAll('[data-bgm-track]')),
 };
 
 const storage = safeStorage();
@@ -203,8 +202,7 @@ const view = {
   scaleFlashTimer: null,
   relayoutTimer: null,
   roadModalOpen: false,
-  squeezeHands: null,
-  // v8 — 20s Evolution-style betting countdown
+  natHorseTimer: null,
 };
 
 /* ============================================================================
@@ -498,6 +496,8 @@ function createCardEl() {
   // (pre-dealt cards must not leak their rank through markup or attributes).
   el.innerHTML = `
     <div class="card-face-layer"></div>
+    <div class="card-index-mask card-index-mask-tl"></div>
+    <div class="card-index-mask card-index-mask-br"></div>
     <div class="card-curl"></div>
     <div class="card-back-layer">${cardBackSVG()}</div>
     <div class="card-flap">${cardBackSVG()}</div>
@@ -662,7 +662,6 @@ function startRound(round) {
   view.slots = assignSlots(round);
   view.revealed = new Set();
   view.squeeze = null;
-  stopSqueezeHands(true);
   els.quickOpen.hidden = true;
   els.squeezeHint.hidden = true;
   els.cardsLayer.querySelectorAll('.slot').forEach((sl) => sl.classList.remove('is-squeeze-slot'));
@@ -783,11 +782,56 @@ async function flipReveal(key, token) {
   await wait(120);
 }
 
+/**
+ * v13 — 정통 스퀴즈 규칙: 유저가 베팅한 사이드의 카드만 스퀴즈 큐에 넣는다.
+ *   · PLAYER / P.PAIR 베팅 → PLAYER 카드(P1·P2·[P3])만 스퀴즈 · BANKER 카드는 자동 오픈
+ *   · BANKER / B.PAIR 베팅 → BANKER 카드(B1·B2·[B3])만 스퀴즈 · PLAYER 카드는 자동 오픈
+ *   · 양쪽 베팅 → 베팅액이 큰 쪽 먼저(같으면 PLAYER → BANKER) 양쪽 스퀴즈
+ *   · TIE 단독 베팅(사이드 베팅 없음) → 양쪽 모두 자동 오픈
+ *   · 3번째 추가 카드(히트)도 베팅한 사이드의 카드만 스퀴즈, 반대쪽 추가 카드는 자동 오픈
+ */
+function betSidesFromRound(round) {
+  let pMain = 0, bMain = 0, tie = 0, pPair = 0, bPair = 0;
+  for (const pay of (round && round.payouts) || []) {
+    const sp = pay.spots || {};
+    pMain += (sp.player && sp.player.stake) || 0;
+    bMain += (sp.banker && sp.banker.stake) || 0;
+    tie += (sp.tie && sp.tie.stake) || 0;
+    pPair += (sp.playerPair && sp.playerPair.stake) || 0;
+    bPair += (sp.bankerPair && sp.bankerPair.stake) || 0;
+  }
+  const player = pMain + pPair;
+  const banker = bMain + bPair;
+  const sides = [];
+  if (player > 0 && banker > 0) {
+    if (player >= banker) sides.push('P', 'B');
+    else sides.push('B', 'P');
+  } else if (player > 0) sides.push('P');
+  else if (banker > 0) sides.push('B');
+  return { player, banker, tie, main: { player: pMain, banker: bMain }, pair: { player: pPair, banker: bPair }, sides };
+}
+
+function buildSqueezeQueue(round, slots) {
+  const bets = betSidesFromRound(round);
+  const queue = [];
+  for (const side of bets.sides) {
+    for (const item of slots) if (item.side === side) queue.push(item);
+  }
+  return { bets, queue };
+}
+
 async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } = {}) {
   const token = view.seq;
   const slots = view.slots;
-  const lastIdx = slots.length - 1;
   const anchorP1 = view.anchorInSlot;
+  const isOpenMode = reveal === 'open';
+  const sq = buildSqueezeQueue(round, slots);
+  const squeezeItems = isOpenMode ? [] : sq.queue;
+  const squeezeSet = new Set(squeezeItems.map((it) => it.key));
+  view.betSideTotals = sq.bets;
+  view.squeezeQueue = squeezeItems.map((it) => ({ key: it.key, side: it.side, idx: it.idx }));
+  view.squeezeQueueSides = sq.bets.sides.slice();
+  view.squeezeQueueIndex = -1;
 
   if (!predealt) {
     // 1) base four cards slide in (the opening-hand anchor card stays in place)
@@ -819,8 +863,8 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
     if (token !== view.seq) return;
   }
 
-  // 2) auto-reveal every card except the final one
-  for (let i = 0; i < lastIdx; i++) {
+  // 2) every card that is NOT in the squeeze queue flips automatically (3rd cards dealt in order)
+  for (let i = 0; i < slots.length; i++) {
     if (token !== view.seq) return;
     const item = slots[i];
     if (i >= 4) {
@@ -831,41 +875,35 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
         dealCardFromShoe(card);
         audio.play('card');
         await wait(940);
+        if (token !== view.seq) return;
       }
     }
+    if (squeezeSet.has(item.key)) continue; // stays face-down for the squeeze queue
     await flipReveal(item.key, token);
     if (token !== view.seq) return;
   }
 
-  // 3) the final card enters 3D squeeze mode (or flips instantly in 오픈 fast mode)
-  const finalItem = slots[lastIdx];
-  if (lastIdx >= 4) {
-    const slot = slotEl(finalItem.key);
-    if (!slot.querySelector('.card')) {
-      const card = createCardEl();
-      slot.appendChild(card);
-      dealCardFromShoe(card);
-      audio.play('card');
-      await wait(940);
-    }
-  }
-  if (token !== view.seq) return;
-
-  if (reveal === 'open') {
-    // 오픈 — flip the last card instantly, then settle (3rd-card rule already applied)
-    await flipReveal(finalItem.key, token);
-    if (token !== view.seq) return;
+  if (isOpenMode || squeezeItems.length === 0) {
+    // 오픈 fast mode · or TIE-only bet (no side to squeeze) → everything is already revealed
     await wait(300);
     if (token !== view.seq) return;
     settleRound(round);
     return;
   }
 
-  beginSqueeze(finalItem, lastIdx, round);
-
-  await new Promise((resolve) => {
-    view.squeezeResolve = resolve;
-  });
+  // 3) squeeze every card of the bet side(s), one after another (bet side only · other side already open)
+  for (let qi = 0; qi < squeezeItems.length; qi++) {
+    if (token !== view.seq) return;
+    const item = squeezeItems[qi];
+    const idx = slots.findIndex((sl) => sl.key === item.key);
+    view.squeezeQueueIndex = qi;
+    beginSqueeze(item, idx, round, { queueIndex: qi, queueLen: squeezeItems.length });
+    await new Promise((resolve) => {
+      view.squeezeResolve = resolve;
+    });
+    if (token !== view.seq) return;
+    if (qi < squeezeItems.length - 1) await wait(260);
+  }
 }
 
 /** Shared settle: pay seats, push Big Road entry, show the result banner. */
@@ -884,7 +922,8 @@ function settleRound(round) {
  * `--peel` (0..1) reveals the face from the bottom edge up; `--flap-end` is the
  * far edge of the curled lip that lies over the still-covered part.
  */
-const SQ_THRESHOLD = 0.58;
+const SQ_THRESHOLD = 0.58;      // 이 지점을 넘기면 드래그 중 자동 오픈
+const SQ_RELEASE_OPEN = 0.08;   // v13 — 이만큼이라도 밀어 올린 뒤 손을 떼면 스냅백 없이 바로 오픈
 function paintPeel(card, p) {
   if (!card) return;
   card.style.setProperty('--peel', p.toFixed(4));
@@ -922,12 +961,12 @@ function frameSqueezeCard(card) {
   return { travel: landscapeH, landscapeH };
 }
 
-function beginSqueeze(item, idx, round) {
+function beginSqueeze(item, idx, round, opts = {}) {
   adapter.sendAction({ type: 'BEGIN_SQUEEZE' });
   const slot = slotEl(item.key);
   const card = slot.querySelector('.card');
   materializeFace(card, item.card);
-  const s = { key: item.key, idx, card, slot, round, done: false, peel: 0, drag: null, travel: 220 };
+  const s = { key: item.key, idx, card, slot, round, done: false, peel: 0, drag: null, travel: 220, side: item.side, queueIndex: opts.queueIndex == null ? 0 : opts.queueIndex, queueLen: opts.queueLen == null ? 1 : opts.queueLen };
   view.squeeze = s;
   slot.classList.add('is-squeeze-slot');
   els.quickOpen.hidden = false;
@@ -938,130 +977,7 @@ function beginSqueeze(item, idx, round) {
   paintPeel(card, 0);
   card.classList.add('is-squeezing');
   audio.play('chipStack');
-  startSqueezeHands(s);
   bindSqueeze(s);
-}
-
-/* ------------------------------------------------- v11 two-hand squeeze --- */
-/**
- * v11 — Macau two-thumb squeeze. Two real photographic hands (left + right)
- * pinch the ends of the horizontal card: the thumbs sit on the left / right
- * lower corners and hide the numeric indices while the bottom edge rolls up,
- * so only the centre picture (pips) shows. They drift up with the peel and,
- * on the reveal, slide softly outwards to both sides and fade away.
- *
- * v12 — the photo cut-outs were replaced by the approved 3D renders (black
- * tuxedo cuff + gold cufflink sleeve): the anchor is the real THUMB TIP
- * (`tipX`/`tipY` of each asset, normalised by the asset height), placed at
- * `tipIn` × card width in from each card end and `cy` × card height down.
- * Box height (asset height) = scale × landscape card height.
- */
-const SQ_HAND = {
-  scale: 1.3, // hand box height = scale × landscape card height
-  tipIn: 0.3, // thumb tip reaches 30% in from each card end (hides the index block)
-  cy: 0.87, // thumb tip height over the lower corner index (0..1 of card height)
-  rise: 0.035, // hands drift up with the peel (× card height)
-  fadeInMs: 430, // appear once the card has glided to the front (0.55s glide)
-  exitMs: 520,
-  spread: 0.3, // each hand slides outwards by this × its own width while leaving
-};
-// per-asset geometry recovered from the 3D renders (see README v12):
-//   w = asset width / height · tipX/tipY = thumb tip in the asset (normalised)
-const SQ_HAND_GEO = {
-  left: { w: 1.40727, h: 1, tipX: 0.95788, tipY: 0.24665, tipIn: 0.3, cyAdd: 0 },
-  right: { w: 1.48134, h: 1, tipX: 0, tipY: 0.2444, tipIn: 0.325, cyAdd: 0.012 },
-};
-
-function stopSqueezeHands(instant = true) {
-  const H = view.squeezeHands;
-  if (H && H.raf) cancelAnimationFrame(H.raf);
-  view.squeezeHands = null;
-  if (!els.sqHands) return;
-  els.sqHands.classList.remove('is-on');
-  for (const el of [els.sqHandLeft, els.sqHandRight]) {
-    if (!el) continue;
-    el.style.opacity = '';
-    if (instant) el.style.transform = '';
-  }
-}
-
-function leaveSqueezeHands(s) {
-  const H = view.squeezeHands;
-  if (H && H.s === s && !H.leaveAt) H.leaveAt = performance.now();
-}
-
-function startSqueezeHands(s) {
-  stopSqueezeHands(true);
-  if (!els.sqHands || !els.sqHandLeft || !els.sqHandRight) return;
-  const H = { s, start: performance.now(), shown: false, leaveAt: 0, raf: 0 };
-  view.squeezeHands = H;
-  els.sqHandLeft.style.opacity = '';
-  els.sqHandRight.style.opacity = '';
-
-  const step = (now) => {
-    if (view.squeezeHands !== H) return;
-    const card = s.card;
-    if (!card || !card.isConnected) {
-      stopSqueezeHands(true);
-      return;
-    }
-    if (!H.shown) {
-      if (H.leaveAt) {
-        stopSqueezeHands(true);
-        return;
-      }
-      if (now - H.start < SQ_HAND.fadeInMs) {
-        H.raf = requestAnimationFrame(step);
-        return;
-      }
-      H.shown = true;
-      els.sqHands.classList.add('is-on');
-    }
-    const r = card.getBoundingClientRect();
-    if (!(r.width > 0) || !(r.width > r.height)) {
-      H.raf = requestAnimationFrame(step);
-      return;
-    }
-    const w = r.width;
-    const h = r.height;
-    const LH = SQ_HAND.scale * h; // asset height in screen px (box height)
-    const peel = clamp(Number(s.peel) || 0, 0, 1);
-    const e = H.leaveAt ? clamp((now - H.leaveAt) / SQ_HAND.exitMs, 0, 1) : 0;
-    const ease = 1 - Math.pow(1 - e, 3);
-    const fade = 1 - clamp((e - 0.22) / 0.78, 0, 1);
-    const cy = r.top + SQ_HAND.cy * h - SQ_HAND.rise * h * peel;
-
-    const GL = SQ_HAND_GEO.left;
-    const LW = GL.w * LH;
-    const lx = r.left + GL.tipIn * w - LW * GL.tipX - ease * SQ_HAND.spread * LW;
-    const ly = cy - LH * GL.tipY - ease * 0.06 * LH;
-    els.sqHandLeft.style.width = `${LW.toFixed(1)}px`;
-    els.sqHandLeft.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) rotate(${(-ease * 7).toFixed(2)}deg)`;
-    els.sqHandLeft.style.opacity = e > 0 ? String(fade.toFixed(3)) : '';
-
-    const GR = SQ_HAND_GEO.right;
-    const RW = GR.w * LH;
-    const cyR = cy + (GR.cyAdd || 0) * h; // the 3D right thumb sits a hair lower over the corner index
-    const rx = r.left + (1 - GR.tipIn) * w - RW * GR.tipX + ease * SQ_HAND.spread * RW;
-    const ry = cyR - LH * GR.tipY - ease * 0.06 * LH;
-    els.sqHandRight.style.width = `${RW.toFixed(1)}px`;
-    els.sqHandRight.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0) rotate(${(ease * 7).toFixed(2)}deg)`;
-    els.sqHandRight.style.opacity = e > 0 ? String(fade.toFixed(3)) : '';
-    // thumb-tip anchors (viewport px) — used by the verification suite
-    H.tips = {
-      left: { x: lx + LW * GL.tipX, y: cy },
-      right: { x: rx + RW * GR.tipX, y: cyR },
-      card: { x: r.left, y: r.top, w, h },
-      peel,
-    };
-
-    if (H.leaveAt && e >= 1) {
-      stopSqueezeHands(true);
-      return;
-    }
-    H.raf = requestAnimationFrame(step);
-  };
-  H.raf = requestAnimationFrame(step);
 }
 
 function bindSqueeze(s) {
@@ -1093,7 +1009,11 @@ function bindSqueeze(s) {
     card.classList.remove('is-grabbing');
     const from = s.drag.peel;
     s.drag = null;
-    if (!s.done && from > 0.001) animateSnapBack(s, from);
+    if (s.done) return;
+    // v13 — 리조트/스퀴즈: 아주 살짝이라도 밀어 올린 채(≥ 8%) 손을 떼면 스냅백 없이 그대로 오픈!
+    // (실수 터치 peel < 8% 만 제자리로 돌아간다)
+    if (from >= SQ_RELEASE_OPEN) finishSqueeze(s, 'release');
+    else if (from > 0.001) animateSnapBack(s, from);
   };
 
   const onDown = (e) => {
@@ -1162,11 +1082,11 @@ async function finishSqueeze(s, via) {
   }
   els.quickOpen.hidden = true;
   els.squeezeHint.hidden = true;
-  // v11 — the two squeeze hands spread outwards and fade as the card opens
-  leaveSqueezeHands(s);
 
   const card = s.card;
   const token = view.seq;
+  // v13 — the index masks fade away smoothly while the card opens to 100%
+  card.classList.add('is-opening');
 
   animatePeelTo(s, s.peel, 1, 150);
   audio.play('reveal');
@@ -1183,7 +1103,7 @@ async function finishSqueeze(s, via) {
   await wait(620);
   if (token !== view.seq) return;
   card.classList.add('is-sq-return');
-  card.classList.remove('is-squeezing');
+  card.classList.remove('is-squeezing', 'is-opening');
   card.style.removeProperty('--peel');
   card.style.removeProperty('--flap-end');
   await wait(460);
@@ -1192,7 +1112,9 @@ async function finishSqueeze(s, via) {
   s.slot.classList.remove('is-squeeze-slot');
 
   // settle: pays every active seat, pushes the round into the Big Road, saves
-  settleRound(s.round);
+  // v13 — only after the LAST squeeze in the queue (earlier ones just hand over to the next card)
+  const isLastSqueeze = !(s.queueLen > 1) || s.queueIndex >= s.queueLen - 1;
+  if (isLastSqueeze) settleRound(s.round);
   if (view.squeezeResolve) {
     const resolve = view.squeezeResolve;
     view.squeezeResolve = null;
@@ -1217,6 +1139,257 @@ function playWinnerHorse() {
     els.winnerFx.classList.remove('is-run');
     winnerFxTimer.id = 0;
   }, 4800);
+}
+
+/* ------------------------------------------------- v13 natural-win fx ---- */
+/**
+ * v13 — when the hand is won by a NATURAL (two-card 8 or 9, no tie):
+ *   · a happy voice announces "내추럴! 플레이어 윈!" / "내추럴! 뱅커 윈!" (audio.playNaturalWin — follows 🔊 mute)
+ *   · gold + blue (player) / gold + red (banker) firework spark bursts pop across the table
+ *   · a shower of ~12–18 random classic deck cards (assets/cards/*.png) flutters down from above
+ * Everything is drawn on #naturalFx (fixed canvas, pointer-events: none) for ~2.6 s,
+ * then fades out cleanly so the next round's clicks are never blocked.
+ */
+const naturalFx = {
+  running: false, raf: 0, runs: 0, lastWinner: null, parts: [], cards: [], bursts: [],
+  imgs: null, startedAt: 0, until: 0, theme: null, ctx: null, dpr: 1, W: 0, H: 0,
+  peakParts: 0, firedBursts: 0, cardsDrawn: 0,
+};
+
+function naturalCardPool() {
+  if (naturalFx.imgs) return naturalFx.imgs;
+  naturalFx.imgs = allCardFaceSrcs().map((src) => {
+    const im = new Image();
+    im.src = src;
+    return im;
+  });
+  return naturalFx.imgs;
+}
+
+function playNaturalFx(winner) {
+  const cv = els.naturalFx;
+  if (!cv || !cv.getContext) return false;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return false;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  cv.width = Math.round(W * dpr);
+  cv.height = Math.round(H * dpr);
+  cv.classList.add('is-on');
+  const now = performance.now();
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  naturalFx.startedAt = now;
+  naturalFx.until = now + 2700;
+  naturalFx.lastWinner = winner;
+  naturalFx.runs += 1;
+  naturalFx.peakParts = 0;
+  naturalFx.firedBursts = 0;
+  naturalFx.cardsDrawn = 0;
+  naturalFx.theme = winner === 'banker'
+    ? { a: '#ff5a4a', b: '#ff8a6a', c: '#ffd66b', accent: '#ff6a55' }
+    : { a: '#5aa8ff', b: '#9bd0ff', c: '#ffd66b', accent: '#6fb6ff' };
+  // fireworks: 5 staggered bursts across the upper-middle of the table
+  const bt = [0, 240, 480, 760, 1020];
+  const bx = [0.16, 0.5, 0.83, 0.31, 0.69];
+  const by = [0.3, 0.2, 0.3, 0.4, 0.42];
+  naturalFx.bursts = bt.map((dt, k) => ({
+    t: now + dt,
+    x: W * (bx[k] + rnd(-0.04, 0.04)),
+    y: H * (by[k] + rnd(-0.03, 0.03)),
+    fired: false,
+    power: k === 1 || k === 2 ? 1.15 : 0.86,
+  }));
+  naturalFx.parts = [];
+  // card shower: ~14 (mobile) / 22 (desktop) random cards from the authentic 52-card deck
+  const pool = naturalCardPool();
+  const N = W < 520 ? 14 : 22;
+  naturalFx.cards = [];
+  for (let i = 0; i < N; i++) {
+    const im = pool[Math.floor(Math.random() * pool.length)];
+    const wpx = Math.max(32, Math.min(68, W * 0.06)) * rnd(0.9, 1.25);
+    naturalFx.cards.push({
+      im,
+      wpx,
+      hpx: wpx * (293 / 210),
+      x: rnd(W * 0.03, W * 0.97),
+      y: rnd(-H * 0.38, -H * 0.04),
+      vx: rnd(-36, 36),
+      vy: rnd(205, 340),
+      rot: rnd(-Math.PI, Math.PI),
+      vr: rnd(-2.6, 2.6),
+      sway: rnd(12, 32),
+      swayF: rnd(1.6, 2.9),
+      swayP: rnd(0, Math.PI * 2),
+      spin: rnd(0.6, 1.5),
+      spinP: rnd(0, Math.PI * 2),
+      delay: rnd(0, 300),
+      born: 0,
+    });
+  }
+  naturalFx.ctx = ctx;
+  naturalFx.dpr = dpr;
+  naturalFx.W = W;
+  naturalFx.H = H;
+  if (!naturalFx.running) {
+    naturalFx.running = true;
+    naturalFx.raf = requestAnimationFrame(naturalFxStep);
+  }
+  return true;
+}
+
+function naturalFxStep(now) {
+  const fx = naturalFx;
+  const ctx = fx.ctx;
+  const cv = els.naturalFx;
+  if (!ctx || !cv) { fx.running = false; return; }
+  const W = fx.W;
+  const H = fx.H;
+  const dpr = fx.dpr;
+  const t = now - fx.startedAt;
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.scale(dpr, dpr);
+
+  // --- firework bursts ---
+  for (const b of fx.bursts) {
+    if (b.fired || now < b.t) continue;
+    b.fired = true;
+    fx.firedBursts += 1;
+    const n = Math.round(104 * b.power + 30);
+    for (let i = 0; i < n; i++) {
+      const ang = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+      const sp = (92 + Math.random() * 265) * b.power;
+      const r = Math.random();
+      const col = r < 0.4 ? fx.theme.c : r < 0.72 ? fx.theme.a : fx.theme.b;
+      fx.parts.push({
+        x: b.x, y: b.y,
+        vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp,
+        age: 0, life: 720 + Math.random() * 820,
+        r: 1.5 + Math.random() * 2.2,
+        col, tw: Math.random() * Math.PI * 2, flash: false,
+      });
+    }
+    fx.parts.push({ x: b.x, y: b.y, vx: 0, vy: 0, age: 0, life: 330, r: 40 * b.power, col: '#fff3c8', tw: 0, flash: true });
+    fx.parts.push({ x: b.x, y: b.y, vx: 0, vy: 0, age: 0, life: 440, r: 96 * b.power, col: fx.theme.c, tw: 0, ring: true });
+  }
+
+  // --- particles (additive glow) ---
+  ctx.globalCompositeOperation = 'lighter';
+  const dt = 1 / 60;
+  const keep = [];
+  for (const p of fx.parts) {
+    p.age += 16.7;
+    if (p.age >= p.life) continue;
+    if (!p.flash && !p.ring) {
+      p.vx *= 0.984;
+      p.vy = p.vy * 0.984 + 150 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+    const k = 1 - p.age / p.life;
+    let alpha = Math.min(1, p.age < 55 ? p.age / 55 : 1) * Math.pow(k, 1.35);
+    if (!p.flash && !p.ring) alpha *= 0.72 + 0.28 * Math.sin(now * 0.03 + p.tw);
+    ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+    if (p.ring) {
+      const rr = p.r * (0.18 + 0.82 * (1 - k * k));
+      ctx.strokeStyle = p.col;
+      ctx.lineWidth = Math.max(1, 3.2 * k);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rr, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (p.flash) {
+      const rad = p.r * (0.55 + 0.85 * (p.age / p.life));
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
+      g.addColorStop(0, 'rgba(255,246,214,0.95)');
+      g.addColorStop(0.42, 'rgba(255,214,107,0.5)');
+      g.addColorStop(1, 'rgba(255,214,107,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = p.col;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      // soft glow halo
+      ctx.globalAlpha *= 0.3;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      // falling spark trail
+      ctx.globalAlpha *= 1.1;
+      ctx.strokeStyle = p.col;
+      ctx.lineWidth = p.r * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05);
+      ctx.stroke();
+    }
+    keep.push(p);
+  }
+  fx.parts = keep;
+  if (fx.parts.length > fx.peakParts) fx.peakParts = fx.parts.length;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+
+  // --- card shower ---
+  const remain = fx.until - now;
+  const cardAlpha = remain < 560 ? Math.max(0, remain / 560) : 1;
+  let drawn = 0;
+  for (const c of fx.cards) {
+    if (t < c.delay) continue;
+    if (!c.born) c.born = now;
+    const ct = (now - c.born) / 1000;
+    const yy = c.y + c.vy * ct;
+    const xx = c.x + c.vx * ct + Math.sin(ct * c.swayF + c.swayP) * c.sway;
+    if (yy > H + c.hpx) continue;
+    ctx.save();
+    ctx.globalAlpha = cardAlpha * Math.max(0.25, 0.97 - Math.min(0.28, ct * 0.11));
+    ctx.translate(xx, yy);
+    ctx.rotate(c.rot + c.vr * ct);
+    ctx.scale(0.8 + 0.2 * Math.cos(ct * c.spin * 2 + c.spinP), 1);
+    if (c.im && c.im.complete && c.im.naturalWidth) {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+      ctx.shadowBlur = 10;
+      ctx.shadowOffsetY = 5;
+      ctx.drawImage(c.im, -c.wpx / 2, -c.hpx / 2, c.wpx, c.hpx);
+    }
+    ctx.restore();
+    drawn += 1;
+  }
+  fx.cardsDrawn = drawn;
+
+  if (now < fx.until) {
+    fx.raf = requestAnimationFrame(naturalFxStep);
+  } else {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    cv.classList.remove('is-on');
+    fx.running = false;
+    fx.parts = [];
+    fx.cards = [];
+    fx.bursts = [];
+    fx.ctx = null;
+  }
+}
+
+function naturalFxState() {
+  return {
+    running: naturalFx.running,
+    runs: naturalFx.runs,
+    lastWinner: naturalFx.lastWinner,
+    parts: naturalFx.parts.length,
+    peakParts: naturalFx.peakParts,
+    bursts: naturalFx.bursts.length,
+    firedBursts: naturalFx.firedBursts,
+    cards: naturalFx.cards.length,
+    cardsDrawn: naturalFx.cardsDrawn,
+    remainingMs: naturalFx.running ? Math.max(0, Math.round(naturalFx.until - performance.now())) : 0,
+    canvasOn: !!(els.naturalFx && els.naturalFx.classList.contains('is-on')),
+    canvas: els.naturalFx ? { w: els.naturalFx.width, h: els.naturalFx.height, pe: getComputedStyle(els.naturalFx).pointerEvents } : null,
+  };
 }
 
 /* ------------------------------------------------- v11 dealer chip tray --- */
@@ -1417,15 +1590,33 @@ function showResult(s) {
   view.bannerTimer = setTimeout(hideBanner, 3400);
 
   // v10 — winning hand for the player's seat → winner horse celebration
+  // v13 — NATURAL win (two-card 8/9, player/banker): voice + fanfare + fireworks & card shower.
+  //       When the player's bet also won, the fireworks/cards burst FIRST and the winner horse
+  //       gallops in right after (~1.05 s) so the two celebrations flow together naturally.
   const meSeat = s.seats[Math.min(s.activeSeat || 0, s.seats.length - 1)];
   const myPay = lr.payouts.find((p) => p.seatId === (meSeat && meSeat.id));
-  if (myPay && myPay.net > 0) playWinnerHorse();
+  const natWin = !!(lr.natural && (lr.winner === 'player' || lr.winner === 'banker'));
+  if (natWin) {
+    audio.playNaturalWin(lr.winner);
+    playNaturalFx(lr.winner);
+    if (myPay && myPay.net > 0) {
+      if (view.natHorseTimer) clearTimeout(view.natHorseTimer);
+      view.natHorseTimer = setTimeout(() => {
+        view.natHorseTimer = null;
+        playWinnerHorse();
+      }, 1050);
+    }
+  } else if (myPay && myPay.net > 0) {
+    playWinnerHorse();
+  }
 
-  // audio feedback
+  // audio feedback (a natural win speaks for itself — the voice takes over the chime)
   const staked = lr.payouts.filter((p) => p.staked > 0);
   const maxNet = staked.length ? Math.max(...staked.map((p) => p.net)) : 0;
   const anyLoss = staked.some((p) => p.net < 0);
-  if (maxNet > 0) audio.play('win');
+  if (natWin) {
+    /* voice + fanfare only */
+  } else if (maxNet > 0) audio.play('win');
   else if (anyLoss) audio.play('lose');
   else if (lr.winner === 'tie') audio.play('tie');
   else audio.play('lose');
@@ -1478,7 +1669,6 @@ function prepareRevealRound(round) {
   view.slots = assignSlots(round);
   view.revealed = new Set();
   view.squeeze = null;
-  stopSqueezeHands(true);
   els.quickOpen.hidden = true;
   els.squeezeHint.hidden = true;
   els.cardsLayer.querySelectorAll('.slot').forEach((sl) => sl.classList.remove('is-squeeze-slot'));
@@ -1530,7 +1720,6 @@ async function onDealClick(revealMode = 'squeeze', sourceEl = els.dealBtn) {
   }
   // v9 — release the finished squeeze so the next opening hand auto-deals
   view.squeeze = null;
-  stopSqueezeHands(true);
   view.busy = false;
   render(adapter.getSnapshot());
 }
@@ -1858,11 +2047,18 @@ function buildChipRack() {
 }
 
 function updateBgmMenu() {
-  if (!els.menuBgmState) return;
-  const on = audio.isBgmEnabled();
-  els.menuBgmState.textContent = on ? 'ON' : 'OFF';
-  els.menuBgmState.classList.toggle('is-on', on);
-  els.menuBgmState.classList.toggle('is-off', !on);
+  if (els.menuBgmState) {
+    const on = audio.isBgmEnabled();
+    els.menuBgmState.textContent = on ? 'ON' : 'OFF';
+    els.menuBgmState.classList.toggle('is-on', on);
+    els.menuBgmState.classList.toggle('is-off', !on);
+  }
+  const track = audio.getBgmTrack();
+  for (const b of els.menuTrackBtns || []) {
+    const sel = b.dataset.bgmTrack === track;
+    b.classList.toggle('is-active', sel);
+    b.setAttribute('aria-pressed', sel ? 'true' : 'false');
+  }
 }
 
 function toggleMenu(force) {
@@ -1938,7 +2134,10 @@ function onMenuAction(name, btn) {
       view.slots = [];
       view.revealed = new Set();
       view.squeeze = null;
-      stopSqueezeHands(true);
+      view.squeezeQueue = [];
+      view.squeezeQueueSides = [];
+      view.squeezeQueueIndex = -1;
+      view.betSideTotals = null;
       view.roadKey = '';
       hideBanner();
       if (view.anchorSlideTimer) clearTimeout(view.anchorSlideTimer);
@@ -2109,6 +2308,17 @@ function bindEvents() {
     const btn = e.target.closest('[data-menu]');
     if (!btn) return;
     onMenuAction(btn.dataset.menu, btn);
+  });
+  // v13 — BGM 트랙 고르기 (적토마 미스틱 / 벨벳 느와르 재즈) — 메뉴는 열어 둔 채 선택만 바뀐다
+  els.menu.addEventListener('click', (e) => {
+    const tb = e.target.closest('[data-bgm-track]');
+    if (!tb) return;
+    e.stopPropagation();
+    const id = audio.setBgmTrack(tb.dataset.bgmTrack);
+    updateBgmMenu();
+    audio.unlock();
+    audio.play('click');
+    toast(id === 'mystic' ? 'BGM · 적토마 미스틱' : 'BGM · 벨벳 느와르 재즈');
   });
   document.addEventListener('pointerdown', (e) => {
     if (els.menu.hidden) return;
@@ -2351,12 +2561,17 @@ window.__redmaBaccarat = {
   audio,
   view,
   getBgmState: () => audio.getBgmState(),
+  getBgmTrack: () => audio.getBgmTrack(),
+  setBgmTrack: (id) => { const t = audio.setBgmTrack(id); updateBgmMenu(); return t; },
   getSnapshot: () => adapter.getSnapshot(),
   sendAction: (a) => adapter.sendAction(a),
   isMobile,
   applyScale: (p) => applyScale(p, { flash: true }),
   applyFelt: (id) => applyFelt(id, { persist: true }),
   playWinnerHorse,
+  playNaturalFx,
+  naturalFxState,
+  getVoiceState: () => audio.getVoiceState(),
   openRoadModal,
   closeRoadModal,
 };

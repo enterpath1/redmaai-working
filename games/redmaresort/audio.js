@@ -1,6 +1,6 @@
 /* ============================================================================
- * REDMA RESORT · 바카라 v12 — audio.js
- * One clean Web Audio API graph for the SFX, plus one ambient BGM bed.
+ * REDMA RESORT · 바카라 v13 — audio.js
+ * One clean Web Audio API graph for the SFX, plus the BGM bed.
  *
  *   [voices] → busGain → lowpass(safety) → compressor(limiter) → masterGain → out
  *
@@ -10,20 +10,46 @@
  *    through a compressor so overlapping sounds never clip.
  *  · Mute toggle persisted in localStorage (`redmaresort_baccarat_muted`).
  *
- * v12 — ambient BGM (B안 · Velvet Noir, 72 BPM, 147 s loop, 120 kbps MP3):
- *  · A single <audio id="bgmAudio"> element (`attachBgm`), loop = true.
- *  · Plays ONLY on the live table (`setBgmZone('live')`); it waits while the
+ * v13 — BGM track: 적토마 0단계 '미스틱 사이버 루프' (mystic-bgm.js) is the new
+ * default bed (75 BPM · 12 bars · 38.4 s D dorian, live Web Audio synthesis, the
+ * exact sound of redmaslot stage 0). It shares this AudioContext, runs its own
+ * master (0.22) → analyser → destination, and fades in 1.5 s on the live table.
+ *  · The v12 Velvet Noir MP3 (<audio id="bgmAudio">) stays as the second track.
+ *  · Plays ONLY on the live table (`setBgmZone('live')`); waits while the
  *    opening film is on (`setBgmZone('intro')`), so the two never overlap.
- *  · Fades in for 1.5 s up to BGM_VOLUME (0.24) — a quiet bed under the SFX.
- *  · Follows the top-bar 🔊 mute instantly (fade out → pause, fade back in),
- *    and has its own menu switch persisted as `redmaresort_bgm_v1` (default ON).
+ *  · Follows the top-bar 🔊 mute (fade out → fully stopped, fade back in),
+ *    menu BGM on/off (`redmaresort_bgm_v1`) and menu track choice
+ *    (`redmaresort_bgm_track_v1` = 'mystic' default | 'velvet').
  * ========================================================================== */
+
+import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=13';
 
 const MUTE_KEY = 'redmaresort_baccarat_muted';
 const BGM_KEY = 'redmaresort_bgm_v1';
-export const BGM_VOLUME = 0.24; // 은은한 배경 레벨 (0.22–0.28) — SFX를 덮지 않는 선
+const BGM_TRACK_KEY = 'redmaresort_bgm_track_v1';
+export const BGM_VOLUME = 0.24; // 벨벳 느와르 배경 레벨 (0.22–0.28) — SFX를 덮지 않는 선
+export const MYSTIC_VOLUME = MYSTIC_BGM.volume; // 0.22 — 적토마 미스틱 배경 레벨
 export const BGM_FADE_IN = 1.5; // s
 export const BGM_FADE_OUT = 0.25; // s
+export const BGM_TRACKS = [
+  { id: 'mystic', label: '적토마 미스틱', sub: '기본 · 75 BPM · 12마디 38.4초 미스틱 사이버 루프' },
+  { id: 'velvet', label: '벨벳 느와르 재즈', sub: '72 BPM · 147초 앰비언트 재즈' },
+];
+/* v13 — 내추럴 승리 음성 ("내추럴! 플레이어 윈!" / "내추럴! 뱅커 윈!")
+   + 짧은 축하 팡파레(Web Audio 합성, ~2.0초) — 목소리를 덮지 않는 배경 레벨 */
+export const NATURAL_VOICE = {
+  player: { src: 'assets/natural-player-win.mp3', gain: 0.95 },
+  banker: { src: 'assets/natural-banker-win.mp3', gain: 0.95 },
+};
+export const NATURAL_FANFARE = {
+  volume: 0.21,     // master(0.9) 통과 → 실효 ~0.19 (0.18~0.22) — 목소리(~0.85)를 덮지 않는 선
+  durSec: 2.05,     // 약 2초 팡파레/차임
+  duckMul: 0.5,     // 재생 중 BGM은 잠시 0.5배로 덕킹
+  duckHoldMs: 1500,
+};
+export function normalizeBgmTrack(id) {
+  return id === 'velvet' ? 'velvet' : 'mystic';
+}
 
 export class BaccaratAudio {
   constructor({ storage = null, bgm = null } = {}) {
@@ -39,7 +65,7 @@ export class BaccaratAudio {
     } catch (_e) {
       this.muted = false;
     }
-    // v12 — ambient BGM bed
+    // v12/v13 — ambient BGM bed
     this.bgm = null;
     this.bgmZone = 'intro'; // 'intro' = opening film (BGM waits) · 'live' = table (BGM plays)
     this.bgmEnabled = true;
@@ -48,8 +74,30 @@ export class BaccaratAudio {
     } catch (_e) {
       this.bgmEnabled = true;
     }
+    // v13 — track choice (default: 적토마 미스틱)
+    this.bgmTrack = 'mystic';
+    try {
+      this.bgmTrack = this.storage ? normalizeBgmTrack(this.storage.getItem(BGM_TRACK_KEY)) : 'mystic';
+    } catch (_e) {
+      this.bgmTrack = 'mystic';
+    }
+    this.mystic = new MysticBgm({ volume: MYSTIC_VOLUME });
     this._bgmFadeTimer = null;
     this._bgmGestureBound = false;
+    // v13 — natural win voice (Web Audio buffers, routed through this.master so 🔊 mute applies)
+    this.voiceBuffers = {};
+    this.voicePromise = {};
+    this.voiceSource = null;
+    this.voiceGain = null;
+    this.voicePlaying = null;
+    this.voicePlays = { player: 0, banker: 0 };
+    this.voiceMutedBlocked = 0;
+    this.fanfareGain = null;
+    this.fanfarePlaying = false;
+    this.fanfarePlays = 0;
+    this.fanfareTimer = null;
+    this.bgmDuck = 1;
+    this._duckTimer = null;
     if (bgm) this.attachBgm(bgm);
   }
 
@@ -69,7 +117,213 @@ export class BaccaratAudio {
       this.master.gain.cancelScheduledValues(t);
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, t, 0.02);
     }
+    if (this.muted) this.stopVoice();
     this._syncBgm();
+  }
+
+  /* ------------------------------------------------- v13 natural voice ---- */
+  _loadVoice(kind, ctx = this.ctx) {
+    const cfg = NATURAL_VOICE[kind];
+    if (!cfg || !ctx || ctx.state === 'closed') return null;
+    if (this.voiceBuffers[kind]) return Promise.resolve(this.voiceBuffers[kind]);
+    if (this.voicePromise[kind]) return this.voicePromise[kind];
+    const p = fetch(cfg.src)
+      .then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+      .then((ab) => new Promise((res, rej) => {
+        try {
+          const pr = ctx.decodeAudioData(ab, (b) => res(b), (e) => rej(e || new Error('decode')));
+          if (pr && pr.then) pr.then(res, rej);
+        } catch (e) { rej(e); }
+      }))
+      .then((buf) => {
+        if (this.ctx === ctx) this.voiceBuffers[kind] = buf;
+        delete this.voicePromise[kind];
+        return buf;
+      }, (err) => { delete this.voicePromise[kind]; throw err; });
+    this.voicePromise[kind] = p;
+    return p;
+  }
+
+  /** v13 — play "내추럴! 플레이어/뱅커 윈!" + short congratulatory fanfare (muted → blocked · mute mid-play → stopped). */
+  playNaturalWin(winner) {
+    const kind = winner === 'banker' ? 'banker' : 'player';
+    if (this.muted) { this.voiceMutedBlocked++; return false; }
+    if (!this.unlock()) return false;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') return false;
+    const start = (buf) => {
+      if (!buf || this.muted || !this.master || this.ctx !== ctx) return false;
+      this._stopVoiceSource();
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.value = NATURAL_VOICE[kind].gain;
+        src.connect(g); g.connect(this.master);
+        src.onended = () => { if (this.voiceSource === src) { this.voiceSource = null; this.voiceGain = null; this.voicePlaying = null; } };
+        src.start();
+        this.voiceSource = src;
+        this.voiceGain = g;
+        this.voicePlaying = kind;
+        this.voicePlays[kind] = (this.voicePlays[kind] || 0) + 1;
+        return true;
+      } catch (_e) { return false; }
+    };
+    // the short fanfare + BGM duck start together with the voice
+    this.playNaturalFanfare(kind);
+    this.duckBgm(NATURAL_FANFARE.duckMul, NATURAL_FANFARE.duckHoldMs);
+    if (this.voiceBuffers[kind]) return start(this.voiceBuffers[kind]);
+    this._loadVoice(kind, ctx).then(start).catch(() => {});
+    return true;
+  }
+
+  /** v13 — 짧은 축하 팡파레/차임 (Web Audio 합성, ~2.0초). master를 통해 🔊 음소거에 그대로 연동. */
+  playNaturalFanfare(winner = 'player') {
+    if (this.muted) return false;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed' || !this.master) return false;
+    this.stopFanfare();
+    const t0 = ctx.currentTime + 0.02;
+    const out = ctx.createGain();
+    out.gain.value = NATURAL_FANFARE.volume;
+    out.connect(this.master);
+    this.fanfareGain = out;
+    this.fanfarePlaying = true;
+    this.fanfarePlays += 1;
+    const bright = winner === 'banker' ? 1.06 : 1; // player D major · banker a hair brighter
+    const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12) * bright;
+    const bell = (midi, when, dur, vol, type = 'sine') => {
+      try {
+        const fr = mtof(midi);
+        const o1 = ctx.createOscillator(); o1.type = type; o1.frequency.value = fr;
+        const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = fr * 2.01;
+        const o3 = ctx.createOscillator(); o3.type = 'triangle'; o3.frequency.value = fr * 3.0;
+        const g1 = ctx.createGain(); g1.gain.setValueAtTime(0.0001, when); g1.gain.linearRampToValueAtTime(vol, when + 0.014); g1.gain.exponentialRampToValueAtTime(0.0003, when + dur);
+        const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, when); g2.gain.linearRampToValueAtTime(vol * 0.28, when + 0.012); g2.gain.exponentialRampToValueAtTime(0.0003, when + dur * 0.5);
+        const g3 = ctx.createGain(); g3.gain.setValueAtTime(0.0001, when); g3.gain.linearRampToValueAtTime(vol * 0.1, when + 0.01); g3.gain.exponentialRampToValueAtTime(0.0003, when + dur * 0.28);
+        o1.connect(g1); o2.connect(g2); o3.connect(g3); g1.connect(out); g2.connect(out); g3.connect(out);
+        o1.start(when); o2.start(when); o3.start(when);
+        o1.stop(when + dur + 0.05); o2.stop(when + dur * 0.52 + 0.05); o3.stop(when + dur * 0.3 + 0.05);
+      } catch (_e) { /* ignore */ }
+    };
+    const brass = (midi, when, dur, vol) => {
+      try {
+        const fr = mtof(midi);
+        const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 0.8;
+        f.frequency.setValueAtTime(520, when);
+        f.frequency.linearRampToValueAtTime(2300, when + 0.16);
+        f.frequency.linearRampToValueAtTime(900, when + dur);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, when);
+        g.gain.linearRampToValueAtTime(vol, when + 0.07);
+        g.gain.linearRampToValueAtTime(vol * 0.72, when + dur * 0.55);
+        g.gain.exponentialRampToValueAtTime(0.0003, when + dur + 0.18);
+        f.connect(g); g.connect(out);
+        const specs = [[-7, 0.42], [6, 0.42], [0, 0.36]];
+        for (const [det, lv] of specs) {
+          const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = fr;
+          o.detune.value = det;
+          const og = ctx.createGain(); og.gain.value = lv;
+          o.connect(og); og.connect(f);
+          o.start(when); o.stop(when + dur + 0.22);
+        }
+      } catch (_e) { /* ignore */ }
+    };
+    // 1) rising bell arpeggio — D5 F#5 A5 D6 (bright, quick)
+    const arp = [74, 78, 81, 86];
+    arp.forEach((m, i) => bell(m, t0 + i * 0.105, 0.62, 0.5));
+    // 2) warm brass swell under it — D4 A4 D5 F#5
+    [62, 69, 74, 78].forEach((m, i) => brass(m, t0 + 0.06 + i * 0.02, 1.42, 0.14));
+    // 3) peak sparkle cluster — D6 A6 F#7 + high shimmer notes
+    bell(86, t0 + 0.52, 1.15, 0.55);
+    bell(93, t0 + 0.56, 1.05, 0.42);
+    bell(102, t0 + 0.6, 0.85, 0.3);
+    [98, 102, 105, 110].forEach((m, i) => bell(m, t0 + 0.78 + i * 0.09, 0.5, 0.16, 'triangle'));
+    // 4) closing warm chord — D4 A4 D5
+    [62, 69, 74].forEach((m, i) => brass(m, t0 + 0.92 + i * 0.018, 0.95, 0.1));
+    this.fanfareTimer = setTimeout(() => {
+      this.fanfarePlaying = false;
+      this.fanfareTimer = null;
+      try { out.disconnect(); } catch (_e) { /* ignore */ }
+      if (this.fanfareGain === out) this.fanfareGain = null;
+    }, 2300);
+    return true;
+  }
+
+  stopFanfare() {
+    if (this.fanfareTimer) { clearTimeout(this.fanfareTimer); this.fanfareTimer = null; }
+    const g = this.fanfareGain;
+    this.fanfareGain = null;
+    this.fanfarePlaying = false;
+    if (g && this.ctx && this.ctx.state !== 'closed') {
+      try {
+        const t = this.ctx.currentTime;
+        g.gain.cancelScheduledValues(t);
+        g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+        g.gain.linearRampToValueAtTime(0.0001, t + 0.06);
+      } catch (_e) { /* ignore */ }
+      const node = g;
+      setTimeout(() => { try { node.disconnect(); } catch (_e) { /* ignore */ } }, 140);
+    }
+  }
+
+  /** v13 — 내추럴 승리 순간 BGM을 잠시 mul배(0.5)로 덕킹 → holdMs 뒤 복귀. */
+  duckBgm(mul = 0.5, holdMs = 1500) {
+    const m = Math.max(0.1, Math.min(1, Number(mul) || 0.5));
+    this.bgmDuck = m;
+    if (this.bgmTrack === 'mystic' && this.mystic) {
+      this.mystic.duck(m, holdMs / 1000);
+    } else if (this.bgm && !this.bgm.paused) {
+      this._fadeBgmTo(BGM_VOLUME * m, 0.12);
+    }
+    if (this._duckTimer) clearTimeout(this._duckTimer);
+    this._duckTimer = setTimeout(() => {
+      this._duckTimer = null;
+      this.bgmDuck = 1;
+      if (this.bgmTrack === 'mystic' && this.mystic) this.mystic.unduck();
+      else if (this.bgm && !this.bgm.paused && this._bgmWanted()) this._fadeBgmTo(BGM_VOLUME, 0.45);
+    }, holdMs);
+  }
+
+  _stopVoiceSource() {
+    const src = this.voiceSource;
+    this.voiceSource = null;
+    this.voiceGain = null;
+    this.voicePlaying = null;
+    if (src) {
+      try { src.onended = null; src.stop(); } catch (_e) { /* ignore */ }
+      try { src.disconnect(); } catch (_e) { /* ignore */ }
+    }
+  }
+
+  stopVoice() {
+    this._stopVoiceSource();
+    this.stopFanfare();
+  }
+
+  getVoiceState(ctx = this.ctx) {
+    const dur = (kind) => {
+      if (!ctx || !this.voiceBuffers[kind]) return 0;
+      return Number(this.voiceBuffers[kind].duration.toFixed(2));
+    };
+    return {
+      playing: !!this.voiceSource,
+      winner: this.voicePlaying,
+      plays: { ...this.voicePlays },
+      mutedBlocked: this.voiceMutedBlocked,
+      decoded: Object.keys(this.voiceBuffers),
+      duration: { player: dur('player'), banker: dur('banker') },
+      files: { player: NATURAL_VOICE.player.src, banker: NATURAL_VOICE.banker.src },
+      voiceGain: NATURAL_VOICE.player.gain,
+      fanfare: {
+        playing: this.fanfarePlaying,
+        plays: this.fanfarePlays,
+        volume: NATURAL_FANFARE.volume,
+        effVolume: Number((NATURAL_FANFARE.volume * 0.9).toFixed(3)),
+        durSec: NATURAL_FANFARE.durSec,
+      },
+      bgmDuck: this.bgmDuck,
+    };
   }
 
   /* --------------------------------------------------------- v12 BGM ----- */
@@ -87,7 +341,9 @@ export class BaccaratAudio {
     if (!this._bgmGestureBound) {
       this._bgmGestureBound = true;
       const retry = () => {
-        if (this._bgmWanted() && this.bgm && this.bgm.paused) this._bgmPlay(BGM_FADE_IN);
+        if (!this._bgmWanted()) return;
+        this.unlock();
+        this._syncBgm();
       };
       const opts = { passive: true };
       window.addEventListener('pointerdown', retry, opts);
@@ -112,6 +368,25 @@ export class BaccaratAudio {
     return this.bgmEnabled;
   }
 
+  /** v13 — BGM track: 'mystic' (적토마 미스틱 · default) | 'velvet' (벨벳 느와르 재즈). */
+  getBgmTrack() {
+    return this.bgmTrack;
+  }
+
+  setBgmTrack(id) {
+    const next = normalizeBgmTrack(id);
+    if (next !== this.bgmTrack) {
+      this.bgmTrack = next;
+      try {
+        if (this.storage) this.storage.setItem(BGM_TRACK_KEY, next);
+      } catch (_e) {
+        /* ignore */
+      }
+      this._syncBgm();
+    }
+    return this.bgmTrack;
+  }
+
   /** 'intro' while the opening film is on (BGM waits) · 'live' on the table (BGM plays). */
   setBgmZone(zone) {
     const next = zone === 'live' ? 'live' : 'intro';
@@ -125,17 +400,57 @@ export class BaccaratAudio {
 
   getBgmState() {
     const el = this.bgm;
+    const track = this.bgmTrack;
+    const m = this.mystic ? this.mystic.getState() : null;
+    const velvet = {
+      playing: !!(el && !el.paused && !el.ended),
+      paused: el ? !!el.paused : true,
+      volume: el ? Number(el.volume.toFixed(3)) : 0,
+      currentTime: el ? Number(el.currentTime.toFixed(2)) : 0,
+    };
+    if (track === 'mystic') {
+      return {
+        engine: 'mystic-synth',
+        track,
+        tracks: BGM_TRACKS.map((t) => t.id),
+        enabled: this.bgmEnabled,
+        zone: this.bgmZone,
+        muted: this.muted,
+        active: !!(m && m.active),
+        running: !!(m && m.running),
+        playing: !!(m && m.playing),
+        paused: !(m && m.playing),
+        loop: true,
+        ctxState: m ? m.ctxState : 'none',
+        volume: m ? m.volume : 0,
+        targetVolume: MYSTIC_VOLUME,
+        currentTime: m ? m.posSec : 0,
+        duration: MYSTIC_BGM.loopSec,
+        readyState: m && m.active ? 4 : 0,
+        mystic: m,
+        velvet,
+      };
+    }
+    const playing = !!(el && !el.paused && !el.ended);
     return {
+      engine: 'velvet-mp3',
+      track,
+      tracks: BGM_TRACKS.map((t) => t.id),
       enabled: this.bgmEnabled,
       zone: this.bgmZone,
       muted: this.muted,
-      playing: !!(el && !el.paused && !el.ended),
+      active: playing,
+      running: playing,
+      playing,
       paused: el ? !!el.paused : true,
       loop: el ? !!el.loop : false,
       volume: el ? Number(el.volume.toFixed(3)) : 0,
+      targetVolume: BGM_VOLUME,
       currentTime: el ? Number(el.currentTime.toFixed(2)) : 0,
       duration: el && Number.isFinite(el.duration) ? Number(el.duration.toFixed(2)) : 0,
       readyState: el ? el.readyState : 0,
+      mystic: m,
+      velvet,
     };
   }
 
@@ -144,9 +459,33 @@ export class BaccaratAudio {
   }
 
   _syncBgm() {
+    const wanted = this._bgmWanted();
+    const mysticTrack = this.bgmTrack === 'mystic';
+    if (mysticTrack) {
+      // the MP3 element is not used on this track — make sure it is silent
+      if (this.bgm && !this.bgm.paused) this._bgmStop(BGM_FADE_OUT);
+      if (wanted) this._mysticStart(BGM_FADE_IN);
+      else this._mysticStop(BGM_FADE_OUT, this.bgmZone === 'intro');
+      return;
+    }
+    // velvet noir MP3 track
+    this._mysticStop(BGM_FADE_OUT, this.bgmZone === 'intro');
     if (!this.bgm) return;
-    if (this._bgmWanted()) this._bgmPlay(BGM_FADE_IN);
+    if (wanted) this._bgmPlay(BGM_FADE_IN);
     else this._bgmStop(BGM_FADE_OUT);
+  }
+
+  _mysticStart(fade = BGM_FADE_IN) {
+    if (!this.mystic) return;
+    if (!this.ctx) this.unlock();
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    this.mystic.attach(this.ctx);
+    this.mystic.start(fade);
+  }
+
+  _mysticStop(fade = BGM_FADE_OUT, reset = false) {
+    if (!this.mystic) return;
+    this.mystic.stop(fade, { reset });
   }
 
   _bgmPlay(fade = BGM_FADE_IN) {
@@ -292,8 +631,12 @@ export class BaccaratAudio {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    // v12 — a real gesture unlocks the BGM bed too (autoplay policy)
-    if (this.bgm && this._bgmWanted() && this.bgm.paused) this._bgmPlay(BGM_FADE_IN);
+    // v13 — the BGM engines share this AudioContext
+    if (this.mystic) this.mystic.attach(this.ctx);
+    // v13 — warm the natural-win voice buffers (tiny 1.4–1.8 s MP3s) so the first natural win speaks instantly
+    try { this._loadVoice('player', this.ctx).catch(() => {}); this._loadVoice('banker', this.ctx).catch(() => {}); } catch (_e) { /* ignore */ }
+    // a real gesture unlocks the BGM bed too (autoplay policy)
+    if (this._bgmWanted()) this._syncBgm();
     return true;
   }
 

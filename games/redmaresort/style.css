@@ -632,6 +632,53 @@ button:disabled { cursor: default; }
 }
 .card.is-squeezing.is-up::after { display: none; }
 
+/* ══════════════════════════ v13 INDEX-BLIND SQUEEZE MASK ══════════════════════════ */
+/* While SQUEEZING (before the card opens) the two corner index blocks (rank + mini suit)
+   are covered by a soft deep-velvet mask → only the centre pips / court art show.
+   The masks sit in the card's own local axes (so they turn with the -90° card):
+     top-left index   (local x 0..18% · y 0..25%)  → screen bottom-left end of the card
+     bottom-right idx (local x 81..100% · y 76..100%) → screen top-right end of the card
+   The instant the card opens (58% drag threshold / release ≥ 8% / QUICK OPEN) `.is-opening`
+   fades both masks away smoothly → the whole face (indices included) is revealed 100%. */
+/* soft deep-velvet oval vignette centred on the index block (radius reaches the
+   whole rank+mini-suit block, fully opaque there, then feathers into the paper) */
+.card-index-mask {
+  position: absolute;
+  z-index: 1; /* over .card-face-layer (z1, earlier in DOM) · under curl(z2)/back(z3)/flap(z4) */
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  will-change: opacity;
+}
+.card-index-mask-tl {
+  left: 0;
+  top: 0;
+  width: 34%;
+  height: 42%;
+  border-top-left-radius: 11% 5.5%;
+  background: radial-gradient(ellipse 47% 56% at 26.5% 29.8%,
+    rgba(3, 13, 9, 0.995) 0%,
+    rgba(3, 13, 9, 0.992) 76%,
+    rgba(3, 13, 9, 0.86) 86%,
+    rgba(3, 13, 9, 0.42) 94%,
+    rgba(3, 13, 9, 0) 100%);
+}
+.card-index-mask-br {
+  right: 0;
+  bottom: 0;
+  width: 34%;
+  height: 42%;
+  border-bottom-right-radius: 11% 5.5%;
+  background: radial-gradient(ellipse 47% 56% at 73.5% 70.2%,
+    rgba(3, 13, 9, 0.995) 0%,
+    rgba(3, 13, 9, 0.992) 76%,
+    rgba(3, 13, 9, 0.86) 86%,
+    rgba(3, 13, 9, 0.42) 94%,
+    rgba(3, 13, 9, 0) 100%);
+}
+.card.is-squeezing .card-index-mask { opacity: 1; }
+.card.is-squeezing.is-opening .card-index-mask { opacity: 0; transition: opacity 0.24s ease; }
+
 .card.is-up .card-back-layer { animation: cardFlip 0.36s cubic-bezier(0.35, 0, 0.3, 1) forwards; }
 .card.is-up .card-flap,
 .card.is-up .card-curl { display: none; }
@@ -1453,6 +1500,63 @@ button:disabled { cursor: default; }
 .menu [role="menuitem"] small.is-off { color: rgba(236, 215, 162, 0.4); }
 .menu [role="menuitem"].is-confirm { background: rgba(190, 60, 50, 0.35); color: #ffd9d4; }
 
+/* v13 — BGM track chooser (적토마 미스틱 기본 / 벨벳 느와르 재즈) */
+.menu-track {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 1px 0 3px;
+  padding: 7px 8px 8px;
+  border-radius: 8px;
+  background: rgba(214, 184, 120, 0.06);
+  border: 1px solid rgba(214, 184, 120, 0.18);
+}
+.menu-track-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: rgba(236, 215, 162, 0.66);
+  letter-spacing: 0.02em;
+}
+.menu-track-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.menu-track-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  padding: 6px 6px 5px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(214, 184, 120, 0.22);
+  color: #e9dfc6;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s;
+}
+.menu-track-btn b {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.menu-track-btn i {
+  font-style: normal;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: rgba(236, 215, 162, 0.5);
+  white-space: nowrap;
+}
+.menu-track-btn:hover { background: rgba(214, 184, 120, 0.14); }
+.menu-track-btn.is-active {
+  background: linear-gradient(180deg, rgba(246, 220, 150, 0.24) 0%, rgba(214, 184, 120, 0.12) 100%);
+  border-color: rgba(246, 220, 150, 0.74);
+  color: #fff3d2;
+  box-shadow: inset 0 0 0 1px rgba(246, 220, 150, 0.18), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+.menu-track-btn.is-active i { color: #8fe6b8; }
+
 .toast {
   position: absolute;
   left: 50%;
@@ -1494,33 +1598,6 @@ button:disabled { cursor: default; }
   22% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
   100% { opacity: 0; transform: translate(-50%, -50%) scale(1.08); }
 }
-
-/* ══════════════════════════ v11 TWO-HAND MACAU SQUEEZE ══════════════════════════ */
-/* two real hands (left/right thumb) pinch the ends of the horizontal SQUEEZE card;
-   JS keeps them locked to the card's live rect and slides them out on the reveal. */
-.sq-hands {
-  position: fixed;
-  inset: 0;
-  z-index: 62;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.16s ease;
-}
-.sq-hands.is-on { opacity: 1; }
-.sq-hand {
-  position: absolute;
-  left: 0;
-  top: 0;
-  height: auto;
-  max-width: none;
-  transform-origin: 50% 50%;
-  will-change: transform, opacity;
-  pointer-events: none;
-  user-select: none;
-  filter: drop-shadow(0 0.7cqw 1.1cqw rgba(0, 0, 0, 0.5));
-}
-.sq-hand-left { filter: drop-shadow(-0.3cqw 0.8cqw 1.1cqw rgba(0, 0, 0, 0.52)); }
-.sq-hand-right { filter: drop-shadow(0.3cqw 0.8cqw 1.1cqw rgba(0, 0, 0, 0.52)); }
 
 /* ══════════════════════════ v11 DEALER CHIP TRAY ══════════════════════════ */
 .dealer-tray {
@@ -1579,6 +1656,20 @@ button:disabled { cursor: default; }
   32% { box-shadow: 0 0.5cqw 1.15cqw rgba(0, 0, 0, 0.64), 0 0 1.7cqw 0.12cqw rgba(246, 220, 150, 0.8); }
   100% { box-shadow: 0 0.5cqw 1.15cqw rgba(0, 0, 0, 0.64), 0 0 0 rgba(246, 220, 150, 0); }
 }
+
+/* ══════════════════════════ v13 NATURAL-WIN FX (fireworks + card shower) ══════════════════════════ */
+/* fixed full-viewport canvas drawn by app.js (playNaturalFx) for ~2.6 s — never blocks clicks/taps */
+.natural-fx {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 56;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+.natural-fx.is-on { opacity: 1; }
 
 /* house-win chip sweep layer */
 .chip-fly {
