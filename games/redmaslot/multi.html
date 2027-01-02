@@ -4,11 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<title>[W] 레드마 멀티 슬롯 v38</title>
+<title>[W] 레드마 멀티 슬롯 v39</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
+<link rel="stylesheet" href="space-bg.css?v=39">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -27,7 +28,7 @@
   .mbar {
     flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 8px;
     padding: calc(4px + env(safe-area-inset-top, 0px)) 10px 4px;
-    background: linear-gradient(180deg, #121826 0%, #0A0F1A 100%);
+    background: linear-gradient(180deg, rgba(18,24,38,.86) 0%, rgba(10,15,26,.8) 100%);
     border-bottom: 1px solid rgba(251,191,36,.28);
     box-shadow: 0 4px 16px rgba(0,0,0,.5);
     z-index: 5;
@@ -89,13 +90,14 @@
 
   /* ---------------- 분할 스테이지 (PC 좌우 2분할 · 모바일 상하 2분할) ---------------- */
   .mstage {
+    position: relative; z-index: 1;
     flex: 1 1 auto; min-height: 0;
     display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr 1fr;
     gap: 6px; padding: 4px;
     background:
       radial-gradient(circle at 12% 6%, rgba(245,158,11,.10), transparent 40%),
       radial-gradient(circle at 88% 10%, rgba(34,211,238,.10), transparent 42%),
-      #04070d;
+      rgba(4,7,13,.28);
   }
   .mstage[data-count="1"] { grid-template-columns: 1fr; grid-template-rows: 1fr; }
   /* v33: 3개 선택 시 모바일은 상하 3분할 */
@@ -142,16 +144,19 @@
 
   /* ---------------- 하단 고정 전체 SPIN ---------------- */
   .mfoot {
+    position: relative; z-index: 1;
     flex: none; padding: 3px 10px calc(5px + env(safe-area-inset-bottom, 0px));
-    background: linear-gradient(180deg, rgba(10,14,24,.92) 0%, #070B14 100%);
+    background: linear-gradient(180deg, rgba(10,14,24,.66) 0%, rgba(6,10,19,.86) 100%);
     border-top: 1px solid rgba(251,191,36,.28);
     display: flex; justify-content: center;
   }
+  /* v39: 하단 전체 스핀 자리를 가로 50:50 두 버튼(왼쪽 전체 스핀 · 오른쪽 50판 오토)으로 분할 */
+  .msplit { display: flex; align-items: stretch; width: min(100%, 560px); gap: 6px; }
   .mspin {
     position: relative; overflow: hidden;
-    width: min(100%, 560px); height: 44px; border-radius: 999px;
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    font-size: 19px; font-weight: 900; letter-spacing: .12em; line-height: 1;
+    flex: 1 1 0; min-width: 0; height: 44px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    font-size: clamp(16px, 4.7vw, 19px); font-weight: 900; letter-spacing: .07em; line-height: 1;
     color: #FFF7D6; text-shadow: 0 2px 0 rgba(120,8,34,.55), 0 0 14px rgba(253,230,138,.45);
     background: linear-gradient(180deg, #FF8A5C 0%, #F43F5E 46%, #B4123C 100%);
     border: 2px solid rgba(255,224,150,.9);
@@ -162,8 +167,23 @@
     content: ""; position: absolute; inset: 4px 6px auto 6px; height: 42%; border-radius: 999px;
     background: linear-gradient(180deg, rgba(255,255,255,.36), rgba(255,255,255,.02)); pointer-events: none;
   }
-  .mspin .ms-ico { font-size: 20px; line-height: 1; text-shadow: none; }
+  .mspin .ms-ico { position: relative; z-index: 1; font-size: 19px; line-height: 1; text-shadow: none; }
+  .mspin .ms-label { position: relative; z-index: 1; }
   .mspin:active { transform: scale(.985); }
+  /* v39: 오른쪽 절반 — 50판 오토 (골드) · 실행 중에는 정지 + 남은 판수 */
+  .mspin.ms-auto {
+    color: #2B1500; text-shadow: 0 1px 0 rgba(255,246,214,.6);
+    background: linear-gradient(180deg, #FFE27A 0%, #FBBF24 48%, #D97706 100%);
+    border-color: rgba(255,240,190,.95);
+    box-shadow: 0 10px 26px -10px rgba(245,158,11,.65), 0 0 22px rgba(251,191,36,.32), inset 0 1px 0 rgba(255,255,255,.55), inset 0 -8px 16px rgba(146,64,14,.32);
+  }
+  .mspin.ms-auto.is-stop {
+    color: #E2E8F0; text-shadow: none;
+    background: linear-gradient(180deg, #3B4A63, #1B2436);
+    border-color: rgba(190,210,240,.55);
+    box-shadow: 0 10px 26px -14px rgba(0,0,0,.6), inset 0 1px 0 rgba(255,255,255,.12);
+  }
+  .mspin.ms-auto.is-stop .ms-label { letter-spacing: .03em; }
   .mspin.fire { animation: mspinFire .42s ease; }
   @keyframes mspinFire {
     0% { filter: brightness(1); }
@@ -174,9 +194,16 @@
 </style>
 </head>
 <body>
+  <!-- v39 — 사이버틱 우주 배경 (성운·궤도 링·별빛·유성·빛입자) : 패널 사이 여백·상하단에 은은하게 보임 -->
+  <div class="rsb" id="redmaSpaceBg" aria-hidden="true">
+    <i class="rsb-neb rsb-neb-1"></i><i class="rsb-neb rsb-neb-2"></i><i class="rsb-neb rsb-neb-3"></i>
+    <i class="rsb-ring rsb-ring-1"></i><i class="rsb-ring rsb-ring-2"></i><i class="rsb-ring rsb-ring-3"></i>
+    <canvas class="rsb-canvas" id="redmaSpaceSky"></canvas>
+    <i class="rsb-vig"></i>
+  </div>
   <header class="mbar">
     <button type="button" class="mback" id="btnBack">← 대기 창</button>
-    <h1 class="mtitle">REDMA MULTI SLOT <span class="mver">v38</span></h1>
+    <h1 class="mtitle">REDMA MULTI SLOT <span class="mver">v39</span></h1>
     <div class="msound" role="group" aria-label="머신별 소리 켜기/끄기">
       <span class="mnote">한 번에 한 머신만 소리 ON</span>
       <button type="button" class="sbtn" data-machine="redma" id="sndRedma" aria-pressed="false">🔇 적토마</button>
@@ -189,13 +216,17 @@
   <main class="mstage" id="mstage" data-count="0"></main>
 
   <footer class="mfoot">
-    <button type="button" class="mspin" id="btnSpinAll" aria-label="열린 모든 머신 동시 SPIN"><span class="ms-ico" aria-hidden="true">⚡</span>전체 SPIN</button>
+    <div class="msplit" id="mspinSplit" role="group" aria-label="전체 스핀 · 50판 오토">
+      <button type="button" class="mspin" id="btnSpinAll" aria-label="열린 모든 머신 동시 1회 스핀"><span class="ms-ico" aria-hidden="true">⚡</span><span class="ms-label">전체 스핀</span></button>
+      <button type="button" class="mspin ms-auto" id="btnAuto50" aria-pressed="false" aria-label="열린 모든 머신 50판 오토 스핀"><span class="ms-ico" aria-hidden="true">🔁</span><span class="ms-label" id="auto50Label">50판 오토</span></button>
+    </div>
   </footer>
 
+<script src="space-bg.js?v=39"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=38';
+  var V = 'v=39';
   var params = new URLSearchParams(location.search);
 
   /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 */
@@ -280,11 +311,107 @@
     }
   });
 
-  /* ---------------- 전체 SPIN (열린 모든 머신 동시 실행) ---------------- */
+  /* ---------------- 전체 스핀 (열린 모든 머신 동시 1회 실행) ---------------- */
   var btnSpinAll = document.getElementById('btnSpinAll');
   btnSpinAll.addEventListener('click', function () {
+    if (autoRunning) return;   /* 50판 오토 중에는 1회 전체 스핀 잠금(남은 판수 보호) */
     order.forEach(function (id) { post(id, { source: 'redgame-multi', type: 'rg-spin' }); });
     btnSpinAll.classList.remove('fire'); void btnSpinAll.offsetWidth; btnSpinAll.classList.add('fire');
+  });
+
+  /* ---------------- v39 · 50판 오토 (열린 모든 머신 동시 50판 자동 스핀) ----------------
+     머신(app.js)은 손대지 않고, 같은 출처 iframe 안의 기존 AUTO 50 버튼(#btnAuto50)을 대신 눌러
+     그 머신의 자동 스핀(startAuto(50)·stopAuto)을 그대로 쓴다. 남은 판수는 각 머신 state(auto·busy)를 읽어
+     가장 느린 머신 기준으로 표시하고, 다시 누르면 모든 머신에 정지를 걸어 즉시 멈춘다. */
+  var btnAuto50 = document.getElementById('btnAuto50');
+  var auto50Label = document.getElementById('auto50Label');
+  var autoRunning = false, autoTimer = null, autoLeft = -1, autoPending = [], autoStartedAt = 0;
+  var AUTO_N = 50, AUTO_POLL_MS = 120;
+
+  function childState(id) {
+    try {
+      var w = frames[id] && frames[id].contentWindow;
+      var api = w && w.__redmaslot;
+      return api && api.state ? api.state : null;
+    } catch (e) { return null; }
+  }
+  function childBtn(id, sel) {
+    try {
+      var d = frames[id] && frames[id].contentDocument;
+      return d ? d.querySelector(sel) : null;
+    } catch (e) { return null; }
+  }
+  function clickChild(id, sel) {
+    var b = childBtn(id, sel);
+    if (!b) return false;
+    try { b.click(); return true; } catch (e) { return false; }
+  }
+  function renderAuto50(left) {
+    auto50Label.textContent = autoRunning ? ('정지 (' + Math.max(0, left) + ')') : '50판 오토';
+  }
+
+  function startAuto50() {
+    autoPending = [];
+    order.forEach(function (id) {
+      var s = childState(id);
+      if (s && s.autoTotal === AUTO_N) return;              /* 이미 50판 오토 중이면 그대로 합류 */
+      if (s && clickChild(id, '#btnAuto50')) return;        /* 머신의 기존 AUTO 50 시작 */
+      autoPending.push(id);                                  /* 아직 로드 전 → 다음 틱에 다시 시도 */
+    });
+    autoRunning = true; autoStartedAt = Date.now(); autoLeft = AUTO_N;
+    btnAuto50.classList.add('is-stop'); btnAuto50.setAttribute('aria-pressed', 'true');
+    btnSpinAll.disabled = true;
+    renderAuto50(AUTO_N);
+    if (autoTimer) clearInterval(autoTimer);
+    autoTimer = setInterval(autoTick, AUTO_POLL_MS);
+  }
+
+  function endAuto50() {
+    autoRunning = false; autoPending = []; autoLeft = -1;
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    btnAuto50.classList.remove('is-stop'); btnAuto50.setAttribute('aria-pressed', 'false');
+    btnSpinAll.disabled = false;
+    renderAuto50(0);
+  }
+
+  function stopAuto50() {
+    order.forEach(function (id) {
+      var s = childState(id);
+      if (s && s.autoTotal === AUTO_N) clickChild(id, '#btnAuto50');   /* 머신의 자동 정지 */
+    });
+    endAuto50();
+  }
+
+  function autoTick() {
+    if (!autoRunning) return;
+    if (autoPending.length) {
+      autoPending = autoPending.filter(function (id) {
+        var s = childState(id);
+        if (!s) return true;                               /* 아직 로드 전 */
+        if (s.autoTotal !== AUTO_N) clickChild(id, '#btnAuto50');
+        return false;
+      });
+      if (autoPending.length && Date.now() - autoStartedAt > 10000) { stopAuto50(); return; }
+    }
+    var any = false, left = 0;
+    order.forEach(function (id) {
+      var s = childState(id); if (!s) return;
+      if (s.autoTotal > 0) {
+        any = true;
+        left = Math.max(left, Math.min(AUTO_N, (s.auto || 0) + (s.busy ? 1 : 0)));
+      }
+    });
+    if (any) {
+      if (left !== autoLeft) { autoLeft = left; renderAuto50(left); }
+      return;
+    }
+    if (!autoPending.length) endAuto50();                 /* 모든 머신 50판 완주 */
+  }
+
+  btnAuto50.addEventListener('click', function () {
+    btnAuto50.classList.remove('fire'); void btnAuto50.offsetWidth; btnAuto50.classList.add('fire');
+    if (autoRunning) { stopAuto50(); return; }
+    startAuto50();
   });
 
   document.getElementById('btnBack').addEventListener('click', function () {

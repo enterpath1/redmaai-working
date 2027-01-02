@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0A0E17">
 <title>[W] 레드마 슬롯 · 대기 창</title>
+<link rel="stylesheet" href="space-bg.css?v=39">
 <style>
   :root {
     --bg: #080C15;
@@ -27,15 +28,10 @@
   body {
     display: flex; flex-direction: column; align-items: center;
     padding: 16px 16px 28px;
-    background-image:
-      radial-gradient(circle at 20% 8%, rgba(245,158,11,.14), transparent 42%),
-      radial-gradient(circle at 82% 16%, rgba(34,211,238,.12), transparent 40%),
-      radial-gradient(circle at 50% 90%, rgba(225,29,72,.12), transparent 45%),
-      linear-gradient(rgba(255,255,255,.025) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255,255,255,.025) 1px, transparent 1px);
-    background-size: auto, auto, auto, 28px 28px, 28px 28px;
+    /* v39: 바탕은 사이버틱 우주 배경(.rsb, space-bg.css + space-bg.js)이 맡는다 */
+    background: #04050e;
   }
-  .wrap { width: 100%; max-width: 480px; }
+  .wrap { position: relative; z-index: 1; width: 100%; max-width: 480px; }
 
   .hdr {
     display: flex; align-items: flex-start; justify-content: space-between;
@@ -446,11 +442,18 @@
 </style>
 </head>
 <body>
+  <!-- v39 — 사이버틱 우주 배경 (성운·궤도 링·별빛·유성·빛입자) : 화면 고정 · 클릭 방해 0 -->
+  <div class="rsb" id="redmaSpaceBg" aria-hidden="true">
+    <i class="rsb-neb rsb-neb-1"></i><i class="rsb-neb rsb-neb-2"></i><i class="rsb-neb rsb-neb-3"></i>
+    <i class="rsb-ring rsb-ring-1"></i><i class="rsb-ring rsb-ring-2"></i><i class="rsb-ring rsb-ring-3"></i>
+    <canvas class="rsb-canvas" id="redmaSpaceSky"></canvas>
+    <i class="rsb-vig"></i>
+  </div>
   <div class="wrap">
     <header class="hdr">
       <div>
         <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
-        <h1 class="title">REDMA SLOT <span class="ver">v38</span></h1>
+        <h1 class="title">REDMA SLOT <span class="ver">v39</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
     </header>
@@ -529,10 +532,11 @@
 
   <div class="lobby-toast" id="lobbyToast" role="status" hidden></div>
 
+<script src="space-bg.js?v=39"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=38';
+  var V = 'v=39';
 
   /* ============================================================
      잭팟 풀 · 최근 당첨 기록 (각 머신이 app.js 에서 쓰는 키 그대로 읽는다)
