@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -17,7 +17,7 @@
   <!-- ═══════════ OPENING FILM (auto plays · 건너뛰기 always available) ═══════════ -->
   <div id="opening" class="opening" aria-label="오프닝 영상">
     <div class="opening-frame">
-      <video id="openingVideo" class="opening-video" src="assets/opening-v8.mp4?v=27" playsinline preload="none" disablepictureinpicture></video>
+      <video id="openingVideo" class="opening-video" src="assets/opening-v8.mp4?v=28" playsinline preload="none" disablepictureinpicture></video>
     </div>
     <div class="opening-shade" aria-hidden="true"></div>
     <div class="opening-bar">
@@ -87,6 +87,11 @@
       <button type="button" id="settingsBtn" class="settings-btn" aria-label="설정" aria-haspopup="dialog" aria-expanded="false" aria-controls="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><path d="M19.2 14.6a1.55 1.55 0 0 0 .31 1.71l.05.05a1.88 1.88 0 1 1-2.66 2.66l-.05-.05a1.55 1.55 0 0 0-1.71-.31 1.55 1.55 0 0 0-.94 1.42v.14a1.88 1.88 0 1 1-3.76 0v-.07a1.55 1.55 0 0 0-1-1.42 1.55 1.55 0 0 0-1.71.31l-.05.05a1.88 1.88 0 1 1-2.66-2.66l.05-.05a1.55 1.55 0 0 0 .31-1.71 1.55 1.55 0 0 0-1.42-.94H3.32a1.88 1.88 0 1 1 0-3.76h.07a1.55 1.55 0 0 0 1.42-1 1.55 1.55 0 0 0-.31-1.71l-.05-.05A1.88 1.88 0 1 1 7.11 4.1l.05.05a1.55 1.55 0 0 0 1.71.31h.07a1.55 1.55 0 0 0 .94-1.42V2.9a1.88 1.88 0 1 1 3.76 0v.07a1.55 1.55 0 0 0 .94 1.42 1.55 1.55 0 0 0 1.71-.31l.05-.05a1.88 1.88 0 1 1 2.66 2.66l-.05.05a1.55 1.55 0 0 0-.31 1.71v.07a1.55 1.55 0 0 0 1.42.94h.14a1.88 1.88 0 1 1 0 3.76h-.07a1.55 1.55 0 0 0-1.42.94z"/></svg>
         <span class="settings-btn-label">설정</span>
+      </button>
+      <!-- v28 — 🚪 나가기: REDMA RESORT 로비 허브로 이동 (온라인 2인 방이면 먼저 안전 퇴장 · 최신 보유 레드 localStorage 저장) -->
+      <button type="button" id="exitBtn" class="exit-btn" aria-label="나가기 — REDMA RESORT 로비로 이동" title="REDMA RESORT 로비로 나가기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 20.5H5.2a1.7 1.7 0 0 1-1.7-1.7V5.2a1.7 1.7 0 0 1 1.7-1.7H9"/><path d="M15.6 16.6 20 12l-4.4-4.6"/><path d="M20 12H9.2"/></svg>
+        <span class="exit-btn-label">나가기</span>
       </button>
     </div>
   </header>
@@ -658,6 +663,6 @@
   <audio id="bgmAudio" class="bgm-audio" src="assets/bgm-velvet-noir.mp3" loop preload="auto" playsinline aria-hidden="true"></audio>
 </div>
 
-<script type="module" src="app.js?v=27"></script>
+<script type="module" src="app.js?v=28"></script>
 </body>
 </html>

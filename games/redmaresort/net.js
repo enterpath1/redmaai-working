@@ -29,7 +29,7 @@ import {
   MAX_BALANCE,
   totalOf,
   emptyBets,
-} from './state.js?v=27';
+} from './state.js?v=28';
 
 export const ONLINE_SEAT_COLORS = ['#e8b84b', '#35cfe0']; // 좌석 1 골드 · 좌석 2 시안
 export const NICK_KEY = 'redmaresort_nickname_v1';

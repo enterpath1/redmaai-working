@@ -5,10 +5,10 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=27';
-import { ResortNet, OnlineTableAdapter, ONLINE_SEAT_COLORS, NICK_KEY } from './net.js?v=27';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=27';
-import { BaccaratAudio } from './audio.js?v=27';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=28';
+import { ResortNet, OnlineTableAdapter, ONLINE_SEAT_COLORS, NICK_KEY } from './net.js?v=28';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=28';
+import { BaccaratAudio } from './audio.js?v=28';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -30,7 +30,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=27';
+} from './cards.js?v=28';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -67,6 +67,8 @@ const els = {
   soundBtn: $('soundBtn'),
   // v15 — ⚙ 설정 drawer
   settingsBtn: $('settingsBtn'),
+  // v28 — 🚪 나가기 (REDMA RESORT 로비 허브로)
+  exitBtn: $('exitBtn'),
   settings: $('settings'),
   settingsBackdrop: $('settingsBackdrop'),
   settingsClose: $('settingsClose'),
@@ -3640,6 +3642,37 @@ async function joinOnlineRoom() {
   }
 }
 
+/* ============================================================================
+ * v28 — 🚪 나가기: REDMA RESORT 통합 로비 허브(games/redmaresort-hub/)로 이동
+ *   · 온라인 2인 방이면 먼저 leaveOnline() — 최신 보유 레드를 1인 지갑(localStorage)에 즉시 저장하고 방을 안전하게 나간다.
+ *   · 1인(로컬 2인 포함)이면 미확정 베팅을 환불하고 현재 지갑을 localStorage에 확정 저장한다.
+ * ========================================================================== */
+const EXIT_LOBBY_URL = '../redmaresort-hub/index.html';
+
+/** 나가기 직전 현재 보유 레드를 localStorage(1인 지갑)에 확정 저장 — 온라인이면 방도 안전하게 나간다 */
+function saveWalletForExit() {
+  try {
+    if (onlineActive()) {
+      leaveOnline(true);
+      return;
+    }
+    if (adapter === soloAdapter) {
+      const s = soloAdapter.getSnapshot();
+      const n = s.maxSeats || 6;
+      for (let i = 0; i < n; i++) soloAdapter.refundSeatBets(i);
+      if (typeof soloAdapter._save === 'function') soloAdapter._save();
+    }
+  } catch (_e) {
+    /* 저장 실패해도 이동은 그대로 진행 */
+  }
+}
+
+/** 🚪 나가기 → 로비 허브 */
+function exitToLobby() {
+  saveWalletForExit();
+  window.location.href = EXIT_LOBBY_URL;
+}
+
 /** 방 나가기 · 1인 복귀 */
 function leaveOnline(silent) {
   const oa = online.adapter;
@@ -4057,6 +4090,15 @@ function bindEvents() {
     audio.play('click');
     toggleSettings();
   });
+  // v28 — 🚪 나가기: 온라인 방이면 안전 퇴장·지갑 저장 후 → REDMA RESORT 로비 허브로 이동
+  if (els.exitBtn) {
+    els.exitBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      audio.unlock();
+      audio.play('click');
+      exitToLobby();
+    });
+  }
   // v22 — 상단 + 리필 버튼: 항상 클릭 가능. 1,000 미만이면 100,000으로 충전, 이상이면 잔액은 그대로 두고 안내 토스트.
   els.balanceBtn.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -4554,6 +4596,7 @@ window.__redmaBaccarat = {
   openOnlineModal,
   closeOnlineModal,
   leaveOnline,
+  exitToLobby,
   getSideHitFxState: sideHitFxState,
   collectSideHits,
   getCutCardState: () => {
