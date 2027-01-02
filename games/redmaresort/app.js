@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=21';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=21';
-import { BaccaratAudio } from './audio.js?v=21';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=22';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=22';
+import { BaccaratAudio } from './audio.js?v=22';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=21';
+} from './cards.js?v=22';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -218,6 +218,8 @@ const view = {
   roadModalOpen: false,
   natHorseTimer: null,
   openTimers: [],
+  revealedAt: {},
+  openStartedAt: {},
 };
 
 /* ============================================================================
@@ -238,9 +240,22 @@ function render(s) {
     b.disabled = s.phase !== 'betting' || !view.introDone;
   }
 
-  // balance pill (active seat)
-  els.balanceValue.textContent = formatRed(activeSeat.balance);
-  els.balanceBtn.classList.toggle('is-low', activeSeat.balance < MIN_CHIP && s.phase === 'betting');
+  // balance pill — v22: 상단 + 리필 버튼은 항상 클릭 가능.
+  //   보유 레드 1,000 미만 → 더 선명/강조(is-low) · 이상 → 차분한 톤(is-locked), 클릭하면 안내 토스트
+  const activeBalance = activeSeat.balance;
+  const refillReady = activeBalance < REFILL_MIN_BALANCE && s.phase === 'betting' && view.introDone && !view.busy;
+  const refillLocked = activeBalance >= REFILL_MIN_BALANCE;
+  els.balanceValue.textContent = formatRed(activeBalance);
+  els.balanceBtn.disabled = false;
+  els.balanceBtn.classList.toggle('is-low', refillReady);
+  els.balanceBtn.classList.toggle('is-locked', refillLocked);
+  els.balanceBtn.title = refillReady
+    ? `누르면 ${formatRed(REFILL_TARGET)} 레드로 리필`
+    : '보유 레드 1,000 미만일 때 리필 가능';
+  els.balanceBtn.setAttribute(
+    'aria-label',
+    refillReady ? `잔액 ${formatRed(activeBalance)} 레드 · 리필하기` : `잔액 ${formatRed(activeBalance)} 레드 · 보유 레드 1,000 미만일 때 리필 가능`
+  );
 
   // bottom dock bank readout + header BET pill
   const tableBet = s.seats.reduce((sum, seat) => sum + (seat.totalBet || 0), 0);
@@ -294,9 +309,19 @@ function render(s) {
   // v9 — black dealing shoe: card stack thickness follows the shoe counter
   updateShoe(s);
 
-  // v15 — ⚙ 설정 '리필' 캡션 + 패널이 열려 있으면 설정 상태 동기화
+  // v15/v22 — ⚙ 설정 '리필' 캡션 + 잠금 안내(항상 클릭 가능 · 보유 레드 1,000 미만일 때만 실제 충전) + 패널 동기화
   if (els.setRefillNote) {
-    els.setRefillNote.textContent = `${activeSeat.name} · ${formatRed(activeSeat.balance)} → +${formatRed(REFILL_AMOUNT)} 레드`;
+    els.setRefillNote.textContent =
+      activeBalance < REFILL_MIN_BALANCE
+        ? `${activeSeat.name} · ${formatRed(activeBalance)} → ${formatRed(REFILL_TARGET)} 레드`
+        : '보유 레드 1,000 미만일 때 리필 가능';
+  }
+  if (els.setRefill) {
+    els.setRefill.disabled = false;
+    els.setRefill.classList.toggle('is-locked', refillLocked);
+    els.setRefill.title = refillReady
+      ? `누르면 ${formatRed(REFILL_TARGET)} 레드로 리필`
+      : '보유 레드 1,000 미만일 때 리필 가능';
   }
   if (settingsOpen()) syncSettingsUI();
 
@@ -660,7 +685,14 @@ function paintBadges(round) {
       return !!(sl && sl.querySelector('.card'));
     });
     const baseRevealed = dealtKeys.length >= 2 && view.revealed.has(`${side.toLowerCase()}1`) && view.revealed.has(`${side.toLowerCase()}2`);
-    if (baseRevealed) {
+    // v22 — the side's total badge waits until every card of that side has FULLY finished
+    // opening (no card still in its cinematic 3D flip), so P badge pops after P2 ends and
+    // the B badge after B2 ends.
+    const stillTurning = keys.some((k) => {
+      const sl = slotEl(k);
+      return !!(sl && sl.classList.contains('is-cinema-slot'));
+    });
+    if (baseRevealed && !stillTurning) {
       let total = 0;
       for (const k of dealtKeys) {
         if (!view.revealed.has(k)) continue;
@@ -709,6 +741,8 @@ function startRound(round) {
   view.shownRoundId = round.id;
   view.slots = assignSlots(round);
   view.revealed = new Set();
+  view.revealedAt = {};
+  view.openStartedAt = {};
   view.squeeze = null;
   els.quickOpen.hidden = true;
   els.squeezeHint.hidden = true;
@@ -817,7 +851,7 @@ async function dealNextOpeningHand() {
   render(adapter.getSnapshot());
 }
 
-/* ══════════════════════════ v17 — CINEMATIC 3D CARD OPEN (v18 — 1.44× slower clock · ONE rigid body) ══════════════════════════
+/* ═══════════════════ v17 — CINEMATIC 3D CARD OPEN (v18 — 1.44× slower clock · ONE rigid body) ═══════════════════
  * style.css: `.card-inner` (preserve-3d) carries cardFlip3D 1.18 s; the outer `.card` carries
  * cardLiftOpen / cardGroundShadow 1.18 s.  The front sheet (numbers + pips) has no transform,
  * scale, brightness or sheen of its own — it is glued to the back sheet inside the same body.
@@ -825,12 +859,16 @@ async function dealNextOpeningHand() {
  *   flip overshoot (183°→178°) and the landing bounce (0.6px) are removed for a single settle.
  *   · the back crosses the 90° edge (rotateY 30°→92° bezier) at ~50.7 % → 598 ms:
  *     the face + score badge appear exactly then
- *   · each next card starts lifting 540 ms after the previous → ~45.8 % overlap cadence
- *     (v17: 380 ms of 820 ms = 46.3 %), a dealer's hand-over rhythm instead of a 착착착 metronome
+ *   · v22 — FULLY SEQUENTIAL dealer rhythm: P1 → P2 → B1 → B2, NEVER two cards in motion at
+ *     once. Each card finishes its whole 1.18 s flip/lift/settle first, then a short breath
+ *     (160 ms within a side · 240 ms when the hand passes PLAYER → BANKER) before the next
+ *     card starts. The old overlapping stagger is gone.
  */
 const OPEN_MOTION_MS = 1180;
 const OPEN_REVEAL_MS = 598;
-const OPEN_STAGGER_MS = 540;
+const OPEN_PAUSE_SAME_SIDE_MS = 160; // P1→P2 · B1→B2 (and P3/B3 own hold)
+const OPEN_PAUSE_NEXT_SIDE_MS = 240; // P2→B1, after the PLAYER total badge has popped
+const OPEN_ORDER = ['p1', 'p2', 'b1', 'b2', 'p3', 'b3']; // v22 — PLAYER fully, then BANKER
 
 function clearCinemaOpen() {
   if (view.openTimers && view.openTimers.length) {
@@ -858,15 +896,20 @@ function openCardCinematic(key, item, round, token) {
   slot.classList.remove('is-cinema-slot');
   void card.offsetWidth; // flush → keyframes restart cleanly for this card
   slot.classList.add('is-cinema-slot');
+  view.openStartedAt[key] = performance.now();
   card.classList.add('is-up', 'is-cinema-open');
   const tReveal = setTimeout(() => {
     if (token !== view.seq) return;
     view.revealed.add(key);
+    view.revealedAt[key] = performance.now();
     paintBadges(round || adapter.getSnapshot().round);
   }, OPEN_REVEAL_MS);
   const tClean = setTimeout(() => {
+    if (token !== view.seq) return;
     card.classList.remove('is-cinema-open');
     slot.classList.remove('is-cinema-slot');
+    // v22 — the side's 2-card total badge pops only once its card has FULLY finished opening
+    paintBadges(round || adapter.getSnapshot().round);
   }, OPEN_MOTION_MS + 70);
   view.openTimers.push(tReveal, tClean);
 }
@@ -922,35 +965,32 @@ function transitionCardCount(side, n) {
 }
 
 /**
- * v17/v20 — cinematic auto-open run: consecutive cards start 540 ms apart while the
- * previous one is still turning over (1.18 s single rigid 3D body · 598 ms badge).
- * Resolves after the last card has settled back onto the felt.
+ * v22 — cinematic auto-open run, FULLY SEQUENTIAL: one card at a time in P1 → P2 → B1 → B2
+ * order. Each card's 1.18 s rigid 3D flip/lift/settle ends completely before the next card
+ * starts, with a short breath (160 ms same side · 240 ms PLAYER → BANKER). No overlap.
+ * Resolves after the last card has finished settling (+ pad).
  */
 async function autoOpenStaggered(items, round, token, { pad = 160 } = {}) {
-  let nextOpenAt = performance.now();
-  let lastOpenAt = 0;
-  for (const item of items) {
+  const rank = (k) => {
+    const i = OPEN_ORDER.indexOf(k);
+    return i < 0 ? OPEN_ORDER.length : i;
+  };
+  const ordered = items.slice().sort((a, b) => rank(a.key) - rank(b.key));
+  for (let i = 0; i < ordered.length; i++) {
     if (token !== view.seq) return;
-    const waitMs = nextOpenAt - performance.now();
-    if (waitMs > 0) {
-      await wait(waitMs);
-      if (token !== view.seq) return;
-    }
+    const item = ordered[i];
     const cardEl = slotEl(item.key) && slotEl(item.key).querySelector('.card');
     if (!cardEl) continue;
-    const startedAt = performance.now();
-    lastOpenAt = startedAt;
-    nextOpenAt = startedAt + OPEN_STAGGER_MS;
     openCardCinematic(item.key, item, round, token);
-  }
-  if (lastOpenAt) {
-    // let the last opened card finish settling back onto the felt before moving on
-    const remain = lastOpenAt + OPEN_MOTION_MS - performance.now();
+    // v22 — measure the 1.18 s motion + breath from the exact moment this card's open began
+    // (openStartedAt is stamped after the layout flush), so the next card never starts early.
+    const startedAt = view.openStartedAt[item.key] || performance.now();
+    const next = ordered[i + 1];
+    const hold = next ? (next.side === item.side ? OPEN_PAUSE_SAME_SIDE_MS : OPEN_PAUSE_NEXT_SIDE_MS) : pad;
+    const remain = startedAt + OPEN_MOTION_MS + hold - performance.now();
     if (remain > 0) await wait(remain);
-    if (token !== view.seq) return;
-    await wait(pad);
-    if (token !== view.seq) return;
   }
+  if (token !== view.seq) return;
 }
 
 /** Squeeze the given cards strictly one after another (only the side(s) the player bet on). */
@@ -1048,7 +1088,7 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
   view.squeezeQueue = baseSqueeze.map((it) => ({ key: it.key, side: it.side, idx: it.idx }));
   const autoPad = isOpenMode || squeezeSides.length === 0 ? 240 : 160;
 
-  // 2) every base card NOT in the squeeze queue opens automatically (v18: 1.18 s · 540 ms stagger)
+  // 2) every base card NOT in the squeeze queue opens automatically (v22: 1.18 s each, fully sequential P1→P2→B1→B2)
   await autoOpenStaggered(baseAuto, round, token, { pad: autoPad });
   if (token !== view.seq) return;
   // 3) squeeze every base card of the bet side(s), one after another
@@ -1278,6 +1318,7 @@ async function finishSqueeze(s, via) {
   card.classList.remove('is-down');
   card.classList.add('is-up');
   view.revealed.add(s.key);
+  view.revealedAt[s.key] = performance.now();
   paintBadges(s.round);
   audio.play('flip');
   await wait(620);
@@ -1574,7 +1615,7 @@ function naturalFxState() {
 /** Top-centre dealer tray: five real denomination chip stacks in a black acrylic rack. */
 function buildDealerTray() {
   if (!els.dealerTrayWell) return;
-  const cols = [10000, 50000, 100000, 500000, 1000000];
+  const cols = [1000, 5000, 10000, 50000, 100000]; // v22 — 1K · 5K · 10K · 50K · 100K
   els.dealerTrayWell.innerHTML = cols
     .map((d) => {
       const c = CHIP_COLORS[d];
@@ -1849,6 +1890,8 @@ function prepareRevealRound(round) {
   view.shownRoundId = round.id;
   view.slots = assignSlots(round);
   view.revealed = new Set();
+  view.revealedAt = {};
+  view.openStartedAt = {};
   view.squeeze = null;
   els.quickOpen.hidden = true;
   els.squeezeHint.hidden = true;
@@ -2159,11 +2202,11 @@ async function toggleFullscreen() {
 /* ============================================================================
  * EVENTS
  * ========================================================================== */
-function toast(msg) {
+function toast(msg, duration = 2400) {
   els.toast.textContent = msg;
   els.toast.classList.add('is-show');
   if (view.toastTimer) clearTimeout(view.toastTimer);
-  view.toastTimer = setTimeout(() => els.toast.classList.remove('is-show'), 2400);
+  view.toastTimer = setTimeout(() => els.toast.classList.remove('is-show'), duration);
 }
 
 function shakeEl(el) {
@@ -2489,12 +2532,35 @@ function bindEvents() {
     audio.play('click');
     toggleSettings();
   });
+  // v22 — 상단 + 리필 버튼: 항상 클릭 가능. 1,000 미만이면 100,000으로 충전, 이상이면 잔액은 그대로 두고 안내 토스트.
   els.balanceBtn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!view.introDone) return;
     audio.unlock();
-    if (settingsOpen()) closeSettings();
-    else openSettings({ flashRefill: true });
+    const cur = adapter.getSnapshot();
+    const seat = cur.seats[Math.min(cur.activeSeat, cur.seats.length - 1)];
+    if (seat.balance >= REFILL_MIN_BALANCE) {
+      audio.play('click');
+      toast('보유 레드가 1,000 미만일 때 리필할 수 있어요', 2200);
+      if (settingsOpen()) syncSettingsUI();
+      return;
+    }
+    if (view.busy || cur.phase !== 'betting') {
+      toast('지금은 리필할 수 없습니다');
+      return;
+    }
+    const res = adapter.sendAction({ type: 'REFILL' });
+    if (res.ok && res.added > 0) {
+      audio.play('chip');
+      toast('100,000 레드로 리필됐어요!', 2200);
+    } else if (res.ok) {
+      toast(`최대 보유 한도(${formatRed(MAX_BALANCE)} 레드)입니다`);
+    } else if (res.reason === 'balance-too-high') {
+      toast('보유 레드가 1,000 미만일 때 리필할 수 있어요', 2200);
+    } else {
+      toast('지금은 리필할 수 없습니다');
+    }
+    if (settingsOpen()) syncSettingsUI();
   });
   els.settingsClose.addEventListener('click', () => {
     audio.play('click');
@@ -2580,13 +2646,28 @@ function bindEvents() {
   // 05 · 게임 관리
   if (els.setRefill) {
     els.setRefill.addEventListener('click', () => {
-      if (!view.introDone || view.busy) return;
+      if (!view.introDone) return;
+      const cur = adapter.getSnapshot();
+      const seat = cur.seats[Math.min(cur.activeSeat, cur.seats.length - 1)];
+      if (seat.balance >= REFILL_MIN_BALANCE) {
+        audio.play('click');
+        toast('보유 레드가 1,000 미만일 때 리필할 수 있어요', 2200);
+        syncSettingsUI();
+        return;
+      }
+      if (view.busy || cur.phase !== 'betting') {
+        toast('지금은 리필할 수 없습니다');
+        syncSettingsUI();
+        return;
+      }
       const res = adapter.sendAction({ type: 'REFILL' });
       if (res.ok && res.added > 0) {
         audio.play('chip');
-        toast(`+${formatRed(res.added)} 레드 리필 완료`);
+        toast('100,000 레드로 리필됐어요!', 2200);
       } else if (res.ok) {
         toast(`최대 보유 한도(${formatRed(MAX_BALANCE)} 레드)입니다`);
+      } else if (res.reason === 'balance-too-high') {
+        toast('보유 레드가 1,000 미만일 때 리필할 수 있어요', 2200);
       } else {
         toast('지금은 리필할 수 없습니다');
       }

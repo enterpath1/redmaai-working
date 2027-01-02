@@ -505,7 +505,7 @@ export function runTests() {
 
   /* ---------------------------------------------------- formatting ----- */
   eq('formatRed', [formatRed(1000000), formatRed(0), formatRed(95000)], ['1,000,000', '0', '95,000']);
-  eq('shortRed', [shortRed(10000), shortRed(100000), shortRed(500000), shortRed(1000000)], ['10K', '100K', '500K', '1M']);
+  eq('shortRed', [shortRed(1000), shortRed(5000), shortRed(10000), shortRed(50000), shortRed(100000)], ['1K', '5K', '10K', '50K', '100K']);
 
   const passed = results.filter((r) => r.ok).length;
   const failed = results.length - passed;

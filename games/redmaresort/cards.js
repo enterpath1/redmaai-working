@@ -145,11 +145,12 @@ export function cardBackSVG() {
 
 /* -------------------------------------------------------------- chips --- */
 export const CHIP_COLORS = {
+  // v22 — 칩 5종 권종: 1K(틸) · 5K(레드) · 10K(블루) · 50K(그린) · 100K(퍼플)
+  1000: { color: '#0f7c86', deep: '#084a52', edge: '#f2e7cd', label: '1K' },
+  5000: { color: '#b23630', deep: '#7c1f1c', edge: '#f5e8cc', label: '5K' },
   10000: { color: '#2c5da8', deep: '#183a72', edge: '#f2e7cd', label: '10K' },
-  50000: { color: '#b23630', deep: '#7c1f1c', edge: '#f5e8cc', label: '50K' },
+  50000: { color: '#2f8757', deep: '#1b5c39', edge: '#f0e6cc', label: '50K' },
   100000: { color: '#6d3ca8', deep: '#45236f', edge: '#f1e3c4', label: '100K' },
-  500000: { color: '#23242a', deep: '#101115', edge: '#e8c97e', label: '500K' },
-  1000000: { color: '#2f8757', deep: '#1b5c39', edge: '#f0e6cc', label: '1M' },
 };
 
 /** Glossy 3D clay chip for the bottom rack & bet markers. */
@@ -174,7 +175,7 @@ export function chipSVG(amount) {
 /** Denomination breakdown of a bet: the real rack chips that make it up
  *  (largest first, capped at 3 visible chips for a crisp mini-stack). */
 export function chipStackFor(amount) {
-  const denoms = [1000000, 500000, 100000, 50000, 10000];
+  const denoms = [100000, 50000, 10000, 5000, 1000];
   let rest = Math.max(0, Math.round(Number(amount) || 0));
   const out = [];
   for (const d of denoms) {
@@ -184,7 +185,7 @@ export function chipStackFor(amount) {
     }
     if (out.length >= 3) break;
   }
-  if (!out.length && rest > 0) out.push(10000);
+  if (!out.length && rest > 0) out.push(1000);
   return out;
 }
 

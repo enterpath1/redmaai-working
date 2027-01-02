@@ -650,7 +650,7 @@ export function formatRed(n) {
   return v.toLocaleString('en-US');
 }
 
-/** 10000 → "10K", 100000 → "100K", 1000000 → "1M" */
+/** 1000 → "1K", 5000 → "5K", 10000 → "10K", 50000 → "50K", 100000 → "100K" */
 export function shortRed(n) {
   const v = Math.round(Number(n) || 0);
   if (v >= 1000000) {
