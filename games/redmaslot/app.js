@@ -65,6 +65,15 @@
   /* 실제 운영 예고 단계 지속(hold) — 한 단계 색은 최소 10판 ~ 최대 20판(매번 랜덤) 유지 (TEST_DEMO_CYCLE=false 경로 전용) */
   var STAGE_HOLD_MIN = 10;
   var STAGE_HOLD_MAX = 20;
+  /* v44 — 정식 운영(TEST_DEMO_CYCLE=false)에서도 1·2단계 예시 사다리가 자연스럽게 뜬다 (지루하지 않게)
+     · 결과 등급에 정확히 매칭되는 판에서만 점등(헛티저 0%) — 잡힌 결과의 planTeaser 등급을 그대로 사용
+     · 예시 종료(꽝·보너스·홀드 만료) 뒤 REAL_STAGE_GAP_MIN~MAX 판을 쉬고 다음 1단계 진입 → 실측 평균 19.9스핀 간격(목표 15~25)
+     · 자연 예고 상한은 2단계 — 3단계 이상·5단계 잭팟은 기존처럼 레드마 WILD×4 연출 때만 (희소)
+     · 예시가 꽝으로 끝날 때 '예시 스톱 보너스'는 가끔만 지급 (1단계 10% · 2단계 2%) — 매번 지급하면 RTP가 폭주한다 */
+  var REAL_STAGE_MAX = 2;
+  var REAL_STAGE_GAP_MIN = 5;
+  var REAL_STAGE_GAP_MAX = 14;
+  var REAL_STAGE_BONUS_PCT = { 1: 10, 2: 2 };
   /* v16 — 테스트 6코스 사이클: 코스 1~5 = 1~5단계 꽝(예시 스톱 보너스) · 코스 6 = 5단계 올 레드마 잭팟 → 다시 코스 1로 무한 순환
      · 0단계 시작 대기 2~3판 · 각 단계 유지(hold) 3~4판 — 6코스를 짧고 경쾌하게 반복 */
   var DEMO_COURSE_COUNT = 6;
@@ -6747,6 +6756,7 @@
      한 판이 끝나도 색은 유지되고, 더 높은 단계로 넘어갈 때만 바뀐다.
      실전에서 예시 스톱(꽝 · 0원)이면 0(시안)으로, 5단계 잭팟 완주 후에도 0(시안)으로 서서히 복귀. */
   var activeStage = 0, stageSpins = 0;
+  var realStageGap = 0;   /* v44: 정식 모드 — 예시 종료 뒤 다음 1단계 진입까지 남은 쿨다운 스핀 */
   /* v16 — 예시 진행 표시: activeStage 1~5 동안 상단에 '● ON N단계 예시중...' 고정 표시(천천히 깜빡임 · CSS stageDemoPulse),
      예시 종료(activeStage === 0) 되면 즉시 hidden 으로 깔끔하게 숨긴다 (보너스 지급 전·중 모두 포함) */
   function renderStageDemoNote(level) {
@@ -6832,6 +6842,12 @@
         sfx.riser(0.5, 0.1, 0.03);
       }, 480);
     }
+  }
+  /* v44 — 정식 모드 예시 종료: 기본색(0)으로 복귀하고 다음 1단계 진입까지 쿨다운을 건다 */
+  function retireRealStage() {
+    realStageGap = REAL_STAGE_GAP_MIN + Math.floor(Math.random() * (REAL_STAGE_GAP_MAX - REAL_STAGE_GAP_MIN + 1));
+    if (activeStage !== 0) setActiveStage(0);
+    applyStageVisual(0);
   }
   function resetStage() {
     app.removeAttribute('data-reach');
@@ -8120,9 +8136,20 @@
     }
     lastResult = res;
     var plan = planTeaser(res);
-    /* v26/v28: ① 레드마4 진입 판은 착지 전 1~4단계 불 절대 금지
-                ② 정식 운영 모드에서 아직 예시 시작 전(activeStage === 0)에는 일반 소당첨으로 1~4단계가 저절로 켜지지 않도록 완전 잠금! */
-    if (res.isRedma4Entry || (!demoOn && activeStage === 0)) plan = 0;
+    /* v26: 레드마4 진입 판은 착지 전 1~4단계 불 절대 금지 */
+    if (res.isRedma4Entry) plan = 0;
+    /* v44 — 정식 운영 모드(v28 완전 잠금 해제): 결과 등급에 정확히 매칭되는 1·2단계 예시를 자연 출현시킨다
+       · 레드마 WILD×4(4매치) 판은 착지 전 예고 없이 기존 그대로 → 축하 배너 → 5단계 JACKPOT 연출
+       · 예시가 끝난 뒤 쿨다운(REAL_STAGE_GAP_MIN~MAX) 동안은 다시 켜지 않는다
+       · 자연 예고 상한 REAL_STAGE_MAX(2) — 그 이상 등급은 예시 없이 당첨 연출만 (3단계 이상은 기존처럼 희소) */
+    if (!demoOn) {
+      var wild4Now = Array.isArray(res.lines) && res.lines.some(function (w) { return w && w.sym === 7 && w.kind === '4'; });
+      if (wild4Now) plan = 0;
+      else if (activeStage === 0) {
+        if (realStageGap > 0) { realStageGap--; plan = 0; }
+        else if (plan > REAL_STAGE_MAX) plan = REAL_STAGE_MAX;   /* 3단계 이상 등급도 자연 예고는 2단계 상한 (상한 초과 등급은 기존처럼 희소) */
+      } else if (plan > REAL_STAGE_MAX) plan = REAL_STAGE_MAX;
+    }
     var colFinals = [];
     for (var c = 0; c < 4; c++) colFinals.push([res.grid[c], res.grid[4 + c], res.grid[8 + c], res.grid[12 + c]]);
     var reachRows = detectReach(colFinals);
@@ -8240,15 +8267,32 @@
       resetStage();
       if (tier === 4 && !res.isRedma4Entry) {
         if (IS_POSEIDON) { try { await Storm.waitSharkSmash(); } catch (e) {} }   /* v34 포세이돈: 상어 3연타·유리 파쇄 끝난 뒤에 5단계 종료(금·파편 소등) */
-        setActiveStage(0); applyStageVisual(0);   /* 비올레드마 자연 잭팟도 기본색·평시 BGM 복귀 */
+        if (demoOn) { setActiveStage(0); applyStageVisual(0); }   /* 테스트 코스: 비올레드마 자연 잭팟도 기본색·평시 BGM 복귀 */
+        else retireRealStage();                                    /* v44 정식 모드: 기본색 복귀 + 다음 예시 쿨다운 시작 */
       }
       for (var c2 = 0; c2 < 4; c2++) reelEls[c2].classList.remove('spot');
     } else {
       if (activeStage >= 1) {
-        /* v12: 1~4단계 예시 스톱(꽝) — 단계 보너스를 몇 판에 나눠 연속 그림 매칭으로 분할 지급 후 기본색·평시 BGM 복귀
-           v15: 5단계 꽝(예시 스톱 보너스 400만)도 같은 경로 — C안 팡파레·실버 동전·350° 빔 */
-        await wait(plan >= 1 ? 260 : 120);
-        await runStageBonus(activeStage);
+        if (!demoOn && activeStage <= REAL_STAGE_MAX) {
+          /* v44 — 정식 모드: 자연 1·2단계 예시가 꽝으로 끝날 때 '예시 스톱 보너스'는 가끔만(REAL_STAGE_BONUS_PCT),
+             대부분은 조용히 기본색으로 복귀하고 쿨다운 뒤 다음 1단계 예시를 시작한다 */
+          var bonusPct = REAL_STAGE_BONUS_PCT[activeStage] || 0;
+          var giveBonus = bonusPct > 0 && rng() < bonusPct;
+          await wait(plan >= 1 ? 260 : 120);
+          if (giveBonus) {
+            await runStageBonus(activeStage);
+          } else {
+            setWinbar('lose', '🎰', '아쉽지만 다음 스핀에 도전!', '당첨 없음');
+            await wait(360);
+            resetStage();
+          }
+          retireRealStage();
+        } else {
+          /* v12: 1~4단계 예시 스톱(꽝) — 단계 보너스를 몇 판에 나눠 연속 그림 매칭으로 분할 지급 후 기본색·평시 BGM 복귀
+             v15: 5단계 꽝(예시 스톱 보너스 400만)도 같은 경로 — C안 팡파레·실버 동전·350° 빔 */
+          await wait(plan >= 1 ? 260 : 120);
+          await runStageBonus(activeStage);
+        }
       } else {
         setWinbar('lose', '🎰', '아쉽지만 다음 스핀에 도전!', '당첨 없음');
         await wait(plan >= 1 ? 480 : 220);
@@ -8261,7 +8305,7 @@
        · 더 높은 단계로 올라가면 즉시 승격(stageSpins = 0) · 5단계(잭팟)는 피날레 종료 때 복귀
        · 테스트 체험 모드는 스케줄(각 10~20판)대로 유지 — 미스 없이 쇼케이스 램프가 끊기지 않음 */
     if (!demoOn && activeStage >= 1 && activeStage <= 4) {
-      if (!(res.total > 0) || stageSpins >= STAGE_HOLD_MAX) setActiveStage(0);
+      if (!(res.total > 0) || stageSpins >= STAGE_HOLD_MAX) retireRealStage();
     }
     finishSpin(demoOn, demoIdx);
   }
@@ -8436,9 +8480,9 @@
     var html = '';
     /* v11: 배당표 요약은 '당첨 빈도'부터 3장만 — 수익률·정책 문구는 표시하지 않는다 */
     html += '<div class="pay-summary">' +
-      '<div class="ps-item"><span>당첨 빈도</span><strong>71.4%</strong><em>약 1.4스핀마다</em></div>' +
+      '<div class="ps-item"><span>당첨 빈도</span><strong>80.2%</strong><em>약 1.25스핀마다</em></div>' +
       '<div class="ps-item"><span>1스핀 베팅</span><strong>' + fmt(E.BET) + '<i>레드</i></strong><em>10라인 × ' + E.LINE_BET + '</em></div>' +
-      '<div class="ps-item"><span>잭팟</span><strong>' + fmt(E.PAY4[7]) + '<i>레드</i></strong><em>WILD×4 · 4,167스핀마다</em></div>' +
+      '<div class="ps-item"><span>잭팟</span><strong>' + fmt(E.PAY4[7]) + '<i>레드</i></strong><em>WILD×4 · 약 1,000스핀마다</em></div>' +
       '</div>';
     html += '<h3 class="pay-h">심볼별 배당 · 가중치 (100칸 가중 스트립)</h3>';
     html += '<div class="pay-table-wrap"><table class="pay-table">' +
@@ -8473,7 +8517,7 @@
       '<li><b>3매치 소당첨</b> — 라인 안의 3칸 창(1-2-3 · 2-3-4)에서 3칸이 같은 심볼이면 지급.</li>' +
       '<li><b>잭팟</b> — 한 라인에 레드마 WILD 4개 = <b>' + fmt(E.PAY4[7]) + ' 레드</b>.</li>' +
       '<li><b>지급</b> — 한 라인에서는 가장 높은 배당 1개만 지급하고, 여러 라인이 동시에 맞으면 모두 합산합니다.</li>' +
-      '<li><b>당첨 빈도 71.4%</b> · 4매치 5.5스핀마다 · 백마 4매치 806스핀마다</li>' +
+      '<li><b>당첨 빈도 80.2%</b> · 4매치 4.0스핀마다 · 백마 4매치 2,200스핀마다</li>' +
       '</ul>';
 
     /* 예시 단계 비주얼 가이드 — 그림·색상·한 줄 타이틀만 (금액·확률 스포일러 없음) */
@@ -8884,6 +8928,8 @@
     },
     get busy() { return state.busy; },
     get activeStage() { return activeStage; },
+    get realStageGap() { return realStageGap; },
+    REAL_STAGE: { MAX: REAL_STAGE_MAX, GAP_MIN: REAL_STAGE_GAP_MIN, GAP_MAX: REAL_STAGE_GAP_MAX, BONUS_PCT: REAL_STAGE_BONUS_PCT },
     get machine() { return MACHINE; },
     get iconDir() { return ICON_DIR; },
     poseidonHero: function () {
