@@ -16,7 +16,7 @@
   document.documentElement.setAttribute('data-theme', t);
 })();
 </script>
-<link rel="stylesheet" href="style.css?ver=v64">
+<link rel="stylesheet" href="style.css?ver=v65">
 <meta name="robots" content="noindex, nofollow">
 </head>
 <body>
@@ -45,7 +45,7 @@
     <span class="is-sep" aria-hidden="true">·</span>
     <span class="is-item">금·토·일 경마 종료 후 <b>5분 × 10경주</b></span>
     <span class="is-sep" aria-hidden="true">·</span>
-    <span class="is-item">전원 <b>1,000,000 레드</b> 시작</span>
+    <span class="is-item">전원 <b>100,000 레드</b> 시작</span>
   </div>
 
   <main class="layout">
@@ -64,7 +64,11 @@
         </div>
         <div class="rh-block rh-bal">
           <span class="rh-cap">보유 레드</span>
-          <b id="balanceVal">1,000,000</b>
+          <span class="rh-bal-row">
+            <b id="balanceVal">100,000</b>
+            <!-- v65 — 무료 리필(항상 클릭 가능 · 보유 레드가 1,000 미만일 때만 100,000으로 충전) -->
+            <button type="button" class="refill-btn is-locked" id="refillBtn" aria-label="잔액 100,000 레드 · 보유 레드 1,000 미만일 때 리필 가능" title="보유 레드 1,000 미만일 때 리필 가능"><span class="rb-plus" aria-hidden="true">＋</span><span class="rb-txt">리필</span></button>
+          </span>
         </div>
       </div>
 
@@ -170,12 +174,14 @@
           <div class="amt-row">
             <span class="amt-cap">금액</span>
             <div class="amt-quick" id="amtQuick">
-              <button type="button" data-amt="100000">10만</button>
-              <button type="button" data-amt="300000">30만</button>
-              <button type="button" data-amt="500000">50만</button>
-              <button type="button" data-amt="all">전액</button>
+              <button type="button" data-amt="1000" aria-label="1,000 레드" title="1,000 레드">1K</button>
+              <button type="button" data-amt="5000" aria-label="5,000 레드" title="5,000 레드">5K</button>
+              <button type="button" data-amt="10000" aria-label="10,000 레드" title="10,000 레드">10K</button>
+              <button type="button" data-amt="50000" aria-label="50,000 레드" title="50,000 레드">50K</button>
+              <button type="button" data-amt="100000" aria-label="100,000 레드" title="100,000 레드">100K</button>
+              <button type="button" data-amt="all" aria-label="전액">전액</button>
             </div>
-            <label class="amt-input-wrap"><input id="amountInput" type="number" inputmode="numeric" min="10000" step="10000" value="300000" aria-label="예측 금액(레드)"><span>레드</span></label>
+            <label class="amt-input-wrap"><input id="amountInput" type="number" inputmode="numeric" min="1000" step="1000" value="10000" aria-label="예측 금액(레드)"><span>레드</span></label>
           </div>
           <!-- 승식 배당 박스 — 복승·쌍승 2두 선택 시 배당과 예상 환급을 바로 표시 -->
           <div class="bet-odds is-idle" id="betOdds" aria-live="polite" hidden>
@@ -234,11 +240,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-<script src="data.js?ver=v55"></script>
+<script src="data.js?ver=v65"></script>
 <script src="vendor/three.min.js"></script>
 <script src="audio.js?ver=v62"></script>
 <script src="track3d.js?ver=v61"></script>
-<script src="app.js?ver=v64"></script>
+<script src="app.js?ver=v65"></script>
 <script src="../_shared/daily-ranking.js" data-game="blind-race"></script>
 </body>
 </html>

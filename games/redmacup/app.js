@@ -1,8 +1,9 @@
 /* ============================================================
    🏆 레드마컵 경마 — 1단계 로컬 미리보기 (미커밋 · 미배포 · 실 DB 무접촉)
    - 30두 · 30기수 고정 DB(data.js)에서 매 경주 랜덤 7~12두(1~M번) 1:1 매칭 출주
-   - 5분 × 10경주 미니 리그 · 전원 1,000,000 레드 시작 · 참가비 무료
-   - 승식: 단승 / 복승 / 쌍승 · 간편 금액(10만·30만·50만·전액)
+   - 5분 × 10경주 미니 리그 · 전원 100,000 레드 시작 · 참가비 무료 (v65: 3게임 통일 레드 정책)
+   - 승식: 단승 / 복승 / 쌍승 · 간편 금액(1K·5K·10K·50K·100K·전액)
+   - 무료 리필: 보유 레드가 1,000 미만일 때 100,000으로 충전 (버튼은 항상 클릭 가능 · 바카라 v22와 동일 UX)
    - 실시간 예상 배당 · 3D 입체 트랙(Canvas 2D 원근) · 결승선 줌 · 누적 리더보드
    ============================================================ */
 (function () {
@@ -15,7 +16,12 @@
   var JOCKEYS = DATA.jockeys;
   var TOTAL_RACES = META.totalRaces;
   var ROUND_MS = META.raceIntervalMinutes * 60 * 1000;   /* 5분 라운드 */
-  var START_RED = META.startRed;
+  var START_RED = META.startRed;      /* v65: data.js meta.startRed = 100,000 */
+  /* v65 — 3게임 통일 레드 정책 (바카라 v22와 100% 동일 UX) */
+  var REFILL_TARGET = 100000;         /* 리필 시 잔액을 정확히 100,000으로 충전 */
+  var REFILL_MIN_BALANCE = 1000;      /* 보유 레드가 최소 단위(1,000) 미만일 때만 리필 가능 */
+  var MIN_BET = 1000;                 /* 최소 예측 금액 1,000 레드 */
+  var DEFAULT_AMOUNT = 10000;         /* 기본 예측 금액 10,000 레드 */
   var RACE_DUR = 27;              /* 질주 본 경주(선두 골인 목표) ≈ 27~29초 — 결승 직선 완급 포함 */
   var COUNTDOWN_MS = ROUND_MS - 35000;   /* 라운드 시작(예시장 포함)+265초 → 남는 35초는 질주≈29s + 프리즈 리플레이≈6.6s */
   var PADDOCK_MS = 30000;         /* 예시장(파독) 기본 30초 — 말마다 소개 음성 끝까지(최소 3초 + 호흡 간격) 재생 후 다음 말로 (건너뛰기 가능) */
@@ -115,7 +121,7 @@
     balance: START_RED,
     betType: 'win',
     selected: [],               /* field index 배열 */
-    amount: 300000,
+    amount: DEFAULT_AMOUNT,
     bet: null,                  /* {type, picks:[idx], amount, odds, potential, won, payout} */
     field: [],
     baseOdds: null,
@@ -193,6 +199,7 @@
   var $countdown = $('#countdownVal');
   var $countLabel = $('#countLabel');
   var $balance = $('#balanceVal');
+  var $refillBtn = $('#refillBtn');
   var $horseGrid = $('#horseGrid');
   var $betTypes = $('#betTypes');
   var $pickSlot = $('#pickSlot');
@@ -383,6 +390,55 @@
   }
 
   /* ============================================================
+     v65 — 무료 리필 (바카라 v22와 100% 동일 UX)
+     · 리필 버튼은 항상 클릭 가능(disabled 금지)
+     · 보유 레드 >= 1,000 → 잔액 변경 0 + 안내 토스트
+     · 보유 레드 < 1,000 (0~999) → 잔액을 정확히 100,000으로 충전 + 토스트
+     · 실제 충전은 예측(betting) 단계에서만 — 그 외 단계는 안내 토스트
+  ============================================================ */
+  function refillReady() {
+    return state.balance < REFILL_MIN_BALANCE && state.phase === 'betting';
+  }
+  function updateRefillUI() {
+    if (!$refillBtn) return;
+    var ready = refillReady();
+    var locked = state.balance >= REFILL_MIN_BALANCE;
+    $refillBtn.disabled = false;
+    $refillBtn.classList.toggle('is-low', ready);
+    $refillBtn.classList.toggle('is-locked', locked);
+    $refillBtn.title = ready ? '누르면 ' + fmt(REFILL_TARGET) + ' 레드로 리필' : '보유 레드 1,000 미만일 때 리필 가능';
+    $refillBtn.setAttribute('aria-label', ready
+      ? '잔액 ' + fmt(state.balance) + ' 레드 · 리필하기'
+      : '잔액 ' + fmt(state.balance) + ' 레드 · 보유 레드 1,000 미만일 때 리필 가능');
+  }
+  function doRefill() {
+    if (state.balance >= REFILL_MIN_BALANCE) {
+      SFX.click();
+      toast('보유 레드가 1,000 미만일 때 리필할 수 있어요');
+      updateRefillUI();
+      return;
+    }
+    if (state.phase !== 'betting') {
+      toast('지금은 리필할 수 없습니다');
+      return;
+    }
+    state.balance = REFILL_TARGET;
+    $balance.textContent = fmt(state.balance);
+    $balance.classList.remove('bump'); void $balance.offsetWidth; $balance.classList.add('bump');
+    /* 금액 입력칸이 비었거나 최소 베팅(1,000) 미만이면 기본 금액(10,000)으로 되돌린다 */
+    var curAmt = Number($amountInput.value) || 0;
+    if (!state.bet && curAmt < MIN_BET) {
+      var nextAmt = Math.min(DEFAULT_AMOUNT, state.balance);
+      state.amount = nextAmt;
+      $amountInput.value = nextAmt;
+    }
+    SFX.click();
+    toast('100,000 레드로 리필됐어요!');
+    updateRefillUI();
+    renderBetPreview();
+  }
+
+  /* ============================================================
      경주 편성 · 능력치 · 배당(몬테카를로) · 7종 분석
   ============================================================ */
   function computeEntryMetrics(e) {
@@ -521,7 +577,8 @@
        (대회 시간 고정 운영 중이면 그 경주의 고정 출발 시각에 맞춘다 — 2026-12-31) */
     if (sched.active && sched.cfg) state.endsAt = schedLaunchMs(sched.cfg, raceNo) - SCHED_GATE_DRIFT_MS;
     else state.endsAt = state.openingStart + COUNTDOWN_MS;
-    state.amount = Math.min(state.amount || 300000, state.balance) || 0;
+    state.amount = Math.min(state.amount || DEFAULT_AMOUNT, state.balance) || 0;
+    $amountInput.value = state.amount;
 
     renderAll();
     if (AUDIO) {
@@ -641,8 +698,9 @@
 
     state.bots.forEach(function (bot) {
       bot.bet = null;
-      if (bot.balance < 100000) return;
-      var amounts = [100000, 300000, 500000].filter(function (a) { return a <= bot.balance; });
+      /* v65 — 100,000 잔액 스케일: 최소 베팅 10,000 미만이면 미참가 · 베팅 10,000 / 30,000 / 50,000 */
+      if (bot.balance < 10000) return;
+      var amounts = [10000, 30000, 50000].filter(function (a) { return a <= bot.balance; });
       var amount = amounts[Math.floor(rng() * amounts.length)];
 
       var type;
@@ -678,6 +736,7 @@
     $anRace.textContent = '제' + state.raceNo + '경주 · ' + state.field.length + '두';
     if ($stageWaitSub) $stageWaitSub.textContent = '제' + state.raceNo + '경주 · 출전 ' + state.field.length + '두 · 예측 등록 후 출발';
     $balance.textContent = fmt(state.balance);
+    updateRefillUI();
     $stagePill.textContent = stagePillText();
     $stagePill.dataset.mode = state.phase;
     updateStartBtn();
@@ -971,6 +1030,7 @@
       $countdown.classList.add('is-word');
     }
     if (state.phase === 'betting') $countdown.classList.remove('is-word');
+    updateRefillUI();
   }
 
   function updatePhaseControls() {
@@ -1058,7 +1118,7 @@
       return;
     }
     var amt = Math.floor(Number($amountInput.value) || 0);
-    if (amt < 10000) { toast('최소 10,000 레드부터 등록할 수 있습니다.', true); SFX.err(); return; }
+    if (amt < MIN_BET) { toast('최소 ' + fmt(MIN_BET) + ' 레드부터 등록할 수 있습니다.', true); SFX.err(); return; }
     if (amt > state.balance) { toast('보유 레드가 부족합니다.', true); SFX.err(); return; }
     var picks = state.selected.slice();
     var odds = currentOddsFor(state.betType, picks);
@@ -1067,6 +1127,7 @@
     state.bet = { type: state.betType, picks: picks, amount: amt, odds: odds, potential: Math.round(amt * odds), won: false, payout: 0 };
     $balance.textContent = fmt(state.balance);
     $balance.classList.remove('bump'); void $balance.offsetWidth; $balance.classList.add('bump');
+    updateRefillUI();
     SFX.click();
     toast('예측 등록 완료 · ' + betText(state.bet));
     renderHorseGrid();
@@ -3906,6 +3967,10 @@
     SFX.click();
     setAmount(b.dataset.amt === 'all' ? 'all' : Number(b.dataset.amt));
   });
+  if ($refillBtn) $refillBtn.addEventListener('click', function (ev) {
+    ev.stopPropagation();
+    doRefill();
+  });
   $amountInput.addEventListener('input', function () {
     if (state.phase !== 'betting' || state.bet) return;
     var v = Math.floor(Number($amountInput.value) || 0);
@@ -3915,8 +3980,8 @@
   });
   $amountInput.addEventListener('blur', function () {
     if (state.phase !== 'betting' || state.bet) return;
-    var v = Math.floor((Number($amountInput.value) || 0) / 10000) * 10000;
-    if (v < 10000) v = Math.min(10000, state.balance);
+    var v = Math.floor((Number($amountInput.value) || 0) / MIN_BET) * MIN_BET;
+    if (v < MIN_BET) v = Math.min(MIN_BET, state.balance);
     if (v > state.balance) v = state.balance;
     $amountInput.value = v; state.amount = v;
     renderBetPreview();
@@ -4291,6 +4356,9 @@
     toggleHorse: toggleHorse,
     registerBet: registerBet,
     setAmount: setAmount,
+    refill: doRefill,
+    refillReady: refillReady,
+    refillState: function () { return { target: REFILL_TARGET, min: REFILL_MIN_BALANCE, ready: refillReady(), balance: state.balance }; },
     oddsWin: oddsWin,
     oddsPair: oddsPair,
     oddsExacta: oddsExacta,

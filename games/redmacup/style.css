@@ -154,6 +154,31 @@ html[data-theme="dark"] .close-btn:hover { background: #E11D48; border-color: #F
 html[data-theme="dark"] .rh-bal b { color: #FF8A9A; }
 .rh-bal b.bump { animation: bump .38s ease; }
 @keyframes bump { 0%{transform:scale(1)} 35%{transform:scale(1.12)} 100%{transform:scale(1)} }
+/* v65 — 보유 레드 + 무료 리필 (항상 클릭 가능 · 보유 레드 1,000 미만일 때 100,000으로 충전) */
+.rh-bal-row { display: inline-flex; align-items: center; gap: 6px; }
+.refill-btn {
+  display: inline-flex; align-items: center; gap: 1px; height: 24px; padding: 0 8px 0 5px;
+  border-radius: 999px; border: 1.5px solid var(--border); background: var(--card-2); color: var(--ink-2);
+  font-size: 11px; font-weight: 900; line-height: 1; letter-spacing: -0.01em; white-space: nowrap; cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, color .15s ease, opacity .15s ease;
+}
+.refill-btn .rb-plus { font-size: 12px; font-weight: 900; line-height: 1; }
+.refill-btn:hover { background: var(--card); border-color: var(--border-strong); }
+/* 잔액 ≥ 1,000: 차분한 잠금 톤 — 눌러도 잔액 변화 0, 안내 토스트만 */
+.refill-btn.is-locked { opacity: .66; }
+.refill-btn.is-locked:hover { opacity: .9; }
+/* 잔액 < 1,000: 리필 가능 — 붉은 강조 + 은은한 펄스 */
+.refill-btn.is-low {
+  background: var(--red); border-color: var(--red-b); color: #FFFFFF; opacity: 1;
+  box-shadow: 0 2px 8px rgba(190,18,60,.30); animation: refillPulse 1.3s ease-in-out infinite;
+}
+.refill-btn.is-low:hover { background: var(--red-b); border-color: var(--red-b); }
+html[data-theme="dark"] .refill-btn.is-low { background: #E11D48; border-color: #FB7185; color: #FFFFFF; }
+html[data-theme="dark"] .refill-btn.is-low:hover { background: #F43F5E; }
+@keyframes refillPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(190,18,60,.50), 0 2px 8px rgba(190,18,60,.30); }
+  50% { box-shadow: 0 0 0 6px rgba(190,18,60,0), 0 2px 8px rgba(190,18,60,.30); }
+}
 
 /* v64: ⚡ 테스트 출발 버튼 제거 — 관련 스타일 삭제 */
 
@@ -495,6 +520,9 @@ html[data-theme="dark"] .bd-row.rank-1 .bd-rank { color: #1B1408; }
   .rh-count b { font-size: 19px; }
   .rh-count b.is-word { font-size: 13px; }
   .rh-bal b { font-size: 14.5px; }
+  .rh-bal-row { gap: 4px; }
+  .refill-btn { height: 24px; padding: 0 7px 0 5px; font-size: 10.5px; gap: 0; }
+  .refill-btn .rb-plus { font-size: 11px; }
   .stage-card { padding: 6px 6px 7px; }
   .canvas-wrap { aspect-ratio: 1.5 / 1; }
   .rk-chip:nth-child(n+4) { display: none; }

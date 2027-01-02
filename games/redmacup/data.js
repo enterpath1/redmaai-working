@@ -11,7 +11,7 @@ window.REDMA_CUP_DATA = {
     round: 1,                 /* 제{round}회 레드마컵 경마대회 — 오프닝 타이틀 카드 */
     totalRaces: 10,
     raceIntervalMinutes: 5,
-    startRed: 1000000,
+    startRed: 100000,          /* v65: 3게임 통일 레드 정책 — 전원 100,000 레드 시작 (구 1,000,000) */
     schedule: '금·토·일 경마 종료 후 · 5분 × 10경주',
     awards: [
       { rank: 1, text: '다음 경마일 4경주 무료픽' },
