@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=20';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=20';
-import { BaccaratAudio } from './audio.js?v=20';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=21';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=21';
+import { BaccaratAudio } from './audio.js?v=21';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=20';
+} from './cards.js?v=21';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -2906,7 +2906,7 @@ view.introState = 'intro';
 (async function boot() {
   if (params.get('skipintro') === '1') {
     els.opening.classList.add('is-hidden');
-    // don't waste 16MB fetching the opening film when it is skipped
+    // don't waste ~9MB fetching the opening film when it is skipped
     try {
       els.video.removeAttribute('src');
       els.video.load();
