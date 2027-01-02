@@ -56,6 +56,12 @@
     for (var i = 0; i < Engine.NAMES.length; i++) { Engine.NAMES[i] = KN[i]; Engine.EN[i] = KNE[i]; }
   })();
   var START_BALANCE = 100000;   /* v48: 시작 잔액·무료 충전 최대 1,000,000 → 100,000 (10만 레드) */
+  /* v52 — 3게임 통일 레드 정책(바카라 v22 · 레드마컵 v65와 동일 UX): 리필 버튼은 항상 클릭 가능(disabled 금지)
+     · 보유 레드 >= 500 → 잔액 변경 0 + 안내 토스트
+     · 보유 레드 < 500 (0~499) → 정확히 100,000 레드로 충전 + 완료 토스트 */
+  var REFILL_MIN_BALANCE = 500;
+  var REFILL_GUARD_MSG = '보유 레드가 500 미만일 때 리필할 수 있어요';
+  var REFILL_DONE_MSG = '100,000 레드로 리필됐어요!';
   var BET = Engine.BET;                 /* 1스핀 500 레드 (v47) */
   var LS_BAL = 'redma_slot_balance_v2';   /* v48: 10만 통일 — 구 v1 잔액(100만 기본값) 폐기, 새 버전 100,000에서 시작 */
   var LS_SOUND = 'redma_slot_sound_v1';
@@ -8443,6 +8449,8 @@
   }
   function updateActions() {
     var autoOn = state.autoTotal > 0;
+    /* v52 — 무료 충전(리필) 버튼은 항상 클릭 가능: disabled 금지 */
+    if (btnRecharge) btnRecharge.disabled = false;
     if (state.busy) {
       spinBtn.disabled = !autoOn;
       spinBtn.classList.add('is-spinning');
@@ -8499,20 +8507,21 @@
   });
   btnRecharge.addEventListener('click', function () {
     sfx.click();
+    /* v52 — 통일 레드 정책: 500 이상이면 잔액 변경 0 + 안내 토스트 (버튼은 항상 클릭 가능) */
+    if (state.balance >= REFILL_MIN_BALANCE) { toast(REFILL_GUARD_MSG); return; }
     if (state.busy) { toast('스핀이 끝난 뒤 충전할 수 있습니다'); return; }
     if (WALLET_MASTER) {
-      /* v51 — 무료 충전도 마스터 지갑에 요청 (원자적 · 상한 100,000) */
-      if (state.balance >= START_BALANCE) { toast('보유 레드가 충분합니다 (최대 100,000)'); return; }
+      /* v51 — 무료 충전도 마스터 지갑에 요청 (원자적) · v52: 부모도 masterBalance >= 500 이면 거절 → 동일 안내 토스트 */
       walletDelta(START_BALANCE - state.balance, 'recharge').then(function (r) {
-        if (r && r.ok) { walletStats.charges++; toast('무료 충전 완료 · 100,000 레드'); }
-        else { toast('보유 레드가 충분합니다 (최대 100,000)'); }
+        if (r && r.ok) { walletStats.charges++; toast(REFILL_DONE_MSG); }
+        else { toast(REFILL_GUARD_MSG); }
       });
       return;
     }
-    if (state.balance >= START_BALANCE) { toast('보유 레드가 충분합니다 (최대 100,000)'); return; }
     state.balance = START_BALANCE; persistBalance();
     balanceEl.textContent = fmt(state.balance);
-    toast('무료 충전 완료 · 100,000 레드');
+    walletStats.charges++;
+    toast(REFILL_DONE_MSG);
     updateActions();
   });
   btnSound.addEventListener('click', function () {
@@ -8588,7 +8597,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_THEMED) { window.location.href = 'lobby.html?v=51'; return; }   /* v50: 대기 창 캐시 버스팅 */
+    if (IS_THEMED) { window.location.href = 'lobby.html?v=52'; return; }   /* v50: 대기 창 캐시 버스팅 */
     location.href = '../../index.html#redgame';
   });
 
@@ -8693,21 +8702,21 @@
       var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
       var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v51');
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v52');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_YAIN) {
       document.title = '[W] 야인시대 · 4×4 · 10라인';
       var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
       var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
-      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v51');
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v52');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_CASINO) {
       document.title = '[W] 카지노 로열 · 4×4 · 10라인';
       var payT3 = $('payTitle'); if (payT3) payT3.textContent = '카지노 로열 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '카지노 로열 4×4 릴');
       var ft3 = $('feverTitle'); if (ft3) ft3.textContent = '올 카지노 로열 잭팟!';
-      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v51');
+      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v52');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     }
     /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */

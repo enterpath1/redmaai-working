@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<title>[W] 레드마 멀티 슬롯 v51</title>
+<title>[W] 레드마 멀티 슬롯 v52</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="space-bg.css?v=51">
+<link rel="stylesheet" href="space-bg.css?v=52">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -157,6 +157,16 @@
     35% { transform: scale(1.16); color: #FFFFFF; }
     100% { transform: scale(1); }
   }
+  /* v52 — 부모(multi.html) 지갑 안내 토스트 (통일 레드 정책: 리필 거절 시 동일 문구) */
+  .mtoast {
+    position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); z-index: 120;
+    padding: 9px 16px; border-radius: 999px; max-width: calc(100vw - 24px);
+    background: rgba(6,10,20,.94); color: #F8FAFC; border: 1px solid rgba(150,190,245,.34);
+    font-size: 12.5px; font-weight: 700; white-space: nowrap; text-align: center;
+    box-shadow: 0 14px 30px -12px rgba(0,0,0,.7); animation: mtoastIn .22s ease both;
+  }
+  @media (max-width: 420px) { .mtoast { font-size: 11px; padding: 8px 12px; } }
+  @keyframes mtoastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
   @media (max-width: 360px) {
     .mwallet { gap: 4px; }
     .mwallet .mw-k, .mwallet .mw-rule { font-size: 10px; }
@@ -313,7 +323,7 @@
   </div>
   <header class="mbar">
     <button type="button" class="mback" id="btnBack">← 대기 창</button>
-    <h1 class="mtitle">레드마 멀티 슬롯 <span class="mver">v51</span></h1>
+    <h1 class="mtitle">레드마 멀티 슬롯 <span class="mver">v52</span></h1>
     <button type="button" class="mfs" id="btnFs" aria-pressed="false" aria-label="전체화면" title="전체화면"><span class="mfs-ico" id="fsIco" aria-hidden="true">⛶</span><span class="mfs-label" id="fsLabel">전체화면</span></button>
   </header>
 
@@ -336,6 +346,8 @@
       <button type="button" class="mbtn minfo" id="btnInfoAll" aria-haspopup="dialog" aria-controls="mmModal" aria-label="배당표·랭킹" title="배당표·랭킹"><span class="mbtn-ico" aria-hidden="true">📋</span></button>
     </div>
   </footer>
+
+  <div class="mtoast" id="mToast" role="status" hidden></div>
 
   <!-- v42 — 공통 모달: 4게임 배당표 · 오늘 랭킹 -->
   <div class="mm-modal" id="mmModal" hidden>
@@ -374,11 +386,11 @@
     </div>
   </div>
 
-<script src="space-bg.js?v=51"></script>
+<script src="space-bg.js?v=52"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=51';
+  var V = 'v=52';
   var params = new URLSearchParams(location.search);
 
   /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 · v42: embed=multi (칸마다 초슬림 1줄 상단 바) */
@@ -416,6 +428,9 @@
      ============================================================ */
   var LS_BAL = 'redma_slot_balance_v2';
   var MASTER_START = 100000;
+  /* v52 — 통일 레드 정책: 보유 레드 500 미만일 때만 리필(100,000으로 충전), 500 이상이면 거절 + 동일 안내 토스트 */
+  var REFILL_MIN_BALANCE = 500;
+  var REFILL_GUARD_MSG = '보유 레드가 500 미만일 때 리필할 수 있어요';
   var masterBalance = (function () {
     try {
       var v = parseInt(localStorage.getItem(LS_BAL), 10);
@@ -453,6 +468,16 @@
     var srcId = walletSourceId(ev.source);
     if (srcId) walletSendSync(srcId);
   }
+  /* v52 — 부모 화면 안내 토스트 (리필 거절 등 지갑 안내) */
+  var mToastEl = document.getElementById('mToast'), mToastTimer = null;
+  function mToast(msg) {
+    if (!mToastEl) return;
+    mToastEl.textContent = msg;
+    mToastEl.hidden = false;
+    mToastEl.style.animation = 'none'; void mToastEl.offsetWidth; mToastEl.style.animation = '';
+    if (mToastTimer) clearTimeout(mToastTimer);
+    mToastTimer = setTimeout(function () { mToastEl.hidden = true; }, 2400);
+  }
   function onWalletDelta(ev, d) {
     var srcId = walletSourceId(ev.source);
     if (!srcId) return;   /* 우리 iframe 이 보낸 요청만 처리 (임의 스크립트의 지갑 조작 차단) */
@@ -467,11 +492,13 @@
     }
     var next;
     if (reason === 'recharge') {
-      if (masterBalance >= MASTER_START) {
-        post(srcId, { source: 'redgame-multi', type: 'rg-wallet-reject', ackId: ackId, balance: masterBalance, delta: delta, reason: reason });
+      /* v52 — masterBalance >= 500 이면 무조건 거절(잔액 변경 0) + 동일 안내 토스트 */
+      if (masterBalance >= REFILL_MIN_BALANCE) {
+        post(srcId, { source: 'redgame-multi', type: 'rg-wallet-reject', ackId: ackId, balance: masterBalance, delta: delta, reason: reason, msg: REFILL_GUARD_MSG });
+        mToast(REFILL_GUARD_MSG);
         return;
       }
-      next = MASTER_START;   /* 무료 충전은 최대 100,000 상한까지만 */
+      next = MASTER_START;   /* v52 — 500 미만이면 정확히 100,000 레드로 리필(4칸 전체 즉시 동기화) */
     } else {
       next = masterBalance + delta;
     }
@@ -491,7 +518,9 @@
   window.__redmaMultiWallet = {
     get balance() { return masterBalance; },
     get ledger() { return walletLedger.slice(); },
-    get lsBalance() { try { return localStorage.getItem(LS_BAL); } catch (e) { return null; } }
+    get lsBalance() { try { return localStorage.getItem(LS_BAL); } catch (e) { return null; } },
+    get refillMin() { return REFILL_MIN_BALANCE; },
+    get refillGuardMsg() { return REFILL_GUARD_MSG; }
   };
 
   var btnSoundAll = document.getElementById('btnSoundAll');
