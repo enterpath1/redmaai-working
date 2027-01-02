@@ -35,7 +35,7 @@ import {
   jackpotGap,
   pickJackpotMissionCards,
   isJackpotMatch,
-} from './engine.js?v=23';
+} from './engine.js?v=24';
 
 // v22 — 새 저장 키: 구 v1 저장값(큰 테스트 잔액)과 충돌 없이 깔끔하게 100,000 레드로 시작.
 export const STORAGE_KEY = 'redmaresort_baccarat_v22';

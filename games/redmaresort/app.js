@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=23';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=23';
-import { BaccaratAudio } from './audio.js?v=23';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=24';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=24';
+import { BaccaratAudio } from './audio.js?v=24';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=23';
+} from './cards.js?v=24';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -1186,15 +1186,42 @@ function settleRound(round) {
  */
 const SQ_THRESHOLD = 0.58;      // 이 지점을 넘기면 드래그 중 자동 오픈
 const SQ_RELEASE_OPEN = 0.08;   // v13 — 이만큼이라도 밀어 올린 뒤 손을 떼면 스냅백 없이 바로 오픈
+/* v24 — 덮힌 뚜껑 좌·우 비틀어 쪼기(twist): 카드 본체(`.card-front`)는 그대로, 덮힌 뚜껑만 회전 */
+const SQ_TWIST_DEG = 22;            // 최대 비틀림 각도(°)
+const SQ_TWIST_TRAVEL_RATIO = 0.46; // 가로 드래그 거리 → 진행률 (가로로 누운 카드의 화면 폭 기준)
+const SQ_TWIST_RELEASE_PX = 24;     // 이만큼(px) 좌/우로 비틀었다가 손을 떼면 스르륵 자동 오픈
+const SQ_AXIS_LOCK_PX = 6;          // 이만큼 움직이면 드래그 축(위로 들기 ↔ 좌우 비틀기)을 고정
 function paintPeel(card, p) {
   if (!card) return;
   card.style.setProperty('--peel', p.toFixed(4));
   card.style.setProperty('--flap-end', `${Math.min(100, p * 100 + 15).toFixed(1)}%`);
 }
+/** v24 — 덮힌 뚜껑만 좌/우로 비틀어 연다: 회전각(--twist-rot) + 화면 가로 이동(--twist-ty). */
+function paintTwist(card, side, p, scale) {
+  if (!card) return;
+  const k = clamp(p, 0, 1);
+  const e = 1 - Math.pow(1 - k, 2); // 살짝만 비틀어도 각도가 드러나게 ease-out
+  // 끌어온 쪽 모서리가 들리도록 반대쪽 하단 모서리를 축으로 회전한다
+  // (왼쪽으로 끌면 → 오른쪽 하단 축 · 시계방향 / 오른쪽으로 끌면 → 왼쪽 하단 축 · 반시계방향)
+  const dir = side === 'left' ? 1 : -1;
+  const deg = SQ_TWIST_DEG * e * dir;
+  const shiftScreen = 18 * e * dir; // 화면 X 이동(px) · 카드 로컬 +Y = 화면 +X
+  card.style.setProperty('--twist-rot', `${deg.toFixed(2)}deg`);
+  card.style.setProperty('--twist-ty', `${(shiftScreen / (scale || 1)).toFixed(2)}px`);
+  card.classList.toggle('is-twist-left', side === 'left');
+  card.classList.toggle('is-twist-right', side === 'right');
+  card.classList.add('is-twist');
+}
+function clearTwist(card) {
+  if (!card) return;
+  card.classList.remove('is-twist', 'is-twist-left', 'is-twist-right');
+  card.style.removeProperty('--twist-rot');
+  card.style.removeProperty('--twist-ty');
+}
 
 /** Measure the stage → place the squeeze card horizontally in front of the player. */
 function frameSqueezeCard(card) {
-  const fallback = { travel: 220, landscapeH: 200 };
+  const fallback = { travel: 220, landscapeH: 200, landscapeW: 300, scale: 1 };
   if (!card) return fallback;
   const stageR = els.stage.getBoundingClientRect();
   const cr = card.getBoundingClientRect();
@@ -1223,7 +1250,7 @@ function frameSqueezeCard(card) {
   // v15 — the ivory-frost index veils are baked per card (assets/cards/idx/{card}-{tl,br}.png:
   // ivory 0.965 over the face blurred with σ = 6.5% of the card width) and clipped to the corner
   // rank glyph + small pip only — no artwork pixel is touched.
-  return { travel: landscapeH, landscapeH };
+  return { travel: landscapeH, landscapeH, landscapeW: cr.height * scale, scale };
 }
 
 function beginSqueeze(item, idx, round, opts = {}) {
@@ -1231,7 +1258,7 @@ function beginSqueeze(item, idx, round, opts = {}) {
   const slot = slotEl(item.key);
   const card = slot.querySelector('.card');
   materializeFace(card, item.card);
-  const s = { key: item.key, idx, card, slot, round, done: false, peel: 0, drag: null, travel: 220, side: item.side, queueIndex: opts.queueIndex == null ? 0 : opts.queueIndex, queueLen: opts.queueLen == null ? 1 : opts.queueLen };
+  const s = { key: item.key, idx, card, slot, round, done: false, peel: 0, drag: null, travel: 220, side: item.side, queueIndex: opts.queueIndex == null ? 0 : opts.queueIndex, queueLen: opts.queueLen == null ? 1 : opts.queueLen, mode: 'up', twist: 0, twistSide: null, twistPx: 0, landscapeW: 300, scale: 1 };
   view.squeeze = s;
   slot.classList.add('is-squeeze-slot');
   els.quickOpen.hidden = false;
@@ -1239,6 +1266,9 @@ function beginSqueeze(item, idx, round, opts = {}) {
   // measure before the horizontal transform is applied, then glide the card to the player
   const frame = frameSqueezeCard(card);
   s.travel = frame.travel;
+  s.landscapeW = frame.landscapeW || frame.travel * 1.45;
+  s.scale = frame.scale || 1;
+  clearTwist(card);
   paintPeel(card, 0);
   card.classList.add('is-squeezing');
   audio.play('chipStack');
@@ -1250,11 +1280,43 @@ function bindSqueeze(s) {
 
   const onMove = (e) => {
     if (!s.drag || e.pointerId !== s.drag.id || s.done) return;
+    const dx = e.clientX - s.drag.x;
+    const dy = e.clientY - s.drag.y;
+    const travel = Math.max(80, s.travel || 220);
+    // v24 — 어느 쪽으로 끌었는지에 따라 오픈 방식을 고정한다:
+    //   가로(dx) 우세 → 덮힌 뚜껑만 좌/우로 비틀어 쪼기 · 위(dy<0) 우세 → 기존 아래→위 peel
+    if (!s.drag.mode) {
+      if (Math.abs(dx) < SQ_AXIS_LOCK_PX && Math.abs(dy) < SQ_AXIS_LOCK_PX) return;
+      s.drag.mode = Math.abs(dx) > Math.abs(dy) * 1.15 ? 'twist' : 'up';
+      if (s.drag.mode === 'twist') {
+        s.drag.travelX = Math.max(70, (s.landscapeW || travel * 1.45) * SQ_TWIST_TRAVEL_RATIO);
+      }
+    }
+    if (s.drag.mode === 'twist') {
+      // v24 — 덮힌 뚜껑만 비틀린다: 카드 본체(.card-front)는 제자리(0px), 뚜껑은 회전+좌우 이동
+      const side = dx <= 0 ? 'left' : 'right';
+      const p = clamp(Math.abs(dx) / (s.drag.travelX || 160), 0, 1);
+      s.mode = 'twist';
+      s.twistSide = side;
+      s.twistPx = Math.abs(dx);
+      s.twist = p;
+      s.peel = p;
+      s.drag.twistPx = Math.abs(dx);
+      paintTwist(card, side, p, s.scale);
+      paintPeel(card, p);
+      const tick = Math.floor(p * 8);
+      if (tick > s.drag.ticks) {
+        s.drag.ticks = tick;
+        audio.play('squeeze');
+      }
+      if (p >= SQ_THRESHOLD) finishSqueeze(s, 'twist-drag');
+      return;
+    }
     // v10 — grab the lower part of the horizontal card and pull straight UP:
     // the bottom edge rolls up toward the top and lifts the face into view.
     const pull = Math.max(0, s.drag.y - e.clientY);
-    const travel = Math.max(80, s.travel || 220);
     const p = clamp(pull / travel, 0, 1);
+    s.mode = 'up';
     s.drag.peel = p;
     s.peel = p;
     paintPeel(card, p);
@@ -1272,13 +1334,20 @@ function bindSqueeze(s) {
     window.removeEventListener('pointerup', onUp);
     window.removeEventListener('pointercancel', onUp);
     card.classList.remove('is-grabbing');
-    const from = s.drag.peel;
+    const drag = s.drag;
     s.drag = null;
     if (s.done) return;
+    if (drag.mode === 'twist') {
+      // v24 — 좌/우로 충분히(≥ 24px) 비틀었다가 손을 떼면 스냅백 없이 스르륵 자동 오픈
+      if ((drag.twistPx || 0) >= SQ_TWIST_RELEASE_PX) finishSqueeze(s, 'twist-release');
+      else if (s.twist > 0.001) animateSnapBack(s, s.twist, 'twist');
+      return;
+    }
     // v13 — 리조트/스퀴즈: 아주 살짝이라도 밀어 올린 채(≥ 8%) 손을 떼면 스냅백 없이 그대로 오픈!
     // (실수 터치 peel < 8% 만 제자리로 돌아간다)
+    const from = drag.peel;
     if (from >= SQ_RELEASE_OPEN) finishSqueeze(s, 'release');
-    else if (from > 0.001) animateSnapBack(s, from);
+    else if (from > 0.001) animateSnapBack(s, from, 'up');
   };
 
   const onDown = (e) => {
@@ -1309,7 +1378,7 @@ function bindSqueeze(s) {
   };
 }
 
-function animateSnapBack(s, from) {
+function animateSnapBack(s, from, mode = 'up') {
   const t0 = performance.now();
   const ms = 170;
   const step = (now) => {
@@ -1319,7 +1388,17 @@ function animateSnapBack(s, from) {
     const p = from * (1 - e);
     s.peel = p;
     paintPeel(s.card, p);
+    if (mode === 'twist') {
+      s.twist = p;
+      paintTwist(s.card, s.twistSide || 'left', p, s.scale);
+    }
     if (k < 1) requestAnimationFrame(step);
+    else if (mode === 'twist') {
+      s.twist = 0;
+      s.twistSide = null;
+      s.mode = 'up';
+      clearTwist(s.card);
+    }
   };
   requestAnimationFrame(step);
 }
@@ -1332,6 +1411,7 @@ function animatePeelTo(s, from, to, ms) {
     const p = from + (to - from) * e;
     s.peel = p;
     paintPeel(s.card, p);
+    if (s.mode === 'twist') paintTwist(s.card, s.twistSide || 'left', p, s.scale);
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -1370,6 +1450,10 @@ async function finishSqueeze(s, via) {
   if (token !== view.seq) return;
   card.classList.add('is-sq-return');
   card.classList.remove('is-squeezing', 'is-opening');
+  clearTwist(card);
+  s.mode = 'up';
+  s.twist = 0;
+  s.twistSide = null;
   card.style.removeProperty('--peel');
   card.style.removeProperty('--flap-end');
   await wait(460);

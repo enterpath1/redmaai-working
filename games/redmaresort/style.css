@@ -623,6 +623,57 @@ button:disabled { cursor: default; }
 }
 .card.is-squeezing.is-up::after { display: none; }
 
+/* ══════════════════════════ v24 SQUEEZE — COVER TWIST (덮힌 뚜껑 좌·우 비틀어 쪼기) ══════════════════════════
+   The card BODY (`.card-front` = face art · number · pips) is never touched — 0 px moves.
+   Only the COVER that lies on top of it (`.card-back-layer` + the curl/flap sheets, all
+   inset:0 siblings inside `.card-inner`) follows a LEFT / RIGHT drag:
+     · the cover is cut open from the dragged side (`--peel` now runs along the card's local Y:
+       screen left = local top (y=0), screen right = local bottom (y=100%)) and
+     · swings like a hinged lid by up to ±22° (`--twist-rot`) with a small screen-X slide
+       (`--twist-ty` — local +Y of the −90° turned card is screen +X), hinged on the OPPOSITE
+       bottom corner so the dragged-side corner lifts first:
+       `is-twist-left` = dragged left (dx < 0) → screen bottom-right hinge lifts the LEFT edge,
+       `is-twist-right` = dragged right (dx > 0) → screen bottom-left hinge lifts the RIGHT edge.
+       Both vars are painted live from app.js. */
+.card.is-squeezing.is-twist .card-back-layer,
+.card.is-squeezing.is-twist .card-curl-clip,
+.card.is-squeezing.is-twist .card-flap-clip {
+  transform: rotate(var(--twist-rot, 0deg)) translateY(var(--twist-ty, 0px));
+  will-change: transform;
+}
+/* screen bottom-left corner = local (0%, 0%) · screen bottom-right corner = local (0%, 100%) */
+.card.is-squeezing.is-twist-left .card-back-layer,
+.card.is-squeezing.is-twist-left .card-curl-clip,
+.card.is-squeezing.is-twist-left .card-flap-clip { transform-origin: 0% 100%; }
+.card.is-squeezing.is-twist-right .card-back-layer,
+.card.is-squeezing.is-twist-right .card-curl-clip,
+.card.is-squeezing.is-twist-right .card-flap-clip { transform-origin: 0% 0%; }
+/* cover cut along the drag side: left = opened from local y=0, right = opened from local y=100% */
+.card.is-squeezing.is-twist-left .card-back-layer { clip-path: polygon(0 var(--cut), 100% var(--cut), 100% 100%, 0 100%); }
+.card.is-squeezing.is-twist-right .card-back-layer { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), 0 calc(100% - var(--cut))); }
+.card.is-squeezing.is-twist-left .card-curl {
+  clip-path: inset(0 0 calc(100% - var(--cut)) 0);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.3) 82%, rgba(0, 0, 0, 0.52) 100%);
+}
+.card.is-squeezing.is-twist-right .card-curl {
+  clip-path: inset(calc(100% - var(--cut)) 0 0 0);
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, 0.3) 82%, rgba(0, 0, 0, 0.52) 100%);
+}
+.card.is-squeezing.is-twist-left .card-flap {
+  clip-path: inset(var(--cut) 0 calc(100% - var(--flap-end, 0%)) 0);
+  background: linear-gradient(180deg, #efe2c2 0%, #fdf8ea 28%, #e3d2ad 58%, #a8905f 100%);
+}
+.card.is-squeezing.is-twist-right .card-flap {
+  clip-path: inset(calc(100% - var(--flap-end, 0%)) 0 var(--cut) 0);
+  background: linear-gradient(0deg, #efe2c2 0%, #fdf8ea 28%, #e3d2ad 58%, #a8905f 100%);
+}
+.card.is-squeezing.is-twist-left .card-flap::after {
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.38) 0%, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.08) 58%, rgba(0, 0, 0, 0.34) 100%);
+}
+.card.is-squeezing.is-twist-right .card-flap::after {
+  background: linear-gradient(0deg, rgba(0, 0, 0, 0.38) 0%, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.08) 58%, rgba(0, 0, 0, 0.34) 100%);
+}
+
 /* ══════════════════════════ v15 TIGHT IVORY-FROST INDEX VEIL (SQUEEZE) ══════════════════════════ */
 /* While SQUEEZING (before the card opens) the two corner indexes are veiled by an IVORY FROSTED
    GLASS so the rank + small suit pip melt away while the centre pips / court art stay 100% crisp.
