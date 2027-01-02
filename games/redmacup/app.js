@@ -130,7 +130,7 @@
     sound: true,
     lighting: 'day',            /* day | night — 홀수/짝수 경주 자동 교대 */
     lightOverride: null,
-    trackTheme: 4,              /* 경주장 테마 — 첫 진입은 ⚡ 사이버 스타디움(4), 배지 클릭으로 전환 */
+    trackTheme: 0,              /* v64: 경주장 테마 — 첫 진입은 🏟 서울 클래식(0), 배지 클릭으로 ⚡ 사이버 스타디움(4) 전환 */
     camMode: 'auto',            /* auto | full | corner | straight */
     preStart: false,
     commentary: true,
@@ -406,6 +406,8 @@
     state.preStart = false;
     state._pdkIntro = {};
     state._pdkTries = {};
+    state._padSaid = new Set();
+    state._padSaidText = new Set();
     if (state.gateSeq && state.gateSeq.launchTimer) clearTimeout(state.gateSeq.launchTimer);
     state.gateSeq = null; state.startLog = null;
     state.calls = {};
@@ -704,8 +706,9 @@
 
   /* 🏟🔒 경주장 테마 선택 잠금 — 예시장(출발 5분 전 마감)이 시작되면 경기(예시장·예측 마감·게이트·주행·판정 리플레이)가
      끝날 때까지 테마를 바꿀 수 없다. 경주가 끝난 결과 화면과 다음 경주 준비(opening)·대회 시간 대기 안내 중에는 다시 열린다. */
-  /* 🔓 테스트용 스위치 — false면 경기 중에도 테마 배지를 자유롭게 클릭·전환할 수 있다. 실운영 시 true로 한 줄만 바꾸면 잠금 재활성화. */
-  var THEME_LOCK_ENABLED = false;
+  /* 🔒 v64: 테스트 종료 — 예시장(paddock) 시작부터 경주 종료(판정 리플레이)까지 경주장 테마 변경 잠금.
+     대기(opening · 결과 · 대회 시간 대기 안내) 중에는 다시 열린다. */
+  var THEME_LOCK_ENABLED = true;
   var TRACK_THEME_LOCK_PHASES = { paddock: 1, betting: 1, gate: 1, racing: 1, replay: 1 };
   function trackThemeLocked() {
     if (!THEME_LOCK_ENABLED) return false;       /* 테스트용 잠금 해제 */
@@ -1195,32 +1198,75 @@
       if (!nn) return [];
       var toks = [{ t: nn[0], gap: 0.07 }, { t: nn[1], gap: 0.11 }];
       if (jt) toks.push({ t: jt, gap: 0.085 });
-      toks.push({ t: 'dh:' + seg.hint.slice(3) });
+      /* v64: 그 말에 맞는 미사용 힌트가 없으면(풀 소진) 이름·기수 소개만 하고 힌트는 생략 */
+      if (seg.hint) toks.push({ t: 'dh:' + seg.hint.slice(3) });
       return toks;
     }
     return (seg.tokens || []).slice();
   }
-  function summarySegments(round) {
+  /* ============================================================
+     v64 예시장 해설 노-리바이벌(no-revival) 셔플 풀 —
+     한 번 큐에 넣거나 재생한 예시장 해설 멘트 클립(말 힌트 d_* · 관전 요약 s_* · p_hot)은
+     같은 예시장 안에서 다시 쓰지 않고, 경주가 바뀌어도 아직 한 번도 안 쓴 클립을 먼저 쓴다.
+     사용 기록은 localStorage 에 사이클 단위로 남아 새로고침해도 같은 멘트가 되살아나지 않으며,
+     그 풀(힌트 17종 / 요약 10종)의 클립이 전부 소진됐을 때만 그 풀을 리셋한다.
+     ============================================================ */
+  var PAD_POOL_LS = 'redma_cup_pad_pool_v1';
+  var PAD_HINT_KEYS = ['d_fav', 'd_form', 'd_press', 'd_combo', 'd_dark', 'd_quant', 'd_gate', 'd_strong', 'd_pop', 'd_odds', 'd_front', 'd_stalker', 'd_closer', 'd_speed', 'd_kick', 'd_stay', 'd_cond'];
+  var PAD_SUM_KEYS = ['s_point', 's_ai', 's_top', 's_lead', 's_close', 's_drive', 'p_hot', 's_form', 's_formend', 's_select'];
+  function padPoolRead() {
+    var p = null;
+    try { p = JSON.parse(localStorage.getItem(PAD_POOL_LS) || 'null'); } catch (e) { p = null; }
+    if (!p || typeof p !== 'object') p = {};
+    if (!Array.isArray(p.hint)) p.hint = [];
+    if (!Array.isArray(p.sum)) p.sum = [];
+    return p;
+  }
+  function padPoolWrite(p) {
+    try { localStorage.setItem(PAD_POOL_LS, JSON.stringify({ v: 1, hint: p.hint, sum: p.sum, at: Date.now() })); } catch (e) {}
+  }
+  function padPoolAllUsed(used, all) {
+    for (var i = 0; i < all.length; i++) if (used.indexOf(all[i]) < 0) return false;
+    return true;
+  }
+  function padPoolResetIfExhausted(p) {
+    if (padPoolAllUsed(p.hint, PAD_HINT_KEYS)) p.hint = [];
+    if (padPoolAllUsed(p.sum, PAD_SUM_KEYS)) p.sum = [];
+  }
+  function summarySegments(round, claimSum) {
     var F = state.field, segs = [];
     if (!F.length) return segs;
     var ai = analysisByKey('ai'), form = analysisByKey('form');
     var byEarly = fieldSortedIdx(function (x) { return x.horse.stats.early; });
     var byKick = fieldSortedIdx(function (x) { return x.horse.stats.kick; });
+    var claim = claimSum || function () { return true; };
     if (ai && F[ai.idx]) {
       var e1 = F[ai.idx];
-      segs.push({ kind: 'summary', type: 'ai', focusIdx: ai.idx, tag: 'pad:s' + round + ':ai', tokens: toks(['sh:point', 'sh:ai', 'n:' + e1.no, hTok(e1), 'sh:top']) });
+      if (claim(['s_point', 's_ai', 's_top']))
+        segs.push({ kind: 'summary', type: 'ai', focusIdx: ai.idx, tag: 'pad:s' + round + ':ai', tokens: toks(['sh:point', 'sh:ai', 'n:' + e1.no, hTok(e1), 'sh:top']) });
     }
     if (byEarly.length >= 2) {
       var a = F[byEarly[0]], b = F[byEarly[1]];
-      segs.push({ kind: 'summary', type: 'lead', focusIdx: byEarly[0], tag: 'pad:s' + round + ':lead', tokens: ['sh:lead', 'n:' + a.no, 'n:' + b.no, 'sh:drive'] });
+      if (claim('s_lead')) {
+        /* v64: 마무리 "두 말의 경쟁이 뜨겁겠는데요!"(s_drive)는 경주당 딱 1회 — 초반 주도권에만 붙이고,
+           막판 추격전은 다른 미사용 멘트(p_hot "아슬아슬한 접전입니다!")로 끝낸다. */
+        var lt = ['sh:lead', 'n:' + a.no, 'n:' + b.no];
+        if (claim('s_drive')) lt.push('sh:drive');
+        segs.push({ kind: 'summary', type: 'lead', focusIdx: byEarly[0], tag: 'pad:s' + round + ':lead', tokens: lt });
+      }
     }
     if (byKick.length >= 2) {
       var c = F[byKick[0]], d = F[byKick[1]];
-      segs.push({ kind: 'summary', type: 'close', focusIdx: byKick[0], tag: 'pad:s' + round + ':close', tokens: ['sh:close', 'n:' + c.no, 'n:' + d.no, 'sh:drive'] });
+      if (claim('s_close')) {
+        var ct = ['sh:close', 'n:' + c.no, 'n:' + d.no];
+        if (claim('p_hot')) ct.push('ph:hot');
+        segs.push({ kind: 'summary', type: 'close', focusIdx: byKick[0], tag: 'pad:s' + round + ':close', tokens: ct });
+      }
     }
     if (form && F[form.idx]) {
       var f = F[form.idx];
-      segs.push({ kind: 'summary', type: 'form', focusIdx: form.idx, tag: 'pad:s' + round + ':form', tokens: toks(['sh:form', 'n:' + f.no, hTok(f), 'sh:formend']) });
+      if (claim(['s_form', 's_formend']))
+        segs.push({ kind: 'summary', type: 'form', focusIdx: form.idx, tag: 'pad:s' + round + ':form', tokens: toks(['sh:form', 'n:' + f.no, hTok(f), 'sh:formend']) });
     }
     return segs;
   }
@@ -1240,25 +1286,89 @@
   function buildPaddockPlan() {
     var F = state.field || [], n = F.length;
     if (!n) return [];
+    var pool = padPoolRead();
+    padPoolResetIfExhausted(pool);
+    var raceHint = {}, raceSum = {};
+    /* 요약 멘트 클립 클레임 — 문자열 하나 또는 배열을 한꺼번에(전부 미사용일 때만) */
+    function claimSum(keys) {
+      var arr = (typeof keys === 'string') ? [keys] : keys, i;
+      for (i = 0; i < arr.length; i++) {
+        if (!arr[i] || raceSum[arr[i]] || pool.sum.indexOf(arr[i]) >= 0) return false;
+      }
+      for (i = 0; i < arr.length; i++) { raceSum[arr[i]] = 1; pool.sum.push(arr[i]); }
+      return true;
+    }
+    /* v64: 예전에는 모든 말이 hs[0] 하나만 봐서 같은 각질 힌트(d_stalker·d_closer…)가
+       여러 말에게 중복 배정됐다. 이제는 그 말에게 유효한 힌트 중 아직 한 번도 안 쓴
+       클립을 최대 매칭(Kuhn)으로 중복 없이 최대한 배정하고, 풀 17종이 전부 소진된
+       순간에만 풀을 리셋한다(그래도 경주 내 중복은 raceHint 가 계속 막는다). */
+    var hsAll = [], hsSorted = [], elig = {}, i, j;
+    for (i = 0; i < n; i++) {
+      var hl0 = horseHintKeys(F[i]) || [];
+      hsAll.push(hl0);
+      for (j = 0; j < hl0.length; j++) elig[hl0[j]] = (elig[hl0[j]] || 0) + 1;
+    }
+    for (i = 0; i < n; i++) {
+      (function (hl) {
+        /* 이 경주에서 이 힌트를 쓸 수 있는 말이 적은(희소한) 힌트부터 — 남는 힌트를 줄인다 */
+        hsSorted.push(hl.slice().sort(function (a, b) {
+          return (elig[a] || 0) - (elig[b] || 0) || hl.indexOf(a) - hl.indexOf(b);
+        }));
+      })(hsAll[i]);
+    }
+    function hintAvail(key) { return !raceHint[key] && pool.hint.indexOf(key) < 0; }
+    function tryMatch(hi, seen, matchKey) {
+      var cands = hsSorted[hi];
+      for (var c = 0; c < cands.length; c++) {
+        var hk = cands[c], key = 'd_' + hk.slice(3);
+        if (!hintAvail(key) || seen[key]) continue;
+        seen[key] = 1;
+        if (matchKey[key] == null || tryMatch(matchKey[key], seen, matchKey)) { matchKey[key] = hi; return true; }
+      }
+      return false;
+    }
+    function runMatch(hintBy) {
+      var matchKey = {}, h, seen;
+      for (h = 0; h < n; h++) {
+        if (hintBy[h] != null) continue;
+        seen = {};
+        tryMatch(h, seen, matchKey);
+      }
+      for (var key in matchKey) {
+        var hi = matchKey[key];
+        hintBy[hi] = 'dh:' + key.slice(2);
+        raceHint[key] = 1; pool.hint.push(key);
+      }
+    }
+    var hintBy = {}, unmatched = 0;
+    runMatch(hintBy);
+    for (i = 0; i < n; i++) if (hintBy[i] == null) unmatched++;
+    /* 배정 뒤 풀 17종이 전부 소진됐는데 힌트를 못 받은 말이 남아 있으면 풀을 리셋하고
+       그 말들만 새 사이클에서 다시 매칭한다(이번 경주 이미 나간 힌트는 raceHint 로 계속 금지). */
+    if (unmatched && padPoolAllUsed(pool.hint, PAD_HINT_KEYS)) {
+      pool.hint = [];
+      runMatch(hintBy);
+    }
     var plan = [];
-    for (var i = 0; i < n; i++) {
-      var e = F[i], hs = horseHintKeys(e);
-      if (!hs || !hs.length) continue;
-      var hk = hs[0];
-      var seg = { kind: 'horse', idx: e.idx, hint: hk, round: 0, tag: 'pad:r0:h' + e.no + ':' + hk.slice(3) };
+    for (i = 0; i < n; i++) {
+      var e = F[i], hk = hintBy[i] || null;
+      var seg = { kind: 'horse', idx: e.idx, hint: hk, round: 0, tag: 'pad:r0:h' + e.no + ':' + (hk ? hk.slice(3) : 'basic') };
       seg.est = paddockSegEstMs(seg);
       plan.push(seg);
     }
     /* 관전 포인트 요약은 경주당 딱 한 번 — 말 소개 직후 */
-    var sums = summarySegments(0);
+    var sums = summarySegments(0, claimSum);
     for (var s = 0; s < sums.length; s++) { sums[s].est = paddockSegEstMs(sums[s]); plan.push(sums[s]); }
     /* v60: 마무리 멘트 "선택을 시작해 주세요!" — 경주당 딱 1회, 끝나면(호흡 뒤) 예측 선택(betting) 화면으로 */
-    var lastFocus = null;
-    for (var q = sums.length - 1; q >= 0; q--) { if (sums[q].focusIdx != null) { lastFocus = sums[q].focusIdx; break; } }
-    if (lastFocus == null && plan.length) lastFocus = (plan[plan.length - 1].idx != null) ? plan[plan.length - 1].idx : plan[plan.length - 1].focusIdx;
-    var tail = { kind: 'summary', type: 'select', focusIdx: lastFocus, tag: 'pad:s0:select', tokens: ['sh:select'] };
-    tail.est = paddockSegEstMs(tail);
-    plan.push(tail);
+    if (claimSum('s_select')) {
+      var lastFocus = null;
+      for (var q = sums.length - 1; q >= 0; q--) { if (sums[q].focusIdx != null) { lastFocus = sums[q].focusIdx; break; } }
+      if (lastFocus == null && plan.length) lastFocus = (plan[plan.length - 1].idx != null) ? plan[plan.length - 1].idx : plan[plan.length - 1].focusIdx;
+      var tail = { kind: 'summary', type: 'select', focusIdx: lastFocus, tag: 'pad:s0:select', tokens: ['sh:select'] };
+      tail.est = paddockSegEstMs(tail);
+      plan.push(tail);
+    }
+    padPoolWrite(pool);
     return plan;
   }
   function paddockTotalSec() {
@@ -1280,6 +1390,25 @@
     if (tries >= 3) { state._pdkIntro[segI] = 'gaveup'; state._padDoneAt = state._padDoneAt || Date.now(); return true; }
     var tokens = paddockSegTokens(seg);
     if (!tokens.length) { state._pdkIntro[segI] = 'gaveup'; state._padDoneAt = state._padDoneAt || Date.now(); return true; }
+    /* v64 런타임 중복 차단 Set 가드 — 같은 예시장에서 이미 큐에 넣거나 재생한 해설 문구
+       (힌트 d_* · 요약 s_* · p_hot) 또는 같은 전체 문장은 두 번 다시 넣지 않는다. */
+    if (!state._padSaid) state._padSaid = new Set();
+    if (!state._padSaidText) state._padSaidText = new Set();
+    var keys = [], phraseKeys = [], ti, tk;
+    for (ti = 0; ti < tokens.length; ti++) {
+      tk = tokens[ti];
+      var kk = tokKeyOf(String(tk && typeof tk === 'object' ? tk.t : tk));
+      if (!kk) continue;
+      keys.push(kk);
+      if (kk.indexOf('d_') === 0 || kk.indexOf('s_') === 0 || kk === 'p_hot') phraseKeys.push(kk);
+    }
+    var sig = keys.join('|'), dup = null;
+    for (ti = 0; ti < phraseKeys.length; ti++) if (state._padSaid.has(phraseKeys[ti])) { dup = phraseKeys[ti]; break; }
+    if (dup || state._padSaidText.has(sig)) {
+      state._pdkIntro[segI] = 'dupskip';
+      state._padDoneAt = state._padDoneAt || Date.now();
+      return true;
+    }
     var ret = AUDIO.narrSay(tokens, {
       rate: seg.kind === 'horse' ? 1.08 : 1.10, gap: 0.075, tag: seg.tag || ('pad:' + segI), interrupt: true, expireAt: Date.now() + 5000,
       onDone: function (res) {
@@ -1290,9 +1419,17 @@
       onFail: function () {
         state._pdkTries[segI] = (state._pdkTries[segI] || 0) + 1;
         delete state._pdkIntro[segI];
+        /* 재생이 막혀 취소된 멘트는 가드 기록에서 되돌려 다음 tick 재시도 때 다시 말할 수 있게 */
+        for (var qi = 0; qi < phraseKeys.length; qi++) state._padSaid.delete(phraseKeys[qi]);
+        state._padSaidText.delete(sig);
       }
     });
-    if (ret === 'now' || ret === 'queued') { state._pdkIntro[segI] = true; return true; }
+    if (ret === 'now' || ret === 'queued') {
+      state._pdkIntro[segI] = true;
+      for (ti = 0; ti < phraseKeys.length; ti++) state._padSaid.add(phraseKeys[ti]);
+      state._padSaidText.add(sig);
+      return true;
+    }
     return false;
   }
   function startPaddockWindow(segI, nowN) {
@@ -1597,6 +1734,8 @@
     state._padWinEst = 3000;
     state._pdkIntro = {};
     state._pdkTries = {};
+    state._padSaid = new Set();       /* v64: 이번 예시장에서 이미 큐에 넣은 해설 문구 키(런타임 중복 차단) */
+    state._padSaidText = new Set();   /* v64: 이번 예시장에서 이미 큐에 넣은 문장 서명 */
     if (AUDIO) { try { AUDIO.paddockStart(); } catch (e) {} }
     if ($pdkUi) $pdkUi.hidden = false;
     renderHeadPhase();
@@ -3604,8 +3743,24 @@
     setTrackTheme(nextTrackTheme(state.trackTheme));
   });
 
-  /* ⛶ 경주 화면 최대화 — requestFullscreen 지원 시 네이티브 전체화면, 미지원/거부(iOS Safari 등) 시 CSS fixed 폴백 */
+  /* ⛶ 경주 화면 최대화 — requestFullscreen 지원 시 네이티브 전체화면, 미지원/거부(iOS Safari 등) 시 CSS fixed 폴백
+     v64: PC(넓은 화면)에서는 최대화 금지 — 최대화하면 화면이 깨져서 쓸 이유가 없다. 버튼을 CSS로 숨김(#fsBtn) + 클릭/함수 호출도 무효.
+     모바일(≤980px, 상하 탭 레이아웃 · 레드겜 허브 모바일 ≤900px 전체 창)에서는 기존 그대로 노출·동작. */
   var $fsBtn = $('#fsBtn'), $stageCard = $('#stageCard');
+  function fsPcViewport() {
+    /* 임베드(iframe)면 상위 페이지 폭 기준(허브 PC 는 >900px), 단독 페이지면 게임 PC 레이아웃 기준(≥981px) */
+    var w = window.innerWidth;
+    var embedded = false;
+    try { embedded = (window.top && window.top !== window && typeof window.top.innerWidth === 'number'); } catch (e) { embedded = false; }
+    if (embedded) { try { w = window.top.innerWidth; } catch (e) {} }
+    return embedded ? (w > 900) : (w >= 981);
+  }
+  function fsAllowedHere() { return !fsPcViewport(); }
+  function syncFsVisibility() {
+    var pc = fsPcViewport();
+    try { document.documentElement.classList.toggle('pc-no-fs', pc); } catch (e) {}
+    if (pc && isFsActive()) exitFsAll();
+  }
   function isFsActive() {
     return !!(document.fullscreenElement === $stageCard || document.webkitFullscreenElement === $stageCard || ($stageCard && $stageCard.classList.contains('is-fs')));
   }
@@ -3632,6 +3787,7 @@
     afterFsResize(); syncFsBtn();
   }
   function enterFs() {
+    if (!fsAllowedHere()) return;   /* v64: PC 에서는 최대화하지 않는다 */
     var el = $stageCard;
     if (!el) return;
     var rf = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -3647,6 +3803,7 @@
     enterCssFs();
   }
   function toggleFs() {
+    if (!fsAllowedHere()) { syncFsVisibility(); return; }   /* v64: PC 에서는 최대화 버튼·호출 무효 */
     SFX.click();
     if (isFsActive()) exitFsAll(); else enterFs();
   }
@@ -3656,6 +3813,13 @@
   document.addEventListener('keydown', function (ev) {
     if ((ev.key === 'Escape' || ev.key === 'Esc') && isFsActive()) { ev.preventDefault(); exitFsAll(); }
   });
+  window.addEventListener('resize', function () { syncFsVisibility(); afterFsResize(); });
+  try {
+    if (window.top && window.top !== window && window.top.addEventListener) {
+      window.top.addEventListener('resize', function () { try { syncFsVisibility(); } catch (e) {} });
+    }
+  } catch (e) {}
+  syncFsVisibility();
   syncFsBtn();
 
   /* 해설 자막 바 — 지금 나오는 호명(말번호+기수명)을 화면에 그대로 표시 */
@@ -3758,7 +3922,7 @@
     renderBetPreview();
   });
   $registerBtn.addEventListener('click', registerBet);
-  $startNowBtn.addEventListener('click', function () { testStartNow(); });
+  if ($startNowBtn) $startNowBtn.addEventListener('click', function () { testStartNow(); });   /* v64: ⚡ 테스트 출발 버튼 제거(정식 화면 0개) — 요소가 없으면 무시 */
   if ($pdkSkipBtn) $pdkSkipBtn.addEventListener('click', function () { SFX.click(); enterBettingFromPaddock(); });
   if ($replaySkipBtn) $replaySkipBtn.addEventListener('click', function () { SFX.click(); finishReplay(); });
   if ($opSkipBtn) $opSkipBtn.addEventListener('click', function () { skipOpening(); });
@@ -3888,7 +4052,6 @@
         '<div id="rcSovTime" style="margin-top:2px;font-size:clamp(38px,12vw,52px);font-weight:900;line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--accent-strong,#F3C677);"></div>' +
       '</div>' +
       '<div id="rcSovSub" style="margin-top:12px;font-size:clamp(12.5px,3.4vw,14px);font-weight:700;color:var(--ink-3,#8A96AB);line-height:1.55;word-break:keep-all;"></div>' +
-      '<div id="rcSovTestWrap" style="margin-top:16px;display:flex;justify-content:center;"></div>' +
     '</div>';
     document.body.appendChild(el);
     sched.overlay = el;
@@ -3908,13 +4071,7 @@
       /* 대기 안내 중에는 뒤의 3D 렌더 루프를 멈춰 둔다 (경주 시작 시 다시 켜짐) */
       if (state.raf) { try { cancelAnimationFrame(state.raf); } catch (e) {} state.raf = null; }
     }
-    /* ⚡ 테스트 출발 버튼은 대기 오버레이 위에서도 누를 수 있게 카드 안으로 옮겨 둔다 */
-    var testWrap = document.getElementById('rcSovTestWrap');
-    if (testWrap && $startNowBtn) {
-      if ($startNowBtn.parentNode !== testWrap) testWrap.appendChild($startNowBtn);
-      $startNowBtn.classList.add('in-overlay');
-      $startNowBtn.hidden = false;
-    }
+    /* v64: ⚡ 테스트 출발 버튼 제거 — 대회 시간 고정 대기 오버레이에도 버튼을 넣지 않는다 */
     sched.overlayMode = o.mode;
     schedPositionOverlay();
     var kicker = document.getElementById('rcSovKicker'), icon = document.getElementById('rcSovIcon');
@@ -3954,13 +4111,7 @@
     if (!sched.overlayVisible) return;
     if (sched.overlay) sched.overlay.style.display = 'none';
     sched.overlayVisible = false; sched.overlayMode = '';
-    /* 카드 안으로 옮겨 두었던 ⚡ 테스트 출발 버튼을 경주 머리(race-head)로 되돌린다 */
-    if ($startNowBtn) {
-      var head = document.querySelector('.race-head');
-      if (head && $startNowBtn.parentNode !== head) head.appendChild($startNowBtn);
-      $startNowBtn.classList.remove('in-overlay');
-      updateStartBtn();
-    }
+  /* v64: ⚡ 테스트 출발 버튼 제거 — 경주 머리(race-head)에 돌려놓을 버튼이 없다 */
   }
 
   /* ---------- 화면 문구(경주 수·일정 띠) — 고정 운영 중에만 바꾸고 종료 시 원복 ---------- */
@@ -4159,6 +4310,7 @@
     finishOpening: finishOpening,
     openingState: function () { return { active: op.active, stage: op.stage, startedAt: op.startedAt, titleAt: op.titleAt, videoPaused: $opVideo ? $opVideo.paused : null, videoMuted: $opVideo ? $opVideo.muted : null, videoTime: $opVideo ? $opVideo.currentTime : null, clips: Object.keys(opClips).map(function (k) { var a = opClips[k]; return { k: k, paused: a ? a.paused : null, time: a ? a.currentTime : null }; }), log: op.log.slice() }; },
     skipPaddock: function () { if (state.phase === 'opening') { finishOpening(true); return; } enterBettingFromPaddock(); },
+    padPoolState: function () { var p = padPoolRead(); return { hint: p.hint.slice(), sum: p.sum.slice(), hintAll: PAD_HINT_KEYS.slice(), sumAll: PAD_SUM_KEYS.slice(), said: state._padSaid ? Array.from(state._padSaid) : [], saidText: state._padSaidText ? Array.from(state._padSaidText) : [] }; },
     enterGate: enterGateEntry,
     stopCountdown: stopCountdown,
     startCountdown: startCountdown,

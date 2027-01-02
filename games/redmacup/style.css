@@ -138,7 +138,7 @@ html[data-theme="dark"] .close-btn:hover { background: #E11D48; border-color: #F
 
 /* ============ 경주 머리 ============ */
 .race-head {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px;
   padding: 7px 12px; min-height: 56px;
 }
 .rh-block { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
@@ -155,19 +155,7 @@ html[data-theme="dark"] .rh-bal b { color: #FF8A9A; }
 .rh-bal b.bump { animation: bump .38s ease; }
 @keyframes bump { 0%{transform:scale(1)} 35%{transform:scale(1.12)} 100%{transform:scale(1)} }
 
-.start-now-btn {
-  display: inline-flex; align-items: center; gap: 5px; height: 36px; padding: 0 10px; border-radius: 10px;
-  border: 1.5px dashed var(--accent-border); background: var(--accent-bg); color: var(--accent-strong);
-  font-size: 12.5px; font-weight: 900; cursor: pointer; white-space: nowrap;
-}
-.start-now-btn:hover { background: var(--accent); color: var(--on-accent); }
-.start-now-btn em { font-style: normal; font-size: 9px; font-weight: 900; padding: 1px 4px; border-radius: 999px; background: var(--card); border: 1px solid var(--accent-border); color: var(--accent-strong); }
-.start-now-btn:hover em { background: var(--on-accent); color: var(--accent-strong); }
-/* ⚡ 테스트 출발 — 대회 시간 고정 대기 오버레이 카드 안에 놓일 때 */
-.start-now-btn.in-overlay { height: 42px; padding: 0 18px; font-size: 13.5px; border-style: solid; background: var(--accent); color: var(--on-accent); }
-.start-now-btn.in-overlay:hover { background: var(--accent); color: var(--on-accent); filter: brightness(1.06); }
-/* 오프닝(전체 화면 z-index 12000) 진행 중에도 ⚡ 테스트 출발 버튼을 누를 수 있게 위로 */
-.start-now-btn.above-opening { position: relative; z-index: 13000; }
+/* v64: ⚡ 테스트 출발 버튼 제거 — 관련 스타일 삭제 */
 
 /* ============ 3D 트랙 스테이지 ============ */
 .stage-card { padding: 7px 8px 8px; }
@@ -500,15 +488,13 @@ html[data-theme="dark"] .bd-row.rank-1 .bd-rank { color: #1B1408; }
   }
   .info-strip::-webkit-scrollbar { display: none; }
   .layout { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 6px; }
-  .race-head { grid-template-columns: auto auto minmax(0, 1fr) auto; gap: 7px; padding: 6px 9px; min-height: 50px; }
+  .race-head { grid-template-columns: auto auto minmax(0, 1fr); gap: 7px; padding: 6px 9px; min-height: 50px; }
   .rh-cap { font-size: 9px; }
   .rh-race-line b { font-size: 18px; }
   .rh-race-line span { font-size: 10.5px; }
   .rh-count b { font-size: 19px; }
   .rh-count b.is-word { font-size: 13px; }
   .rh-bal b { font-size: 14.5px; }
-  .start-now-btn { height: 32px; padding: 0 7px; font-size: 11px; gap: 3px; }
-  .start-now-btn em { display: none; }
   .stage-card { padding: 6px 6px 7px; }
   .canvas-wrap { aspect-ratio: 1.5 / 1; }
   .rk-chip:nth-child(n+4) { display: none; }
@@ -863,6 +849,11 @@ button.sd-track.is-locked:active, button.sd-track:disabled:active { transform: n
 .sd-chip.sd-fs .fs-ico { font-size: 11px; line-height: 1; }
 .sd-chip.sd-fs[aria-pressed="true"] { background: rgba(34, 211, 238, .18); border-color: rgba(34, 211, 238, .7); color: #0E7490; }
 html[data-theme="dark"] .sd-chip.sd-fs[aria-pressed="true"] { color: #A5F3FC; }
+/* v64: PC(넓은 화면)에서는 ⛶ 최대화 버튼 숨김 — 최대화하면 화면이 깨져서 PC에서는 쓰지 않는다. 모바일(≤980px)은 그대로 노출 */
+@media (min-width: 981px) {
+  #fsBtn { display: none !important; }
+}
+html.pc-no-fs #fsBtn { display: none !important; }   /* 임베드(iframe) PC: 상위 페이지 폭 기준으로 숨김 */
 html.fs-lock, html.fs-lock body { overflow: hidden !important; }
 /* CSS 폴백 전체화면 (iOS Safari 등 requestFullscreen 미지원·거부 환경) */
 .stage-card.is-fs {

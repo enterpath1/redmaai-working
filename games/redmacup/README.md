@@ -394,3 +394,27 @@
 ## ③ 캐시버스터
 - `games/redmacup/index.html`: `data.js?ver=v55` · `track3d.js?ver=v55` · `app.js?ver=v55`
 - 루트 `index.html`: 레드마컵 iframe `?ver=v55` 2곳(라운지·레드겜)
+
+---
+
+# 🔁 v64 — 예시장 해설 노-리바이벌 풀 · PC 최대화 숨김 · 서울 클래식 기본 · 테스트 출발 제거 · 예시장 테마 잠금 (`27.01.02`)
+
+## ① 예시장 해설 중복/리바이벌 0 — 멘트 클립 노-리핏 셔플 풀
+- **원인**: ① `buildPaddockPlan()` 이 모든 말에게 `horseHintKeys(e)[0]` 하나만 써서 같은 힌트 클립(`d_stalker` "선입형입니다!" · `d_closer` "추입형입니다!" 등)이 한 경주에서 여러 말에게 중복 배정됐고 ② 관전 요약 `lead`·`close` 두 세그먼트가 같은 마무리 클립 `s_drive`("두 말의 경쟁이 뜨겁겠는데요!")를 공유해 경주마다 2회 재생됐다 ③ 사용 클립 기록·가드가 없었다.
+- **수정**: 힌트 17종(`d_*`)을 Kuhn 최대 매칭으로 말별 중복 없이 배정(그 말에게 유효한 미사용 힌트만, 희소한 힌트 우선). `s_drive`는 초반 주도권 1회만 쓰고 막판 추격전은 미사용 `p_hot`("아슬아슬한 접전입니다!")으로 마무리. 사용 클립은 `localStorage['redma_cup_pad_pool_v1']`(힌트 풀 17 / 요약 풀 10)에 사이클 단위로 기록해 경주가 바뀌어도 아직 안 쓴 클립을 먼저 쓰고, 그 풀을 **전부 소진했을 때만** 리셋한다. 경주 내 중복은 `raceHint` + 런타임 `state._padSaid` Set 가드(문구 키·문장 서명)가 이중 차단. 그 말에 맞는 미사용 힌트가 없으면 이름·기수 소개만 한다.
+- **검증**: 경주 1·2 실시간 재생 로그 — 경주 내 동일 문장/문구 0건, 경주 간 힌트 클립 중복 0건.
+
+## ② PC 최대화(`⛶`) 버튼 숨김 (모바일 유지)
+- `style.css` `@media (min-width: 981px) { #fsBtn { display: none !important; } }` + 임베드 PC(상위 창 폭 > 900px) `html.pc-no-fs #fsBtn` 숨김. `enterFs`/`toggleFs` PC 가드, PC 폭으로 바뀌면 전체화면 자동 해제. 모바일(≤980px)은 기존 그대로 노출·동작.
+
+## ③ 기본 진입 테마 `🏟 서울 클래식`
+- `app.js` `state.trackTheme: 0`, `index.html` `#trackBadge data-theme="0"` · `🏟 서울 클래식`. 배지 클릭으로 `⚡ 사이버 스타디움` 전환은 그대로.
+
+## ④ `⚡ 테스트 출발` 버튼 제거
+- `index.html` `#startNowBtn` 삭제, 오버레이 `rcSovTestWrap`·관련 CSS 정리 — 정식 화면 0개. `__redmacup.testStart` 훅은 유지.
+
+## ⑤ 예시장 시작 시 경주장 테마 잠금
+- `THEME_LOCK_ENABLED = true` — 예시장(`paddock`)부터 `betting · gate · racing · replay`까지 배지 `⏳ 경기 중`(disabled, 클릭·API 무효), `opening`·`result`·대회 시간 대기에서 해제.
+
+## 캐시버스터
+- `index.html`: `style.css?ver=v64` · `app.js?ver=v64` (`audio.js?ver=v62` · `track3d.js?ver=v61` · `data.js?ver=v55` 유지)
