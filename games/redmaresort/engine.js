@@ -375,22 +375,28 @@ export function calculatePayout(bets = {}, result) {
 
 /* ----------------------------------------------------------- Big Road ---- */
 /**
- * Big Road (빅로드 / 출목표) builder — Macau scoreboard convention:
- *   · Player (P) and Banker (B) alternate columns; each column holds up to 6 rows.
- *   · Same result continues down the same column. After the 6th row it becomes a
- *     "dragon tail": extra results extend to the right along the bottom row (row 5).
- *   · Ties do not break the run: they add a green slash (ties count) to the last
- *     P/B cell. A tie before any P/B opens its own column with a 'T' cell.
- *   · Pair flags are attached to the cell of the round in which they occurred.
- *
- * @param {Array<{winner:'player'|'banker'|'tie', playerPair?:boolean, bankerPair?:boolean}>} history
- * @returns {{rows:number, cols:number, cells:Array<{col:number,row:number,type:'P'|'B'|'T',ties:number,pPair:boolean,bPair:boolean,seq:number}>}}
+ * v20 — core Big Road layout (authentic Evolution / Macau coordinate rules):
+ *   · Rows: 6. Columns represent streaks.
+ *   · A new streak (colour switch) always starts at ROW 0 of the column right after
+ *     the PREVIOUS streak's base (vertical) column — `prev.baseCol + 1` — NOT after the
+ *     end of a dragon tail. If that row-0 cell is already occupied, it scans right.
+ *   · Same colour continues DOWN the same column while the cell below is empty and
+ *     the grid still has rows; when the bottom is reached OR the cell below is already
+ *     occupied (another streak's dragon tail etc.), it turns RIGHT in place (same row)
+ *     — the classic dragon tail — skipping any occupied cell to the right.
+ *   · Ties do not break the run: they add a green slash to the last cell. A leading
+ *     tie opens its own column.
+ * Also returns the logical P/B streak lengths and one step per P/B round (used by
+ * the derived roads). Pure — no DOM.
  */
-export function buildBigRoad(history = []) {
+function computeBigRoadCore(history = []) {
   const rows = BIG_ROAD_ROWS;
   const cells = [];
-  let usedMaxCol = -1;
-  let currentCol = null; // { type:'P'|'B'|'T', baseCol:number, cells:[] }
+  const occupied = new Set(); // "col,row" — every drawn mark (incl. leading T)
+  const pnbGrid = new Map(); // "col,row" → 'P'|'B' only (ties don't affect comparisons)
+  const pnbStreaks = []; // { type, baseCol, len } logical run lengths
+  const steps = [];
+  let current = null; // current Big Road column: { type, baseCol, lastCol, lastRow, len }
   let lastCell = null;
 
   const pushCell = (col, row, type, round) => {
@@ -404,7 +410,6 @@ export function buildBigRoad(history = []) {
       seq: cells.length,
     };
     cells.push(cell);
-    if (col > usedMaxCol) usedMaxCol = col;
     lastCell = cell;
     return cell;
   };
@@ -415,40 +420,86 @@ export function buildBigRoad(history = []) {
       if (lastCell) {
         lastCell.ties += 1;
       } else {
-        const baseCol = usedMaxCol + 1;
-        currentCol = { type: 'T', baseCol, cells: [] };
-        const cell = pushCell(baseCol, 0, 'T', round);
+        // leading tie opens its own column at row 0 (first free column)
+        let col = 0;
+        while (occupied.has(`${col},0`)) col += 1;
+        current = { type: 'T', baseCol: col, lastCol: col, lastRow: 0, len: 1 };
+        const cell = pushCell(col, 0, 'T', round);
         cell.ties = 1;
-        currentCol.cells.push(cell);
+        occupied.add(`${col},0`);
       }
       continue;
     }
     const type = w === 'player' ? 'P' : w === 'banker' ? 'B' : null;
     if (!type) continue;
 
-    if (currentCol && currentCol.type === type) {
-      const n = currentCol.cells.length; // how many cells already in this column
-      let col;
-      let row;
-      if (n < rows) {
-        col = currentCol.baseCol;
-        row = n;
+    let col;
+    let row;
+    let startedCol = false;
+    if (current && current.type === type) {
+      // continue the current streak: straight down while the next cell is free,
+      // otherwise (bottom row OR below already taken by a dragon tail) turn right in place
+      const c = current.lastCol;
+      const r = current.lastRow;
+      if (r + 1 < rows && !occupied.has(`${c},${r + 1}`)) {
+        col = c;
+        row = r + 1;
       } else {
-        // Dragon tail — extend right along the bottom row.
-        col = currentCol.baseCol + (n - rows + 1);
-        row = rows - 1;
+        col = c + 1;
+        row = r;
+        while (occupied.has(`${col},${row}`)) col += 1;
       }
-      const cell = pushCell(col, row, type, round);
-      currentCol.cells.push(cell);
+      current.lastCol = col;
+      current.lastRow = row;
+      current.len += 1;
+      pnbStreaks[pnbStreaks.length - 1].len = current.len;
     } else {
-      const baseCol = usedMaxCol + 1;
-      currentCol = { type, baseCol, cells: [] };
-      const cell = pushCell(baseCol, 0, type, round);
-      currentCol.cells.push(cell);
+      // new streak → row 0 of the column right after the previous streak's base column
+      let baseCol = current ? current.baseCol + 1 : 0;
+      while (occupied.has(`${baseCol},0`)) baseCol += 1;
+      col = baseCol;
+      row = 0;
+      startedCol = true;
+      current = { type, baseCol, lastCol: col, lastRow: row, len: 1 };
+      pnbStreaks.push({ type, baseCol, len: 1 });
     }
+    occupied.add(`${col},${row}`);
+    pnbGrid.set(`${col},${row}`, type);
+    pushCell(col, row, type, round);
+    steps.push({
+      type,
+      col,
+      row,
+      startedCol,
+      streakIdx: pnbStreaks.length - 1,
+      columns: pnbStreaks.map((c) => c.len),
+      grid: new Map(pnbGrid),
+    });
   }
 
-  return { rows, cols: usedMaxCol + 1, cells };
+  return { rows, cells, pnbStreaks, steps };
+}
+
+/**
+ * Big Road (빅로드 / 출목표) builder — Macau / Evolution convention:
+ *   · Player (P) and Banker (B) alternate columns; each column holds up to 6 rows.
+ *   · Same result continues down the same column; when the column reaches the bottom
+ *     row (or the cell below is already occupied by another column's dragon tail), the
+ *     extra results bend RIGHT along the same row — the "dragon tail".
+ *   · A new colour streak starts on ROW 0 of the column right after the previous
+ *     streak's BASE (vertical) column — never after the end of its dragon tail.
+ *   · Ties do not break the run: they add a green slash (ties count) to the last
+ *     P/B cell. A tie before any P/B opens its own column with a 'T' cell.
+ *   · Pair flags are attached to the cell of the round in which they occurred.
+ *
+ * @param {Array<{winner:'player'|'banker'|'tie', playerPair?:boolean, bankerPair?:boolean}>} history
+ * @returns {{rows:number, cols:number, cells:Array<{col:number,row:number,type:'P'|'B'|'T',ties:number,pPair:boolean,bPair:boolean,seq:number}>}}
+ */
+export function buildBigRoad(history = []) {
+  const core = computeBigRoadCore(history);
+  let maxCol = -1;
+  for (const c of core.cells) if (c.col > maxCol) maxCol = c.col;
+  return { rows: core.rows, cols: maxCol + 1, cells: core.cells };
 }
 
 /* ----------------------------------------------------------- Bead Plate -- */
@@ -509,46 +560,11 @@ export const DERIVED_ROAD_DEFS = [
 
 export function buildDerivedRoads(history = []) {
   const rows = BIG_ROAD_ROWS;
-  // Replay the Big Road once, recording each non-tie step in order.
-  const grid = new Map(); // "col,row" → 'P'|'B'
-  const columns = []; // streaks: { type, baseCol, len }
-  let usedMaxCol = -1;
-  let current = null;
-  const steps = [];
-
-  for (const round of history || []) {
-    const w = round && round.winner;
-    if (w !== 'player' && w !== 'banker') continue; // ties are ignored
-    const type = w === 'player' ? 'P' : 'B';
-    let col;
-    let row;
-    let startedCol = false;
-    let streakIdx;
-    if (current && current.type === type) {
-      const k = current.len;
-      if (k < rows) {
-        col = current.baseCol;
-        row = k;
-      } else {
-        col = current.baseCol + (k - rows + 1); // dragon tail along the bottom row
-        row = rows - 1;
-      }
-      current.len += 1;
-      streakIdx = columns.length - 1;
-      if (col > usedMaxCol) usedMaxCol = col;
-    } else {
-      const baseCol = usedMaxCol + 1;
-      current = { type, baseCol, len: 1 };
-      columns.push(current);
-      usedMaxCol = baseCol;
-      col = baseCol;
-      row = 0;
-      startedCol = true;
-      streakIdx = columns.length - 1;
-    }
-    grid.set(`${col},${row}`, type);
-    steps.push({ type, col, row, startedCol, streakIdx, grid: new Map(grid), columns: columns.map((c) => c.len) });
-  }
+  // v20 — replay the AUTHENTIC Big Road layout (same core as buildBigRoad) so the
+  // derived-road comparisons read the exact same grid the player sees. Ties add
+  // nothing to derived roads (they are excluded from pnbGrid/steps).
+  const core = computeBigRoadCore(history);
+  const steps = core.steps;
 
   const out = {};
   for (const def of DERIVED_ROAD_DEFS) out[def.key] = emptyDerived(rows);
@@ -584,33 +600,45 @@ export function buildDerivedRoads(history = []) {
     const rd = out[def.key];
     rd.cols = rd.usedMaxCol + 1;
     delete rd.usedMaxCol;
+    delete rd.occupied;
   }
   return out;
 }
 
 function emptyDerived(rows) {
-  return { rows, cols: 0, usedMaxCol: -1, current: null, cells: [] };
+  return { rows, cols: 0, usedMaxCol: -1, current: null, occupied: new Set(), cells: [] };
 }
 
+/**
+ * v20 — place a derived-road mark with the same authentic dragon-tail coordinates as
+ * the Big Road: same colour goes down while the next cell is free (else turns right in
+ * place), and a new colour streak starts at row 0 of `previous base column + 1`.
+ */
 function placeDerived(rd, color, rows) {
   let col;
   let row;
   if (rd.current && rd.current.color === color) {
-    const k = rd.current.len;
-    if (k < rows) {
-      col = rd.current.baseCol;
-      row = k;
+    const c = rd.current.lastCol;
+    const r = rd.current.lastRow;
+    if (r + 1 < rows && !rd.occupied.has(`${c},${r + 1}`)) {
+      col = c;
+      row = r + 1;
     } else {
-      col = rd.current.baseCol + (k - rows + 1);
-      row = rows - 1;
+      col = c + 1;
+      row = r;
+      while (rd.occupied.has(`${col},${row}`)) col += 1;
     }
+    rd.current.lastCol = col;
+    rd.current.lastRow = row;
     rd.current.len += 1;
   } else {
-    const baseCol = rd.usedMaxCol + 1;
-    rd.current = { color, baseCol, len: 1 };
+    let baseCol = rd.current ? rd.current.baseCol + 1 : 0;
+    while (rd.occupied.has(`${baseCol},0`)) baseCol += 1;
     col = baseCol;
     row = 0;
+    rd.current = { color, baseCol, lastCol: col, lastRow: row, len: 1 };
   }
+  rd.occupied.add(`${col},${row}`);
   if (col > rd.usedMaxCol) rd.usedMaxCol = col;
   rd.cells.push({ col, row, color, seq: rd.cells.length });
 }

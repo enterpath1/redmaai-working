@@ -25,6 +25,7 @@ import {
   playRound,
   calculatePayout,
   buildBigRoad,
+  buildDerivedRoads,
   formatRed,
   shortRed,
 } from '../engine.js';
@@ -383,7 +384,9 @@ export function runTests() {
     check('dragon tail cols=2', road.cols === 2);
 
     road = buildBigRoad([...H('PPPPPPP'), { winner: 'banker', playerPair: false, bankerPair: false }]);
-    eq('after dragon tail, switch opens next column', road.cells[road.cells.length - 1], { col: 2, row: 0, type: 'B', ties: 0, pPair: false, bPair: false, seq: 7 });
+    // v20 — the colour switch starts at row 0 of the column right after the previous
+    // streak's BASE column (col 1), NOT after the end of its dragon tail (col 2).
+    eq('after dragon tail, switch opens next column at baseCol+1 (row 0)', road.cells[road.cells.length - 1], { col: 1, row: 0, type: 'B', ties: 0, pPair: false, bPair: false, seq: 7 });
 
     road = buildBigRoad(H('PTB'));
     eq('tie adds slash to last cell', [road.cells[0].ties, road.cells.length, road.cells[1].col, road.cells[1].type], [1, 2, 1, 'B']);
@@ -403,6 +406,101 @@ export function runTests() {
     road = buildBigRoad(H('PPBPPPB'));
     eq('alternating runs build columns', road.cells.map((c) => [c.col, c.row, c.type]),
       [[0, 0, 'P'], [0, 1, 'P'], [1, 0, 'B'], [2, 0, 'P'], [2, 1, 'P'], [2, 2, 'P'], [3, 0, 'B']]);
+  }
+
+  /* ---------------------------------------- Big Road v20 — authentic dragon tail ---- */
+  {
+    const H = (seq) => Array.from(seq).map((ch) => ({ winner: ch === 'P' ? 'player' : 'banker', playerPair: false, bankerPair: false }));
+    // B×8 → col0 rows0-5 + dragon tail (5,1),(5,2); P×3 must start at (row 0, baseCol+1) = (0,1)
+    let road = buildBigRoad(H('BBBBBBBBPPP'));
+    const bCells = road.cells.filter((c) => c.type === 'B').map((c) => [c.col, c.row]);
+    const pCells = road.cells.filter((c) => c.type === 'P').map((c) => [c.col, c.row]);
+    eq('B×8: vertical column + dragon tail bends right on bottom row', bCells, [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4], [0, 5], [1, 5], [2, 5]]);
+    eq('B×8, P×3: P first cell is (row 0, baseCol+1) = (0,1) right above the dragon tail', pCells, [[1, 0], [1, 1], [1, 2]]);
+    check('no duplicate grid cells', new Set(road.cells.map((c) => `${c.col},${c.row}`)).size === road.cells.length);
+    check('cols after B×8, P×3 = 3 (col 0..2)', road.cols === 3, road.cols);
+
+    // P after B×8: descends col1; below row5 is B's tail → turns right IN PLACE at row 4
+    road = buildBigRoad(H('BBBBBBBBPPPPPPP'));
+    const p7 = road.cells.filter((c) => c.type === 'P').map((c) => [c.col, c.row]);
+    eq('P after B×8: descends col1 to row4, then turns right in place when the cell below is B tail', p7, [[1, 0], [1, 1], [1, 2], [1, 3], [1, 4], [2, 4], [3, 4]]);
+    // next colour after P×7 starts at P.baseCol+1 = col2 row0 (free) even though P tail sits at (4,2),(4,3)
+    road = buildBigRoad(H('BBBBBBBBPPPPPPPB'));
+    const lastB = road.cells[road.cells.length - 1];
+    eq('new streak after blocked dragon tail starts at prev base+1 (0,2)', [lastB.col, lastB.row, lastB.type], [2, 0, 'B']);
+
+    // mixed long runs — replay and verify the authentic placement rule on every cell
+    road = buildBigRoad(H('BBBBBBB' + 'PPPPPPPP' + 'BBB' + 'PP' + 'BBBBBBBB'));
+    let ruleOk = true;
+    {
+      const occ = new Set();
+      let cur = null;
+      for (const cell of road.cells) {
+        let want;
+        if (cur && cur.type === cell.type) {
+          const belowFree = cur.row + 1 < 6 && !occ.has(`${cur.col},${cur.row + 1}`);
+          want = belowFree ? [cur.col, cur.row + 1] : [cur.col + 1, cur.row];
+          if (!belowFree) while (occ.has(`${want[0]},${want[1]}`)) want[0] += 1;
+        } else {
+          let b = cur ? cur.baseCol + 1 : 0;
+          while (occ.has(`${b},0`)) b += 1;
+          want = [b, 0];
+          cur = { type: cell.type, baseCol: b };
+        }
+        if (cell.col !== want[0] || cell.row !== want[1]) ruleOk = false;
+        cur.col = cell.col;
+        cur.row = cell.row;
+        occ.add(`${cell.col},${cell.row}`);
+      }
+    }
+    const uniq = new Set(road.cells.map((c) => `${c.col},${c.row}`)).size === road.cells.length;
+    check('authentic dragon-tail placement rule holds on a mixed long-run history (no overlaps)', uniq && ruleOk);
+
+    // ---- derived roads (중국점 3종) — same authentic placement + Ask Road replay intact ----
+    const hist = [];
+    for (let i = 0; i < 14; i++) hist.push({ winner: i % 2 === 0 ? 'player' : 'banker' });
+    hist.push({ winner: 'player' }, { winner: 'player' }, { winner: 'banker' });
+    const dr = buildDerivedRoads(hist);
+    check('derived roads expose 3 keys', ['bigEyeBoy', 'smallRoad', 'cockroachPig'].every((k) => dr[k] && Array.isArray(dr[k].cells)));
+    let allDerivedOk = true;
+    const badDerived = [];
+    for (const key of ['bigEyeBoy', 'smallRoad', 'cockroachPig']) {
+      const rd = dr[key];
+      const seen = new Set();
+      const occ = new Set();
+      let cur = null;
+      for (const cell of rd.cells) {
+        if (seen.has(`${cell.col},${cell.row}`)) { allDerivedOk = false; badDerived.push(`${key}: dup ${cell.col},${cell.row}`); }
+        seen.add(`${cell.col},${cell.row}`);
+        if (cell.col < 0 || cell.row < 0 || cell.row > 5) { allDerivedOk = false; badDerived.push(`${key}: range`); }
+        let want;
+        if (cur && cur.color === cell.color) {
+          const belowFree = cur.row + 1 < 6 && !occ.has(`${cur.col},${cur.row + 1}`);
+          want = belowFree ? [cur.col, cur.row + 1] : [cur.col + 1, cur.row];
+          if (!belowFree) while (occ.has(`${want[0]},${want[1]}`)) want[0] += 1;
+        } else {
+          let b = cur ? cur.baseCol + 1 : 0;
+          while (occ.has(`${b},0`)) b += 1;
+          want = [b, 0];
+          cur = { color: cell.color, baseCol: b };
+        }
+        if (cell.col !== want[0] || cell.row !== want[1]) { allDerivedOk = false; badDerived.push(`${key}: cell ${cell.seq} at ${cell.col},${cell.row} want ${want}`); }
+        cur.col = cell.col;
+        cur.row = cell.row;
+        occ.add(`${cell.col},${cell.row}`);
+      }
+      const maxCol = rd.cells.length ? Math.max(...rd.cells.map((c) => c.col)) : -1;
+      if (rd.cols !== maxCol + 1) { allDerivedOk = false; badDerived.push(`${key}: cols ${rd.cols}`); }
+    }
+    check('derived roads follow the same authentic dragon-tail placement with zero overlaps', allDerivedOk, badDerived.slice(0, 8).join('; '));
+    const beb = dr.bigEyeBoy.cells;
+    check('Big Eye Boy has a dragon-tail run on alternating history (bends right on row 5)', beb.some((c) => c.row === 5 && c.col >= 1), beb.map((c) => [c.col, c.row, c.color]).join(' '));
+    const nextP = buildDerivedRoads(hist.concat([{ winner: 'player' }]));
+    const nextB = buildDerivedRoads(hist.concat([{ winner: 'banker' }]));
+    const deriveGrow = ['bigEyeBoy', 'smallRoad', 'cockroachPig'].every((k) =>
+      (nextP[k].cells.length === dr[k].cells.length || nextP[k].cells.length === dr[k].cells.length + 1) &&
+      (nextB[k].cells.length === dr[k].cells.length || nextB[k].cells.length === dr[k].cells.length + 1));
+    check('Ask Road replay: appending one hypothetical P or B adds at most one derived mark per road', deriveGrow);
   }
 
   /* ---------------------------------------------------- formatting ----- */

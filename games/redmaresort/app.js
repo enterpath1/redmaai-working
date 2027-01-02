@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=19';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=19';
-import { BaccaratAudio } from './audio.js?v=19';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=20';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=20';
+import { BaccaratAudio } from './audio.js?v=20';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=19';
+} from './cards.js?v=20';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -651,9 +651,22 @@ function paintBadges(round) {
     const badge = side === 'P' ? els.badgePlayer : els.badgeBanker;
     badge.classList.remove('is-win', 'is-lose', 'is-tie');
     const keys = cards.map((_, i) => `${side.toLowerCase()}${i + 1}`);
-    const rev = keys.filter((k) => view.revealed.has(k)).length;
-    if (cards.length > 0 && rev === cards.length) {
-      badge.textContent = String(cards.reduce((sum, c) => sum + cardValue(c), 0) % 10);
+    // v20 — the badge counts ONLY cards that are actually ON the table (and face-up).
+    // Before the 3rd card is dealt, the two base slots give the pure 2-card total; the
+    // 3rd card's slot is empty until the Punto Banco rule calls for it, so its value can
+    // never appear early. Once P3/B3 is dealt and revealed the total updates to 3 cards.
+    const dealtKeys = keys.filter((k) => {
+      const sl = slotEl(k);
+      return !!(sl && sl.querySelector('.card'));
+    });
+    const baseRevealed = dealtKeys.length >= 2 && view.revealed.has(`${side.toLowerCase()}1`) && view.revealed.has(`${side.toLowerCase()}2`);
+    if (baseRevealed) {
+      let total = 0;
+      for (const k of dealtKeys) {
+        if (!view.revealed.has(k)) continue;
+        total += cardValue(cards[Number(k.slice(1)) - 1]);
+      }
+      badge.textContent = String(total % 10);
       badge.classList.add('is-live');
       badge.hidden = false;
     } else {
@@ -701,10 +714,13 @@ function startRound(round) {
   els.squeezeHint.hidden = true;
   els.cardsLayer.querySelectorAll('.slot').forEach((sl) => sl.classList.remove('is-squeeze-slot'));
 
-  const pcount = view.slots.filter((s) => s.side === 'P').length;
-  const bcount = view.slots.filter((s) => s.side === 'B').length;
-  els.cardsLayer.dataset.pcount = String(pcount);
-  els.cardsLayer.dataset.bcount = String(bcount);
+  // v20 — a fresh hand ALWAYS starts as a clean 2:2 spread, no matter what the
+  // engine will draw later. The 3rd-card column (data-pcount/bcount="3") is
+  // switched on ONLY at the moment that side actually draws its 3rd card.
+  if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
+  els.cardsLayer.classList.remove('is-relayout');
+  els.cardsLayer.dataset.pcount = '2';
+  els.cardsLayer.dataset.bcount = '2';
 
   const p1Slot = slotEl('p1');
   const anchorEl = p1Slot.querySelector('.card.is-anchor');
@@ -884,13 +900,99 @@ function betSidesFromRound(round) {
   return { player, banker, tie, main: { player: pMain, banker: bMain }, pair: { player: pPair, banker: bPair }, sides };
 }
 
-function buildSqueezeQueue(round, slots) {
-  const bets = betSidesFromRound(round);
+/** v20 — order the squeeze cards by the player's bet priority (bigger bet side first). */
+function orderSqueezeItems(sides, items) {
   const queue = [];
-  for (const side of bets.sides) {
-    for (const item of slots) if (item.side === side) queue.push(item);
+  for (const side of sides) for (const item of items) if (item.side === side) queue.push(item);
+  return queue;
+}
+
+/**
+ * v20 — switch ONE side's spread 2 → 3 columns at the exact moment that side draws
+ * its 3rd card. The slots glide via `.cards-layer.is-relayout` (0.36 s ease-out).
+ */
+function transitionCardCount(side, n) {
+  const attr = side === 'P' ? 'pcount' : 'bcount';
+  const val = String(n);
+  if (els.cardsLayer.dataset[attr] === val) return;
+  els.cardsLayer.dataset[attr] = val;
+  els.cardsLayer.classList.add('is-relayout');
+  if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
+  view.relayoutTimer = setTimeout(() => els.cardsLayer.classList.remove('is-relayout'), 480);
+}
+
+/**
+ * v17/v20 — cinematic auto-open run: consecutive cards start 540 ms apart while the
+ * previous one is still turning over (1.18 s single rigid 3D body · 598 ms badge).
+ * Resolves after the last card has settled back onto the felt.
+ */
+async function autoOpenStaggered(items, round, token, { pad = 160 } = {}) {
+  let nextOpenAt = performance.now();
+  let lastOpenAt = 0;
+  for (const item of items) {
+    if (token !== view.seq) return;
+    const waitMs = nextOpenAt - performance.now();
+    if (waitMs > 0) {
+      await wait(waitMs);
+      if (token !== view.seq) return;
+    }
+    const cardEl = slotEl(item.key) && slotEl(item.key).querySelector('.card');
+    if (!cardEl) continue;
+    const startedAt = performance.now();
+    lastOpenAt = startedAt;
+    nextOpenAt = startedAt + OPEN_STAGGER_MS;
+    openCardCinematic(item.key, item, round, token);
   }
-  return { bets, queue };
+  if (lastOpenAt) {
+    // let the last opened card finish settling back onto the felt before moving on
+    const remain = lastOpenAt + OPEN_MOTION_MS - performance.now();
+    if (remain > 0) await wait(remain);
+    if (token !== view.seq) return;
+    await wait(pad);
+    if (token !== view.seq) return;
+  }
+}
+
+/** Squeeze the given cards strictly one after another (only the side(s) the player bet on). */
+async function squeezeSequential(items, round, token) {
+  for (let qi = 0; qi < items.length; qi++) {
+    if (token !== view.seq) return;
+    const item = items[qi];
+    const idx = view.slots.findIndex((sl) => sl.key === item.key);
+    view.squeezeQueueIndex = qi;
+    beginSqueeze(item, idx, round, { queueIndex: qi, queueLen: items.length });
+    await new Promise((resolve) => {
+      view.squeezeResolve = resolve;
+    });
+    if (token !== view.seq) return;
+    if (qi < items.length - 1) await wait(260);
+  }
+}
+
+/**
+ * v20 — deal ONE third card (P3 or B3) at the moment the Punto Banco rule calls for it:
+ *   1) switch that side's spread 2 → 3 (smooth layout glide),
+ *   2) slide the card out of the shoe mouth into the new column (face-down),
+ *   3) open it automatically — or squeeze it when that side was bet.
+ * The card element is created ONLY here: nothing about the 3rd card exists in the
+ * DOM (no node, no attribute, no face) before this moment.
+ */
+async function dealThirdCardNow(item, round, squeezeSides, token, pad) {
+  const side = item.side;
+  transitionCardCount(side, 3);
+  const slot = slotEl(item.key);
+  if (!slot) return;
+  const card = createCardEl();
+  slot.appendChild(card);
+  dealCardFromShoe(card);
+  audio.play('card');
+  await wait(940);
+  if (token !== view.seq) return;
+  if (squeezeSides.includes(side)) {
+    await squeezeSequential([item], round, token);
+  } else {
+    await autoOpenStaggered([item], round, token, { pad });
+  }
 }
 
 async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } = {}) {
@@ -898,12 +1000,13 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
   const slots = view.slots;
   const anchorP1 = view.anchorInSlot;
   const isOpenMode = reveal === 'open';
-  const sq = buildSqueezeQueue(round, slots);
-  const squeezeItems = isOpenMode ? [] : sq.queue;
-  const squeezeSet = new Set(squeezeItems.map((it) => it.key));
-  view.betSideTotals = sq.bets;
-  view.squeezeQueue = squeezeItems.map((it) => ({ key: it.key, side: it.side, idx: it.idx }));
-  view.squeezeQueueSides = sq.bets.sides.slice();
+  const bets = betSidesFromRound(round);
+  // v13 — 정통 스퀴즈 규칙: only the side(s) the player BET ON are squeezed; the bet amount
+  // decides the order when both sides are backed. TIE-only (no main/pair bet) → no side to
+  // squeeze → everything opens automatically.
+  const squeezeSides = isOpenMode ? [] : bets.sides;
+  view.betSideTotals = bets;
+  view.squeezeQueueSides = squeezeSides.slice();
   view.squeezeQueueIndex = -1;
 
   if (!predealt) {
@@ -911,6 +1014,7 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
     for (let i = 0; i < 4; i++) {
       if (token !== view.seq) return;
       const item = slots[i];
+      if (!item) continue;
       if (i === 0 && anchorP1) {
         const c = slotEl('p1').querySelector('.card');
         if (c) {
@@ -936,66 +1040,47 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
     if (token !== view.seq) return;
   }
 
-  // 2) every card that is NOT in the squeeze queue opens automatically (3rd cards dealt in order)
-  // v17 — one continuous cinematic cadence: the next card starts lifting off the felt while the
-  // previous one is still turning over (v18: 1.18 s motion · 540 ms stagger → ~46 % overlap).
-  let nextOpenAt = performance.now();
-  let lastOpenAt = 0;
-  for (let i = 0; i < slots.length; i++) {
-    if (token !== view.seq) return;
-    const item = slots[i];
-    if (i >= 4) {
-      const slot = slotEl(item.key);
-      if (!slot.querySelector('.card')) {
-        const card = createCardEl();
-        slot.appendChild(card);
-        dealCardFromShoe(card);
-        audio.play('card');
-        await wait(940);
-        if (token !== view.seq) return;
-      }
-    }
-    if (squeezeSet.has(item.key)) continue; // stays face-down for the squeeze queue
-    const waitMs = nextOpenAt - performance.now();
-    if (waitMs > 0) {
-      await wait(waitMs);
-      if (token !== view.seq) return;
-    }
-    const cardEl = slotEl(item.key) && slotEl(item.key).querySelector('.card');
-    if (!cardEl) continue;
-    const startedAt = performance.now();
-    lastOpenAt = startedAt;
-    nextOpenAt = startedAt + OPEN_STAGGER_MS;
-    openCardCinematic(item.key, item, round, token);
-  }
-  // let the last opened card finish settling back onto the felt before scoring / squeezing
-  if (lastOpenAt) {
-    const remain = lastOpenAt + OPEN_MOTION_MS - performance.now();
-    if (remain > 0) await wait(remain);
-    if (token !== view.seq) return;
-    await wait(isOpenMode || squeezeItems.length === 0 ? 240 : 160);
-    if (token !== view.seq) return;
-  }
+  // v20 — STAGE 1: the OPENING FOUR only (P1 B1 P2 B2). The 3rd-card slots stay EMPTY
+  // and the spread stays a clean 2:2 — the layout never hints at a coming 3rd card.
+  const base = slots.filter((it) => it.idx <= 2);
+  const baseSqueeze = orderSqueezeItems(squeezeSides, base);
+  const baseAuto = base.filter((it) => !squeezeSides.includes(it.side));
+  view.squeezeQueue = baseSqueeze.map((it) => ({ key: it.key, side: it.side, idx: it.idx }));
+  const autoPad = isOpenMode || squeezeSides.length === 0 ? 240 : 160;
 
-  if (isOpenMode || squeezeItems.length === 0) {
-    // 오픈 fast mode · or TIE-only bet (no side to squeeze) → everything is already revealed
+  // 2) every base card NOT in the squeeze queue opens automatically (v18: 1.18 s · 540 ms stagger)
+  await autoOpenStaggered(baseAuto, round, token, { pad: autoPad });
+  if (token !== view.seq) return;
+  // 3) squeeze every base card of the bet side(s), one after another
+  await squeezeSequential(baseSqueeze, round, token);
+  if (token !== view.seq) return;
+
+  // v20 — STAGE 2: Punto Banco is decided ONLY after the opening four are face-up.
+  // NATURAL (8 or 9 on the first two cards of either side) → no more cards, settle now.
+  if (round.natural) {
     settleRound(round);
     return;
   }
 
-  // 3) squeeze every card of the bet side(s), one after another (bet side only · other side already open)
-  for (let qi = 0; qi < squeezeItems.length; qi++) {
+  // v20 — STAGE 3: player 3rd card (Player 0–5 draws · 6–7 stands) is dealt only NOW.
+  const p3 = slots.find((it) => it.key === 'p3');
+  const b3 = slots.find((it) => it.key === 'b3');
+  if (p3 && round.playerCards.length > 2) {
+    view.squeezeQueue.push({ key: p3.key, side: p3.side, idx: p3.idx });
+    await dealThirdCardNow(p3, round, squeezeSides, token, autoPad);
     if (token !== view.seq) return;
-    const item = squeezeItems[qi];
-    const idx = slots.findIndex((sl) => sl.key === item.key);
-    view.squeezeQueueIndex = qi;
-    beginSqueeze(item, idx, round, { queueIndex: qi, queueLen: squeezeItems.length });
-    await new Promise((resolve) => {
-      view.squeezeResolve = resolve;
-    });
-    if (token !== view.seq) return;
-    if (qi < squeezeItems.length - 1) await wait(260);
   }
+
+  // Banker's 3rd card follows the official drawing table (banker's first-two total +
+  // player's 3rd-card value, or banker 0–5 when the player stood). Deal B3 only NOW.
+  if (b3 && round.bankerCards.length > 2) {
+    view.squeezeQueue.push({ key: b3.key, side: b3.side, idx: b3.idx });
+    await dealThirdCardNow(b3, round, squeezeSides, token, autoPad);
+    if (token !== view.seq) return;
+  }
+
+  // 4) every dealt card is open/squeezed → settle (pay seats, Big Road, result banner)
+  settleRound(round);
 }
 
 /** Shared settle: pay seats, push Big Road entry, show the result banner. */
@@ -1206,10 +1291,8 @@ async function finishSqueeze(s, via) {
   card.classList.remove('is-sq-return');
   s.slot.classList.remove('is-squeeze-slot');
 
-  // settle: pays every active seat, pushes the round into the Big Road, saves
-  // v13 — only after the LAST squeeze in the queue (earlier ones just hand over to the next card)
-  const isLastSqueeze = !(s.queueLen > 1) || s.queueIndex >= s.queueLen - 1;
-  if (isLastSqueeze) settleRound(s.round);
+  // v20 — settling is owned by runDealSequence: after the last squeeze it checks
+  // NATURAL / the 3rd-card rule, deals P3/B3 if called for, and only then settles.
   if (view.squeezeResolve) {
     const resolve = view.squeezeResolve;
     view.squeezeResolve = null;
@@ -1753,9 +1836,11 @@ function hideBanner(autoNext = true) {
  * DEAL / OPEN
  * ========================================================================== */
 /**
- * Opening hand is already face-down on the table (P1 anchor, B1, P2, B2).
- * Clicking 오픈 resolved it (3rd cards drawn per rules) — keep those EXACT card
- * nodes, widen the spread if a 3rd card appeared, then run the reveal/squeeze.
+ * Opening four are already face-down on the table (P1 anchor, B1, P2, B2).
+ * Clicking 오픈 resolved it (3rd cards drawn per Punto Banco rules) — keep those
+ * EXACT card nodes, keep the clean 2:2 spread while the opening four are still
+ * face-down, then run the reveal/squeeze. v20 — the 3rd-card column is switched
+ * on inside runDealSequence ONLY at the moment that side actually draws.
  */
 function prepareRevealRound(round) {
   view.seq += 1;
@@ -1771,18 +1856,12 @@ function prepareRevealRound(round) {
   view.anchorInSlot = false;
   view.anchorActive = false;
 
-  const pcount = round.playerCards.length;
-  const bcount = round.bankerCards.length;
-  const spreadChanged =
-    els.cardsLayer.dataset.pcount !== String(pcount) || els.cardsLayer.dataset.bcount !== String(bcount);
-  els.cardsLayer.dataset.pcount = String(pcount);
-  els.cardsLayer.dataset.bcount = String(bcount);
-  if (spreadChanged) {
-    // a 3rd card appeared → glide the two-card row into the 3-card spread
-    els.cardsLayer.classList.add('is-relayout');
-    if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
-    view.relayoutTimer = setTimeout(() => els.cardsLayer.classList.remove('is-relayout'), 480);
-  }
+  // v20 — keep the clean 2:2 spread while the opening four are still face-down.
+  // (The old build widened to 3 columns here, leaking a coming 3rd card before the open.)
+  if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
+  els.cardsLayer.classList.remove('is-relayout');
+  els.cardsLayer.dataset.pcount = '2';
+  els.cardsLayer.dataset.bcount = '2';
   paintBadges(round);
 }
 
