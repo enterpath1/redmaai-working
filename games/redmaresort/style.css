@@ -722,7 +722,7 @@ button:disabled { cursor: default; }
 }
 
 /* ---------- desktop card row (mockup coordinates, 1cqw = 13.44px) ---------- */
-/* ══════════════════════════ v10 WINNER HORSE CELEBRATION ══════════════════════════ */
+/* ══════════════════════════ v10/v16 WINNER HORSE CELEBRATION ══════════════════════════ */
 .winner-fx { position: absolute; inset: 0; z-index: 38; pointer-events: none; overflow: hidden; }
 .winner-track {
   position: absolute;
@@ -747,25 +747,47 @@ button:disabled { cursor: default; }
   pointer-events: none;
   will-change: transform;
 }
-.winner-fx.is-run .winner-gallop { animation: winnerGallop 0.58s linear infinite; }
-/* 4-beat gallop: springy arc bounce + slight pitch + breathing scale */
+/* v16 — the stride bob matches the 8-frame sprite cycle (8 / 14 fps = 0.5714 s) */
+.winner-fx.is-run .winner-gallop { animation: winnerGallop 0.5714s linear infinite; }
+/* gentle body bob synced with the four-beat gallop cycle */
 @keyframes winnerGallop {
-  0% { transform: translateY(3px) rotate(-1.2deg) scale(1); }
-  22% { transform: translateY(-6px) rotate(-0.2deg) scale(1.012); }
-  48% { transform: translateY(1px) rotate(1.4deg) scale(1.02); }
-  72% { transform: translateY(-7px) rotate(0.4deg) scale(1.012); }
-  100% { transform: translateY(3px) rotate(-1.2deg) scale(1); }
+  0% { transform: translateY(1.5px) rotate(-0.45deg) scale(1); }
+  45% { transform: translateY(-3.5px) rotate(0.2deg) scale(1.006); }
+  75% { transform: translateY(-0.5px) rotate(0.1deg) scale(1.003); }
+  100% { transform: translateY(1.5px) rotate(-0.45deg) scale(1); }
 }
+/* v16 — one frame window (344×360) that shows the horizontal 8-frame strip */
 .winner-horse {
   position: relative;
   z-index: 2;
   display: block;
   width: 100%;
-  height: auto;
+  aspect-ratio: 344 / 360;
+  overflow: hidden;
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
   filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.42));
+}
+.winner-sheet {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: 800%;
+  height: 100%;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  will-change: transform;
+  transform: translateX(0);
+}
+/* 8-frame gallop loop · 14 fps (8 / 0.5714 s) · each step = exactly one frame (12.5% of the 8× strip) */
+.winner-fx.is-run .winner-sheet { animation: winnerSprite 0.5714s steps(8) infinite; }
+@keyframes winnerSprite {
+  from { transform: translateX(0); }
+  to { transform: translateX(-100%); }
 }
 .winner-glow {
   position: absolute;
@@ -830,6 +852,27 @@ button:disabled { cursor: default; }
   0% { transform: translate(0, 0) scale(0.55); opacity: 0; }
   20% { opacity: 1; }
   100% { transform: translate(-92px, -20px) scale(1.3); opacity: 0; }
+}
+/* v16 — soft golden sparkles twinkling around the running horse */
+.winner-spark {
+  position: absolute;
+  z-index: 4;
+  width: 11px;
+  height: 11px;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle, #fff8dc 0%, rgba(255, 219, 130, 0.95) 32%, rgba(255, 190, 80, 0) 72%);
+  clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+  filter: drop-shadow(0 0 5px rgba(255, 210, 120, 0.9));
+}
+.winner-fx.is-run .winner-spark { animation: winnerSpark 0.857s ease-in-out infinite; }
+.winner-spark-a { left: 14%; top: 58%; }
+.winner-spark-b { left: 44%; top: 78%; width: 8px; height: 8px; animation-delay: 0.24s !important; }
+.winner-spark-c { left: 70%; top: 46%; width: 7px; height: 7px; animation-delay: 0.5s !important; }
+@keyframes winnerSpark {
+  0% { opacity: 0; transform: translateY(4px) scale(0.2) rotate(0deg); }
+  38% { opacity: 0.95; transform: translateY(-3px) scale(1) rotate(45deg); }
+  100% { opacity: 0; transform: translateY(-16px) scale(0.25) rotate(90deg); }
 }
 
 @media (orientation: landscape) and (min-width: 961px) {

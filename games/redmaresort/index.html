@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -65,7 +65,7 @@
       <div id="betPill" class="bet-pill" aria-label="현재 베팅 총액">
         <span class="bp-label">BET</span><b id="betPillValue">0</b>
       </div>
-      <button type="button" id="balanceBtn" class="balance-pill" aria-label="잔액 · 리필 및 초기화 메뉴">
+      <button type="button" id="balanceBtn" class="balance-pill" aria-label="잔액 · 리필 및 설정 메뉴">
         <span class="bal-label">잔액</span>
         <span id="balanceValue" class="balance-value">100,000,000</span>
         <span class="balance-unit">레드</span>
@@ -513,14 +513,14 @@
         <button type="button" id="setRefill" class="set-mng set-mng-refill">＋ 리필 <small id="setRefillNote">현재 좌석 → +100,000,000 레드</small></button>
         <div class="set-mng-row">
           <button type="button" id="setClearHistory" class="set-mng">출목표 지우기</button>
-          <button type="button" id="setResetAll" class="set-mng set-mng-danger"><span id="setResetLabel">전체 초기화</span></button>
+          <button type="button" id="setResetAll" class="set-mng set-mng-danger"><span id="setResetLabel">슈 셔플</span></button>
         </div>
       </section>
 
     </div>
   </aside>
 
-  <!-- v10 — winner celebration: the winning horse gallops across the table (pointer-events: none) -->
+  <!-- v16 — winner celebration: 8-frame gallop sprite (drawn 4x2 → 8x1 strip) runs across the table (pointer-events: none) -->
   <div id="winnerFx" class="winner-fx" aria-hidden="true">
     <div id="winnerTrack" class="winner-track">
       <div class="winner-gallop">
@@ -528,7 +528,12 @@
         <span class="winner-dust winner-dust-a"></span>
         <span class="winner-dust winner-dust-b"></span>
         <span class="winner-dust winner-dust-c"></span>
-        <img class="winner-horse" src="assets/winner-horse.webp" alt="" draggable="false">
+        <span class="winner-spark winner-spark-a"></span>
+        <span class="winner-spark winner-spark-b"></span>
+        <span class="winner-spark winner-spark-c"></span>
+        <div id="winnerHorse" class="winner-horse" data-frame="0">
+          <img class="winner-sheet" src="assets/winner-horse-sheet.webp" alt="" draggable="false">
+        </div>
       </div>
     </div>
   </div>
@@ -546,6 +551,6 @@
   <audio id="bgmAudio" class="bgm-audio" src="assets/bgm-velvet-noir.mp3" loop preload="auto" playsinline aria-hidden="true"></audio>
 </div>
 
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>

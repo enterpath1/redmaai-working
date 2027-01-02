@@ -27,7 +27,7 @@ import {
   SHOE_SIZE,
   CUT_CARD_OFFSET,
   MAX_SEATS,
-} from './engine.js?v=15';
+} from './engine.js?v=16';
 
 export const STORAGE_KEY = 'redmaresort_baccarat_v1';
 // v5 — test bankroll: 100,000,000 레드 start, every refill tops up +100,000,000 (capped at 9B).
@@ -502,13 +502,18 @@ export class LocalTableAdapter extends TransportAdapter {
         for (let i = 0; i < MAX_SEATS; i++) {
           this._seats[i] = createSeat(i);
         }
+        // v16 — 슈 셔플: build a fresh 416-card 8-deck shoe (SHOE 416/416 · R 0),
+        // clear the three roadmaps, and stay in a playable betting phase.
+        this.shoe.shuffle();
+        st.shoeReshuffled = false;
         st.history = [];
         st.roundNo = 0;
         st.round = null;
         st.lastResult = null;
         st.activeSeat = 0;
+        st.phase = 'betting';
         this._save();
-        res = { ok: true };
+        res = { ok: true, shuffled: true, shoeRemaining: this.shoe.remaining };
         break;
       }
 

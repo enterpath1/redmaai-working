@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=15';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=15';
-import { BaccaratAudio } from './audio.js?v=15';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=16';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=16';
+import { BaccaratAudio } from './audio.js?v=16';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=15';
+} from './cards.js?v=16';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -265,6 +265,7 @@ function render(s) {
   // opening hand: 4 cards are already face-down on the table → CTA shows SQUEEZE
   const openingReady = !!(s.round && s.round.predealt && !s.round.resolved);
   const betting = s.phase === 'betting' && view.introDone && !view.busy;
+  const freshShoe = view.introDone && !view.busy && !s.round; // v16 — right after 슈 셔플 (SHOE 416/416)
   const anyBet = s.seats.some((st) => st.totalBet > 0);
   // v9 — single SQUEEZE button: the old 오픈 button is gone (cards open by clicking/tapping a card, or SQUEEZE)
   const splitVisible = view.introDone && (openingReady || anyBet);
@@ -278,7 +279,9 @@ function render(s) {
   els.rebetBtn.disabled = !(betting && totalOf(activeSeat.lastBets) > 0);
 
   const totalBetNow = s.seats.reduce((t, st) => t + (st.totalBet || 0), 0);
-  if (els.openPrompt) els.openPrompt.hidden = !(openingReady && betting && totalBetNow === 0);
+  if (els.openPrompt) els.openPrompt.hidden = !((openingReady || freshShoe) && betting && totalBetNow === 0);
+  if (els.openPrompt && freshShoe && !anyBet) els.openPrompt.textContent = '칩을 베팅하고 OPEN을 누르면 새 슈로 시작합니다';
+  else if (els.openPrompt) els.openPrompt.textContent = '칩을 먼저 베팅해 주세요';
 
   // shoe counter + round
   els.shoeInfo.textContent = `SHOE ${s.shoe.remaining}/${s.shoe.total} · R ${s.roundNo}`;
@@ -1664,7 +1667,7 @@ function showResult(s) {
   }
 }
 
-function hideBanner() {
+function hideBanner(autoNext = true) {
   if (view.bannerTimer) {
     clearTimeout(view.bannerTimer);
     view.bannerTimer = null;
@@ -1673,7 +1676,7 @@ function hideBanner() {
   els.banner.hidden = true;
   // v7 — after a settled hand's result banner closes, the clean table gets the
   // next round's 4 face-down cards (P1 → B1 → P2 → B2) before the next bets.
-  if (wasShown && view.introDone && !view.busy && !view.squeeze) {
+  if (autoNext && wasShown && view.introDone && !view.busy && !view.squeeze) {
     setTimeout(() => {
       const s = adapter.getSnapshot();
       if (s.phase === 'betting' && s.round == null && !view.busy && view.introDone) dealNextOpeningHand();
@@ -2153,12 +2156,15 @@ function disarmReset() {
     view.resetTimer = null;
   }
   if (els.setResetAll) els.setResetAll.classList.remove('is-confirm');
-  if (els.setResetLabel) els.setResetLabel.textContent = '전체 초기화';
+  if (els.setResetLabel) els.setResetLabel.textContent = '슈 셔플';
 }
 
 function doResetAll() {
   const res = adapter.sendAction({ type: 'RESET_ALL' });
-  if (!res.ok) return;
+  if (!res.ok) {
+    toast('지금은 슈를 섞을 수 없습니다');
+    return;
+  }
   view.seq += 1;
   view.anchorActive = false;
   view.anchorInSlot = false;
@@ -2171,7 +2177,17 @@ function doResetAll() {
   view.squeezeQueueIndex = -1;
   view.betSideTotals = null;
   view.roadKey = '';
-  hideBanner();
+  view.busy = false;
+  if (view.natHorseTimer) {
+    clearTimeout(view.natHorseTimer);
+    view.natHorseTimer = null;
+  }
+  if (winnerFxTimer.id) {
+    clearTimeout(winnerFxTimer.id);
+    winnerFxTimer.id = 0;
+  }
+  if (els.winnerFx) els.winnerFx.classList.remove('is-run');
+  hideBanner(false);
   if (view.anchorSlideTimer) clearTimeout(view.anchorSlideTimer);
   if (view.relayoutTimer) clearTimeout(view.relayoutTimer);
   els.cardsLayer.classList.remove('is-anchor-sliding', 'is-relayout');
@@ -2184,8 +2200,11 @@ function doResetAll() {
   });
   paintBadges(null);
   audio.play('shuffle');
-  toast('전체 초기화 완료');
+  toast(`새 슈 셔플 완료 — ${res.shoeRemaining != null ? res.shoeRemaining : 416}장 · 출목표 비움`);
   render(adapter.getSnapshot());
+  // v16 — 슈 셔플 leaves a brand-new 416/416 shoe with an empty felt: the prompt
+  // "칩을 먼저 베팅해 주세요" guides the first bet, and as soon as chips are down
+  // the OPEN/SQUEEZE (DEAL) button lights up and deals the full 4-card hand.
 }
 
 function bindEvents() {
@@ -2438,10 +2457,14 @@ function bindEvents() {
   }
   if (els.setResetAll) {
     els.setResetAll.addEventListener('click', () => {
+      if (view.busy || view.squeeze) {
+        toast('딜링이 끝난 뒤에 슈를 섞을 수 있습니다');
+        return;
+      }
       if (!view.resetArmed) {
         view.resetArmed = true;
         els.setResetAll.classList.add('is-confirm');
-        if (els.setResetLabel) els.setResetLabel.textContent = '정말 초기화할까요? 다시 누르기';
+        if (els.setResetLabel) els.setResetLabel.textContent = '정말 슈를 새로 섞을까요? 다시 누르기';
         view.resetTimer = setTimeout(disarmReset, 3600);
         audio.play('click');
         return;
