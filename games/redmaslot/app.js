@@ -8599,7 +8599,7 @@
     }
     /* 2027-01-03 — 스탠드얼론 · 게임 팝업 iframe 모두: 슬롯 대기창(lobby.html)으로 복귀.
        홈페이지를 iframe 안에 중첩 로딩하지 않는다 (← 대기 창 은 항상 슬롯 대기창으로). */
-    window.location.href = 'lobby.html?v=54';
+    window.location.href = 'lobby.html?v=56';
   });
 
   /* ---------------- 배당표 모달 ---------------- */

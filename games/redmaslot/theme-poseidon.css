@@ -348,9 +348,11 @@ html[data-machine="poseidon"] .poseidon-stage-fx .psf-trubolt,
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-frame,
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-thunder { pointer-events: none; }
 
-/* 공통 — 우측 상단(브랜드 줄 오른쪽 빈자리) 단계 문양 */
+/* 공통 — 우측 상단(브랜드 줄 오른쪽 빈자리) 단계 문양
+   v56 — top:46px 은 상단 도구 줄(오늘 랭킹·배당표·소리 ON) 아래쪽과 5~9px 겹쳤다(psfCrest 애니메이션 translateY(-5px)·scale(1.05) 포함).
+   top:64px 으로 내려 브랜드 줄 오른쪽 빈자리에 안착 → 상단 버튼과 겹침 0px (단독 PC·모바일 공통) */
 html[data-machine="poseidon"] .poseidon-stage-fx .psf-crest {
-  position: absolute; top: 46px;
+  position: absolute; top: 64px;
   left: calc(50% + min(50vw, 260px) - 16px - clamp(46px, 12vw, 62px));
   width: clamp(46px, 12vw, 62px); height: clamp(46px, 12vw, 62px);
   object-fit: contain; opacity: 0;
