@@ -3086,9 +3086,7 @@
         orange: ['#FED7AA', '#FDBA74', '#FB923C', '#F97316', '#EA580C', '#C2410C'],
         yellow: ['#FEF9C3', '#FDE68A', '#FACC15', '#EAB308', '#CA8A04', '#A16207'],
         green:  ['#BBF7D0', '#86EFAC', '#4ADE80', '#22C55E', '#16A34A', '#15803D'],
-        blue:   ['#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8'],
-        /* v35 카지노 로열 5단계 — 황금·크림슨 교차 후광 */
-        gold:   ['#FFF7D6', '#FFE9A8', '#FFD24A', '#F5A623', '#E11D48', '#9F1239']
+        blue:   ['#BFDBFE', '#93C5FD', '#60A5FA', '#3B82F6', '#2563EB', '#1D4ED8']
       },
       light: {
         'default': ['#0EA5A5', '#14B8A6', '#FB8A8A', '#FB7185', '#F43F5E', '#F43F5E'],
@@ -3100,6 +3098,7 @@
       }
     };
     /* v37 — 포세이돈 전용 단계 팔레트: 번개 색과 동일, 기준 슬롯 단계 색과 통일(1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑) — 적토마·야인시대 PALS 불변 */
+    /* v38 — 야인시대·카지노 로열도 같은 기준 단계 팔레트(1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑)로 통일 — 세 테마 머신 공용, 적토마 PALS 불변 */
     var POSEIDON_PALS = {
       red:    ['#FFE2E5', '#FF9AA4', '#FF5C68', '#ff2e3b', '#D41E2A', '#A5141F'],
       orange: ['#FFF1DC', '#FFD79A', '#FFB45C', '#ff8c1a', '#E06E00', '#B55800'],
@@ -3113,9 +3112,9 @@
     }
     function palStops() {
       var th = curTheme(), key = th + ':' + palette;
-      if (IS_POSEIDON) key = 'poseidon:' + palette;
+      if (IS_THEMED) key = 'themed:' + palette;   /* v38 — 포세이돈·야인시대·카지노 로열 모두 기준 단계 팔레트 사용 */
       if (!palCache[key]) {
-        var src = (IS_POSEIDON && POSEIDON_PALS[palette]) ? POSEIDON_PALS[palette] : ((PALS[th] && PALS[th][palette]) || PALS[th]['default']);
+        var src = (IS_THEMED && POSEIDON_PALS[palette]) ? POSEIDON_PALS[palette] : ((PALS[th] && PALS[th][palette]) || PALS[th]['default']);
         palCache[key] = src.map(rgbOf);
       }
       return palCache[key];
@@ -3451,8 +3450,7 @@
       var th = curTheme();
       /* 단계 색과 같은 무지개 순서: 1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑 (대기/일반 착지는 시안) */
       var color = st === 5 ? '#3B82F6' : st === 4 ? '#22C55E' : st === 3 ? '#FACC15' : st === 2 ? '#F97316' : st === 1 ? '#EF4444' : (th === 'light' ? '#0891B2' : '#67E8F9');
-      if (IS_POSEIDON && st >= 1) color = st === 5 ? '#2eb8ff' : st === 4 ? '#29f08a' : st === 3 ? '#ffd23f' : st === 2 ? '#ff8c1a' : '#ff2e3b';   /* v37 — 기준 단계 색과 통일 */
-      if (IS_CASINO && st >= 1) color = st === 5 ? '#ffd24a' : st === 4 ? '#29f08a' : st === 3 ? '#2eb8ff' : st === 2 ? '#ff2e3b' : '#ff8c1a';
+      if (IS_THEMED && st >= 1) color = st === 5 ? '#2eb8ff' : st === 4 ? '#29f08a' : st === 3 ? '#ffd23f' : st === 2 ? '#ff8c1a' : '#ff2e3b';   /* v37 — 기준 단계 색과 통일 · v38 포세이돈·야인시대·카지노 로열 공통 */
       lands.push({ t0: performance.now(), color: color, strength: strength == null ? 1 : strength });
       waveCount++;
     }
@@ -6874,15 +6872,7 @@
     renderStageDemoNote(level);
     if (level === 0) { app.removeAttribute('data-stage'); Mood.reset(); return; }
     app.setAttribute('data-stage', String(level));
-    if (IS_CASINO) {
-      /* v35 카지노 로열 — 1 주황 · 2 빨강 · 3 파랑 · 4 초록 · 5 황금·크림슨 교차 */
-      if (level === 1) Mood.set({ palette: 'orange', halo: 1.25, dual: 0 });
-      else if (level === 2) Mood.set({ palette: 'red', halo: 1.55, dual: 0 });
-      else if (level === 3) Mood.set({ palette: 'blue', halo: 1.95, dual: 1 });
-      else if (level === 4) Mood.set({ palette: 'green', halo: 2.35, dual: 1 });
-      else if (level === 5) Mood.set({ palette: 'gold', halo: 2.75, dual: 1 });
-      return;
-    }
+    /* v38 — 카지노 로열도 기준 단계 팔레트(1 빨강 · 2 주황 · 3 노랑 · 4 초록 · 5 파랑)로 통일 (야인시대·적토마와 동일) */
     if (level === 1) Mood.set({ palette: 'red', halo: 1.25, dual: 0 });
     else if (level === 2) Mood.set({ palette: 'orange', halo: 1.55, dual: 0 });
     else if (level === 3) Mood.set({ palette: 'yellow', halo: 1.95, dual: 1 });
@@ -8537,7 +8527,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_THEMED) { window.location.href = 'lobby.html?v=36'; return; }
+    if (IS_THEMED) { window.location.href = 'lobby.html?v=38'; return; }
     location.href = '../../index.html#redgame';
   });
 
@@ -8641,21 +8631,21 @@
       var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
       var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v37');
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v38');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_YAIN) {
       document.title = '[W] 야인시대 · 4×4 · 10라인';
       var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
       var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
-      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v37');
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v38');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_CASINO) {
       document.title = '[W] 카지노 로열 · 4×4 · 10라인';
       var payT3 = $('payTitle'); if (payT3) payT3.textContent = '카지노 로열 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '카지노 로열 4×4 릴');
       var ft3 = $('feverTitle'); if (ft3) ft3.textContent = '올 카지노 로열 잭팟!';
-      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v37');
+      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v38');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     }
     /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
