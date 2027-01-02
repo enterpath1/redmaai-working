@@ -770,3 +770,62 @@ html[data-machine="yain"] .yjh-ember.ye { left: 94%; bottom: 6%; width: 8px; hei
   html[data-machine="yain"] .yain-stage-fx .ysf-firewall { opacity: .9; }
   html[data-machine="yain"] .yain-stage-fx .ysf-emblem { animation: none !important; opacity: 0; }
 }
+
+/* ============================================================
+   v41 — 3호기 야인시대 전용: 비 오는 느와르 뒷배경 + 60초 연속 낮↔밤 자동 전환
+   · html[data-machine="yain"] 에서만 표시 — 적토마·포세이돈·카지노 로열·라이트 테마 무영향
+   · .yain-weather 는 .app(z-index:1) 아래(z-index:0)·pointer-events:none → 클릭·릴판 좌표(COORD_SAME) 무영향
+   · .bg-fx(z0) 뒤 · #waveFx(z0) 앞 (DOM 순서) → 기존 착지 파동은 그대로 보인다
+   · 낮↔밤은 yain-weather.js 가 60초 사인파로 매 프레임 --yw-day · --yw-dawn · --yw-dusk 를 연속 보간
+     (계단식 전환 없음 — 밤 → 푸른 여명 → 차분한 흐린 낮 → 어스름 노을 → 밤)
+   ============================================================ */
+.yain-weather { display: none; }
+html[data-machine="yain"] { --yw-day: 0; --yw-dawn: 0; --yw-dusk: 0; }
+html[data-machine="yain"] .yain-weather {
+  display: block; position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+  -webkit-user-select: none; user-select: none;
+}
+html[data-machine="yain"] .yain-weather > * { position: absolute; inset: 0; pointer-events: none; }
+
+/* 1) 차분한 비 오는 흐린 낮 — 같은 골목 배경을 밝고 차분한 주광 톤(푸른 회색 + 살짝 세피아)으로 바꾼 복사본을 연속 크로스페이드 */
+html[data-machine="yain"] .yain-weather .yw-day {
+  opacity: var(--yw-day, 0);
+  background: url('icons-yain/bg.webp') 50% 0 / cover no-repeat;
+  filter: brightness(1.40) saturate(.56) contrast(.87) sepia(.09) hue-rotate(-4deg);
+}
+/* 1-b) 흐린 하늘·주광 오버레이 — 밝아지는 만큼(--yw-day) 함께 번진다 (필터 바깥이라 색이 그대로 살는다) */
+html[data-machine="yain"] .yain-weather .yw-wash {
+  opacity: var(--yw-day, 0);
+  background: linear-gradient(180deg, rgba(166,180,192,.50) 0%, rgba(152,162,170,.32) 24%, rgba(146,142,128,.16) 50%, rgba(112,100,84,.07) 100%);
+}
+/* 2) 푸른 여명 — 날이 새기 시작할 때 하늘·골목 위로 스미는 차가운 푸른 빛 */
+html[data-machine="yain"] .yain-weather .yw-cool {
+  opacity: var(--yw-dawn, 0);
+  background: linear-gradient(180deg, rgba(96,128,190,.60) 0%, rgba(74,100,150,.40) 24%, rgba(56,72,108,.19) 48%, rgba(34,40,66,.07) 70%, rgba(34,40,66,0) 88%);
+}
+/* 3) 어스름 노을 — 해가 질 때 골목과 하늘에 번지는 따뜻한 주황·로즈빛 */
+html[data-machine="yain"] .yain-weather .yw-dusk {
+  opacity: var(--yw-dusk, 0);
+  background: linear-gradient(180deg, rgba(222,132,72,.54) 0%, rgba(186,102,64,.36) 24%, rgba(134,74,48,.17) 48%, rgba(72,40,28,.06) 70%, rgba(72,40,28,0) 88%);
+}
+/* 4) 빗줄기 · 바닥 잔물결 캔버스 (yain-weather.js) */
+html[data-machine="yain"] .yain-weather .yw-rain { width: 100%; height: 100%; display: block; }
+/* 5) 바닥 물안개 — 아주 천천히 숨 쉬듯 번지는 잔잔한 안개 */
+html[data-machine="yain"] .yain-weather .yw-mist {
+  background:
+    radial-gradient(120% 42% at 50% 104%, rgba(188,200,206,.22) 0%, rgba(160,176,184,.12) 40%, transparent 72%),
+    linear-gradient(180deg, transparent 62%, rgba(150,166,176,.06) 80%, rgba(170,184,192,.14) 100%);
+  opacity: .8;
+  animation: ywMist 26s ease-in-out infinite alternate;
+}
+@keyframes ywMist {
+  from { opacity: .58; transform: translate3d(-1.5%, 1.2%, 0) scale(1); }
+  to   { opacity: .92; transform: translate3d(1.5%, -1.2%, 0) scale(1.04); }
+}
+/* 6) 낮·새벽·노을에는 우미관 간판·릴판 전구의 네온 발광을 아주 살짝 낮춰 눈이 편안하게 (글자·릴판 가독성 유지) */
+html[data-machine="yain"] .umigwan-sign { filter: brightness(calc(1 - var(--yw-day, 0) * .15)) saturate(calc(1 - var(--yw-day, 0) * .12)); }
+html[data-machine="yain"] .yain-board-bulbs { filter: brightness(calc(1 - var(--yw-day, 0) * .13)) saturate(calc(1 - var(--yw-day, 0) * .10)); }
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-machine="yain"] .yain-weather .yw-mist { animation: none; opacity: .7; }
+}

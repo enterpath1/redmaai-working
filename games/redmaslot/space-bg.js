@@ -1,9 +1,11 @@
 /* ============================================================
    v39 — 레드마 슬롯 대기 창(lobby.html) · 멀티 슬롯(multi.html) 사이버틱 우주 배경
    v40 — 적토마(index.html, html[data-machine="redma"] 다크 테마) 배경으로도 적용
+   v41 — 적토마 다크 전용: 작고 은은한 인공위성 1기 추가 (천천히 완만한 대각선 궤도로 50초 횡단 · 가장자리 페이드 인/아웃 · 작은 비콘 점멸)
    · Canvas 2D 하나로: 다층 별빛(반짝임 + 아주 느린 패럴랙스 이동) · 가끔 지나가는 은은한 유성 · 떠도는 빛 입자
    · 30fps 상한 · 숨김 탭에서는 정지 · prefers-reduced-motion 이면 움직임 없이 1장만 그림
    · 포세이돈·야인시대·카지노 로열(data-machine=poseidon|yain|casino)에서는 마운트하지 않는다 · 적토마 라이트 테마에서는 정지·숨김
+   · 인공위성은 html[data-machine="redma"] 일 때만 그린다 (lobby.html·multi.html 은 data-machine 이 없어 미표시 = 적토마 게임 뒷배경 전용)
    ============================================================ */
 (function () {
   'use strict';
@@ -26,6 +28,18 @@
     var W = 1, H = 1, DPR = 1;
     var stars = [], motes = [], shoot = null, nextShoot = 0;
     var last = 0, raf = 0, running = false;
+
+    /* ---------------- v41 · 적토마 다크 전용 인공위성 1기 ----------------
+       · machine === 'redma' 일 때만 그린다 (lobby·multi 는 data-machine 없음 → 미표시, 다른 3개 머신은 애초에 마운트 안 함)
+       · 아주 작고 섬세한 실루엣(작은 본체 + 양옆 얇은 태양광 패널) · 은은한 실버/블루그레이 · 최대 불투명도 0.50~0.56
+       · 아주 작은 비콘 램프(시안, 2.1초 주기 점멸) + 더 흐린 레드 표시등 — 과한 발광·글로우 없음
+       · 50초에 걸쳐 완만한 대각선 곡선 궤도로 화면을 여유롭게 횡단 → 6초 쉬었다가 반대편 끝에서 다시 페이드 인(무한 반복) */
+    var HAS_SAT = (machine === 'redma');
+    var SAT = { on: HAS_SAT, P0: null, P1: null, P2: null, s: 1, TRAVEL: 50000, REST: 6000, CYCLE: 56000,
+      x: 0, y: 0, ang: 0, env: 0, u: 0, active: false, beacon: 0 };
+    var SAT_G = null;
+
+    function sstep(a, b, x) { var t = (x - a) / (b - a); t = t < 0 ? 0 : (t > 1 ? 1 : t); return t * t * (3 - 2 * t); }
 
     /* 빛 점 스프라이트 — 매 프레임 그라디언트를 새로 만들지 않고 미리 그려 둔 것을 drawImage */
     var SPR = {};
@@ -80,6 +94,163 @@
       nextShoot = 1500;
     }
 
+    /* v41 — 인공위성 궤도: 화면 모양에 맞는 완만한 곡선(2차 베지어)을 고른다
+       · 폰(아래쪽에 열린 하늘 띠가 있으면): 그 띠를 따라 완만한 대각선 아크 (카드 뒤로 숨지 않고 쭉 보임)
+       · 폰(짧은 화면): 위쪽 하늘 띠를 따라 완만한 아크
+       · PC·가로 화면: 왼쪽 아래 → 오른쪽 위 대각선 아크 (슬롯판 뒤를 지나며 양옆 하늘을 횡단) */
+    function satBuild() {
+      if (!HAS_SAT) return;
+      var p0, p1, p2, s = 0.95, free = 0;
+      try { var sb = document.querySelector('.spin-btn'); if (sb) free = H - sb.getBoundingClientRect().bottom; } catch (e) {}
+      if (W < 820 && free >= 90) {
+        var yt = H - free + 8, yb = H - 12, hh = Math.max(24, yb - yt);
+        p0 = [-0.09 * W, yb - hh * 0.20];
+        p1 = [0.50 * W, yb - hh * 0.82];
+        p2 = [1.09 * W, yb - hh * 0.52];
+        s = 0.95;
+      } else if (W < 820) {
+        p0 = [-0.09 * W, 0.112 * H];
+        p1 = [0.50 * W, 0.032 * H];
+        p2 = [1.09 * W, 0.118 * H];
+        s = 0.95;
+      } else {
+        p0 = [-0.07 * W, 0.865 * H];
+        p1 = [0.44 * W, 0.40 * H];
+        p2 = [1.07 * W, 0.10 * H];
+        s = Math.max(1.05, Math.min(1.3, W / 1100));
+      }
+      SAT.P0 = p0; SAT.P1 = p1; SAT.P2 = p2; SAT.s = s;
+    }
+
+    function satPose(now) {
+      if (!SAT.on || !SAT.P0) return null;
+      var u, k = 0, tm;
+      if (reduce) { u = 0.57; }
+      else {
+        tm = now % SAT.CYCLE; if (tm < 0) tm += SAT.CYCLE;
+        if (tm > SAT.TRAVEL) return null;                 /* 한 번 횡단한 뒤 6초 숨 고르는 구간 */
+        u = tm / SAT.TRAVEL;
+        k = Math.floor(now / SAT.CYCLE);
+      }
+      var P0 = SAT.P0, P1 = SAT.P1, P2 = SAT.P2, om = 1 - u;
+      var x = om * om * P0[0] + 2 * om * u * P1[0] + u * u * P2[0];
+      var y = om * om * P0[1] + 2 * om * u * P1[1] + u * u * P2[1];
+      var dx = 2 * om * (P1[0] - P0[0]) + 2 * u * (P2[0] - P1[0]);
+      var dy = 2 * om * (P1[1] - P0[1]) + 2 * u * (P2[1] - P1[1]);
+      var ang = Math.atan2(dy, dx);
+      /* 통과할 때마다 궤도 높이를 아주 조금씩 달리해 기계적으로 보이지 않게 (결정적 변화) */
+      var vary = (((k * 37) % 7) - 3) / 3;
+      y += vary * 0.012 * H * Math.sin(Math.PI * u);
+      if (!reduce) {
+        y += Math.sin(now * 0.00046 + 1.1) * 2.8;                       /* 아주 느린 상하 유영 (약 13.6초 주기) */
+        ang += Math.sin(now * 0.00052 + 0.4) * 0.055 + vary * 0.03;     /* ±3° 정도 천천히 기울며 유영 */
+      }
+      /* 화면 양 끝에서 부드럽게 페이드 인/아웃 — 갑자기 튀어나오지 않는다 */
+      var eIn = reduce ? 1 : sstep(-0.065 * W, 0.025 * W, x);
+      var eOut = reduce ? 1 : 1 - sstep(0.975 * W, 1.065 * W, x);
+      SAT.x = x; SAT.y = y; SAT.ang = ang; SAT.u = u; SAT.env = Math.min(eIn, eOut);
+      return SAT;
+    }
+
+    function rr(x, y, w, h, r) {
+      r = Math.min(r, w * 0.5, h * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function satDraw(now) {
+      if (!SAT.on) return;
+      var p = satPose(now);
+      if (!p || p.env <= 0.004) { SAT.active = false; return; }
+      if (!SAT_G) {
+        SPR['125,211,252'] = SPR['125,211,252'] || sprite('125,211,252');
+        SPR['248,113,113'] = SPR['248,113,113'] || sprite('248,113,113');
+        var pg = ctx.createLinearGradient(0, -2.25, 0, 2.25);
+        pg.addColorStop(0, 'rgba(198,216,238,1)'); pg.addColorStop(0.55, 'rgba(132,158,192,1)'); pg.addColorStop(1, 'rgba(86,110,144,1)');
+        var bg2 = ctx.createLinearGradient(0, -3.3, 0, 3.3);
+        bg2.addColorStop(0, 'rgba(238,244,250,1)'); bg2.addColorStop(0.55, 'rgba(178,194,214,1)'); bg2.addColorStop(1, 'rgba(104,124,150,1)');
+        SAT_G = { panel: pg, body: bg2, cyan: SPR['125,211,252'], red: SPR['248,113,113'] };
+      }
+      var env = p.env, s = SAT.s || 1;
+      ctx.save();
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineCap = 'round';
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.ang);
+      ctx.scale(s, s);
+
+      /* 1) 양옆 얇은 태양광 패널 — 은은한 블루그레이 */
+      ctx.fillStyle = SAT_G.panel;
+      ctx.globalAlpha = env * 0.50;
+      rr(-15.2, -2.25, 10.3, 4.5, 0.85); ctx.fill();
+      rr(4.9, -2.25, 10.3, 4.5, 0.85); ctx.fill();
+      /* 패널 격자 — 아주 가는 저대비 실선 */
+      ctx.globalAlpha = env * 0.22;
+      ctx.strokeStyle = 'rgba(14,24,40,1)';
+      ctx.lineWidth = 0.5;
+      ctx.beginPath();
+      ctx.moveTo(-11.75, -2.1); ctx.lineTo(-11.75, 2.1);
+      ctx.moveTo(-8.3, -2.1); ctx.lineTo(-8.3, 2.1);
+      ctx.moveTo(8.35, -2.1); ctx.lineTo(8.35, 2.1);
+      ctx.moveTo(11.8, -2.1); ctx.lineTo(11.8, 2.1);
+      ctx.moveTo(-15.0, 0); ctx.lineTo(-5.0, 0);
+      ctx.moveTo(5.0, 0); ctx.lineTo(15.0, 0);
+      ctx.stroke();
+      /* 패널 위쪽 모서리 얇은 빛 */
+      ctx.globalAlpha = env * 0.30;
+      ctx.strokeStyle = 'rgba(226,238,250,1)';
+      ctx.lineWidth = 0.55;
+      ctx.beginPath(); ctx.moveTo(-14.4, -1.75); ctx.lineTo(-5.4, -1.75); ctx.moveTo(5.6, -1.75); ctx.lineTo(14.6, -1.75); ctx.stroke();
+
+      /* 2) 패널 연결 암 */
+      ctx.globalAlpha = env * 0.52;
+      ctx.fillStyle = 'rgba(152,170,194,1)';
+      ctx.fillRect(-4.9, -0.75, 1.4, 1.5);
+      ctx.fillRect(3.5, -0.75, 1.4, 1.5);
+
+      /* 3) 본체 — 작은 은회색 상자 (최대 불투명도 0.56) */
+      ctx.globalAlpha = env * 0.56;
+      ctx.fillStyle = SAT_G.body;
+      rr(-3.5, -3.3, 7, 6.6, 1.3); ctx.fill();
+      ctx.globalAlpha = env * 0.26;
+      ctx.strokeStyle = 'rgba(18,30,48,1)';
+      ctx.lineWidth = 0.45;
+      ctx.beginPath(); ctx.moveTo(-2.7, 0.9); ctx.lineTo(2.7, 0.9); ctx.moveTo(1.2, -2.6); ctx.lineTo(1.2, 2.6); ctx.stroke();
+
+      /* 4) 안테나 마스트 */
+      ctx.globalAlpha = env * 0.5;
+      ctx.strokeStyle = 'rgba(198,212,230,1)';
+      ctx.lineWidth = 0.6;
+      ctx.beginPath(); ctx.moveTo(0.9, -3.25); ctx.lineTo(1.9, -5.35); ctx.stroke();
+
+      /* 5) 비콘 램프 — 아주 작은 시안 점멸 (2.1초 주기) · 과한 글로우 없음 */
+      var ph = reduce ? 0.72 : ((now % 2100) / 2100);
+      var b1 = 0.5 - 0.5 * Math.cos(ph * Math.PI * 2);
+      var core1 = 0.14 + 0.72 * b1 * b1 * b1;
+      ctx.globalAlpha = env * core1;
+      ctx.drawImage(SAT_G.cyan, 1.9 - 3.4, -5.55 - 3.4, 6.8, 6.8);
+      ctx.fillStyle = 'rgba(190,235,255,1)';
+      ctx.beginPath(); ctx.arc(1.9, -5.55, 0.78, 0, Math.PI * 2); ctx.fill();
+
+      /* 6) 아주 작은 레드 표시등 — 비콘과 반대 위상, 더 흐리게 */
+      var ph2 = (ph + 0.5) % 1;
+      var b2 = 0.5 - 0.5 * Math.cos(ph2 * Math.PI * 2);
+      var core2 = 0.08 + 0.44 * b2 * b2 * b2;
+      ctx.globalAlpha = env * core2;
+      ctx.drawImage(SAT_G.red, -1.9 - 2.2, 2.55 - 2.2, 4.4, 4.4);
+      ctx.fillStyle = 'rgba(255,150,140,1)';
+      ctx.beginPath(); ctx.arc(-1.9, 2.55, 0.55, 0, Math.PI * 2); ctx.fill();
+
+      ctx.restore();
+      SAT.active = true;
+      SAT.beacon = core1;
+    }
+
     function resize() {
       var w = window.innerWidth || document.documentElement.clientWidth || 390;
       var h = window.innerHeight || document.documentElement.clientHeight || 844;
@@ -89,6 +260,7 @@
       cv.height = Math.max(1, Math.round(h * DPR));
       ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
       seed();
+      satBuild();
       if (reduce) draw(0);
     }
 
@@ -179,6 +351,10 @@
 
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = 'source-over';
+
+      /* 4) v41 — 인공위성 1기 (적토마 다크 전용 · 은은한 저대비) */
+      satDraw(now);
+      ctx.globalAlpha = 1;
     }
 
     function tick(ts) {
@@ -212,6 +388,7 @@
     }
 
     resize();
+    try { cv.__rsbSat = SAT; } catch (e) {}
     if (!reduce && enabled()) start();
   }
 

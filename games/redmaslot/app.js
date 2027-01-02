@@ -4693,9 +4693,9 @@
     /* ---------- 물고기 떼 (원경·중경·근경 패럴랙스) ---------- */
     var fish = [];
     var LAYERS = [
-      { n: 14, size: [10, 18], speed: [10, 21], alpha: 0.38, top: [140, 212, 238], bot: [76, 158, 196], par: 4, bobA: 2.2, detail: 0 },
-      { n: 11, size: [19, 34], speed: [24, 44], alpha: 0.62, top: [170, 226, 246], bot: [64, 142, 182], par: 9, bobA: 3.2, detail: 1 },
-      { n: 7, size: [34, 58], speed: [46, 76], alpha: 0.88, top: [222, 246, 255], bot: [80, 166, 206], par: 16, bobA: 4.2, detail: 2 }
+      { n: 14, size: [10, 18], speed: [10, 21], alpha: 0.66, top: [140, 212, 238], bot: [76, 158, 196], par: 4, bobA: 2.2, detail: 0 },
+      { n: 11, size: [19, 34], speed: [24, 44], alpha: 0.80, top: [170, 226, 246], bot: [64, 142, 182], par: 9, bobA: 3.2, detail: 1 },
+      { n: 7, size: [34, 58], speed: [46, 76], alpha: 0.92, top: [222, 246, 255], bot: [80, 166, 206], par: 16, bobA: 4.2, detail: 2 }
     ];
     function fishBandY() {
       /* 수면 위 밴드(상단 헤더 뒤 물) · 아래 밴드 · 전체 유영 — 보이는 물 영역에 물고기 떼가 자연스럽게 지나다니게 */
@@ -4727,10 +4727,10 @@
     function initTurtles() {
       turtles = [];
       var specs = [
-        { size: [104, 132], yF: [0.19, 0.33], speed: [15, 22], alpha: 0.80, par: 7, dir: 1 },    /* 중경 — 위쪽 물길 */
-        { size: [84, 108], yF: [0.55, 0.68], speed: [12, 18], alpha: 0.70, par: 6, dir: -1 },   /* 중경 — 가운데 */
-        { size: [50, 66], yF: [0.10, 0.21], speed: [8, 13], alpha: 0.46, par: 4, dir: -1 },     /* 원경 — 작고 흐릿 */
-        { size: [128, 152], yF: [0.79, 0.89], speed: [20, 28], alpha: 0.90, par: 15, dir: 1 }   /* 근경 — 아래 물길 */
+        { size: [104, 132], yF: [0.19, 0.33], speed: [15, 22], alpha: 0.86, par: 7, dir: 1 },    /* 중경 — 위쪽 물길 */
+        { size: [84, 108], yF: [0.55, 0.68], speed: [12, 18], alpha: 0.76, par: 6, dir: -1 },   /* 중경 — 가운데 */
+        { size: [50, 66], yF: [0.10, 0.21], speed: [8, 13], alpha: 0.68, par: 4, dir: -1 },     /* 원경 — 작고 흐릿 */
+        { size: [128, 152], yF: [0.79, 0.89], speed: [20, 28], alpha: 0.92, par: 15, dir: 1 }   /* 근경 — 아래 물길 */
       ];
       for (var i = 0; i < specs.length; i++) {
         var s = specs[i];
@@ -4760,7 +4760,7 @@
         jellies.push({
           x: rnd(0.04, 0.96) * W, y: rnd(0.08, 0.94) * H,
           size: size, hue: hue, c1: hsl2rgb(hue, 0.92, 0.72), c2: hsl2rgb(hue + 18, 0.95, 0.56), hi: hsl2rgb(hue, 1, 0.9),
-          alpha: 0.44 + 0.42 * ((i % 3) / 2) , par: 5 + i * 2.0,
+          alpha: 0.65 + 0.25 * ((i % 3) / 2), par: 5 + i * 2.0,
           phase: rnd(0, 6.28), pulse: rnd(0.85, 1.2), rise: rnd(5.5, 11.5), drift: rnd(-4, 4),
           tent: tent, fear: 0, fvx: 0, fvy: 0, away: false, awayUntil: 0, inA: 1
         });
@@ -5041,310 +5041,93 @@
       }
     }
 
-    /* ---------- 물고기 그리기 ---------- */
+    /* ---------- v41 실사 3D 생물 스프라이트 3종 (assets/ · 외부 URL 0) ----------
+       · poseidon-turtle-3d.webp / poseidon-jellyfish-3d.webp / poseidon-fish-3d.webp
+       · 원본 downloads/*-3d-real.png 의 외곽 순수 검정(#000)만 flood-fill + soft edge + un-premultiply 로 알파 투명 처리
+       · 원본은 모두 '오른쪽을 향하는' 자세 → 왼쪽으로 움직일 때 좌우 반전(scale -1)해 거꾸로 헤엄치지 않게 한다 */
+    var SPR = {
+      turtle: { img: new Image(), ready: false, src: 'assets/poseidon-turtle-3d.webp', aspect: 448 / 900 },
+      jelly: { img: new Image(), ready: false, src: 'assets/poseidon-jellyfish-3d.webp', aspect: 691 / 806 },
+      fish: { img: new Image(), ready: false, src: 'assets/poseidon-fish-3d.webp', aspect: 595 / 900 }
+    };
+    (function () {
+      for (var k in SPR) {
+        (function (S) {
+          S.img.onload = function () { S.aspect = (this.naturalHeight || 1) / (this.naturalWidth || 1); S.ready = true; };
+          S.img.src = S.src;
+        })(SPR[k]);
+      }
+    })();
+
+    /* ---------- 물고기 그리기 (v41 실사 열대어 — 무리 지어 자연스럽게, 원근 레이어별 크기·투명도) ---------- */
     function drawFish(f, now) {
+      var S = SPR.fish; if (!S.ready) return;
       var L = LAYERS[f.layer];
       var px = par.x * L.par, py = par.y * L.par * 0.45;
       var t = now - t0;
       var y = f.y + Math.sin(t * 0.0006 * f.bobF + f.phase) * f.bobA + py;
       var x = f.x + px;
-      var w = f.size * (f.fear ? 0.94 : 1), h = w * f.aspect * f.lane;
-      var wagS = f.fear ? 0.0048 : 0.0032;
-      var wag = Math.sin(t * wagS * f.wag + f.phase) * (f.fear ? 0.7 : 0.52);
-      ctx.save(); ctx.translate(x, y);
-      if (f.fear) { ctx.rotate(Math.atan2(f.fvy, f.fvx)); } else { ctx.scale(f.dir, 1); }
+      var w = f.size * (f.fear ? 1.16 : 1.24);            /* 몸통이 높은 실사 열대어 — 기존 무리 크기감 유지 */
+      var h = w * S.aspect;
+      var wag = Math.sin(t * (f.fear ? 0.0048 : 0.0032) * f.wag + f.phase);
+      ctx.save();
+      ctx.translate(x, y);
+      if (f.fear) {
+        ctx.rotate(Math.atan2(f.fvy, f.fvx));
+        if (f.fvx < 0) ctx.scale(1, -1);                   /* 왼쪽으로 도망칠 때 상하 반전 — 바로 선 자세 */
+      } else {
+        ctx.scale(f.dir, 1);                               /* dir=-1 → 좌우 반전(왼쪽을 향한 채 왼쪽으로 유영) */
+      }
+      ctx.rotate(wag * (f.fear ? 0.10 : 0.055));           /* 꼬리 흔들림을 온몸의 미세한 요동으로 */
       ctx.globalAlpha = L.alpha * (f.inA == null ? 1 : f.inA);
-      /* 꼬리지느러미 */
-      ctx.save(); ctx.translate(-w * 0.34, 0); ctx.rotate(wag);
-      ctx.beginPath(); ctx.moveTo(0.06 * w, 0); ctx.lineTo(-0.24 * w, -h * 0.78); ctx.quadraticCurveTo(-0.14 * w, 0, -0.24 * w, h * 0.78); ctx.closePath();
-      var tg = ctx.createLinearGradient(0, -h * 0.8, 0, h * 0.8);
-      tg.addColorStop(0, rgba(L.top, 0.92)); tg.addColorStop(1, rgba(L.bot, 0.55));
-      ctx.fillStyle = tg; ctx.fill(); ctx.restore();
-      /* 몸통 */
-      var wob = Math.sin(t * wagS * f.wag + f.phase + 1.0) * h * 0.10;
-      ctx.beginPath(); ctx.moveTo(w * 0.5, 0);
-      ctx.bezierCurveTo(w * 0.30, -h * 0.66, -w * 0.10, -h * 0.58 + wob, -w * 0.35, -h * 0.13);
-      ctx.lineTo(-w * 0.35, h * 0.13);
-      ctx.bezierCurveTo(-w * 0.10, h * 0.58 + wob, w * 0.30, h * 0.66, w * 0.5, 0);
-      ctx.closePath();
-      var bg = ctx.createLinearGradient(0, -h * 0.7, 0, h * 0.7);
-      bg.addColorStop(0, rgba(L.top, 0.95)); bg.addColorStop(0.58, rgba(L.bot, 0.8)); bg.addColorStop(1, rgba(L.top, 0.55));
-      ctx.fillStyle = bg; ctx.fill();
-      if (L.detail >= 1) {
-        ctx.strokeStyle = rgba([225, 248, 255], 0.35 + L.detail * 0.14); ctx.lineWidth = Math.max(0.7, w * 0.018); ctx.stroke();
-      }
-      /* 등지느러미 */
-      ctx.beginPath(); ctx.moveTo(w * 0.05, -h * 0.52); ctx.quadraticCurveTo(-w * 0.02, -h * 0.95, -w * 0.12, -h * 0.82); ctx.quadraticCurveTo(-w * 0.08, -h * 0.55, -w * 0.1, -h * 0.42); ctx.closePath();
-      ctx.fillStyle = rgba(L.top, 0.75); ctx.fill();
-      if (L.detail >= 1) {
-        /* 배지느러미·가슴지느러미 */
-        ctx.save(); ctx.translate(w * 0.14, h * 0.30); ctx.rotate(0.25 * Math.sin(t * wagS + f.phase + 2));
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-w * 0.08, h * 0.30, -w * 0.16, h * 0.44); ctx.quadraticCurveTo(-w * 0.06, h * 0.16, -w * 0.08, 0); ctx.closePath();
-        ctx.fillStyle = rgba(L.bot, 0.6); ctx.fill(); ctx.restore();
-        /* 눈 */
-        ctx.beginPath(); ctx.arc(w * 0.33, -h * 0.12, Math.max(0.7, w * 0.024), 0, 6.2832);
-        ctx.fillStyle = L.detail >= 2 ? 'rgba(240,252,255,.95)' : 'rgba(20,44,60,.8)'; ctx.fill();
-      }
-      if (L.detail >= 2) {
-        /* 근경 — 등쪽 림 하이라이트 */
-        ctx.beginPath(); ctx.moveTo(w * 0.44, -h * 0.16); ctx.bezierCurveTo(w * 0.26, -h * 0.60, -w * 0.08, -h * 0.55, -w * 0.30, -h * 0.16);
-        ctx.strokeStyle = 'rgba(225,250,255,.55)'; ctx.lineWidth = Math.max(0.9, w * 0.02); ctx.stroke();
-      }
+      ctx.drawImage(S.img, -w * 0.5, -h * 0.5, w, h);
       ctx.restore();
     }
 
-    /* ---------- 바다거북 그리기 (v36) — 입체 등껍질·비늘판·림라이트·노젓는 앞지느러미·빛줄기 반사 ---------- */
+    /* ---------- 바다거북 그리기 (v41 실사 3D 바다거북) — 천천히 유유히: 느린 좌우 기울기 + 완만한 노젓기 호흡 ---------- */
     function drawTurtle(tr, now, dt) {
+      var S = SPR.turtle; if (!S.ready) return;
       var t = (now - t0) / 1000;
       var px = par.x * tr.par, py = par.y * tr.par * 0.4;
       var x = tr.x + px, y = tr.y + py;
-      var s = tr.size;
+      var w = tr.size * 1.5, h = w * S.aspect;
       var flip = tr.dir < 0 ? -1 : 1;
-      var pad = Math.sin(t * 1.5 * tr.paddle + tr.phase);
-      var pad2 = Math.sin(t * 1.5 * tr.paddle + tr.phase - 0.95);
-      var sw = s * 0.56, sh = s * 0.365;
-      var jx = (tr.fear ? 0.10 * pad : 0) * sw;
-      if (tr.fear) { jx = 0; }
+      var alpha = tr.alpha * (tr.inA == null ? 1 : tr.inA);
+      var pad = Math.sin(t * 1.5 * tr.paddle + tr.phase);      /* 앞지느러미 노젓는 리듬 */
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(tr.tilt + (tr.fear ? 0 : Math.sin(t * 0.42 * tr.bobF + tr.phase) * 0.045));
-      ctx.scale(flip, 1);
-      ctx.globalAlpha = tr.alpha * (tr.inA == null ? 1 : tr.inA);
-
-      /* ⓪ 몸 뒤 잔물결 후광 */
+      ctx.scale(flip * (1 + pad * 0.012), 1 - pad * 0.010);   /* 아주 미세한 노젓기 스케일 호흡 */
+      ctx.globalAlpha = alpha;
+      /* 몸 뒤 은은한 잔물결 후광 */
       ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      var hg = ctx.createRadialGradient(-sw * 0.1, 0, 0, -sw * 0.1, 0, sw * 1.55);
-      hg.addColorStop(0, 'rgba(94,208,230,.16)'); hg.addColorStop(0.55, 'rgba(60,170,210,.07)'); hg.addColorStop(1, 'rgba(40,140,200,0)');
-      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(-sw * 0.1, 0, sw * 1.55, sh * 1.9, 0, 0, 6.2832); ctx.fill();
+      var hg = ctx.createRadialGradient(0, 0, 0, 0, 0, w * 0.62);
+      hg.addColorStop(0, 'rgba(94,208,230,.13)'); hg.addColorStop(0.55, 'rgba(60,170,210,.05)'); hg.addColorStop(1, 'rgba(40,140,200,0)');
+      ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.62, h * 0.82, 0, 0, 6.2832); ctx.fill();
       ctx.restore();
-
-      /* ① 먼 쪽(위) 앞지느러미 — 등껍질 뒤로 살짝 보임 */
-      ctx.save();
-      ctx.translate(sw * 0.30, -sh * 0.42);
-      ctx.rotate(-0.55 - pad * 0.42);
-      var flL = s * 0.70;
-      ctx.beginPath(); ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(flL * 0.20, -flL * 0.30, flL * 0.58, -flL * 0.44, flL * 0.90, -flL * 0.26);
-      ctx.bezierCurveTo(flL * 0.98, -flL * 0.18, flL * 0.76, -flL * 0.04, flL * 0.52, flL * 0.08);
-      ctx.bezierCurveTo(flL * 0.32, flL * 0.12, flL * 0.16, flL * 0.14, flL * 0.10, flL * 0.14);
-      ctx.closePath();
-      var fg1 = ctx.createLinearGradient(0, 0, flL * 0.9, -flL * 0.2);
-      fg1.addColorStop(0, 'rgba(36,92,92,.62)'); fg1.addColorStop(0.7, 'rgba(70,138,132,.52)'); fg1.addColorStop(1, 'rgba(120,190,180,.36)');
-      ctx.fillStyle = fg1; ctx.fill(); ctx.restore();
-
-      /* ② 뒷지느러미 (두 개) */
-      ctx.save(); ctx.translate(-sw * 0.78, -sh * 0.10); ctx.rotate(-0.35 + pad2 * 0.30);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-s * 0.10, -s * 0.08, -s * 0.26, -s * 0.10, -s * 0.34, s * 0.02);
-      ctx.bezierCurveTo(-s * 0.24, s * 0.08, -s * 0.10, s * 0.10, 0, s * 0.06); ctx.closePath();
-      ctx.fillStyle = 'rgba(46,104,100,.55)'; ctx.fill(); ctx.restore();
-      ctx.save(); ctx.translate(-sw * 0.74, sh * 0.24); ctx.rotate(0.42 + pad2 * 0.26);
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-s * 0.10, -s * 0.04, -s * 0.24, -s * 0.02, -s * 0.33, s * 0.09);
-      ctx.bezierCurveTo(-s * 0.22, s * 0.14, -s * 0.10, s * 0.14, 0, s * 0.08); ctx.closePath();
-      ctx.fillStyle = 'rgba(56,122,112,.62)'; ctx.fill(); ctx.restore();
-
-      /* ③ 목 + 머리 */
-      var hb = Math.sin(t * 0.85 + tr.phase) * s * 0.022;                 /* 머리 미세 상하 */
-      var hx = sw * 1.10, hy = -sh * 0.08 + hb;
-      ctx.save();
-      ctx.beginPath(); ctx.moveTo(sw * 0.80, -sh * 0.30);
-      ctx.quadraticCurveTo(sw * 1.00, -sh * 0.30, hx - s * 0.045, hy - s * 0.072);
-      ctx.lineTo(hx - s * 0.045, hy + s * 0.072);
-      ctx.quadraticCurveTo(sw * 1.00, sh * 0.28, sw * 0.82, sh * 0.30);
-      ctx.closePath();
-      var ng = ctx.createLinearGradient(0, -sh * 0.35, 0, sh * 0.35);
-      ng.addColorStop(0, 'rgba(126,186,168,.95)'); ng.addColorStop(0.55, 'rgba(52,118,108,.95)'); ng.addColorStop(1, 'rgba(28,76,80,.95)');
-      ctx.fillStyle = ng; ctx.fill();
-      ctx.translate(hx, hy); ctx.rotate(0.05 * Math.sin(t * 0.7 + tr.phase));
-      ctx.beginPath(); ctx.ellipse(0, 0, s * 0.125, s * 0.088, 0, 0, 6.2832);
-      var hg2 = ctx.createLinearGradient(0, -s * 0.09, 0, s * 0.09);
-      hg2.addColorStop(0, 'rgba(150,208,186,.98)'); hg2.addColorStop(0.5, 'rgba(64,132,120,.98)'); hg2.addColorStop(1, 'rgba(30,82,86,.98)');
-      ctx.fillStyle = hg2; ctx.fill();
-      /* 머리 윗면 림라이트 + 눈 + 입선 */
-      ctx.beginPath(); ctx.ellipse(-s * 0.01, -s * 0.052, s * 0.09, s * 0.026, -0.12, Math.PI * 1.05, Math.PI * 1.95);
-      ctx.strokeStyle = 'rgba(214,250,240,.55)'; ctx.lineWidth = Math.max(1, s * 0.012); ctx.stroke();
-      ctx.beginPath(); ctx.arc(s * 0.052, -s * 0.018, Math.max(1.1, s * 0.017), 0, 6.2832); ctx.fillStyle = 'rgba(6,22,26,.95)'; ctx.fill();
-      ctx.beginPath(); ctx.arc(s * 0.046, -s * 0.024, Math.max(0.5, s * 0.006), 0, 6.2832); ctx.fillStyle = 'rgba(230,252,255,.9)'; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(s * 0.108, s * 0.022); ctx.quadraticCurveTo(s * 0.07, s * 0.042, s * 0.035, s * 0.040);
-      ctx.strokeStyle = 'rgba(10,36,40,.55)'; ctx.lineWidth = Math.max(0.8, s * 0.010); ctx.stroke();
-      ctx.restore();
-
-      /* ④ 등껍질 — 밑그림자 + 그라데이션 + 비늘판 + 림 + 빛줄기 반사 */
-      ctx.save();
-      ctx.beginPath(); ctx.ellipse(0, sh * 0.10, sw * 1.0, sh * 1.04, 0, 0, 6.2832); ctx.fillStyle = 'rgba(2,16,24,.45)'; ctx.fill();
-      ctx.restore();
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(sw * 0.98, 0);
-      ctx.bezierCurveTo(sw * 0.78, -sh * 1.00, -sw * 0.24, -sh * 1.08, -sw * 0.72, -sh * 0.56);
-      ctx.quadraticCurveTo(-sw * 1.00, -sh * 0.18, -sw * 0.93, 0);
-      ctx.quadraticCurveTo(-sw * 1.00, sh * 0.18, -sw * 0.72, sh * 0.56);
-      ctx.bezierCurveTo(-sw * 0.24, sh * 1.08, sw * 0.78, sh * 1.00, sw * 0.98, 0);
-      ctx.closePath();
-      var sg = ctx.createRadialGradient(-sw * 0.20, -sh * 0.58, sh * 0.05, 0, sh * 0.10, sw * 1.30);
-      sg.addColorStop(0, 'rgba(174,222,190,.96)');
-      sg.addColorStop(0.34, 'rgba(70,142,118,.96)');
-      sg.addColorStop(0.72, 'rgba(30,88,84,.97)');
-      sg.addColorStop(1, 'rgba(10,44,52,.98)');
-      ctx.fillStyle = sg; ctx.fill();
-      /* 비늘판(갑판) — 척추 4판 + 늑판 6판 */
-      ctx.save(); ctx.clip();
-      ctx.lineWidth = Math.max(0.8, s * 0.012); ctx.strokeStyle = 'rgba(214,246,226,.34)'; ctx.fillStyle = 'rgba(190,240,214,.07)';
-      var plates = [[-0.56, 0, 0.15, 0.44], [-0.22, 0, 0.17, 0.54], [0.14, 0, 0.17, 0.58], [0.48, 0, 0.15, 0.50], [0.80, 0, 0.10, 0.32]];
-      for (var pi = 0; pi < plates.length; pi++) {
-        var p = plates[pi], pcx = sw * p[0], pcw = sw * p[2], pch = sh * p[3];
-        ctx.beginPath();
-        ctx.moveTo(pcx - pcw, 0); ctx.quadraticCurveTo(pcx - pcw * 0.7, -pch, pcx, -pch * 0.92);
-        ctx.quadraticCurveTo(pcx + pcw * 0.7, -pch, pcx + pcw, 0);
-        ctx.quadraticCurveTo(pcx + pcw * 0.7, pch, pcx, pch * 0.92);
-        ctx.quadraticCurveTo(pcx - pcw * 0.7, pch, pcx - pcw, 0); ctx.closePath();
-        ctx.fill(); ctx.stroke();
-      }
-      /* 늑판(좌우 옆판) */
-      for (var ci2 = 0; ci2 < 4; ci2++) {
-        var cxx = sw * (-0.56 + ci2 * 0.34);
-        for (var side2 = -1; side2 <= 1; side2 += 2) {
-          ctx.beginPath();
-          ctx.moveTo(cxx, side2 * sh * 0.50); ctx.quadraticCurveTo(cxx + sw * 0.10, side2 * sh * 0.80, cxx + sw * 0.26, side2 * sh * 0.66);
-          ctx.quadraticCurveTo(cxx + sw * 0.24, side2 * sh * 0.88, cxx + sw * 0.05, side2 * sh * 0.86);
-          ctx.quadraticCurveTo(cxx - sw * 0.08, side2 * sh * 0.78, cxx, side2 * sh * 0.50); ctx.closePath();
-          ctx.stroke();
-        }
-      }
-      /* 등껍질 위로 흐르는 빛줄기 반사(caustic) — 살아 움직이듯 천천히 흐른다 */
-      ctx.globalCompositeOperation = 'lighter';
-      for (var li2 = 0; li2 < 3; li2++) {
-        var lxp = ((t * 0.10 + li2 * 0.37 + tr.phase * 0.05) % 1) * 2.6 - 1.3;
-        var lcx = sw * lxp, lwid = sw * (0.10 + 0.05 * li2);
-        var lg = ctx.createLinearGradient(lcx - lwid, -sh, lcx + lwid, sh);
-        lg.addColorStop(0, 'rgba(210,250,255,0)'); lg.addColorStop(0.5, 'rgba(210,250,255,' + (0.16 - li2 * 0.035).toFixed(3) + ')'); lg.addColorStop(1, 'rgba(210,250,255,0)');
-        ctx.fillStyle = lg;
-        ctx.beginPath(); ctx.moveTo(lcx - lwid * 0.5, -sh); ctx.lineTo(lcx + lwid * 0.5, -sh); ctx.lineTo(lcx + lwid * 1.6, sh); ctx.lineTo(lcx + lwid * 0.6, sh); ctx.closePath(); ctx.fill();
-      }
-      /* 좌상단 하이라이트 (입체감) */
-      var hgl = ctx.createRadialGradient(-sw * 0.36, -sh * 0.62, 0, -sw * 0.36, -sh * 0.62, sw * 0.85);
-      hgl.addColorStop(0, 'rgba(236,255,246,.30)'); hgl.addColorStop(1, 'rgba(236,255,246,0)');
-      ctx.fillStyle = hgl; ctx.fillRect(-sw, -sh * 1.1, sw * 2, sh * 1.4);
-      ctx.restore();
-      /* 껍질 테두리 림라이트 + 아래 그늘 */
-      ctx.lineWidth = Math.max(1.1, s * 0.020); ctx.strokeStyle = 'rgba(206,250,236,.50)';
-      ctx.beginPath(); ctx.moveTo(sw * 0.92, -sh * 0.12); ctx.bezierCurveTo(sw * 0.70, -sh * 0.98, -sw * 0.24, -sh * 1.04, -sw * 0.68, -sh * 0.56);
-      ctx.stroke();
-      ctx.lineWidth = Math.max(1, s * 0.016); ctx.strokeStyle = 'rgba(4,26,34,.55)';
-      ctx.beginPath(); ctx.moveTo(sw * 0.88, sh * 0.14); ctx.bezierCurveTo(sw * 0.66, sh * 0.94, -sw * 0.24, sh * 1.0, -sw * 0.68, sh * 0.56);
-      ctx.stroke();
-      ctx.restore();
-
-      /* ⑤ 가까운 쪽(아래) 앞지느러미 — 크게 노젓는다 */
-      ctx.save();
-      ctx.translate(sw * 0.34, sh * 0.30);
-      ctx.rotate(0.42 + pad * 0.52 + (tr.fear ? 0.35 : 0));
-      var flN = s * 0.80;
-      ctx.beginPath(); ctx.moveTo(0, 0);
-      ctx.bezierCurveTo(flN * 0.10, flN * 0.30, flN * 0.46, flN * 0.50, flN * 0.86, flN * 0.44);
-      ctx.bezierCurveTo(flN * 0.98, flN * 0.42, flN * 0.98, flN * 0.30, flN * 0.86, flN * 0.26);
-      ctx.bezierCurveTo(flN * 0.56, flN * 0.16, flN * 0.26, flN * 0.02, flN * 0.10, -flN * 0.10);
-      ctx.closePath();
-      var fg2 = ctx.createLinearGradient(0, 0, flN * 0.9, flN * 0.4);
-      fg2.addColorStop(0, 'rgba(60,128,116,.92)'); fg2.addColorStop(0.6, 'rgba(96,166,148,.85)'); fg2.addColorStop(1, 'rgba(150,214,196,.62)');
-      ctx.fillStyle = fg2; ctx.fill();
-      ctx.beginPath(); ctx.moveTo(flN * 0.06, flN * 0.02); ctx.bezierCurveTo(flN * 0.30, flN * 0.12, flN * 0.60, flN * 0.30, flN * 0.92, flN * 0.40);
-      ctx.strokeStyle = 'rgba(214,250,236,.42)'; ctx.lineWidth = Math.max(0.9, s * 0.013); ctx.stroke();
-      ctx.restore();
-
+      ctx.drawImage(S.img, -w * 0.5, -h * 0.5, w, h);
       ctx.restore();
     }
 
-    /* ---------- 발광 해파리 그리기 (v36) — 우산 수축·이완 + 흐느적 다중 촉수 + 은은한 생물발광 ---------- */
-    function drawTentacle(j, bx, by, tn, s, t, now, dt) {
-      var N = 9;
-      var len = s * tn.len * 1.72;
-      var sp = t * (1.15 + 0.5 * tn.fr) + tn.ph;
-      var ptX = [], ptY = [];
-      for (var i = 0; i <= N; i++) {
-        var u = i / N;
-        var sway = Math.sin(sp - u * 3.6) * (0.10 + 0.55 * u) * s * 0.36 + Math.sin(sp * 0.47 + u * 5.2) * (0.05 + 0.30 * u) * s * 0.22;
-        var px = bx + tn.a * s * 0.30 * (1 - u * 0.25) + sway + (j.drift || 0) * u * 0.25;
-        var py = by + u * len;
-        ptX.push(px); ptY.push(py);
-      }
-      function trace() {
-        ctx.beginPath(); ctx.moveTo(ptX[0], ptY[0]);
-        for (var k = 1; k < N; k++) { var mx = (ptX[k] + ptX[k + 1]) / 2, my = (ptY[k] + ptY[k + 1]) / 2; ctx.quadraticCurveTo(ptX[k], ptY[k], mx, my); }
-        ctx.lineTo(ptX[N], ptY[N]);
-      }
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (tn.oral) {
-        /* 구강팔(넓은 리본) — 안쪽 밝은 심 + 바깥 반투명 */
-        trace(); ctx.strokeStyle = rgba(j.c2, 0.20 * j.alpha * tn.w); ctx.lineWidth = s * 0.15 * tn.w; ctx.stroke();
-        trace(); ctx.strokeStyle = rgba(j.c1, 0.34 * j.alpha * tn.w); ctx.lineWidth = s * 0.07 * tn.w; ctx.stroke();
-        trace(); ctx.strokeStyle = rgba(j.hi, 0.42 * j.alpha * tn.w); ctx.lineWidth = Math.max(0.8, s * 0.022); ctx.stroke();
-      } else {
-        trace(); ctx.strokeStyle = rgba(j.c2, 0.16 * j.alpha * tn.w); ctx.lineWidth = Math.max(1.2, s * 0.045 * tn.w); ctx.stroke();
-        trace(); ctx.strokeStyle = rgba(j.c1, 0.42 * j.alpha * tn.w); ctx.lineWidth = Math.max(0.8, s * 0.022 * tn.w); ctx.stroke();
-        trace(); ctx.strokeStyle = rgba(j.hi, 0.52 * j.alpha * tn.w); ctx.lineWidth = Math.max(0.6, s * 0.010 * tn.w); ctx.stroke();
-      }
-      ctx.restore();
-    }
+    /* ---------- 발광 해파리 그리기 (v41 실사 3D 발광 해파리) — 우산 수축·이완 리듬(둥실) + 가산 발광 ---------- */
     function drawJelly(j, now, dt) {
+      var S = SPR.jelly; if (!S.ready) return;
       var t = (now - t0) / 1000;
       var px = par.x * j.par, py = par.y * j.par * 0.4;
       var x = j.x + px, y = j.y + py;
       var s = j.size;
-      var c = 0.5 + 0.5 * Math.sin(j.phase);                /* 0 이완 ~ 1 수축 */
-      var bw = s * (0.80 + 0.32 * c);                       /* 우산 폭 — 수축하면 좁아지고 길어진다 */
-      var bh = s * (0.94 - 0.28 * c);
+      var c = 0.5 + 0.5 * Math.sin(j.phase);                 /* 0 이완 ~ 1 수축 */
+      var k = (c - 0.5) * 2;                                 /* -1 .. 1 */
+      var w = s * 2.35, h = w * S.aspect;
       var alpha = j.alpha * (j.inA == null ? 1 : j.inA);
+      if (alpha <= 0.004) return;
       ctx.save();
-      ctx.globalAlpha = 1;
-      /* ① 생물발광 후광 (가산) */
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      var gl = ctx.createRadialGradient(x, y - bh * 0.10, 0, x, y - bh * 0.10, bw * 1.85);
-      gl.addColorStop(0, rgba(j.c1, 0.30 * alpha)); gl.addColorStop(0.45, rgba(j.c2, 0.13 * alpha)); gl.addColorStop(1, rgba(j.c2, 0));
-      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(x, y - bh * 0.10, bw * 1.85, 0, 6.2832); ctx.fill();
-      ctx.restore();
-      /* ② 촉수 (뒤에 깔리도록 우산보다 먼저) */
-      for (var i = 0; i < j.tent.length; i++) {
-        var tn = j.tent[i];
-        drawTentacle(j, x + bw * 0.82 * tn.a, y + bh * 0.30, tn, s, t, now, dt);
-      }
-      /* ③ 우산(bell) — 반투명 돔 + 안쪽 생식기 무늬 + 테두리 림라이트 */
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.globalAlpha = 1;
-      ctx.beginPath();
-      ctx.moveTo(-bw * 0.50, bh * 0.08);
-      ctx.bezierCurveTo(-bw * 0.54, -bh * 0.98, bw * 0.54, -bh * 0.98, bw * 0.50, bh * 0.08);
-      for (var k = 5; k > 0; k--) {
-        var x1 = -bw * 0.50 + bw * (k - 1) / 5, xm = -bw * 0.50 + bw * (k - 0.5) / 5;
-        ctx.quadraticCurveTo(xm, bh * 0.20, x1, bh * 0.08);
-      }
-      ctx.closePath();
-      var bg = ctx.createRadialGradient(-bw * 0.10, -bh * 0.44, bh * 0.02, 0, -bh * 0.10, bw * 1.05);
-      bg.addColorStop(0, rgba(j.hi, 0.62 * alpha));
-      bg.addColorStop(0.40, rgba(j.c1, 0.36 * alpha));
-      bg.addColorStop(0.80, rgba(j.c2, 0.20 * alpha));
-      bg.addColorStop(1, rgba(j.c2, 0.05 * alpha));
-      ctx.fillStyle = bg; ctx.fill();
-      /* 우산 테두리 림라이트 */
-      ctx.strokeStyle = rgba(j.hi, 0.78 * alpha); ctx.lineWidth = Math.max(0.9, s * 0.030); ctx.stroke();
-      /* 안쪽 기관(생식소) — 작은 말굽 모양 4개를 클러버(네잎)로 배치 */
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      var organs = [[-0.10, -0.30, 0.9], [0.10, -0.30, -0.9], [-0.08, -0.10, 0.5], [0.08, -0.10, -0.5]];
-      for (var g2 = 0; g2 < organs.length; g2++) {
-        var gx = organs[g2][0] * bw, gy = organs[g2][1] * bh, gr = bw * 0.072, grot = organs[g2][2];
-        ctx.beginPath(); ctx.arc(gx, gy, gr, 0.4, Math.PI * 1.7);
-        ctx.strokeStyle = rgba(j.hi, 0.56 * alpha); ctx.lineWidth = Math.max(0.9, s * 0.030); ctx.stroke();
-        ctx.beginPath(); ctx.arc(gx, gy + bh * 0.015, gr * 0.42, 0, 6.2832);
-        ctx.fillStyle = rgba([255, 255, 255], 0.30 * alpha); ctx.fill();
-      }
-      /* 우산 위 하이라이트 */
-      var hg2 = ctx.createRadialGradient(-bw * 0.16, -bh * 0.56, 0, -bw * 0.16, -bh * 0.56, bw * 0.42);
-      hg2.addColorStop(0, rgba([255, 255, 255], 0.46 * alpha)); hg2.addColorStop(1, rgba([255, 255, 255], 0));
-      ctx.fillStyle = hg2; ctx.beginPath(); ctx.ellipse(-bw * 0.16, -bh * 0.56, bw * 0.42, bh * 0.26, 0, 0, 6.2832); ctx.fill();
-      ctx.restore();
-      ctx.restore();
+      ctx.globalCompositeOperation = 'lighter';              /* 검정 위 발광을 그대로 더하는 방식 — 심해에서 은은하게 빛난다 */
+      ctx.translate(x, y + Math.sin(j.phase) * s * 0.08);    /* 살짝 위아래로 둥실 */
+      ctx.rotate(Math.sin(t * 0.32 + j.phase * 0.5) * 0.09 + (j.drift || 0) * 0.012);
+      ctx.scale(1 - 0.055 * k, 1 + 0.045 * k);               /* 우산 수축(가로 ↓ 세로 ↑) · 이완(가로 ↑ 세로 ↓) 호흡 */
+      ctx.globalAlpha = Math.min(1, alpha * 1.06);
+      ctx.drawImage(S.img, -w * 0.5, -h * 0.5, w, h);
       ctx.restore();
     }
 
@@ -5584,7 +5367,7 @@
         turtles: { n: turtles.length, sizes: turtles.map(function (t) { return Math.round(t.size); }), sample: turtles.length ? { x: +turtles[0].x.toFixed(1), y: +turtles[0].y.toFixed(1), dir: turtles[0].dir, phase: +turtles[0].phase.toFixed(2) } : null },
         jellies: { n: jellies.length, hues: jellies.map(function (j) { return j.hue; }), sample: jellies.length ? { x: +jellies[0].x.toFixed(1), y: +jellies[0].y.toFixed(1), size: Math.round(jellies[0].size), phase: +jellies[0].phase.toFixed(2) } : null },
         fear: { count: fear.count, power: fear.lastPower, lastAt: Math.round(fear.lastAt), x: Math.round(fear.lastX), y: Math.round(fear.lastY), fleeing: fleeing, away: awayN, active: performance.now() < fear.until, bubbles: fleeBubbles.length },
-        bubbles: bubbles.length, motes: motes.length, rays: 9, fogBands: 2, waterReady: waterReady,
+        bubbles: bubbles.length, motes: motes.length, rays: 9, fogBands: 2, waterReady: waterReady, sprites: { turtle3d: SPR.turtle.ready, jelly3d: SPR.jelly.ready, fish3d: SPR.fish.ready, turtleSrc: SPR.turtle.src, jellySrc: SPR.jelly.src, fishSrc: SPR.fish.src, turtleAspect: +SPR.turtle.aspect.toFixed(3), jellyAspect: +SPR.jelly.aspect.toFixed(3), fishAspect: +SPR.fish.aspect.toFixed(3) },
         shark: { on: shark.on, alpha: +shark.a.toFixed(3), x: Math.round(shark.x), dir: shark.dir, jaw: +shark.jaw.toFixed(2), lunge: shark.lunge ? { side: shark.lunge.side, tHitIn: Math.round(shark.lunge.tHit - performance.now()) } : null, len: Math.round(sharkLen()), sprite3d: poseidonSharkReady, spriteSrc: 'icons-poseidon/shark-3d.webp', mode: shark.mode, vx: Math.round(shark.vx), yOff: Math.round(shark.yOff), tilt: +shark.tilt.toFixed(3), turning: !!shark.turn, trail: shark.trail.length, glowBaked: !!poseidonSharkGlowCv },
         par: { x: +par.x.toFixed(2), y: +par.y.toFixed(2) }
       };
