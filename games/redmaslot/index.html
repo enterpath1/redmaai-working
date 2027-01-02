@@ -8,10 +8,11 @@
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
-<link rel="stylesheet" href="style.css?v=38">
-<link rel="stylesheet" href="theme-poseidon.css?v=38">
-<link rel="stylesheet" href="theme-yain.css?v=38">
-<link rel="stylesheet" href="theme-casino.css?v=38">
+<link rel="stylesheet" href="style.css?v=40">
+<link rel="stylesheet" href="theme-poseidon.css?v=40">
+<link rel="stylesheet" href="theme-yain.css?v=40">
+<link rel="stylesheet" href="theme-casino.css?v=40">
+<link rel="stylesheet" href="space-bg.css?v=40">
 <style>
 /* 버전 배지 — 클릭·레이아웃에 영향 없음 */
 .ver-badge{position:fixed;right:9px;bottom:9px;z-index:65;pointer-events:none;user-select:none;padding:2px 7px;border-radius:999px;font:700 10px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.05em;color:rgba(226,232,240,.72);background:rgba(5,8,15,.5);border:1px solid rgba(148,163,184,.28);opacity:.85}
@@ -50,6 +51,18 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
   html[data-machine="casino"] .topbar::after{display:none}
   html[data-embed="1"] .spin-btn{height:40px;font-size:17px}
 }
+/* v40 — 적토마(기본 data-machine="redma") 다크 테마 전용 사이버틱 우주 배경(space-bg.css + space-bg.js).
+   포세이돈·야인시대·카지노 로열에서는 절대 표시하지 않고(마운트도 스킵), 라이트 테마에서는 기존 밝은 배경을 그대로 쓴다 */
+html:not([data-machine="redma"]) .rsb, html[data-machine="redma"][data-theme="light"] .rsb,
+html:not([data-machine="redma"]) .rsb-tint, html[data-machine="redma"][data-theme="light"] .rsb-tint { display: none !important; }
+/* v40 — 적토마 1~5단계 예시: 우주 배경 위에 단계 색(빨·주·노·초·파) 은은한 배경 후광이 번져 Mood 외곽 후광과 함께 단계 전환이 잘 보인다 */
+.rsb-tint { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .9s cubic-bezier(.22,.61,.36,1);
+  background: radial-gradient(66% 52% at 50% 34%, var(--tint-a, rgba(34,211,238,.22)) 0%, var(--tint-b, rgba(34,211,238,.08)) 44%, transparent 76%); }
+html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="1"]) .rsb-tint { --tint-a: rgba(239,68,68,.24); --tint-b: rgba(239,68,68,.09); opacity: 1; }
+html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="2"]) .rsb-tint { --tint-a: rgba(249,115,22,.24); --tint-b: rgba(249,115,22,.09); opacity: 1; }
+html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="3"]) .rsb-tint { --tint-a: rgba(250,204,21,.22); --tint-b: rgba(250,204,21,.09); opacity: 1; }
+html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="4"]) .rsb-tint { --tint-a: rgba(34,197,94,.24); --tint-b: rgba(34,197,94,.09); opacity: 1; }
+html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="5"]) .rsb-tint { --tint-a: rgba(59,130,246,.28); --tint-b: rgba(59,130,246,.11); opacity: 1; }
 </style>
 <meta name="robots" content="noindex, nofollow">
 <script>
@@ -74,6 +87,14 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
 </script>
 </head>
 <body>
+<!-- v40 — 적토마(기본 레드마 슬롯) 전용 사이버틱 우주 배경 : 성운·궤도 링·별빛·유성·빛입자 (포세이돈·야인시대·카지노 로열·라이트 테마에서는 숨김) -->
+<div class="rsb" id="redmaSpaceBg" aria-hidden="true">
+  <i class="rsb-neb rsb-neb-1"></i><i class="rsb-neb rsb-neb-2"></i><i class="rsb-neb rsb-neb-3"></i>
+  <i class="rsb-ring rsb-ring-1"></i><i class="rsb-ring rsb-ring-2"></i><i class="rsb-ring rsb-ring-3"></i>
+  <canvas class="rsb-canvas" id="redmaSpaceSky"></canvas>
+  <i class="rsb-vig"></i>
+</div>
+<div class="rsb-tint" id="redmaStageTint" aria-hidden="true"></div>
 <div class="bg-fx" aria-hidden="true"></div>
 <canvas class="wave-fx" id="waveFx" aria-hidden="true"></canvas>
 
@@ -89,7 +110,7 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
     <div class="brand-row">
       <div class="brand-copy">
         <div class="eyebrow" aria-hidden="true"><i></i><i></i></div>
-        <h1 class="brand-title"><span class="bt-redma">REDMA SLOT</span><span class="bt-poseidon">POSEIDON SLOT</span><span class="bt-yain">야인시대</span><span class="bt-casino">카지노 로열</span> <span class="title-ver" id="titleVer" aria-label="버전 v38">v38</span></h1>
+        <h1 class="brand-title"><span class="bt-redma">REDMA SLOT</span><span class="bt-poseidon">POSEIDON SLOT</span><span class="bt-yain">야인시대</span><span class="bt-casino">카지노 로열</span> <span class="title-ver" id="titleVer" aria-label="버전 v40">v40</span></h1>
         <p class="brand-sub"><span class="bs-redma">4×4 · 10 LINES</span><span class="bs-poseidon">포세이돈 · 4×4 · 10 LINES</span><span class="bs-yain">야인시대 · 4×4 · 10 LINES</span><span class="bs-casino">CASINO ROYAL · 4×4 · 10 LINES</span></p>
         <span class="demo-badge" id="demoBadge" hidden aria-live="polite">테스트 <b id="demoCourse">코스 1/6</b><span class="demo-hold" id="demoHold"> · 1단계 꽝</span> <span class="demo-prog">(<b id="demoStep">1</b>/<span id="demoTotal">10</span>)</span></span>
         <span class="stage-demo-note" id="stageDemoNote" hidden aria-live="polite"><i class="sdn-led" aria-hidden="true"></i><b class="sdn-on">ON</b><span class="sdn-text" id="stageDemoText">1단계 예시중...</span></span>
@@ -349,11 +370,12 @@ html[data-embed="1"] .screen{padding:clamp(4px,1.2vw,7px)}
 </div>
 <canvas id="fxCanvas" aria-hidden="true"></canvas>
 <div class="toast" id="toast" hidden></div>
-<span class="ver-badge" id="verBadge" aria-label="버전 v38" title="레드마 슬롯 v38">v38</span>
+<span class="ver-badge" id="verBadge" aria-label="버전 v40" title="레드마 슬롯 v40">v40</span>
 <button type="button" class="audio-guide" id="audioGuide" hidden aria-label="소리가 멈췄습니다. 탭하여 소리 켜기"><span aria-hidden="true">🔇</span> 탭하여 소리 켜기</button>
 
 <script src="engine.js"></script>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=40"></script>
+<script src="space-bg.js?v=40"></script>
 <script src="../_shared/daily-ranking.js" data-game="redmaslot"></script>
 </body>
 </html>

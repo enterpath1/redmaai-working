@@ -1,8 +1,9 @@
 /* ============================================================
-   v39 — 레드마 슬롯 대기 창(lobby.html) · 멀티 슬롯(multi.html) 전용 사이버틱 우주 배경
+   v39 — 레드마 슬롯 대기 창(lobby.html) · 멀티 슬롯(multi.html) 사이버틱 우주 배경
+   v40 — 적토마(index.html, html[data-machine="redma"] 다크 테마) 배경으로도 적용
    · Canvas 2D 하나로: 다층 별빛(반짝임 + 아주 느린 패럴랙스 이동) · 가끔 지나가는 은은한 유성 · 떠도는 빛 입자
    · 30fps 상한 · 숨김 탭에서는 정지 · prefers-reduced-motion 이면 움직임 없이 1장만 그림
-   · 개별 머신(index.html)은 이 파일을 불러오지 않는다.
+   · 포세이돈·야인시대·카지노 로열(data-machine=poseidon|yain|casino)에서는 마운트하지 않는다 · 적토마 라이트 테마에서는 정지·숨김
    ============================================================ */
 (function () {
   'use strict';
@@ -10,6 +11,11 @@
   function boot() {
     var cv = document.getElementById('redmaSpaceSky');
     if (!cv || !cv.getContext || cv.__rsb) return;
+    /* v40 — 머신 판별: html[data-machine] 이 있으면 적토마(redma)에서만 마운트. 포세이돈·야인시대·카지노 로열은 즉시 종료 */
+    var root = document.documentElement;
+    var machine = root.getAttribute('data-machine');
+    if (machine && machine !== 'redma') return;
+    function enabled() { return !(machine === 'redma' && root.getAttribute('data-theme') === 'light'); }
     cv.__rsb = true;
     var ctx = cv.getContext('2d');
     if (!ctx) return;
@@ -185,7 +191,7 @@
       draw(ts);
     }
     function start() {
-      if (running || reduce) return;
+      if (running || reduce || !enabled()) return;
       running = true; last = 0; raf = requestAnimationFrame(tick);
     }
     function stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; }
@@ -195,8 +201,18 @@
     window.addEventListener('orientationchange', function () { if (rzT) clearTimeout(rzT); rzT = setTimeout(resize, 220); });
     document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
 
+    /* v40 — 적토마 라이트/다크 전환 시 캔버스도 함께 정지·재개 */
+    if (machine === 'redma' && window.MutationObserver) {
+      try {
+        new MutationObserver(function () {
+          if (enabled()) { if (!reduce) start(); }
+          else stop();
+        }).observe(root, { attributes: true, attributeFilter: ['data-theme'] });
+      } catch (e) {}
+    }
+
     resize();
-    if (!reduce) start();
+    if (!reduce && enabled()) start();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);

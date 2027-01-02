@@ -1,6 +1,8 @@
 /* ============================================================
-   v39 — 레드마 슬롯 대기 창(lobby.html) · 멀티 슬롯(multi.html) 전용 사이버틱 우주 배경
-   · 개별 머신(index.html·app.js·style.css·테마 CSS)은 이 파일을 불러오지 않는다.
+   v39 — 레드마 슬롯 대기 창(lobby.html) · 멀티 슬롯(multi.html) 사이버틱 우주 배경
+   v40 — 적토마(index.html, html[data-machine="redma"] 다크 테마) 배경으로도 적용
+     · index.html 에서는 html:not([data-machine="redma"]) · 라이트 테마일 때 .rsb 를 display:none (index.html 인라인 스타일)
+     · 포세이돈·야인시대·카지노 로열은 space-bg.js 가 마운트 자체를 하지 않는다.
    · .rsb 는 화면 고정(z-index 0) · pointer-events:none → 버튼·카드 클릭에 영향 0.
    · 성운 3겹(천천히 흐르는 빛) + 궤도 링 3겹(느린 회전) + Canvas 별빛·유성·빛입자(space-bg.js) + 비네트
    ============================================================ */
