@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -91,6 +91,12 @@
       </button>
     </div>
   </header>
+
+  <!-- v10 — table felt colour picker (5 luxury felts · hover on PC / tap on mobile) -->
+  <div id="feltPicker" class="felt-picker hud" role="group" aria-label="테이블 펠트 색상">
+    <button type="button" id="feltPickerBtn" class="felt-swatch-btn" aria-label="테이블 색상 바꾸기" aria-haspopup="true" aria-expanded="false" title="테이블 색상"><i></i></button>
+    <div id="feltSwatches" class="felt-swatches" role="radiogroup" aria-label="펠트 색상 선택"></div>
+  </div>
 
   <!-- ═══════════ STAGE ═══════════ -->
   <main id="stage" class="stage">
@@ -271,7 +277,7 @@
 
         <!-- transient overlays: above the bottom HUD (not zoomed) -->
         <div id="openPrompt" class="open-prompt hud" hidden>칩을 먼저 베팅해 주세요</div>
-        <div id="squeezeHint" class="squeeze-hint" hidden>카드 모서리를 드래그해 SQUEEZE</div>
+        <div id="squeezeHint" class="squeeze-hint" hidden>카드 아래쪽을 위로 끌어올려 SQUEEZE</div>
         <button type="button" id="quickOpen" class="quick-open hud" hidden>QUICK OPEN <i>⚡</i></button>
 
 
@@ -317,7 +323,7 @@
               <div class="dock-buttons">
                 <button type="button" id="dealBtn" class="deal-btn deal-neutral" aria-label="딜 시작">DEAL</button>
                 <div id="revealSplit" class="reveal-split hud" role="group" aria-label="카드 공개 — SQUEEZE" hidden>
-                  <button type="button" id="squeezeBtn" class="deal-btn squeeze-btn" aria-label="SQUEEZE — 카드 모서리를 드래그해 공개">SQUEEZE</button>
+                  <button type="button" id="squeezeBtn" class="deal-btn squeeze-btn" aria-label="SQUEEZE — 카드 아래쪽을 위로 끌어올려 공개">SQUEEZE</button>
                 </div>
               </div>
             </div>
@@ -402,10 +408,23 @@
     <button type="button" role="menuitem" data-menu="resetall" id="menuResetAll">전체 초기화 <small>잔액 · 출목표</small></button>
   </div>
 
+  <!-- v10 — winner celebration: the winning horse gallops across the table (pointer-events: none) -->
+  <div id="winnerFx" class="winner-fx" aria-hidden="true">
+    <div id="winnerTrack" class="winner-track">
+      <div class="winner-gallop">
+        <span class="winner-glow"></span>
+        <span class="winner-dust winner-dust-a"></span>
+        <span class="winner-dust winner-dust-b"></span>
+        <span class="winner-dust winner-dust-c"></span>
+        <img class="winner-horse" src="assets/winner-horse.webp" alt="" draggable="false">
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="scaleFlash" class="scale-flash" aria-hidden="true">100%</div>
 </div>
 
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

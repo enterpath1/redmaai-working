@@ -206,12 +206,27 @@ export const BET_HALVES = [
   { bet: 'banker', cls: 'z-banker', title: 'BANKER', label: '뱅커 베팅', cx: 1008 },
 ];
 
+/** v10 — P. PAIR / B. PAIR cells printed above the two felt words (thin ink rules, 11:1). */
+export const PAIR_ZONES = [
+  { bet: 'playerPair', cls: 'z-player', side: 'P', title: 'P. PAIR', label: '플레이어 페어 베팅 (11:1)', cx: 336 },
+  { bet: 'bankerPair', cls: 'z-banker', side: 'B', title: 'B. PAIR', label: '뱅커 페어 베팅 (11:1)', cx: 1008 },
+];
+
 /** Desktop felt-board SVG (mockup 1344 × 226 → 100cqw × 16.81cqw). */
 export function betBoardFeltSVG() {
   const halves = BET_HALVES.map(
     (h) => `<g class="zone-g felt-half ${h.cls}" data-bet="${h.bet}" role="button" tabindex="0" aria-label="${h.label}">
       <rect class="zone-hit" x="${h.cx - 320}" y="16" width="640" height="196" rx="30"/>
       <text class="z-title" x="${h.cx}" y="142" text-anchor="middle" font-size="52" letter-spacing="11">${h.title}</text>
+    </g>`
+  ).join('\n');
+
+  const pairs = PAIR_ZONES.map(
+    (p) => `<g class="zone-g pair-zone ${p.cls}" data-bet="${p.bet}" role="button" tabindex="0" aria-label="${p.label}">
+      <rect class="zone-hit pair-hit" x="${p.cx - 152}" y="24" width="304" height="68" rx="17"/>
+      <rect class="pair-frame" x="${p.cx - 152}" y="24" width="304" height="68" rx="17"/>
+      <text class="pair-title" x="${p.cx - 28}" y="68" text-anchor="middle" font-size="25" letter-spacing="5">${p.title}</text>
+      <text class="pair-odds" x="${p.cx + 78}" y="68" text-anchor="middle" font-size="19" letter-spacing="1.5">11:1</text>
     </g>`
   ).join('\n');
 
@@ -226,6 +241,7 @@ export function betBoardFeltSVG() {
     </defs>
     <rect class="felt-divider" x="671.4" y="22" width="1.2" height="190" fill="url(#bb-divider)"/>
     ${halves}
+    ${pairs}
   </svg>`;
 }
 
@@ -235,12 +251,21 @@ export function betBoardFeltSVG() {
  * the desktop board uses, so betting / chips / 2P seats all work unchanged.
  */
 export function betBoardMobileHTML() {
-  return BET_HALVES.map(
-    (h) => `<div class="zone-g mb-zone ${h.cls}" data-bet="${h.bet}" role="button" tabindex="0" aria-label="${h.label}">
+  const pair = (p) => `<div class="zone-g mb-zone mb-pair ${p.cls}" data-bet="${p.bet}" role="button" tabindex="0" aria-label="${p.label}">
+      <span class="z-labels"><span class="z-title z-pair-title">${p.title}</span><span class="z-pair-odds">11:1</span></span>
+      <span class="zone-markers is-empty" data-markers="${p.bet}"></span>
+    </div>`;
+  const half = (h) => `<div class="zone-g mb-zone mb-half ${h.cls}" data-bet="${h.bet}" role="button" tabindex="0" aria-label="${h.label}">
       <span class="z-labels"><span class="z-title">${h.title}</span></span>
       <span class="zone-markers is-empty" data-markers="${h.bet}"></span>
-    </div>`
-  ).join('\n<div class="mb-divider" aria-hidden="true"></div>\n');
+    </div>`;
+  return [
+    pair(PAIR_ZONES[0]),
+    pair(PAIR_ZONES[1]),
+    '<div class="mb-divider" aria-hidden="true"></div>',
+    half(BET_HALVES[0]),
+    half(BET_HALVES[1]),
+  ].join('\n');
 }
 
 /* ============================================================================

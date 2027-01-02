@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=9';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=9';
-import { BaccaratAudio } from './audio.js?v=9';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=10';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=10';
+import { BaccaratAudio } from './audio.js?v=10';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -19,11 +19,12 @@ import {
   betBoardFeltSVG,
   betBoardMobileHTML,
   BET_HALVES,
+  PAIR_ZONES,
   beadPlateSVG,
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=9';
+} from './cards.js?v=10';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -138,6 +139,11 @@ const els = {
   menuResetAll: $('menuResetAll'),
   menuRefillNote: $('menuRefillNote'),
   toast: $('toast'),
+  winnerFx: $('winnerFx'),
+  winnerTrack: $('winnerTrack'),
+  feltPicker: $('feltPicker'),
+  feltPickerBtn: $('feltPickerBtn'),
+  feltSwatches: $('feltSwatches'),
 };
 
 const storage = safeStorage();
@@ -387,7 +393,8 @@ function renderAskRoad(ask) {
         const ko = c === 'R' ? '빨강' : '파랑';
         return `<span class="ask-sym" data-kind="${k}" data-color="${c}" aria-label="${ASK_ROAD_KO[k]} ${ko}">${askSymbolSVG(k, c)}</span>`;
       }).join('');
-      return `<div class="ask-row" data-side="${side}"><span class="ask-tag ask-${side.toLowerCase()}">${side}?</span>${bits}</div>`;
+      // v10 — two vertical columns: P? on top with its 3 symbols below, B? likewise
+      return `<div class="ask-col" data-side="${side}"><span class="ask-tag ask-${side.toLowerCase()}">${side}?</span><span class="ask-syms">${bits}</span></div>`;
     })
     .join('');
   if (els.askRoad.dataset.sig !== html) {
@@ -492,7 +499,7 @@ function createCardEl() {
  * Measures the mouth and the card's landing rect in viewport px, converts the
  * delta into the card's local (unscaled) px, then runs the `dealIn` keyframes.
  */
-function dealCardFromShoe(cardEl, { ms = 440 } = {}) {
+function dealCardFromShoe(cardEl, { ms = 920 } = {}) {
   if (!cardEl) return;
   const mouth = els.shoeMouth;
   if (mouth) {
@@ -559,7 +566,7 @@ function slideAnchorIntoRow() {
   view.anchorSlideTimer = setTimeout(() => {
     els.cardsLayer.classList.remove('is-anchor-sliding');
     view.anchorSlideTimer = null;
-  }, 700);
+  }, 900);
 }
 
 /** The opening film's card: crisp game back + real photographic layer on top. */
@@ -711,9 +718,9 @@ async function runOpeningDealSequence(round, { withAnchor = true } = {}) {
     // PLAYER's 2nd card lands → the movie anchor glides into its row slot
     if (withAnchor && item.key === 'p2' && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
     audio.play('card');
-    await wait(withAnchor ? 255 : 235);
+    await wait(600);
   }
-  await wait(220);
+  await wait(340);
 }
 
 async function autoDealOpeningHand() {
@@ -784,7 +791,7 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
           setTimeout(() => c.classList.remove('anchor-pulse'), 620);
         }
         audio.play('chipStack');
-        await wait(220);
+        await wait(320);
         continue;
       }
       const slot = slotEl(item.key);
@@ -794,9 +801,9 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
       // PLAYER's 2nd card has landed → the anchor glides left into the row
       if (i === 2 && item.side === 'P' && item.idx === 2 && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
       audio.play('card');
-      await wait(235);
+      await wait(600);
     }
-    await wait(260);
+    await wait(340);
     if (token !== view.seq) return;
   }
 
@@ -811,7 +818,7 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
         slot.appendChild(card);
         dealCardFromShoe(card);
         audio.play('card');
-        await wait(420);
+        await wait(940);
       }
     }
     await flipReveal(item.key, token);
@@ -827,7 +834,7 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
       slot.appendChild(card);
       dealCardFromShoe(card);
       audio.play('card');
-      await wait(460);
+      await wait(940);
     }
   }
   if (token !== view.seq) return;
@@ -857,18 +864,65 @@ function settleRound(round) {
 }
 
 /* ------------------------------------------------------------ squeeze --- */
+/**
+ * v10 — bottom-edge lift: the hidden card is brought to the player lying
+ * horizontally (rotate −90°) and the bottom edge rolls up toward the top.
+ * `--peel` (0..1) reveals the face from the bottom edge up; `--flap-end` is the
+ * far edge of the curled lip that lies over the still-covered part.
+ */
+const SQ_THRESHOLD = 0.58;
+function paintPeel(card, p) {
+  if (!card) return;
+  card.style.setProperty('--peel', p.toFixed(4));
+  card.style.setProperty('--flap-end', `${Math.min(100, p * 100 + 15).toFixed(1)}%`);
+}
+
+/** Measure the stage → place the squeeze card horizontally in front of the player. */
+function frameSqueezeCard(card) {
+  const fallback = { travel: 220, landscapeH: 200 };
+  if (!card) return fallback;
+  const stageR = els.stage.getBoundingClientRect();
+  const cr = card.getBoundingClientRect();
+  if (!(cr.width > 0) || !(stageR.width > 0)) return fallback;
+  const zoom = cr.width / (card.offsetWidth || cr.width) || 1;
+  const mob = isMobile();
+  const targetW = mob ? Math.min(stageR.width * 0.76, 330) : Math.min(stageR.width * 0.33, 440);
+  const scale = clamp(targetW / cr.height, 1.4, 5.2);
+  const landscapeH = cr.width * scale;
+  const controls = [els.squeezeHint, els.quickOpen]
+    .filter((el) => el && !el.hidden)
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.height > 0);
+  const ctrlTop = controls.length ? Math.min(...controls.map((r) => r.top)) : stageR.top + stageR.height;
+  const tableR = els.tableZone.getBoundingClientRect();
+  const minCy = tableR.top + landscapeH / 2 + 8;
+  const maxCy = stageR.top + stageR.height - landscapeH / 2 - 8;
+  let cy = ctrlTop - 26 - landscapeH / 2;
+  cy = Math.min(Math.max(cy, minCy), maxCy);
+  const cx = stageR.left + stageR.width / 2;
+  const dx = (cx - (cr.left + cr.width / 2)) / zoom;
+  const dy = (cy - (cr.top + cr.height / 2)) / zoom;
+  card.style.setProperty('--sq-x', `${dx.toFixed(1)}px`);
+  card.style.setProperty('--sq-y', `${dy.toFixed(1)}px`);
+  card.style.setProperty('--sq-scale', scale.toFixed(3));
+  return { travel: landscapeH, landscapeH };
+}
+
 function beginSqueeze(item, idx, round) {
   adapter.sendAction({ type: 'BEGIN_SQUEEZE' });
   const slot = slotEl(item.key);
   const card = slot.querySelector('.card');
   materializeFace(card, item.card);
-  const s = { key: item.key, idx, card, slot, round, done: false, peel: 0, drag: null };
+  const s = { key: item.key, idx, card, slot, round, done: false, peel: 0, drag: null, travel: 220 };
   view.squeeze = s;
   slot.classList.add('is-squeeze-slot');
-  card.classList.add('is-squeezing');
-  card.style.setProperty('--peel', '0');
   els.quickOpen.hidden = false;
   els.squeezeHint.hidden = false;
+  // measure before the horizontal transform is applied, then glide the card to the player
+  const frame = frameSqueezeCard(card);
+  s.travel = frame.travel;
+  paintPeel(card, 0);
+  card.classList.add('is-squeezing');
   audio.play('chipStack');
   bindSqueeze(s);
 }
@@ -878,22 +932,20 @@ function bindSqueeze(s) {
 
   const onMove = (e) => {
     if (!s.drag || e.pointerId !== s.drag.id || s.done) return;
-    const rect = card.getBoundingClientRect();
-    const dx = e.clientX - s.drag.x;
-    const dy = e.clientY - s.drag.y;
-    // peeling the bottom-right corner follows an up-left pull
-    const pull = Math.hypot(Math.max(0, -dx), Math.max(0, -dy));
-    const travel = Math.max(40, rect.width * 1.18);
+    // v10 — grab the lower part of the horizontal card and pull straight UP:
+    // the bottom edge rolls up toward the top and lifts the face into view.
+    const pull = Math.max(0, s.drag.y - e.clientY);
+    const travel = Math.max(80, s.travel || 220);
     const p = clamp(pull / travel, 0, 1);
     s.drag.peel = p;
     s.peel = p;
-    card.style.setProperty('--peel', p.toFixed(4));
+    paintPeel(card, p);
     const tick = Math.floor(p * 8);
     if (tick > s.drag.ticks) {
       s.drag.ticks = tick;
       audio.play('squeeze');
     }
-    if (p >= 0.55) finishSqueeze(s, 'drag');
+    if (p >= SQ_THRESHOLD) finishSqueeze(s, 'drag');
   };
 
   const onUp = (e) => {
@@ -944,7 +996,7 @@ function animateSnapBack(s, from) {
     const e = 1 - Math.pow(1 - k, 3);
     const p = from * (1 - e);
     s.peel = p;
-    s.card.style.setProperty('--peel', p.toFixed(4));
+    paintPeel(s.card, p);
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -956,7 +1008,7 @@ function animatePeelTo(s, from, to, ms) {
     const k = clamp((now - t0) / ms, 0, 1);
     const e = 1 - Math.pow(1 - k, 3);
     const p = from + (to - from) * e;
-    s.card.style.setProperty('--peel', p.toFixed(4));
+    paintPeel(s.card, p);
     if (k < 1) requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
@@ -981,14 +1033,22 @@ async function finishSqueeze(s, via) {
   await wait(170);
   if (token !== view.seq) return;
 
-  card.classList.remove('is-squeezing', 'is-down');
-  card.style.removeProperty('--peel');
+  // v10 — flip the opened card face at the front (still horizontal), hold it a beat,
+  // then glide it back into its row slot before settling.
+  card.classList.remove('is-down');
   card.classList.add('is-up');
   view.revealed.add(s.key);
   paintBadges(s.round);
   audio.play('flip');
-  await wait(440);
+  await wait(620);
   if (token !== view.seq) return;
+  card.classList.add('is-sq-return');
+  card.classList.remove('is-squeezing');
+  card.style.removeProperty('--peel');
+  card.style.removeProperty('--flap-end');
+  await wait(460);
+  if (token !== view.seq) return;
+  card.classList.remove('is-sq-return');
   s.slot.classList.remove('is-squeeze-slot');
 
   // settle: pays every active seat, pushes the round into the Big Road, saves
@@ -1001,6 +1061,24 @@ async function finishSqueeze(s, via) {
 }
 
 /* ------------------------------------------------------------ result ---- */
+/**
+ * v10 — winning hand (settled net > 0): the REDMA RESORT winner horse gallops
+ * across the table from left to right with a gallop rhythm, golden dust and
+ * soft fade-in / fade-out. Purely visual — never blocks clicks/taps.
+ */
+const winnerFxTimer = { id: 0 };
+function playWinnerHorse() {
+  if (!els.winnerFx || !els.winnerTrack) return;
+  els.winnerFx.classList.remove('is-run');
+  void els.winnerFx.offsetWidth;
+  els.winnerFx.classList.add('is-run');
+  if (winnerFxTimer.id) clearTimeout(winnerFxTimer.id);
+  winnerFxTimer.id = setTimeout(() => {
+    els.winnerFx.classList.remove('is-run');
+    winnerFxTimer.id = 0;
+  }, 4800);
+}
+
 function showResult(s) {
   const lr = s.lastResult;
   if (!lr) return;
@@ -1035,6 +1113,11 @@ function showResult(s) {
   els.banner.style.animation = '';
   if (view.bannerTimer) clearTimeout(view.bannerTimer);
   view.bannerTimer = setTimeout(hideBanner, 3400);
+
+  // v10 — winning hand for the player's seat → winner horse celebration
+  const meSeat = s.seats[Math.min(s.activeSeat || 0, s.seats.length - 1)];
+  const myPay = lr.payouts.find((p) => p.seatId === (meSeat && meSeat.id));
+  if (myPay && myPay.net > 0) playWinnerHorse();
 
   // audio feedback
   const staked = lr.payouts.filter((p) => p.staked > 0);
@@ -1818,9 +1901,15 @@ function buildBetBoard() {
   els.betBoard.classList.remove('is-grid');
   const markers = BET_HALVES.map((z) => {
     const left = z.bet === 'player' ? 25 : 75;
-    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:28%"></div>`;
+    // v10 — pair cells now sit above the words → main-bet chips rest below the words
+    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:73%"></div>`;
   }).join('');
-  els.betBoard.innerHTML = betBoardFeltSVG() + markers;
+  // v10 — pair cell chip markers sit on the P. PAIR / B. PAIR cells above the words
+  const pairMarkers = PAIR_ZONES.map((z, i) => {
+    const left = i === 0 ? 25 : 75;
+    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:13%"></div>`;
+  }).join('');
+  els.betBoard.innerHTML = betBoardFeltSVG() + markers + pairMarkers;
 }
 
 const promptHome = els.openPrompt ? els.openPrompt.parentElement : null;
@@ -1841,11 +1930,88 @@ function syncLayoutMode() {
   }
 }
 
+
+/* ============================================================================
+ * v10 — TABLE FELT COLOUR (5 luxury themes, remembered in localStorage)
+ * ========================================================================== */
+const FELT_KEY = 'redmaresort_felt_v1';
+const FELTS = [
+  { id: 'green', name: '클래식 그린' },
+  { id: 'navy', name: '로열 네이비' },
+  { id: 'burgundy', name: '버건디 와인' },
+  { id: 'teal', name: '에메랄드 틸' },
+  { id: 'black', name: '미드나잇 블랙' },
+];
+function loadFelt() {
+  try {
+    const raw = storage && storage.getItem(FELT_KEY);
+    if (FELTS.some((f) => f.id === raw)) return raw;
+  } catch (_e) {
+    /* ignore */
+  }
+  return 'green';
+}
+function applyFelt(id, { persist = true } = {}) {
+  const felt = FELTS.some((f) => f.id === id) ? id : 'green';
+  els.app.dataset.felt = felt;
+  if (persist) {
+    try {
+      if (storage) storage.setItem(FELT_KEY, felt);
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+  if (els.feltSwatches) {
+    for (const b of els.feltSwatches.querySelectorAll('.felt-swatch')) {
+      const on = b.dataset.felt === felt;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+  }
+  if (els.feltPickerBtn) els.feltPickerBtn.dataset.felt = felt;
+}
+function buildFeltPicker() {
+  if (!els.feltPicker || !els.feltSwatches) return;
+  els.feltSwatches.innerHTML = FELTS.map(
+    (f) => `<button type="button" class="felt-swatch" role="radio" aria-checked="false" data-felt="${f.id}" aria-label="${f.name} 펠트" title="${f.name}"><i class="felt-dot felt-dot-${f.id}"></i></button>`
+  ).join('');
+  const open = (on) => {
+    els.feltPicker.classList.toggle('is-open', on);
+    if (els.feltPickerBtn) els.feltPickerBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+  };
+  const hoverable = window.matchMedia('(hover: hover) and (pointer: fine)');
+  if (els.feltPickerBtn) {
+    els.feltPickerBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      // hover devices: a click right after hover-open must not toggle it shut
+      if (hoverable.matches) open(true);
+      else open(!els.feltPicker.classList.contains('is-open'));
+    });
+  }
+  if (hoverable.matches) {
+    els.feltPicker.addEventListener('pointerenter', () => open(true));
+    els.feltPicker.addEventListener('pointerleave', () => open(false));
+  }
+  els.feltSwatches.addEventListener('click', (e) => {
+    const b = e.target.closest('.felt-swatch');
+    if (!b) return;
+    e.stopPropagation();
+    applyFelt(b.dataset.felt);
+    audio.play('click');
+    if (!hoverable.matches) open(false);
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!els.feltPicker.contains(e.target)) open(false);
+  });
+  applyFelt(loadFelt(), { persist: false });
+}
+
 /* ============================================================================
  * BOOT
  * ========================================================================== */
 buildTableArt();
 buildBetBoard();
+buildFeltPicker();
 syncPromptHost();
 buildChipRack();
 bindEvents();
@@ -1863,6 +2029,8 @@ window.__redmaBaccarat = {
   sendAction: (a) => adapter.sendAction(a),
   isMobile,
   applyScale: (p) => applyScale(p, { flash: true }),
+  applyFelt: (id) => applyFelt(id, { persist: true }),
+  playWinnerHorse,
   openRoadModal,
   closeRoadModal,
 };
