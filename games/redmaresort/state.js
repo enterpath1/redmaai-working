@@ -27,7 +27,7 @@ import {
   SHOE_SIZE,
   CUT_CARD_OFFSET,
   MAX_SEATS,
-} from './engine.js?v=16';
+} from './engine.js?v=17';
 
 export const STORAGE_KEY = 'redmaresort_baccarat_v1';
 // v5 — test bankroll: 100,000,000 레드 start, every refill tops up +100,000,000 (capped at 9B).

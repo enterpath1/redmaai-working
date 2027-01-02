@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=16';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=16';
-import { BaccaratAudio } from './audio.js?v=16';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=17';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=17';
+import { BaccaratAudio } from './audio.js?v=17';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=16';
+} from './cards.js?v=17';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -217,6 +217,7 @@ const view = {
   relayoutTimer: null,
   roadModalOpen: false,
   natHorseTimer: null,
+  openTimers: [],
 };
 
 /* ============================================================================
@@ -684,6 +685,7 @@ function paintBadgesFinal(lr) {
  * ========================================================================== */
 function startRound(round) {
   view.seq += 1;
+  clearCinemaOpen();
   hideBanner();
   view.shownRoundId = round.id;
   view.slots = assignSlots(round);
@@ -711,7 +713,7 @@ function startRound(round) {
   if (keepAnchor) {
     // Reuse the SAME anchor element in place — it becomes PLAYER's 1st card.
     anchorEl.querySelector('.card-face-layer').innerHTML = '';
-    anchorEl.classList.remove('has-photo', 'is-morphing', 'is-up', 'is-squeezing', 'is-dealing');
+    anchorEl.classList.remove('has-photo', 'is-morphing', 'is-up', 'is-squeezing', 'is-dealing', 'is-cinema-open');
     anchorEl.style.removeProperty('--peel');
     // stays on the exact movie-frame rect until PLAYER's 2nd card is dealt
     setAnchorParked(true);
@@ -793,20 +795,52 @@ async function dealNextOpeningHand() {
   render(adapter.getSnapshot());
 }
 
-async function flipReveal(key, token) {
+/* ══════════════════════════ v17 — CINEMATIC 3D CARD OPEN ══════════════════════════
+ * style.css: cardLiftOpen / cardFlip3D / faceReveal3D / cardGroundShadow = 0.82 s.
+ *   · the back-layer crosses the 90° edge at ~51.9 % → 426 ms: the face + score badge appear then
+ *   · each next card starts lifting 380 ms after the previous → 46 % overlap cadence,
+ *     a dealer's hand-over rhythm instead of a mechanical 착착착 metronome
+ */
+const OPEN_MOTION_MS = 820;
+const OPEN_REVEAL_MS = 426;
+const OPEN_STAGGER_MS = 380;
+
+function clearCinemaOpen() {
+  if (view.openTimers && view.openTimers.length) {
+    for (const id of view.openTimers) clearTimeout(id);
+  }
+  view.openTimers = [];
+  if (els.cardsLayer) {
+    els.cardsLayer.querySelectorAll('.slot.is-cinema-slot').forEach((sl) => sl.classList.remove('is-cinema-slot'));
+  }
+}
+
+/**
+ * v17 — lift one face-down card off the felt into its cinematic 3D open motion.
+ * Non-blocking: the 0.82 s animation runs on its own; the card is marked revealed the
+ * moment its back turns past 90° (426 ms) so the score badge pops in sync with the face.
+ */
+function openCardCinematic(key, item, round, token) {
   const slot = slotEl(key);
   const card = slot && slot.querySelector('.card');
   if (!card) return;
-  const item = view.slots.find((s) => s.key === key);
   if (item) materializeFace(card, item.card);
   audio.play('flip');
-  card.classList.remove('is-down');
-  card.classList.add('is-up');
-  await wait(215);
-  if (token !== view.seq) return;
-  view.revealed.add(key);
-  paintBadges(adapter.getSnapshot().round);
-  await wait(120);
+  card.classList.remove('is-down', 'is-cinema-open');
+  slot.classList.remove('is-cinema-slot');
+  void card.offsetWidth; // flush → keyframes restart cleanly for this card
+  slot.classList.add('is-cinema-slot');
+  card.classList.add('is-up', 'is-cinema-open');
+  const tReveal = setTimeout(() => {
+    if (token !== view.seq) return;
+    view.revealed.add(key);
+    paintBadges(round || adapter.getSnapshot().round);
+  }, OPEN_REVEAL_MS);
+  const tClean = setTimeout(() => {
+    card.classList.remove('is-cinema-open');
+    slot.classList.remove('is-cinema-slot');
+  }, OPEN_MOTION_MS + 70);
+  view.openTimers.push(tReveal, tClean);
 }
 
 /**
@@ -890,7 +924,11 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
     if (token !== view.seq) return;
   }
 
-  // 2) every card that is NOT in the squeeze queue flips automatically (3rd cards dealt in order)
+  // 2) every card that is NOT in the squeeze queue opens automatically (3rd cards dealt in order)
+  // v17 — one continuous cinematic cadence: the next card starts lifting off the felt while the
+  // previous one is still turning over (0.82 s motion · 380 ms stagger → 46 % overlap).
+  let nextOpenAt = performance.now();
+  let lastOpenAt = 0;
   for (let i = 0; i < slots.length; i++) {
     if (token !== view.seq) return;
     const item = slots[i];
@@ -906,14 +944,29 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
       }
     }
     if (squeezeSet.has(item.key)) continue; // stays face-down for the squeeze queue
-    await flipReveal(item.key, token);
+    const waitMs = nextOpenAt - performance.now();
+    if (waitMs > 0) {
+      await wait(waitMs);
+      if (token !== view.seq) return;
+    }
+    const cardEl = slotEl(item.key) && slotEl(item.key).querySelector('.card');
+    if (!cardEl) continue;
+    const startedAt = performance.now();
+    lastOpenAt = startedAt;
+    nextOpenAt = startedAt + OPEN_STAGGER_MS;
+    openCardCinematic(item.key, item, round, token);
+  }
+  // let the last opened card finish settling back onto the felt before scoring / squeezing
+  if (lastOpenAt) {
+    const remain = lastOpenAt + OPEN_MOTION_MS - performance.now();
+    if (remain > 0) await wait(remain);
+    if (token !== view.seq) return;
+    await wait(isOpenMode || squeezeItems.length === 0 ? 240 : 160);
     if (token !== view.seq) return;
   }
 
   if (isOpenMode || squeezeItems.length === 0) {
     // 오픈 fast mode · or TIE-only bet (no side to squeeze) → everything is already revealed
-    await wait(300);
-    if (token !== view.seq) return;
     settleRound(round);
     return;
   }
@@ -1694,6 +1747,7 @@ function hideBanner(autoNext = true) {
  */
 function prepareRevealRound(round) {
   view.seq += 1;
+  clearCinemaOpen();
   hideBanner();
   view.shownRoundId = round.id;
   view.slots = assignSlots(round);
@@ -2166,6 +2220,7 @@ function doResetAll() {
     return;
   }
   view.seq += 1;
+  clearCinemaOpen();
   view.anchorActive = false;
   view.anchorInSlot = false;
   view.shownRoundId = 0;
