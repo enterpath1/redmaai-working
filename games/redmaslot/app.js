@@ -6757,6 +6757,8 @@
      실전에서 예시 스톱(꽝 · 0원)이면 0(시안)으로, 5단계 잭팟 완주 후에도 0(시안)으로 서서히 복귀. */
   var activeStage = 0, stageSpins = 0;
   var realStageGap = 0;   /* v44: 정식 모드 — 예시 종료 뒤 다음 1단계 진입까지 남은 쿨다운 스핀 */
+  var spinSeq = 0;        /* v50: 스핀 번호 — 단계 전이 기록(stageTransitions)용 */
+  var stageTransitions = [];   /* v50: 검증용 단계 전이 로그(최근 200건) — 일반 사다리 / WILD×4 예외 / 종료 복귀 구분 */
   /* v16 — 예시 진행 표시: activeStage 1~5 동안 상단에 '● ON N단계 예시중...' 고정 표시(천천히 깜빡임 · CSS stageDemoPulse),
      예시 종료(activeStage === 0) 되면 즉시 hidden 으로 깔끔하게 숨긴다 (보너스 지급 전·중 모두 포함) */
   function renderStageDemoNote(level) {
@@ -6782,11 +6784,16 @@
     else if (level === 4) Mood.set({ palette: 'green', halo: 2.35, dual: 1 });
     else if (level === 5) Mood.set({ palette: 'blue', halo: 2.75, dual: 1 });
   }
-  function setActiveStage(level) {
+  function setActiveStage(level, cause) {
     var lv = clamp(level | 0, 0, 5);
     var prev = activeStage;
     if (lv !== activeStage) stageSpins = 0;
     activeStage = lv;
+    /* v50: 단계가 바뀐 순간을 기록 — 0→2 직행 0건 검증과 WILD×4 예외(5단계) 구분에 쓴다 */
+    if (lv !== prev) {
+      stageTransitions.push({ spin: spinSeq, from: prev, to: lv, cause: cause || 'set' });
+      if (stageTransitions.length > 200) stageTransitions.shift();
+    }
     /* v49 — 멀티 4분할(multi.html): 예시 단계 점등/상승(1~5)과 종료(0)를 부모에 알린다 → 금빛 테두리·소리 자동 포커스 */
     if (EMBED_MULTI && lv !== prev) {
       try { if (window.parent && window.parent !== window) window.parent.postMessage({ source: 'redgame-slot', type: 'rg-stage', machine: MACHINE, stage: lv }, '*'); } catch (e) {}
@@ -6808,10 +6815,10 @@
     }
   }
   var curStageForFx = 0;
-  function enterStage(n) {
+  function enterStage(n, cause) {
     if (n < 1 || n > 5) return;
     /* 색 점등은 오름차순으로만 — 이미 켜진 상위 단계 색은 낮은 예고에 덮이지 않는다 */
-    if (n > activeStage) setActiveStage(n);
+    if (n > activeStage) setActiveStage(n, cause || 'enter');
     /* v24: 축하 배너는 enterStage에서 무조건 띄우지 않고, 실제 '레드마 4개(가로/세로/대각선)'가 착지한 순간에만 띄움 */
     /* v12: 홀드 중에는 상위 단계가 켜져 있으므로 칩·화면 연출도 상위 단계를 유지(강등 표시 금지) */
     var show = Math.max(n, activeStage);
@@ -6847,10 +6854,20 @@
       }, 480);
     }
   }
+  /* v50 — 정식 운영(TEST_DEMO_CYCLE=false) 순차 사다리: 자연 예고 단계는 현재 단계 + 1 을 넘지 못한다
+     · 0단계: ≥1,750(planTeaser 2+) 결과도 2단계로 직행하지 않고 반드시 1단계(빨강)만 먼저 점등 (0→1)
+     · 1단계 활성 중: ≥1,750 결과에서 1→2 자연 승급 (2단계 이상으로는 오르지 않음 · 상한 REAL_STAGE_MAX=2)
+     · 예시 종료 뒤 쿨다운(realStageGap) 중에는 plan 0 (기존 v44 그대로)
+     · 반환 { plan, gap } — gap 은 0단계 쿨다운 중일 때만 1 감소 */
+  function realStagePlan(planned, curStage, gapNow) {
+    var st = curStage | 0, g = gapNow | 0, p = planned | 0;
+    if (st === 0 && g > 0) return { plan: 0, gap: g - 1 };
+    return { plan: Math.min(p, REAL_STAGE_MAX, st + 1), gap: g };
+  }
   /* v44 — 정식 모드 예시 종료: 기본색(0)으로 복귀하고 다음 1단계 진입까지 쿨다운을 건다 */
   function retireRealStage() {
     realStageGap = REAL_STAGE_GAP_MIN + Math.floor(Math.random() * (REAL_STAGE_GAP_MAX - REAL_STAGE_GAP_MIN + 1));
-    if (activeStage !== 0) setActiveStage(0);
+    if (activeStage !== 0) setActiveStage(0, 'retire');
     applyStageVisual(0);
   }
   function resetStage() {
@@ -8105,6 +8122,7 @@
       return;
     }
     state.busy = true; state.spinning = true;
+    spinSeq++;
     if (state.autoTotal > 0) state.auto = Math.max(0, state.auto - 1);
     clearWinVisuals();
     FX.clear();
@@ -8149,11 +8167,16 @@
        · 자연 예고 상한 REAL_STAGE_MAX(2) — 그 이상 등급은 예시 없이 당첨 연출만 (3단계 이상은 기존처럼 희소) */
     if (!demoOn) {
       var wild4Now = Array.isArray(res.lines) && res.lines.some(function (w) { return w && w.sym === 7 && w.kind === '4'; });
+      /* v50 — 레드마 WILD×4(4매치)는 명시적 예외(약 1/2,441스핀): 착지 전 예고 없이 plan 0 → 결과 공개에서 축하 배너
+         → 5단계 JACKPOT(아래 'wild4-jackpot') → retireRealStage 로 0 복귀. 일반 자연 예고 사다리와 분리한다 */
       if (wild4Now) plan = 0;
-      else if (activeStage === 0) {
-        if (realStageGap > 0) { realStageGap--; plan = 0; }
-        else if (plan > REAL_STAGE_MAX) plan = REAL_STAGE_MAX;   /* 3단계 이상 등급도 자연 예고는 2단계 상한 (상한 초과 등급은 기존처럼 희소) */
-      } else if (plan > REAL_STAGE_MAX) plan = REAL_STAGE_MAX;
+      else {
+        /* v50 — 순차 사다리(0→1→2): 0단계에서 ≥1,750(planTeaser 2+)이 나와도 2단계로 직행하지 않고 1단계(빨강) 먼저 진입.
+           2단계(주황) 승급은 오직 1단계(빨강) 활성 중일 때만 (1→2). 자연 등급 3+ 는 REAL_STAGE_MAX=2 상한 유지 */
+        var ladder = realStagePlan(plan, activeStage, realStageGap);
+        if (ladder.gap !== realStageGap) realStageGap = ladder.gap;
+        plan = ladder.plan;
+      }
     }
     var colFinals = [];
     for (var c = 0; c < 4; c++) colFinals.push([res.grid[c], res.grid[4 + c], res.grid[8 + c], res.grid[12 + c]]);
@@ -8186,7 +8209,7 @@
       await waitTo(T(620)); land(1, { m: 3, dur: T(280) });
       await waitTo(T(780)); p2 = land(2, { m: 3, dur: T(280) });
     } else if (plan === 1 && !res.isRedma4Entry) {
-      await waitTo(T(340)); enterStage(1);
+      await waitTo(T(340)); enterStage(1, 'ladder-plan1');
       await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
       await waitTo(T(880)); land(1, { m: 3, dur: T(300) });
       await waitTo(T(1040)); p2 = land(2, { m: 3, dur: T(300) });
@@ -8196,26 +8219,26 @@
       await waitTo(T(880)); land(1, { m: 3, dur: T(300) });
       await waitTo(T(1040)); p2 = land(2, { m: 3, dur: T(300) });
     } else if (plan === 2) {
-      await waitTo(T(340)); enterStage(1);
+      await waitTo(T(340)); enterStage(1, 'ladder-plan2');
       await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
-      await waitTo(T(860)); enterStage(2);
+      await waitTo(T(860)); enterStage(2, 'ladder-plan2');
       await waitTo(T(1020)); land(1, { m: 3, dur: T(320) });
       await waitTo(T(1480)); p2 = land(2, { m: 6, dur: T(640), mode: 'slow' });
     } else if (plan === 3) {
-      await waitTo(T(340)); enterStage(1);
+      await waitTo(T(340)); enterStage(1, 'ladder-plan3');
       await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
-      await waitTo(T(860)); enterStage(2);
+      await waitTo(T(860)); enterStage(2, 'ladder-plan3');
       await waitTo(T(1020)); land(1, { m: 3, dur: T(320) });
-      await waitTo(T(1240)); enterStage(3); spotlightExpect(colFinals);
+      await waitTo(T(1240)); enterStage(3, 'ladder-plan3'); spotlightExpect(colFinals);
       await waitTo(T(1840)); p2 = land(2, { m: 7, dur: T(700), mode: 'slow' });
     } else { /* plan 4 · 5 */
-      await waitTo(T(340)); enterStage(1);
+      await waitTo(T(340)); enterStage(1, 'ladder-plan45');
       await waitTo(T(720)); land(0, { m: 3, dur: T(300) });
-      await waitTo(T(860)); enterStage(2);
+      await waitTo(T(860)); enterStage(2, 'ladder-plan45');
       await waitTo(T(1020)); land(1, { m: 3, dur: T(320) });
-      await waitTo(T(1240)); enterStage(3); spotlightExpect(colFinals);
+      await waitTo(T(1240)); enterStage(3, 'ladder-plan45'); spotlightExpect(colFinals);
       await waitTo(T(1840)); p2 = land(2, { m: 7, dur: T(700), mode: 'slow' });
-      await waitTo(T(1960)); enterStage(4);
+      await waitTo(T(1960)); enterStage(4, 'ladder-plan45');
     }
 
     /* ── 마지막 1열(3열): 가로 3개 리치면 롱 스핀 + 슬로모션 착지 / 아니면 기존 순차 착지 ── */
@@ -8250,7 +8273,7 @@
       if (hasWild4Line && wildCount < 16) {
         triggerEntryCelebration();   /* v26: 실제 res.lines 기준 가로/세로/대각선 레드마 4개 착지 직후에만 3초 축하 배너 + C안 EDM 팡파레! */
         await wait(3050);
-        if (activeStage === 0) enterStage(1);   /* 4개 다 맞고 축하 배너 끝난 뒤에만 1단계 불·예시중 점등! */
+        if (activeStage === 0) enterStage(1, 'wild4-entry');   /* 4개 다 맞고 축하 배너 끝난 뒤에만 1단계 불·예시중 점등! (v50: WILD×4 예외 경로) */
       }
       var tierCls = tier === 4 ? 'jackpot' : (tier === 3 ? 'high' : (tier === 2 ? 'mid' : ''));
       var dur = tier === 4 ? 2200 : (tier === 3 ? 1400 : (tier === 2 ? 1150 : 780));
@@ -8261,7 +8284,7 @@
         else showCelebrate(MT('레드마 WILD ×4'), 'JACKPOT!', 4);
       }
       state.balance += res.total; persistBalance(); state.lastWin = res.total;
-      if (tier === 4 && !res.isRedma4Entry) enterStage(5);
+      if (tier === 4 && !res.isRedma4Entry) enterStage(5, 'wild4-jackpot');   /* v50: 초희소 WILD×4 전용 5단계 — 일반 순차 사다리와 분리된 예외 */
       fireWinFx(res, tier);
       await countUp(res.total, dur, tier >= 2);
       /* 축하 배너 유지 시간 */
@@ -8473,7 +8496,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_THEMED) { window.location.href = 'lobby.html?v=49'; return; }   /* v49: 대기 창 캐시 버스팅 */
+    if (IS_THEMED) { window.location.href = 'lobby.html?v=50'; return; }   /* v50: 대기 창 캐시 버스팅 */
     location.href = '../../index.html#redgame';
   });
 
@@ -8578,21 +8601,21 @@
       var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
       var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v49');
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v50');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_YAIN) {
       document.title = '[W] 야인시대 · 4×4 · 10라인';
       var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
       var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
-      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v49');
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v50');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_CASINO) {
       document.title = '[W] 카지노 로열 · 4×4 · 10라인';
       var payT3 = $('payTitle'); if (payT3) payT3.textContent = '카지노 로열 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '카지노 로열 4×4 릴');
       var ft3 = $('feverTitle'); if (ft3) ft3.textContent = '올 카지노 로열 잭팟!';
-      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v49');
+      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v50');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     }
     /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
@@ -8914,6 +8937,9 @@
     get busy() { return state.busy; },
     get activeStage() { return activeStage; },
     get realStageGap() { return realStageGap; },
+    realStagePlan: realStagePlan,                    /* v50 순차 사다리 가드(시뮬레이션·검증용) */
+    stageLog: function () { return stageTransitions.slice(); },
+    get spinSeq() { return spinSeq; },
     REAL_STAGE: { MAX: REAL_STAGE_MAX, GAP_MIN: REAL_STAGE_GAP_MIN, GAP_MAX: REAL_STAGE_GAP_MAX, BONUS_PCT: REAL_STAGE_BONUS_PCT },
     get machine() { return MACHINE; },
     get iconDir() { return ICON_DIR; },
