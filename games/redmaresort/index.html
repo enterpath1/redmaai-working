@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -186,9 +186,66 @@
               <div class="slot slot-b3" data-slot="b3"></div>
             </div>
 
-            <!-- score badges -->
-            <div id="badgePlayer" class="badge badge-player hud" data-side="P" aria-label="플레이어 합계">?</div>
-            <div id="badgeBanker" class="badge badge-banker hud" data-side="B" aria-label="뱅커 합계">?</div>
+            <!-- score badges (v9 — hidden until a total is actually known: no '?' boxes beside the cards) -->
+            <div id="badgePlayer" class="badge badge-player hud" data-side="P" aria-label="플레이어 합계" hidden></div>
+            <div id="badgeBanker" class="badge badge-banker hud" data-side="B" aria-label="뱅커 합계" hidden></div>
+
+            <!-- v9 — BLACK ACRYLIC DEALING SHOE (right side of the felt · cards slide out of its mouth one by one) -->
+            <div id="shoeBox" class="shoe-box hud" aria-hidden="true">
+              <svg class="shoe-svg" viewBox="0 0 220 140" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="shoeBody" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#3d4449"/><stop offset="0.2" stop-color="#181c1f"/><stop offset="0.52" stop-color="#07090a"/><stop offset="0.8" stop-color="#13171a"/><stop offset="1" stop-color="#040506"/>
+                  </linearGradient>
+                  <linearGradient id="shoeBevel" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#b3bcc2"/><stop offset="0.35" stop-color="#4a5358"/><stop offset="1" stop-color="#14181a"/>
+                  </linearGradient>
+                  <linearGradient id="shoeTray" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#0c0f11"/><stop offset="1" stop-color="#020304"/>
+                  </linearGradient>
+                  <linearGradient id="shoeGloss" x1="0" y1="0" x2="0.7" y2="1">
+                    <stop offset="0" stop-color="#ffffff" stop-opacity="0.36"/><stop offset="0.35" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+                  </linearGradient>
+                  <linearGradient id="shoeChrome" x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0" stop-color="#6b757b"/><stop offset="0.3" stop-color="#eef3f6"/><stop offset="0.55" stop-color="#97a1a7"/><stop offset="1" stop-color="#33393d"/>
+                  </linearGradient>
+                  <pattern id="shoeWeave" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                    <rect width="7" height="7" fill="#e9dcba"/>
+                    <circle cx="3.5" cy="3.5" r="1.1" fill="#c9b382" opacity="0.65"/>
+                  </pattern>
+                  <clipPath id="shoeStackClip"><rect x="30" y="31" width="160" height="74" rx="9"/></clipPath>
+                  <filter id="shoeDrop" x="-15%" y="-15%" width="130%" height="140%">
+                    <feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#000" flood-opacity="0.62"/>
+                  </filter>
+                </defs>
+                <!-- glossy black acrylic body on the felt -->
+                <g filter="url(#shoeDrop)"><rect x="8" y="12" width="204" height="112" rx="20" fill="url(#shoeBody)" stroke="#20262a" stroke-width="1.5"/></g>
+                <rect x="8" y="12" width="204" height="112" rx="20" fill="url(#shoeGloss)"/>
+                <path d="M30 18 L152 18 L96 62 L16 62 Z" fill="#ffffff" opacity="0.05"/>
+                <rect x="10.5" y="14.5" width="199" height="107" rx="18" fill="none" stroke="url(#shoeBevel)" stroke-width="1.4" opacity="0.55"/>
+                <!-- recessed card channel -->
+                <rect x="30" y="31" width="160" height="74" rx="9" fill="url(#shoeTray)" stroke="#1e2427" stroke-width="1.2"/>
+                <g stroke="#1b2124" stroke-width="1" opacity="0.9">
+                  <line x1="44" y1="36" x2="44" y2="100"/><line x1="58" y1="36" x2="58" y2="100"/><line x1="72" y1="36" x2="72" y2="100"/><line x1="86" y1="36" x2="86" y2="100"/><line x1="100" y1="36" x2="100" y2="100"/><line x1="114" y1="36" x2="114" y2="100"/><line x1="128" y1="36" x2="128" y2="100"/><line x1="142" y1="36" x2="142" y2="100"/><line x1="156" y1="36" x2="156" y2="100"/><line x1="170" y1="36" x2="170" y2="100"/>
+                </g>
+                <!-- 8-deck card stack: width = remaining / 416 (JS updateShoe) -->
+                <g clip-path="url(#shoeStackClip)">
+                  <g transform="translate(30 31)">
+                    <rect id="shoeStackFill" x="0" y="0" width="160" height="74" fill="url(#shoeWeave)"/>
+                    <rect id="shoeStackEdge" x="0" y="0" width="160" height="74" fill="none" stroke="#a98f5c" stroke-width="1.6" opacity="0.55"/>
+                  </g>
+                </g>
+                <!-- spring pusher block rides the back of the stack -->
+                <rect id="shoePusher" x="190" y="35" width="8" height="66" rx="3" fill="#1d2326" stroke="#3a4348" stroke-width="1"/>
+                <!-- chrome mouth roller (cards leave here) -->
+                <rect x="17" y="34" width="15" height="68" rx="7.5" fill="url(#shoeChrome)" stroke="#090b0c" stroke-width="1"/>
+                <rect x="20.5" y="40" width="3" height="56" rx="1.5" fill="#ffffff" opacity="0.35"/>
+                <!-- brand plate -->
+                <rect x="74" y="109" width="72" height="11" rx="3.5" fill="none" stroke="#b99b62" stroke-width="0.8" opacity="0.75"/>
+                <text x="110" y="117" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif" font-size="6.2" letter-spacing="1" fill="#d8bd84" opacity="0.85">REDMA RESORT</text>
+              </svg>
+              <i id="shoeMouth" class="shoe-mouth"></i>
+            </div>
 
             <!-- 2P seat selector tabs -->
             <div id="seatTabs" class="seat-tabs" role="group" aria-label="좌석 선택" hidden></div>
@@ -204,17 +261,8 @@
             </div>
           </div>
 
-          <!-- v8 — EVOLUTION-STYLE 20s BETTING COUNTDOWN (horizontal bar, directly above the board) -->
-          <div id="betTimer" class="bet-timer hud" hidden role="timer" aria-label="베팅 남은 시간">
-            <div class="bt-top">
-              <span class="bt-label"><i class="bt-dot" aria-hidden="true"></i><span id="btLabel">베팅 시간 · 20</span></span>
-              <span id="btSub" class="bt-sub">PLACE YOUR BETS</span>
-            </div>
-            <div class="bt-track"><i id="btFill" class="bt-fill"></i></div>
-          </div>
-
-          <!-- ── CURVED 5-ZONE GLASS BETTING BOARD ── -->
-          <div id="betBoard" class="bet-board hud" role="group" aria-label="베팅 보드 — P. PAIR · PLAYER · TIE · BANKER · B. PAIR"></div>
+          <!-- v9 — FELT BETTING FLOOR: PLAYER | BANKER halves split by one thin centre line -->
+          <div id="betBoard" class="bet-board hud" role="group" aria-label="베팅 바닥 — PLAYER · BANKER"></div>
 
           <!-- v8 — mobile in-flow host: the open prompt sits BELOW the board, never over it -->
           <div id="promptHost" class="prompt-host"></div>
@@ -222,9 +270,9 @@
         </div>
 
         <!-- transient overlays: above the bottom HUD (not zoomed) -->
-        <div id="openPrompt" class="open-prompt hud" hidden>베팅 후 카드를 오픈하세요</div>
-        <div id="squeezeHint" class="squeeze-hint" hidden>카드 모서리를 드래그해 스퀴즈</div>
-        <button type="button" id="quickOpen" class="quick-open hud" hidden>빠른 오픈 <i>⚡</i></button>
+        <div id="openPrompt" class="open-prompt hud" hidden>칩을 먼저 베팅해 주세요</div>
+        <div id="squeezeHint" class="squeeze-hint" hidden>카드 모서리를 드래그해 SQUEEZE</div>
+        <button type="button" id="quickOpen" class="quick-open hud" hidden>QUICK OPEN <i>⚡</i></button>
 
 
         <div id="shoeInfo" class="shoe-info hud">SHOE 416/416 · R 0</div>
@@ -268,9 +316,8 @@
               </div>
               <div class="dock-buttons">
                 <button type="button" id="dealBtn" class="deal-btn deal-neutral" aria-label="딜 시작">DEAL</button>
-                <div id="revealSplit" class="reveal-split hud" role="group" aria-label="카드 공개 방식" hidden>
-                  <button type="button" id="openBtn" class="deal-btn open-btn" aria-label="오픈 — 카드 전부 즉시 공개">오픈</button>
-                  <button type="button" id="squeezeBtn" class="deal-btn squeeze-btn" aria-label="스퀴즈 — 카드 모서리를 드래그해 공개">스퀴즈</button>
+                <div id="revealSplit" class="reveal-split hud" role="group" aria-label="카드 공개 — SQUEEZE" hidden>
+                  <button type="button" id="squeezeBtn" class="deal-btn squeeze-btn" aria-label="SQUEEZE — 카드 모서리를 드래그해 공개">SQUEEZE</button>
                 </div>
               </div>
             </div>
@@ -280,7 +327,8 @@
             <div id="bigroadPanel" class="road-card bigroad-card" tabindex="0" role="button" aria-label="빅로드 출목표 — 눌러서 크게 보기">
               <div id="bigroadBox" class="road-box"></div>
             </div>
-            <div class="derived-row" aria-label="중국점 3종 — 빅아이보이 · 스몰로드 · 코크로치">
+            <div class="derived-row" aria-label="중국점 3종 — 빅아이보이 · 스몰로드 · 코크로치 + 다음 판 대비표">
+              <div id="askRoad" class="ask-card" role="group" aria-label="다음 판 대비표 — P? 플레이어 / B? 뱅커"></div>
               <div class="derived-card" title="Big Eye Boy"><div id="derBeb" class="road-box"></div></div>
               <div class="derived-card" title="Small Road"><div id="derSrt" class="road-box"></div></div>
               <div class="derived-card" title="Cockroach Pig"><div id="derCoq" class="road-box"></div></div>
@@ -349,7 +397,6 @@
   <!-- ═══════════ MENU ═══════════ -->
   <div id="menu" class="menu" role="menu" hidden>
     <button type="button" role="menuitem" data-menu="refill">＋ 리필 <small id="menuRefillNote">현재 좌석 → +100,000,000 레드</small></button>
-    <button type="button" role="menuitem" data-menu="timer" id="menuTimer">베팅 타이머 (20초) <small id="menuTimerState">ON</small></button>
     <button type="button" role="menuitem" data-menu="replay">▶ 오프닝 다시보기</button>
     <button type="button" role="menuitem" data-menu="clearhistory">출목표 지우기</button>
     <button type="button" role="menuitem" data-menu="resetall" id="menuResetAll">전체 초기화 <small>잔액 · 출목표</small></button>
@@ -359,6 +406,6 @@
   <div id="scaleFlash" class="scale-flash" aria-hidden="true">100%</div>
 </div>
 
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

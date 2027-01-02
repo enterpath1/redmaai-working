@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=8';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=8';
-import { BaccaratAudio } from './audio.js?v=8';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=9';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=9';
+import { BaccaratAudio } from './audio.js?v=9';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -16,16 +16,14 @@ import {
   chipSVG,
   betStackHTML,
   CHIP_COLORS,
-  betBoardSVG,
+  betBoardFeltSVG,
   betBoardMobileHTML,
-  BOARD_ZONES,
-  BOARD_R_MID,
-  arcPoint,
+  BET_HALVES,
   beadPlateSVG,
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=8';
+} from './cards.js?v=9';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -81,6 +79,11 @@ const els = {
   artFeltClipPath: $('artFeltClipPath'),
   artGold: $('artGold'),
   cardsLayer: $('cardsLayer'),
+  shoeBox: $('shoeBox'),
+  shoeMouth: $('shoeMouth'),
+  shoeStackFill: $('shoeStackFill'),
+  shoeStackEdge: $('shoeStackEdge'),
+  shoePusher: $('shoePusher'),
   badgePlayer: $('badgePlayer'),
   badgeBanker: $('badgeBanker'),
   seatTabs: $('seatTabs'),
@@ -96,18 +99,12 @@ const els = {
   feltBetBanker: $('feltBetBanker'),
   openPrompt: $('openPrompt'),
   promptHost: $('promptHost'),
-  betTimer: $('betTimer'),
-  btFill: $('btFill'),
-  btLabel: $('btLabel'),
-  btSub: $('btSub'),
-  menuTimerState: $('menuTimerState'),
   shoeInfo: $('shoeInfo'),
   chips: $('chips'),
   cancelBtn: $('cancelBtn'),
   rebetBtn: $('rebetBtn'),
   dealBtn: $('dealBtn'),
   revealSplit: $('revealSplit'),
-  openBtn: $('openBtn'),
   squeezeBtn: $('squeezeBtn'),
   bankValue: $('bankValue'),
   bankBetValue: $('bankBetValue'),
@@ -118,6 +115,7 @@ const els = {
   derBeb: $('derBeb'),
   derSrt: $('derSrt'),
   derCoq: $('derCoq'),
+  askRoad: $('askRoad'),
   pctP: $('pctP'),
   pctB: $('pctB'),
   pctT: $('pctT'),
@@ -190,13 +188,6 @@ const view = {
   relayoutTimer: null,
   roadModalOpen: false,
   // v8 — 20s Evolution-style betting countdown
-  timerEnabled: true,
-  timerRoundId: null,
-  timerLockedId: null,
-  timerDeadline: 0,
-  timerRaf: 0,
-  timerRunning: false,
-  timerLastSec: null,
 };
 
 /* ============================================================================
@@ -242,17 +233,15 @@ function render(s) {
   // seat tabs (2P)
   renderSeatTabs(s);
 
-  // opening hand: 4 cards are already face-down on the table → CTA splits into 오픈 | 스퀴즈
+  // opening hand: 4 cards are already face-down on the table → CTA shows SQUEEZE
   const openingReady = !!(s.round && s.round.predealt && !s.round.resolved);
-  const timerLockedNow = !!(s.round && view.timerLockedId != null && view.timerLockedId === s.round.id);
-  const betting = s.phase === 'betting' && view.introDone && !view.busy && !timerLockedNow;
+  const betting = s.phase === 'betting' && view.introDone && !view.busy;
   const anyBet = s.seats.some((st) => st.totalBet > 0);
-  // v4 — a hand ready to reveal shows TWO buttons: 오픈 (instant) · 스퀴즈 (3D peel)
+  // v9 — single SQUEEZE button: the old 오픈 button is gone (cards open by clicking/tapping a card, or SQUEEZE)
   const splitVisible = view.introDone && (openingReady || anyBet);
   if (els.revealSplit) els.revealSplit.hidden = !splitVisible;
   els.dealBtn.hidden = splitVisible;
   els.dealBtn.disabled = !(betting && anyBet);
-  if (els.openBtn) els.openBtn.disabled = !betting;
   if (els.squeezeBtn) els.squeezeBtn.disabled = !betting;
   if (els.dealBtn.textContent !== 'DEAL') els.dealBtn.textContent = 'DEAL';
   els.dealBtn.setAttribute('aria-label', '딜 시작');
@@ -268,8 +257,9 @@ function render(s) {
   // white-grid roadmaps (Bead Plate · Big Road · 3 derived roads + P/B/T %)
   renderRoads(s);
 
-  // v8 — 20s betting countdown bar (starts with every fresh betting hand, hides on reveal/banner)
-  syncBetTimer(s);
+  // v9 — the 20s betting timer is gone (cards are opened by clicking / tapping them, or SQUEEZE)
+  // v9 — black dealing shoe: card stack thickness follows the shoe counter
+  updateShoe(s);
 
   // menu refill caption
   if (els.menuRefillNote) {
@@ -351,6 +341,61 @@ function colsForBox(box, minCols = 6, maxCols = 30) {
   return clamp(Math.floor((w / h) * 6), minCols, maxCols);
 }
 
+/* ---------------------------------------------------------------- Ask Road -- */
+/** The 3 derived-road keys, in the same left→right order as the scoreboard. */
+const ASK_ROAD_KEYS = ['bigEyeBoy', 'smallRoad', 'cockroachPig'];
+const ASK_ROAD_KO = { bigEyeBoy: '빅아이', smallRoad: '스몰', cockroachPig: '바퀴벌레' };
+
+/**
+ * v9 — Evolution-style "P? / B?" Ask Road (다음 판 대비표).
+ * Replays the real derived-road engine (buildDerivedRoads) with one hypothetical
+ * next round appended (P or B) and reports which symbol each derived road would
+ * draw: 'R' (red — trend repeats) · 'B' (blue — chop) · null (not enough data yet).
+ */
+function buildAskRoad(history, derived) {
+  const out = {};
+  for (const [side, winner] of [['P', 'player'], ['B', 'banker']]) {
+    const hyp = (history || []).concat([{ winner, playerPair: false, bankerPair: false, playerTotal: 0, bankerTotal: 0, roundNo: 0 }]);
+    const next = buildDerivedRoads(hyp);
+    out[side] = ASK_ROAD_KEYS.map((k) => {
+      const before = derived[k] && derived[k].cells ? derived[k].cells.length : 0;
+      const after = next[k] && next[k].cells ? next[k].cells.length : 0;
+      return after > before ? next[k].cells[after - 1].color : null;
+    });
+  }
+  return out;
+}
+
+function askSymbolSVG(kind, color) {
+  const col = color === 'R' ? '#e05a52' : '#6b9be6';
+  if (kind === 'bigEyeBoy') {
+    return `<svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.3" fill="none" stroke="${col}" stroke-width="1.5"/></svg>`;
+  }
+  if (kind === 'smallRoad') {
+    return `<svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.3" fill="${col}"/></svg>`;
+  }
+  return `<svg viewBox="0 0 10 10" aria-hidden="true"><line x1="1.9" y1="8.1" x2="8.1" y2="1.9" stroke="${col}" stroke-width="1.9" stroke-linecap="round"/></svg>`;
+}
+
+function renderAskRoad(ask) {
+  if (!els.askRoad) return;
+  const html = ['P', 'B']
+    .map((side, r) => {
+      const bits = ask[side].map((c, i) => {
+        const k = ASK_ROAD_KEYS[i];
+        if (!c) return `<span class="ask-sym is-empty" data-kind="${k}" aria-label="${ASK_ROAD_KO[k]} 없음">—</span>`;
+        const ko = c === 'R' ? '빨강' : '파랑';
+        return `<span class="ask-sym" data-kind="${k}" data-color="${c}" aria-label="${ASK_ROAD_KO[k]} ${ko}">${askSymbolSVG(k, c)}</span>`;
+      }).join('');
+      return `<div class="ask-row" data-side="${side}"><span class="ask-tag ask-${side.toLowerCase()}">${side}?</span>${bits}</div>`;
+    })
+    .join('');
+  if (els.askRoad.dataset.sig !== html) {
+    els.askRoad.dataset.sig = html;
+    els.askRoad.innerHTML = html;
+  }
+}
+
 function renderRoads(s) {
   const bead = buildBeadPlate(s.history);
   const road = buildBigRoad(s.history);
@@ -389,6 +434,9 @@ function renderRoads(s) {
   els.derBeb.innerHTML = derivedRoadSVG(derived.bigEyeBoy, { cols: dCols, kind: 'bigEyeBoy' });
   els.derSrt.innerHTML = derivedRoadSVG(derived.smallRoad, { cols: dCols, kind: 'smallRoad' });
   els.derCoq.innerHTML = derivedRoadSVG(derived.cockroachPig, { cols: dCols, kind: 'cockroachPig' });
+
+  // v9 — P? / B? Ask Road next to Big Eye Boy (same derived-road engine, one hypothetical round ahead)
+  renderAskRoad(buildAskRoad(s.history, derived));
 
   if (view.roadModalOpen) {
     els.mBead.innerHTML = beadPlateSVG(bead, { cols: colsForBox(els.mBead, 12, 44) });
@@ -437,6 +485,45 @@ function createCardEl() {
     <div class="card-flap">${cardBackSVG()}</div>
     <div class="card-sheen"></div>`;
   return el;
+}
+
+/**
+ * v9 — a dealt card slides OUT OF THE SHOE MOUTH and flies to its slot.
+ * Measures the mouth and the card's landing rect in viewport px, converts the
+ * delta into the card's local (unscaled) px, then runs the `dealIn` keyframes.
+ */
+function dealCardFromShoe(cardEl, { ms = 440 } = {}) {
+  if (!cardEl) return;
+  const mouth = els.shoeMouth;
+  if (mouth) {
+    const mr = mouth.getBoundingClientRect();
+    const cr = cardEl.getBoundingClientRect();
+    const sc = cardEl.offsetWidth ? cr.width / cardEl.offsetWidth : 1;
+    if (cr.width > 0 && (mr.left || mr.top)) {
+      const dx = (mr.left + mr.width / 2 - (cr.left + cr.width / 2)) / (sc || 1);
+      const dy = (mr.top + mr.height / 2 - (cr.top + cr.height / 2)) / (sc || 1);
+      cardEl.style.setProperty('--from-x', `${dx.toFixed(1)}px`);
+      cardEl.style.setProperty('--from-y', `${dy.toFixed(1)}px`);
+    }
+  }
+  cardEl.classList.add('is-dealing');
+  setTimeout(() => cardEl.classList.remove('is-dealing'), ms);
+}
+
+/** v9 — shoe card-stack thickness follows the remaining cards (remaining / 416). */
+function updateShoe(s) {
+  if (!els.shoeStackFill) return;
+  const total = (s.shoe && s.shoe.total) || 416;
+  const rem = (s.shoe && s.shoe.remaining) || 0;
+  const ratio = clamp(rem / total, 0, 1);
+  const w = 160 * ratio;
+  els.shoeStackFill.setAttribute('width', w.toFixed(1));
+  if (els.shoeStackEdge) els.shoeStackEdge.setAttribute('width', w.toFixed(1));
+  if (els.shoePusher) {
+    const px = 32 + w;
+    els.shoePusher.setAttribute('x', px.toFixed(1));
+    els.shoePusher.setAttribute('opacity', px + 8 > 188 ? '0' : '1');
+  }
 }
 
 /** Put the real deck face under a card right before it flips / is squeezed. */
@@ -516,9 +603,12 @@ function paintBadges(round) {
     if (cards.length > 0 && rev === cards.length) {
       badge.textContent = String(cards.reduce((sum, c) => sum + cardValue(c), 0) % 10);
       badge.classList.add('is-live');
+      badge.hidden = false;
     } else {
-      badge.textContent = '?';
+      // v9 — no '?' placeholder box beside the cards while betting / before reveal
+      badge.textContent = '';
       badge.classList.remove('is-live');
+      badge.hidden = true;
     }
   }
 }
@@ -526,6 +616,8 @@ function paintBadges(round) {
 function paintBadgesFinal(lr) {
   els.badgePlayer.textContent = String(lr.playerTotal);
   els.badgeBanker.textContent = String(lr.bankerTotal);
+  els.badgePlayer.hidden = false;
+  els.badgeBanker.hidden = false;
   for (const b of [els.badgePlayer, els.badgeBanker]) {
     b.classList.remove('is-win', 'is-lose', 'is-tie');
     b.classList.add('is-live');
@@ -615,12 +707,11 @@ async function runOpeningDealSequence(round, { withAnchor = true } = {}) {
     const slot = slotEl(item.key);
     const card = createCardEl();
     slot.appendChild(card);
-    card.classList.add('is-dealing');
-    setTimeout(() => card.classList.remove('is-dealing'), 420);
+    dealCardFromShoe(card);
     // PLAYER's 2nd card lands → the movie anchor glides into its row slot
     if (withAnchor && item.key === 'p2' && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
     audio.play('card');
-    await wait(withAnchor ? 255 : 215);
+    await wait(withAnchor ? 255 : 235);
   }
   await wait(220);
 }
@@ -699,14 +790,13 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
       const slot = slotEl(item.key);
       const card = createCardEl();
       slot.appendChild(card);
-      card.classList.add('is-dealing');
-      setTimeout(() => card.classList.remove('is-dealing'), 420);
+      dealCardFromShoe(card);
       // PLAYER's 2nd card has landed → the anchor glides left into the row
       if (i === 2 && item.side === 'P' && item.idx === 2 && els.cardsLayer.dataset.parked === '1') slideAnchorIntoRow();
       audio.play('card');
-      await wait(215);
+      await wait(235);
     }
-    await wait(280);
+    await wait(260);
     if (token !== view.seq) return;
   }
 
@@ -719,10 +809,9 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
       if (!slot.querySelector('.card')) {
         const card = createCardEl();
         slot.appendChild(card);
-        card.classList.add('is-dealing');
-        setTimeout(() => card.classList.remove('is-dealing'), 420);
+        dealCardFromShoe(card);
         audio.play('card');
-        await wait(400);
+        await wait(420);
       }
     }
     await flipReveal(item.key, token);
@@ -736,10 +825,9 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
     if (!slot.querySelector('.card')) {
       const card = createCardEl();
       slot.appendChild(card);
-      card.classList.add('is-dealing');
-      setTimeout(() => card.classList.remove('is-dealing'), 420);
+      dealCardFromShoe(card);
       audio.play('card');
-      await wait(440);
+      await wait(460);
     }
   }
   if (token !== view.seq) return;
@@ -1054,6 +1142,8 @@ async function onDealClick(revealMode = 'squeeze', sourceEl = els.dealBtn) {
     render(adapter.getSnapshot());
     await runDealSequence(round, { reveal: revealMode });
   }
+  // v9 — release the finished squeeze so the next opening hand auto-deals
+  view.squeeze = null;
   view.busy = false;
   render(adapter.getSnapshot());
 }
@@ -1351,11 +1441,6 @@ function flashBetZone(spot) {
 function placeBetFrom(spot, sourceEl) {
   if (!spot || !view.introDone || view.busy) return;
   if (snap.phase !== 'betting') return;
-  if (snap.round && view.timerLockedId != null && view.timerLockedId === snap.round.id) {
-    toast('베팅 마감!');
-    audio.play('error');
-    return;
-  }
   audio.unlock();
   const res = adapter.sendAction({ type: 'PLACE_BET', bet: spot });
   if (res.ok) {
@@ -1423,10 +1508,6 @@ function onMenuAction(name, btn) {
     } else {
       toast('지금은 리필할 수 없습니다');
     }
-    closeMenu();
-  } else if (name === 'timer') {
-    setBetTimerEnabled(!view.timerEnabled, { announce: true });
-    audio.play('click');
     closeMenu();
   } else if (name === 'replay') {
     closeMenu();
@@ -1509,6 +1590,16 @@ function bindEvents() {
     placeBetFrom(zone.dataset.bet, zone);
   });
 
+  // v9 — click / tap a face-down card to open the hand (needs a bet on the table)
+  els.cardsLayer.addEventListener('click', (e) => {
+    const card = e.target && e.target.closest ? e.target.closest('.slot .card') : null;
+    if (!card) return;
+    if (!view.introDone || view.busy || view.squeeze) return;
+    const s = adapter.getSnapshot();
+    if (s.phase !== 'betting' || !s.round || !s.round.predealt || s.round.resolved) return;
+    onDealClick('open', card);
+  });
+
   // big felt PLAYER / BANKER labels (bonus bet targets)
   for (const zone of [els.feltBetPlayer, els.feltBetBanker]) {
     if (!zone) continue;
@@ -1549,7 +1640,6 @@ function bindEvents() {
   });
 
   els.dealBtn.addEventListener('click', () => onDealClick('squeeze', els.dealBtn));
-  if (els.openBtn) els.openBtn.addEventListener('click', () => onDealClick('open', els.openBtn));
   if (els.squeezeBtn) els.squeezeBtn.addEventListener('click', () => onDealClick('squeeze', els.squeezeBtn));
 
   // scale control (− / +) + fullscreen
@@ -1713,28 +1803,24 @@ function buildTableArt() {
 }
 
 /* ============================================================================
- * CURVED 5-ZONE GLASS BETTING BOARD (SVG + live chip markers)
+ * v9 — FELT BETTING FLOOR (SVG halves + live chip markers)
  * ========================================================================== */
 let boardCompact = null;
 function buildBetBoard() {
   const compact = isMobile();
   boardCompact = compact;
   if (compact) {
-    // v8 mobile: crisp two-row Evolution grid (big thumb targets, zero overlap)
+    // v9 mobile: green felt floor, PLAYER | BANKER halves split by one thin line
     els.betBoard.classList.add('is-grid');
     els.betBoard.innerHTML = betBoardMobileHTML();
     return;
   }
   els.betBoard.classList.remove('is-grid');
-  const vb = { x: 0, y: -8, w: 1344, h: 348 };
-  const markers = BOARD_ZONES.map((z) => {
-    const mid = (z.a1 + z.a2) / 2;
-    const p = arcPoint(mid, BOARD_R_MID + z.mr);
-    const left = (((p.x - vb.x) / vb.w) * 100).toFixed(3);
-    const top = (((p.y - vb.y) / vb.h) * 100).toFixed(3);
-    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:${top}%;--rot:${mid.toFixed(2)}deg"></div>`;
+  const markers = BET_HALVES.map((z) => {
+    const left = z.bet === 'player' ? 25 : 75;
+    return `<div class="zone-markers is-empty" data-markers="${z.bet}" style="left:${left}%;top:28%"></div>`;
   }).join('');
-  els.betBoard.innerHTML = betBoardSVG({ compact: false }) + markers;
+  els.betBoard.innerHTML = betBoardFeltSVG() + markers;
 }
 
 const promptHome = els.openPrompt ? els.openPrompt.parentElement : null;
@@ -1756,175 +1842,8 @@ function syncLayoutMode() {
 }
 
 /* ============================================================================
- * v8 — EVOLUTION-STYLE 20s BETTING COUNTDOWN (horizontal bar above the board)
- *  · 20→10s emerald #2ecc71 · 9→6s amber #f1c40f · 5→0s crimson #ff4d4d + pulse + tick
- *  · at 0: lock bets → auto-open when a bet sits, otherwise skip to a fresh hand
- *  · menu toggle 「베팅 타이머 (20초) ON/OFF」 (localStorage, default ON)
- * ========================================================================== */
-const BET_TIMER_KEY = 'redmaresort_bet_timer_v8';
-const BET_SECONDS = 20;
-const BET_MS = BET_SECONDS * 1000;
-
-function loadBetTimerEnabled() {
-  try {
-    const st = safeStorage();
-    return st ? st.getItem(BET_TIMER_KEY) !== '0' : true;
-  } catch (_e) {
-    return true;
-  }
-}
-
-function updateMenuTimer() {
-  if (!els.menuTimerState) return;
-  els.menuTimerState.textContent = view.timerEnabled ? 'ON' : 'OFF';
-  els.menuTimerState.classList.toggle('is-on', view.timerEnabled);
-  els.menuTimerState.classList.toggle('is-off', !view.timerEnabled);
-}
-
-function setBetTimerEnabled(on, { announce = false } = {}) {
-  view.timerEnabled = !!on;
-  try {
-    const st = safeStorage();
-    if (st) st.setItem(BET_TIMER_KEY, view.timerEnabled ? '1' : '0');
-  } catch (_e) {
-    /* ignore */
-  }
-  updateMenuTimer();
-  if (!view.timerEnabled) {
-    stopBetTimer();
-    if (els.betTimer) els.betTimer.hidden = true;
-    if (els.app) els.app.dataset.timerLocked = '0';
-    view.timerRoundId = null;
-  } else {
-    view.timerRoundId = null;
-    view.timerLockedId = null;
-    syncBetTimer(adapter.getSnapshot());
-  }
-  if (announce) toast(view.timerEnabled ? '베팅 타이머 (20초) 켜짐' : '베팅 타이머 꺼짐');
-}
-
-/** round id while a face-down opening hand is open for betting, else null */
-function betTimerRoundId(s) {
-  if (!s || s.phase !== 'betting' || !s.round) return null;
-  if (!s.round.predealt || s.round.resolved) return null;
-  return s.round.id;
-}
-
-function stopBetTimer() {
-  if (view.timerRaf) cancelAnimationFrame(view.timerRaf);
-  view.timerRaf = 0;
-  view.timerRunning = false;
-}
-
-function paintBetTimer(remMs) {
-  const sec = Math.max(0, Math.min(BET_SECONDS, Math.ceil(remMs / 1000)));
-  const ratio = Math.max(0, Math.min(1, remMs / BET_MS));
-  const zone = remMs <= 0 ? 'red' : sec >= 10 ? 'green' : sec >= 6 ? 'amber' : 'red';
-  if (els.betTimer) els.betTimer.dataset.zone = zone;
-  if (els.btFill) els.btFill.style.width = `${(ratio * 100).toFixed(2)}%`;
-  if (els.btLabel) els.btLabel.textContent = remMs <= 0 ? '베팅 마감!' : `베팅 시간 · ${sec}`;
-  if (els.btSub) els.btSub.textContent = remMs <= 0 ? 'BETS CLOSED' : 'PLACE YOUR BETS';
-  if (view.timerLastSec !== sec) {
-    view.timerLastSec = sec;
-    if (remMs > 0 && sec <= 5) audio.play('tick');
-  }
-}
-
-function startBetTimer(roundId) {
-  stopBetTimer();
-  view.timerRoundId = roundId;
-  view.timerLockedId = null;
-  view.timerClosed = false;
-  view.timerDeadline = performance.now() + BET_MS;
-  view.timerLastSec = null;
-  view.timerRunning = true;
-  if (els.app) els.app.dataset.timerLocked = '0';
-  if (els.betTimer) els.betTimer.hidden = false;
-  paintBetTimer(BET_MS);
-  const step = () => {
-    if (!view.timerRunning) return;
-    const rem = Math.max(0, view.timerDeadline - performance.now());
-    paintBetTimer(rem);
-    if (rem <= 0) {
-      onBetTimerUp();
-      return;
-    }
-    view.timerRaf = requestAnimationFrame(step);
-  };
-  view.timerRaf = requestAnimationFrame(step);
-}
-
-function syncBetTimer(s) {
-  const rid = betTimerRoundId(s);
-  const eligible = view.timerEnabled && view.introDone && !view.busy && !view.squeeze && rid != null;
-  if (!eligible) {
-    if (view.timerRunning) stopBetTimer();
-    if (els.betTimer) els.betTimer.hidden = true;
-    if (els.app && !(view.timerLockedId != null && rid === view.timerLockedId)) els.app.dataset.timerLocked = '0';
-    if (rid == null && view.timerLockedId !== view.timerRoundId) {
-      view.timerRoundId = null;
-      view.timerLockedId = null;
-    }
-    return;
-  }
-  if (view.timerLockedId === rid) return; // expired → 「베팅 마감!」 holds until open/skip starts
-  if (view.timerRoundId !== rid || !view.timerRunning) startBetTimer(rid);
-}
-
-function onBetTimerUp() {
-  stopBetTimer();
-  const s = adapter.getSnapshot();
-  const rid = betTimerRoundId(s);
-  if (rid == null) {
-    if (els.betTimer) els.betTimer.hidden = true;
-    return;
-  }
-  view.timerLockedId = rid;
-  if (els.app) els.app.dataset.timerLocked = '1';
-  paintBetTimer(0);
-  audio.play('timeup');
-  toast('베팅 마감!');
-  render(s);
-  const anyBet = s.seats.some((st) => (st.totalBet || 0) > 0);
-  if (anyBet) {
-    // bet placed → auto-reveal (오픈) right away
-    setTimeout(() => {
-      if (view.squeeze || view.busy) return;
-      onDealClick('open', els.openBtn);
-    }, 450);
-  } else {
-    // no bet → skip cleanly to the next fresh hand + fresh 20s timer
-    setTimeout(() => {
-      if (view.squeeze || view.busy) return;
-      skipEmptyRound();
-    }, 650);
-  }
-}
-
-/** v8 — zero-bet timeout: discard the face-down hand and deal the next one cleanly. */
-async function skipEmptyRound() {
-  if (!view.introDone || view.busy || view.squeeze) return;
-  const res = adapter.sendAction({ type: 'SKIP_ROUND' });
-  if (!res.ok) return;
-  view.busy = true;
-  render(adapter.getSnapshot());
-  await wait(220);
-  const deal = adapter.sendAction({ type: 'DEAL_OPENING' });
-  if (deal.ok) {
-    const round = adapter.getSnapshot().round;
-    startRound(round);
-    render(adapter.getSnapshot());
-    await runOpeningDealSequence(round, { withAnchor: false });
-  }
-  view.busy = false;
-  render(adapter.getSnapshot());
-}
-
-/* ============================================================================
  * BOOT
  * ========================================================================== */
-view.timerEnabled = loadBetTimerEnabled();
-updateMenuTimer();
 buildTableArt();
 buildBetBoard();
 syncPromptHost();

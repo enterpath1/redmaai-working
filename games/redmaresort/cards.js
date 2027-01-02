@@ -197,167 +197,50 @@ function formatAmount(v) {
 }
 
 /* ============================================================================
- * CURVED 5-ZONE GLASS BETTING BOARD ( codon: mockup 1344×340 coords )
+ * v9 — FELT BETTING FLOOR (no glass boxes): clean green felt split by one thin
+ * centre line · PLAYER on the left half · BANKER on the right half, both words
+ * printed into the cloth like silkscreen ink. Whole halves are the bet targets.
  * ========================================================================== */
-/**
- * The board is an arc band: each zone is an annular sector (radial sides that
- * converge on the arc centre above the screen) — exactly how an Evolution
- * baccarat table's curved betting layout is drawn. Coordinates are in the
- * 1344-wide mockup space, shifted so the board occupies y 0..340
- * (mockup y 270..610).
- */
-export const BOARD_Y_OFFSET = 270;
-
-const BOARD_ARC = { cx: 672, cy: -853 - BOARD_Y_OFFSET };
-
-export const BOARD_ZONES = [
-  { bet: 'playerPair', cls: 'z-ppair', a1: -24.9, a2: -15.0, title: 'P. PAIR', odds: '11:1', fs: 21, fo: 16, ty: -10, oy: 12, shift: 24, mr: -42, label: '플레이어 페어 11대1' },
-  { bet: 'player', cls: 'z-player', a1: -14.4, a2: -5.35, title: 'PLAYER', odds: '1:1', fs: 35, fo: 23, ty: 10, oy: 38, shift: 18, mr: -46, label: '플레이어 1대1' },
-  { bet: 'tie', cls: 'z-tie', a1: -4.8, a2: 4.8, title: 'TIE', odds: '8:1', fs: 35, fo: 22, ty: -6, oy: 20, shift: 20, mr: -48, label: '타이 8대1' },
-  { bet: 'banker', cls: 'z-banker', a1: 5.35, a2: 14.4, title: 'BANKER', odds: '0.95:1', fs: 35, fo: 23, ty: 10, oy: 38, shift: 18, mr: -46, label: '뱅커 0.95대1' },
-  { bet: 'bankerPair', cls: 'z-bpair', a1: 15.0, a2: 24.9, title: 'B. PAIR', odds: '11:1', fs: 21, fo: 16, ty: -10, oy: 12, shift: 24, mr: -42, label: '뱅커 페어 11대1' },
+export const BET_HALVES = [
+  { bet: 'player', cls: 'z-player', title: 'PLAYER', label: '플레이어 베팅', cx: 336 },
+  { bet: 'banker', cls: 'z-banker', title: 'BANKER', label: '뱅커 베팅', cx: 1008 },
 ];
 
-const R_OUT = 1452;
-const R_IN = 1267;
-const R_MID = (R_IN + R_OUT) / 2;
-export const BOARD_R_MID = R_MID;
+/** Desktop felt-board SVG (mockup 1344 × 226 → 100cqw × 16.81cqw). */
+export function betBoardFeltSVG() {
+  const halves = BET_HALVES.map(
+    (h) => `<g class="zone-g felt-half ${h.cls}" data-bet="${h.bet}" role="button" tabindex="0" aria-label="${h.label}">
+      <rect class="zone-hit" x="${h.cx - 320}" y="16" width="640" height="196" rx="30"/>
+      <text class="z-title" x="${h.cx}" y="142" text-anchor="middle" font-size="52" letter-spacing="11">${h.title}</text>
+    </g>`
+  ).join('\n');
 
-/** Polar point on the board arc — angle in degrees from vertical (0 = straight down). */
-export function arcPoint(angleDeg, r) {
-  const a = (angleDeg * Math.PI) / 180;
-  return { x: BOARD_ARC.cx + r * Math.sin(a), y: BOARD_ARC.cy + r * Math.cos(a) };
-}
-
-/** Annular-sector path in absolute board coords, with softly rounded corners. */
-function sectorPath(a1, a2, r1, r2, round) {
-  const rad = Math.PI / 180;
-  const roundOuter = (round / r2) / rad;
-  const roundInner = (round / r1) / rad;
-  const oL = arcPoint(a1 + roundOuter, r2);
-  const oR = arcPoint(a2 - roundOuter, r2);
-  const iR = arcPoint(a2 - roundInner, r1);
-  const iL = arcPoint(a1 + roundInner, r1);
-  // true corner points (for the rounded quadratic handles)
-  const cOR = arcPoint(a2, r2);
-  const cIR = arcPoint(a2, r1);
-  const cIL = arcPoint(a1, r1);
-  const cOL = arcPoint(a1, r2);
-  const f = (p) => `${p.x.toFixed(2)} ${p.y.toFixed(2)}`;
-  return [
-    `M ${f(oL)}`,
-    `A ${r2} ${r2} 0 0 0 ${f(oR)}`,
-    `Q ${f(cOR)} ${f(iR)}`,
-    `A ${r1} ${r1} 0 0 1 ${f(iL)}`,
-    `Q ${f(cIL)} ${f(oL)}`,
-    'Z',
-  ].join(' ');
-}
-
-/** The glass backing band (outer rim layer + inner glass layer + rim-only path). */
-function glassPath(r1, r2, a1, a2, round) {
-  return sectorPath(a1, a2, r1, r2, round);
+  return `<svg class="board-svg" viewBox="0 0 1344 226" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <defs>
+      <linearGradient id="bb-divider" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#e8dab2" stop-opacity="0"/>
+        <stop offset="0.15" stop-color="#e8dab2" stop-opacity="0.4"/>
+        <stop offset="0.85" stop-color="#e8dab2" stop-opacity="0.4"/>
+        <stop offset="1" stop-color="#e8dab2" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <rect class="felt-divider" x="671.4" y="22" width="1.2" height="190" fill="url(#bb-divider)"/>
+    ${halves}
+  </svg>`;
 }
 
 /**
- * v8 — mobile Evolution-style two-row betting grid (HTML, not SVG).
- * Row 1: PLAYER 1:1 · TIE 8:1 · BANKER 0.95:1 (large thumb targets)
- * Row 2: P. PAIR 11:1 · B. PAIR 11:1
- * Keeps the same `.zone-g[data-bet]` + `.zone-markers[data-markers]` hooks the
- * desktop SVG board uses, so betting / chips / 2P seats all work unchanged.
+ * v9 — mobile felt betting floor: two halves (PLAYER | BANKER) on clean green
+ * felt with a centre divider. Same `.zone-g[data-bet]` + `.zone-markers` hooks
+ * the desktop board uses, so betting / chips / 2P seats all work unchanged.
  */
 export function betBoardMobileHTML() {
-  return BOARD_ZONES.map((z) => `<div class="zone-g mb-zone ${z.cls}" data-bet="${z.bet}" role="button" tabindex="0" aria-label="${z.label} 베팅">
-      <span class="z-labels"><span class="z-title">${z.title}</span><span class="z-odds">${z.odds}</span></span>
-      <span class="zone-markers is-empty" data-markers="${z.bet}"></span>
-    </div>`).join('\n');
-}
-
-/**
- * Build the complete board SVG markup.
- * @param {{compact?: boolean}} [opts] — compact = mobile layout (identical arc,
- *   tighter viewBox and larger relative type so labels stay crisp at ~370px).
- */
-export function betBoardSVG({ compact = false } = {}) {
-  // Desktop: full mockup coordinates 1344×340 (rendered at 100cqw × 25.3cqw).
-  // Compact: crop horizontal margins (viewBox x 16..1328) — same geometry.
-  const vb = compact ? '16 -6 1312 330' : '0 -8 1344 348';
-
-  const zones = BOARD_ZONES.map((z) => {
-    const path = sectorPath(z.a1, z.a2, R_IN + 5, R_OUT - 5, 16);
-    // anchor for label block: mid-angle point at r_mid
-    const mid = (z.a1 + z.a2) / 2;
-    const start = arcPoint(mid, R_MID);
-    const k = compact ? 1.16 : 1;
-    const labelY = z.ty * k;
-    const oddsY = z.oy * k;
-    return `<g class="zone-g ${z.cls}" data-bet="${z.bet}" role="button" tabindex="0" aria-label="${z.label} 베팅">
-      <path class="zone-shadow" d="${sectorPath(z.a1, z.a2, R_IN + 2, R_OUT - 2, 18)}" transform="translate(0 5)"/>
-      <path class="zone-shape" d="${path}"/>
-      <path class="zone-gloss" d="${sectorPath(z.a1 + 0.35, z.a2 - 0.35, R_MID - 10, R_OUT - 16, 12)}"/>
-      <g transform="translate(${start.x.toFixed(2)} ${start.y.toFixed(2)}) rotate(${mid.toFixed(3)})">
-        <g class="z-labels" style="--shift:${Math.round(z.shift * (compact ? 2.3 : 1))}px">
-          <text class="z-title" y="${labelY}" text-anchor="middle" font-size="${(z.fs * k).toFixed(1)}" letter-spacing="${(z.fs > 30 ? 2.5 : 1.6).toFixed(1)}">${z.title}</text>
-          <text class="z-odds" y="${oddsY}" text-anchor="middle" font-size="${(z.fo * k).toFixed(1)}" letter-spacing="1">${z.odds}</text>
-        </g>
-      </g>
-    </g>`;
-  }).join('\n');
-
-  const glassOuter = glassPath(R_IN - 8, R_OUT + 8, -25.7, 25.7, 28);
-  const glassInner = glassPath(R_IN - 4.5, R_OUT + 4.5, -25.3, 25.3, 25);
-  const glassSheen = glassPath(R_IN - 1, R_IN + 54, -24.6, 24.6, 18);
-
-  return `<svg class="board-svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <defs>
-      <linearGradient id="bb-glass-rim" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#6b9595" stop-opacity="0.72"/>
-        <stop offset="0.3" stop-color="#2a5355" stop-opacity="0.8"/>
-        <stop offset="1" stop-color="#0c1d1d" stop-opacity="0.92"/>
-      </linearGradient>
-      <linearGradient id="bb-glass" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#22494c" stop-opacity="0.9"/>
-        <stop offset="0.45" stop-color="#112c2e" stop-opacity="0.9"/>
-        <stop offset="1" stop-color="#071616" stop-opacity="0.94"/>
-      </linearGradient>
-      <linearGradient id="bb-sheen" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
-        <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-      </linearGradient>
-
-      <linearGradient id="g-ppair" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#27598a"/><stop offset="0.5" stop-color="#1c4468"/><stop offset="1" stop-color="#12304d"/>
-      </linearGradient>
-      <linearGradient id="g-player" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#3a79bd"/><stop offset="0.45" stop-color="#245f9f"/><stop offset="1" stop-color="#173f72"/>
-      </linearGradient>
-      <linearGradient id="g-tie" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#3f9567"/><stop offset="0.5" stop-color="#2c7150"/><stop offset="1" stop-color="#1e543a"/>
-      </linearGradient>
-      <linearGradient id="g-banker" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ae4a41"/><stop offset="0.45" stop-color="#8a352e"/><stop offset="1" stop-color="#64231e"/>
-      </linearGradient>
-      <linearGradient id="g-bpair" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#8e3831"/><stop offset="0.5" stop-color="#712a25"/><stop offset="1" stop-color="#521c18"/>
-      </linearGradient>
-      <linearGradient id="bb-text-gold" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#f7e3b0"/><stop offset="0.55" stop-color="#dcb877"/><stop offset="1" stop-color="#b98e4a"/>
-      </linearGradient>
-      <filter id="bb-shadow" x="-10%" y="-10%" width="120%" height="130%">
-        <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.55"/>
-      </filter>
-    </defs>
-
-    <!-- translucent curved dark-glass backing -->
-    <g filter="url(#bb-shadow)">
-      <path d="${glassOuter}" fill="url(#bb-glass-rim)"/>
-      <path d="${glassInner}" fill="url(#bb-glass)"/>
-      <path d="${glassSheen}" fill="url(#bb-sheen)"/>
-    </g>
-
-    <!-- 5 colour-coded zones -->
-    ${zones}
-  </svg>`;
+  return BET_HALVES.map(
+    (h) => `<div class="zone-g mb-zone ${h.cls}" data-bet="${h.bet}" role="button" tabindex="0" aria-label="${h.label}">
+      <span class="z-labels"><span class="z-title">${h.title}</span></span>
+      <span class="zone-markers is-empty" data-markers="${h.bet}"></span>
+    </div>`
+  ).join('\n<div class="mb-divider" aria-hidden="true"></div>\n');
 }
 
 /* ============================================================================

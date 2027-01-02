@@ -4,7 +4,7 @@
  *   (1344×756 mockup coordinate space → cqw units) + curved 5-zone glass
  *   betting board + bottom-corner Bead Plate & Big Road/derived roads overlay.
  * Mobile (portrait / ≤960px): vertical flow — 16:9 table band → curved board →
- *   dual white-grid roadmaps → bankline → glossy chip tray + 오픈/스퀴즈.
+ *   dual white-grid roadmaps → bankline → glossy chip tray + SQUEEZE.
  * ========================================================================== */
 
 :root {
@@ -353,29 +353,48 @@ button:disabled { cursor: default; }
   filter: url(#artSoftBlur);
 }
 .table-art .art-gold { stroke: url(#artGoldLine); stroke-width: 2.6; filter: url(#artTitleShadow); opacity: 0.95; }
+/* v9 — silkscreen-printed felt ink (no gradient / drop shadow / glow): the words sit IN the cloth */
 .table-art .art-title {
   font-family: Georgia, 'Times New Roman', serif;
   font-weight: 700;
-  fill: url(#artTitleGold);
-  filter: url(#artTitleShadow);
+  fill: #d9d2b4;
+  fill-opacity: 0.34;
+  filter: none;
+  mix-blend-mode: soft-light;
 }
 .table-art .art-label {
   font-family: Georgia, 'Times New Roman', serif;
   font-weight: 700;
-  fill: url(#artTitleGold);
-  filter: url(#artTitleShadow);
+  fill: #d9d2b4;
+  fill-opacity: 0.42;
+  filter: none;
+  mix-blend-mode: soft-light;
 }
 
-/* clickable PLAYER / BANKER felt labels (bonus bet targets) */
+/* clickable PLAYER / BANKER felt labels (bonus bet targets) — quiet until touched */
 .felt-bet { pointer-events: auto; cursor: pointer; }
 .felt-bet-hit { fill: rgba(0, 0, 0, 0); stroke: rgba(246, 220, 150, 0); stroke-width: 1.6; transition: fill 0.16s, stroke 0.16s; }
-.felt-bet:hover .felt-bet-hit { fill: rgba(246, 220, 150, 0.08); stroke: rgba(246, 220, 150, 0.45); }
-.felt-bet:active .felt-bet-hit { fill: rgba(246, 220, 150, 0.2); }
-.felt-bet.is-bet .art-label { filter: drop-shadow(0 0 9px rgba(246, 220, 150, 0.85)); }
-.felt-bet.is-bet .felt-bet-hit { stroke: transparent; fill: rgba(246, 220, 150, 0.03); }
+.felt-bet:hover .felt-bet-hit { fill: rgba(246, 220, 150, 0.035); stroke: rgba(246, 220, 150, 0.22); }
+.felt-bet:hover .art-label { fill-opacity: 0.58; }
+.felt-bet:active .felt-bet-hit { fill: rgba(246, 220, 150, 0.1); }
+.felt-bet.is-bet .art-label { fill-opacity: 0.62; }
+.felt-bet.is-bet .felt-bet-hit { stroke: transparent; fill: rgba(246, 220, 150, 0.02); }
 .app:not([data-phase="betting"]) .felt-bet,
 .app[data-intro="intro"] .felt-bet,
 .app[data-intro="morph"] .felt-bet { pointer-events: none; }
+
+/* ══════════════════════════ v9 BLACK DEALING SHOE ══════════════════════════ */
+.shoe-box {
+  position: absolute;
+  right: 3.2cqw;
+  top: 11.6cqw;
+  width: 14.2cqw;
+  aspect-ratio: 220 / 140;
+  z-index: 5;
+  pointer-events: none;
+}
+.shoe-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.shoe-mouth { position: absolute; left: 8%; top: 48.6%; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 /* ══════════════════════════ CARDS ══════════════════════════ */
 .cards-layer { position: absolute; inset: 0; pointer-events: none; z-index: 6; }
@@ -459,9 +478,10 @@ button:disabled { cursor: default; }
   100% { transform: scale(1); filter: none; }
 }
 
-.card.is-dealing { animation: dealIn 0.34s cubic-bezier(0.2, 0.8, 0.25, 1) both; }
+.card.is-dealing { animation: dealIn 0.44s cubic-bezier(0.16, 0.78, 0.24, 1) both; }
 @keyframes dealIn {
-  0% { opacity: 0; transform: translateY(-55%) scale(0.9); }
+  0% { opacity: 0; transform: translate(var(--from-x, 0px), var(--from-y, -55%)) rotate(-12deg) scale(0.62); }
+  10% { opacity: 1; }
   100% { opacity: 1; transform: none; }
 }
 .card.anchor-pulse { animation: anchorPulse 0.55s ease; }
@@ -610,13 +630,13 @@ button:disabled { cursor: default; }
 .seat-tab .seat-bal { font-family: Georgia, 'Times New Roman', serif; color: #f1dcab; }
 .seat-tab.is-active { border-color: rgba(246, 227, 176, 0.95); box-shadow: 0 0 0 0.12cqw rgba(246, 214, 140, 0.3), 0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.5); }
 
-/* ══════════════════════════ CURVED 5-ZONE GLASS BETTING BOARD ══════════════════════════ */
+/* ══════════════════════════ v9 FELT BETTING FLOOR (no boxes · centre line · PLAYER | BANKER) ══════════════════════════ */
 .bet-board {
   position: absolute;
   left: 0;
-  top: 19.49cqw;
+  top: 26.8cqw;
   width: 100cqw;
-  height: 25.9cqw;
+  height: 16.81cqw;
   z-index: 7;
   --chip: 3.8cqw;
   --pill-fs: 1.04cqw;
@@ -624,29 +644,29 @@ button:disabled { cursor: default; }
 }
 .board-svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
-.zone-g { cursor: pointer; outline: none; }
-.zone-shadow { fill: rgba(0, 0, 0, 0.4); pointer-events: none; }
-.zone-shape { stroke-width: 2.2; transition: filter 0.16s, stroke-width 0.16s; }
-.zone-gloss { pointer-events: none; fill: rgba(255, 255, 255, 0.055); }
-.zone-g:hover .zone-shape { filter: brightness(1.18); stroke-width: 3; }
-.zone-g:active .zone-shape,
-.zone-g.is-flash .zone-shape { filter: brightness(1.34); }
-.zone-g:focus-visible .zone-shape { stroke-width: 4; }
+.zone-g { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
+/* felt halves have no boxes — just a quiet press response on hover / active / placed bet */
+.zone-hit { fill: rgba(255, 255, 255, 0); transition: fill 0.16s; }
+.zone-g:hover .zone-hit { fill: rgba(255, 255, 255, 0.035); }
+.zone-g:active .zone-hit,
+.zone-g.is-flash .zone-hit { fill: rgba(255, 255, 255, 0.085); }
+.zone-g.has-bet .zone-hit { fill: rgba(255, 255, 255, 0.025); }
+.zone-g:focus-visible .zone-hit { stroke: rgba(232, 218, 178, 0.38); stroke-width: 2; }
 
-.z-ppair .zone-shape { fill: url(#g-ppair); stroke: #4f93d0; }
-.z-player .zone-shape { fill: url(#g-player); stroke: #6aa8e8; }
-.z-tie .zone-shape { fill: url(#g-tie); stroke: #72d39e; }
-.z-banker .zone-shape { fill: url(#g-banker); stroke: #e28d81; }
-.z-bpair .zone-shape { fill: url(#g-bpair); stroke: #c4665b; }
-
+/* v9 — the two floor words are silkscreen ink in the cloth: muted slate blue / muted antique rose */
 .z-title, .z-odds {
   font-family: Georgia, 'Times New Roman', serif;
   font-weight: 700;
-  fill: url(#bb-text-gold);
-  filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.65));
+  filter: none;
 }
+.felt-half .z-title { fill-opacity: 0.46; transition: fill-opacity 0.16s; }
+.felt-half.z-player .z-title { fill: #8ea9c6; }
+.felt-half.z-banker .z-title { fill: #c9939c; }
+.zone-g:hover .z-title,
+.zone-g.has-bet .z-title { fill-opacity: 0.64; }
+.zone-g:active .z-title,
+.zone-g.is-flash .z-title { fill-opacity: 0.82; }
 .z-labels { transition: transform 0.2s var(--ease-out); }
-.zone-g.has-bet .z-labels { transform: translateY(var(--shift, 20px)); }
 .app:not([data-phase="betting"]) .zone-g { pointer-events: none; }
 .app[data-phase="dealing"] .zone-g,
 .app[data-phase="squeeze"] .zone-g { filter: saturate(0.82) brightness(0.86); }
@@ -715,36 +735,6 @@ button:disabled { cursor: default; }
   white-space: nowrap;
   box-shadow: 0 0.16cqw 0.4cqw rgba(0, 0, 0, 0.7), inset 0 0.06cqw 0 rgba(255, 255, 255, 0.14);
 }
-
-/* ══════════════════════════ v8 20s BETTING COUNTDOWN (horizontal bar) ══════════════════════════ */
-.bet-timer {
-  position: absolute;
-  left: 50%;
-  top: 25.94cqw;
-  width: 33cqw;
-  transform: translateX(-50%);
-  z-index: 13;
-  padding: 0.3cqw 0.8cqw 0.38cqw;
-  border-radius: 0.75cqw;
-  background: linear-gradient(180deg, rgba(8, 26, 19, 0.9), rgba(2, 10, 7, 0.94));
-  border: 0.08cqw solid rgba(214, 184, 120, 0.55);
-  box-shadow: 0 0.35cqw 1cqw rgba(0, 0, 0, 0.55), inset 0 0.06cqw 0 rgba(255, 255, 255, 0.12);
-  pointer-events: none;
-  --bt-color: #2ecc71;
-}
-.bet-timer[data-zone="amber"] { --bt-color: #f1c40f; }
-.bet-timer[data-zone="red"] { --bt-color: #ff4d4d; }
-.bt-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6cqw; margin-bottom: 0.22cqw; line-height: 1; }
-.bt-label { display: inline-flex; align-items: center; gap: 0.3cqw; font-size: 0.9cqw; font-weight: 800; letter-spacing: 0.02em; color: #f6e3b0; white-space: nowrap; }
-.bt-dot { width: 0.48cqw; height: 0.48cqw; border-radius: 50%; background: var(--bt-color); box-shadow: 0 0 0.5cqw var(--bt-color); }
-.bt-sub { font-size: 0.6cqw; font-weight: 700; letter-spacing: 0.14em; color: rgba(236, 215, 162, 0.62); white-space: nowrap; }
-.bt-track { position: relative; height: 0.3cqw; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
-.bt-fill { display: block; height: 100%; width: 100%; border-radius: 999px; background: var(--bt-color); box-shadow: 0 0 0.5cqw var(--bt-color); }
-.bet-timer[data-zone="red"] .bt-fill { animation: btPulse 0.7s ease-in-out infinite; }
-.bet-timer[data-zone="red"] .bt-label { color: #ffb9b9; }
-.bet-timer[data-zone="amber"] .bt-label { color: #ffe08a; }
-@keyframes btPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
-.app[data-timer-locked="1"] .zone-g { pointer-events: none; filter: saturate(0.72) brightness(0.82); }
 
 /* ══════════════════════════ RESULT BANNER / PROMPTS ══════════════════════════ */
 .banner {
@@ -867,7 +857,7 @@ button:disabled { cursor: default; }
   height: 12.4cqw;
   z-index: 18;
   display: grid;
-  grid-template-columns: 20.2cqw minmax(0, 1fr) 23.4cqw;
+  grid-template-columns: 20.2cqw minmax(0, 1fr) 26.4cqw;
   align-items: end;
   column-gap: 0.55cqw;
   padding: 0 0.6cqw 0;
@@ -983,7 +973,8 @@ button:disabled { cursor: default; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0.2cqw 0.6cqw rgba(0, 0, 0, 0.5);
 }
 .reveal-split { display: flex; align-items: center; gap: 0.42cqw; }
-.reveal-split .deal-btn { min-width: 0; width: 5.9cqw; font-size: 1.38cqw; padding: 0 0.4cqw; }
+/* v9 — single SQUEEZE button (the old 오픈 button is gone; cards open by clicking/tapping a card or SQUEEZE) */
+.reveal-split .deal-btn { min-width: 8.2cqw; width: auto; font-size: 1.38cqw; padding: 0 1.2cqw; letter-spacing: 0.04em; }
 .open-btn {
   background: linear-gradient(180deg, #fae9bb 0%, #e0bb77 52%, #bb9050 100%);
   color: #2a1a05;
@@ -1000,8 +991,9 @@ button:disabled { cursor: default; }
 
 /* ---------- bottom-right: Big Road + 3 derived roads + stats ---------- */
 .dock-right { display: flex; flex-direction: column; gap: 0.26cqw; padding-bottom: 0.5cqw; min-width: 0; }
-.bigroad-card { height: 6.5cqw; flex: none; }
-.derived-row { display: flex; gap: 0.26cqw; height: 2.5cqw; flex: none; }
+/* v9 — Big Road trimmed slightly (6.5 → 5.85cqw) so the 3 derived roads can double in height */
+.bigroad-card { height: 5.85cqw; flex: none; }
+.derived-row { display: flex; gap: 0.26cqw; height: 4.53cqw; flex: none; }
 .derived-card {
   flex: 1 1 0;
   min-width: 0;
@@ -1012,6 +1004,26 @@ button:disabled { cursor: default; }
   box-sizing: border-box;
 }
 .derived-card .road-box { border-radius: 0.18cqw; }
+/* v9 — Ask Road (P? / B? next-hand comparison) sits directly left of Big Eye Boy */
+.ask-card {
+  flex: 0 0 7.4cqw;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 0.1cqw;
+  background: #0a110e;
+  border: 1px solid rgba(214, 184, 120, 0.3);
+  border-radius: 0.36cqw;
+  padding: 0.12cqw 0.28cqw;
+  box-sizing: border-box;
+}
+.ask-row { display: flex; align-items: center; gap: 0.12cqw; height: 46%; min-width: 0; }
+.ask-tag { flex: none; font-family: Georgia, 'Times New Roman', serif; font-size: 0.86cqw; font-weight: 700; letter-spacing: 0.01em; line-height: 1; }
+.ask-tag.ask-p { color: #8fa6c4; }
+.ask-tag.ask-b { color: #c9909a; }
+.ask-sym { flex: 1 1 0; min-width: 0; height: 100%; display: grid; place-items: center; font-size: 0.8cqw; line-height: 1; color: rgba(236, 215, 162, 0.32); }
+.ask-sym svg { width: 0.92cqw; height: 0.92cqw; display: block; }
 .road-stats {
   display: flex;
   justify-content: flex-end;
@@ -1339,52 +1351,41 @@ button:disabled { cursor: default; }
     border-width: 1px;
     pointer-events: none;
   }
-  /* v8 — 20s countdown bar sits in flow, directly above the betting grid */
-  .bet-timer {
-    position: static;
-    left: auto;
-    top: auto;
-    transform: none;
-    width: auto;
-    margin: 8px 8px 0;
-    padding: 6px 12px 8px;
-    border-radius: 12px;
-    border-width: 1px;
-    flex: none;
-    z-index: 12;
-  }
-  .bt-top { margin-bottom: 5px; }
-  .bt-label { font-size: 12.5px; gap: 6px; }
-  .bt-dot { width: 7px; height: 7px; box-shadow: 0 0 6px var(--bt-color); }
-  .bt-sub { font-size: 8.5px; letter-spacing: 0.13em; }
-  .bt-track { height: 6px; }
-  .bt-fill { box-shadow: 0 0 6px var(--bt-color); }
   .banner {
     position: fixed;
     top: 42%;
   }
-  .shoe-info { right: 2cqw; top: 1.4cqw; font-size: 2.1cqw; opacity: 0.6; }
+  .shoe-info { left: 2.6cqw; right: auto; top: 1.4cqw; font-size: 2.1cqw; opacity: 0.6; }
+  /* v9 — compact black shoe, top-right of the table band (clear of cards & roads) */
+  .shoe-box { right: 1.2cqw; top: 2.6cqw; width: 14cqw; }
 
-  /* v8 — mobile Evolution-style two-row betting grid (big thumb targets, zero overlap) */
+  /* v9 — mobile felt betting floor: clean green felt, one thin centre line, PLAYER | BANKER */
   .bet-board {
     position: relative;
     left: auto;
     top: auto;
-    width: 100%;
+    width: auto;
     height: auto;
     aspect-ratio: auto;
-    margin-top: 8px;
-    padding: 0 8px;
+    margin: 8px 8px 0;
+    padding: 0;
     flex: 1 1 auto;
-    min-height: 169px;
-    max-height: 280px;
+    min-height: 132px;
+    max-height: 236px;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    grid-template-rows: minmax(98px, 1.25fr) minmax(64px, 0.75fr);
-    gap: 7px;
+    grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+    border-radius: 14px;
+    overflow: hidden;
+    background: radial-gradient(130% 100% at 50% 0%, #22815a 0%, #176246 36%, #0e4631 70%, #072a1c 100%);
+    box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(214, 184, 120, 0.22);
     --chip: 30px;
     --pill-fs: 11px;
     --marker-gap: 5px;
+  }
+  .bet-board .mb-divider {
+    align-self: stretch;
+    margin: 15% 0;
+    background: linear-gradient(180deg, rgba(232, 218, 178, 0) 0%, rgba(232, 218, 178, 0.42) 16%, rgba(232, 218, 178, 0.42) 84%, rgba(232, 218, 178, 0) 100%);
   }
   .bet-board .mb-zone {
     position: relative;
@@ -1392,37 +1393,30 @@ button:disabled { cursor: default; }
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 3px;
+    gap: 8px;
     min-width: 0;
-    border-radius: 12px;
-    border: 1.5px solid rgba(255, 255, 255, 0.3);
-    box-shadow: 0 4px 9px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.26), inset 0 -8px 12px rgba(0, 0, 0, 0.22);
-    transition: filter 0.15s, transform 0.1s;
+    transition: background 0.15s;
+    -webkit-tap-highlight-color: transparent;
   }
-  .bet-board .mb-zone:active { transform: scale(0.975); filter: brightness(1.18); }
-  .bet-board .mb-zone.is-flash { filter: brightness(1.34); }
-  .bet-board .mb-zone.z-ppair { grid-column: 1 / span 3; grid-row: 2; background: linear-gradient(180deg, #27598a 0%, #1c4468 50%, #12304d 100%); border-color: #4f93d0; }
-  .bet-board .mb-zone.z-player { grid-column: 1 / span 2; grid-row: 1; background: linear-gradient(180deg, #3a79bd 0%, #245f9f 45%, #173f72 100%); border-color: #6aa8e8; }
-  .bet-board .mb-zone.z-tie { grid-column: 3 / span 2; grid-row: 1; background: linear-gradient(180deg, #3f9567 0%, #2c7150 50%, #1e543a 100%); border-color: #72d39e; }
-  .bet-board .mb-zone.z-banker { grid-column: 5 / span 2; grid-row: 1; background: linear-gradient(180deg, #ae4a41 0%, #8a352e 45%, #64231e 100%); border-color: #e28d81; }
-  .bet-board .mb-zone.z-bpair { grid-column: 4 / span 3; grid-row: 2; background: linear-gradient(180deg, #8e3831 0%, #712a25 50%, #521c18 100%); border-color: #c4665b; }
+  .bet-board .mb-zone:active { background: rgba(255, 255, 255, 0.06); }
+  .bet-board .mb-zone.is-flash { background: rgba(255, 255, 255, 0.09); }
+  .bet-board .mb-zone.has-bet { background: rgba(255, 255, 255, 0.025); }
   .bet-board .z-labels { display: flex; flex-direction: column; align-items: center; gap: 2px; line-height: 1; transition: none; }
-  .bet-board .zone-g.has-bet .z-labels { transform: none; }
-  .bet-board .z-title, .bet-board .z-odds {
+  .bet-board .z-title {
     font-family: Georgia, 'Times New Roman', serif;
     font-weight: 700;
-    color: #fbe9bb;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+    font-size: 21px;
+    letter-spacing: 0.12em;
     white-space: nowrap;
+    text-shadow: none;
     filter: none;
-    letter-spacing: 0.02em;
+    transition: color 0.15s;
   }
-  .bet-board .z-odds { color: rgba(250, 235, 200, 0.92); }
-  .bet-board .z-player .z-title, .bet-board .z-tie .z-title, .bet-board .z-banker .z-title { font-size: 19px; letter-spacing: 0.09em; }
-  .bet-board .z-player .z-odds, .bet-board .z-tie .z-odds, .bet-board .z-banker .z-odds { font-size: 12.5px; }
-  .bet-board .z-ppair .z-labels, .bet-board .z-bpair .z-labels { flex-direction: row; align-items: baseline; gap: 7px; }
-  .bet-board .z-ppair .z-title, .bet-board .z-bpair .z-title { font-size: 14.5px; letter-spacing: 0.08em; }
-  .bet-board .z-ppair .z-odds, .bet-board .z-bpair .z-odds { font-size: 11.5px; }
+  .bet-board .mb-zone.z-player .z-title { color: rgba(152, 178, 206, 0.62); }
+  .bet-board .mb-zone.z-banker .z-title { color: rgba(209, 156, 164, 0.62); }
+  .bet-board .mb-zone:active .z-title,
+  .bet-board .mb-zone.is-flash .z-title { color: rgba(255, 248, 228, 0.9); }
+  .bet-board .mb-zone.has-bet .z-title { color: rgba(255, 248, 228, 0.78); }
   .bet-board .zone-markers {
     position: static;
     transform: none;
@@ -1432,9 +1426,6 @@ button:disabled { cursor: default; }
     gap: var(--marker-gap);
   }
   .bet-board .zone-markers.is-empty { display: none; }
-  .bet-board .zone-markers[data-markers="playerPair"],
-  .bet-board .zone-markers[data-markers="bankerPair"] { --chip: 24px; --pill-fs: 10px; }
-  .bet-board .zone-markers[data-markers="tie"] { --chip: 27px; --pill-fs: 10.5px; }
   .bet-board .amount-pill { padding: 1px 6px 1.5px; border-width: 1px; margin-top: -3px; }
   .bet-board .bet-stack.is-drop .stack-chip:last-of-type { animation-name: chipDropM; }
   @keyframes chipDropM {
@@ -1465,11 +1456,17 @@ button:disabled { cursor: default; }
   .bead-card { grid-area: bead; align-self: stretch; height: auto; border-radius: 7px; padding: 4px; }
   .bead-card .road-box { border-radius: 4px; }
   .dock-right { grid-area: road; gap: 3px; padding-bottom: 0; }
-  .bigroad-card { height: 58px; border-radius: 7px; padding: 4px; }
+  .bigroad-card { height: 50px; border-radius: 7px; padding: 4px; }
   .bigroad-card .road-box { border-radius: 4px; }
-  .derived-row { height: 25px; gap: 3px; }
+  /* v9 — derived roads 25 → 42px (cells 3.33 → 6.17px), paid for by Big Road 58 → 50px */
+  .derived-row { height: 42px; gap: 3px; }
   .derived-card { border-radius: 4px; padding: 1.5px; }
   .derived-card .road-box { border-radius: 2px; }
+  .ask-card { flex: 0 0 66px; border-radius: 4px; padding: 2px 3px; gap: 1px; }
+  .ask-row { gap: 2px; }
+  .ask-tag { font-size: 9.5px; }
+  .ask-sym { font-size: 9px; }
+  .ask-sym svg { width: 10px; height: 10px; }
   .road-stats { font-size: 10.5px; gap: 4px; justify-content: flex-end; }
 
   .bank { grid-area: bank; gap: 10px; padding: 1px 2px 0; }
