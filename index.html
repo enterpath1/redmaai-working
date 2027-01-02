@@ -7622,6 +7622,8 @@ body.sk-lock{overflow:hidden}
 </style>
 <!-- 🔴 레드 관리 독립 모듈 CSS (atab-15) -->
 <link rel="stylesheet" href="assets/red-ledger-admin.css?v=1">
+<!-- 📜 게임 로그 독립 모듈 CSS (atab-16) -->
+<link rel="stylesheet" href="assets/game-logs-admin.css?v=1">
 </head>
 <body>
 
@@ -8737,6 +8739,8 @@ body.sk-lock{overflow:hidden}
       <button class="side-btn" id="redgameAdminBtn" data-atab="14" onclick="switchAdminTab(14)"><span class="num">🎮</span>레드겜 관리</button>
       <!-- 🔴 레드 관리 (atab-15 · 독립 모듈 assets/red-ledger-admin.js) -->
       <button type="button" class="side-btn" id="redLedgerBtn" data-atab="15" onclick="RedLedgerAdmin.open()"><span class="num">🔴</span>레드 관리</button>
+      <!-- 📜 게임 로그 (atab-16 · 독립 모듈 assets/game-logs-admin.js) -->
+      <button type="button" class="side-btn" id="gameLogsBtn" data-atab="16" onclick="GameLogsAdmin.open()"><span class="num">📜</span>게임 로그</button>
       <button class="side-btn" id="custTreeBtn" data-atab-group="cust" onclick="adminCustBtnClick()" aria-controls="custSubNav" aria-expanded="false"><span class="num">👤</span>고객 관리<span class="ai-tree-chev" id="custTreeChev" aria-hidden="true">▸</span></button>
       <div class="ai-sub ai-sub-tree" id="custSubNav" role="group" aria-label="고객 관리 하위 메뉴" hidden>
         <button type="button" class="side-sub-btn" data-atab="10" onclick="switchAdminTab(10)">📡 고객 레이더</button>
@@ -10824,6 +10828,9 @@ body.sk-lock{overflow:hidden}
       <!-- ===== 🔴 레드 관리 (atab-15 · data-atab=15) — 독립 모듈(assets/red-ledger-admin.js) 마운트 지점 ===== -->
       <section class="atab" id="atab-15" aria-labelledby="redLedgerTitle"></section>
 
+      <!-- ===== 📜 게임 로그 (atab-16 · data-atab=16) — 독립 모듈(assets/game-logs-admin.js) 마운트 지점 ===== -->
+      <section class="atab" id="atab-16" aria-labelledby="gameLogsTitle"></section>
+
       <!-- REDMA_POINTS_PHASE1_ADMIN_START -->
       <!-- ===== ① 운영 제도 (정책 허브 · 포인트 관리) — data-atab=11 / atab-11 (기존 1~10 탭 ID 보존) ===== -->
       <section class="atab" id="atab-11">
@@ -11867,7 +11874,7 @@ function adminSvcBtnClick(){
   });
 })();
 function openAdmin(tab){
-  tab = Math.min(15, Math.max(1, Number(tab) || 1));
+  tab = Math.min(16, Math.max(1, Number(tab) || 1));
   if(!SUPA.session || !SUPA.profile || SUPA.profile.role !== 'admin'){
     window.authPendingAdminTab = tab;
     if(typeof openAuth === 'function') openAuth('login', '🔐 ADMIN 콘솔은 관리자 계정(redma_profiles.role = admin)으로 로그인해야 열립니다.');
@@ -11893,7 +11900,7 @@ function closeAdmin(){
   goView(currentView);
 }
 function switchAdminTab(n, skipAutoLoad){
-  n = Math.min(15, Math.max(1, Number(n) || 1));
+  n = Math.min(16, Math.max(1, Number(n) || 1));
   $$('.atab').forEach(el => el.classList.toggle('active', el.id === 'atab-' + n));
   $$('#sideNav .side-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.atab) === n));
   if(n === 9){
@@ -11981,6 +11988,7 @@ function switchAdminTab(n, skipAutoLoad){
   if(n === 12 && typeof renderAdminJra === 'function') renderAdminJra();
   if(n === 14 && typeof redgameAdminOnOpen === 'function') redgameAdminOnOpen();
   if(n === 15 && window.RedLedgerAdmin && typeof window.RedLedgerAdmin.onOpen === 'function') window.RedLedgerAdmin.onOpen();
+  if(n === 16 && window.GameLogsAdmin && typeof window.GameLogsAdmin.onOpen === 'function') window.GameLogsAdmin.onOpen();
 }
 
 /* ---------- hero carousel ---------- */
@@ -34540,5 +34548,7 @@ function opsOnOpen(){
 </script>
 <!-- 🔴 레드 관리 독립 모듈 JS (atab-15) -->
 <script src="assets/red-ledger-admin.js?v=1"></script>
+<!-- 📜 게임 로그 독립 모듈 JS (atab-16) -->
+<script src="assets/game-logs-admin.js?v=1"></script>
 </body>
 </html>
