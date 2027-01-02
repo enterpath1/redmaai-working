@@ -34,15 +34,15 @@
 
     function newDrop(z, anywhere) {
       if (z === undefined) z = Math.random();
-      var len = (W < 620 ? 10 : 13) + z * (W < 620 ? 16 : 26);
+      var len = (W < 620 ? 11 : 14) + z * (W < 620 ? 17 : 27);
       return {
         x: rand(-0.10 * W, 1.12 * W), y: anywhere ? rand(-len, H) : rand(-len * 2.4, -len * 0.4),
-        len: len, sp: 380 + z * 540, a: 0.055 + z * 0.145, w: 0.55 + z * 0.55
+        len: len, sp: 420 + z * 560, a: 0.075 + z * 0.165, w: 0.6 + z * 0.62
       };
     }
 
     function seedDrops() {
-      var n = Math.max(54, Math.min(185, Math.round(W * H / 5200)));
+      var n = Math.max(62, Math.min(200, Math.round(W * H / 4600)));
       drops = [];
       for (var i = 0; i < n; i++) drops.push(newDrop(undefined, true));
       rings = []; ringT = 0;
@@ -110,12 +110,13 @@
       ctx.clearRect(0, 0, W, H);
 
       /* 1) 얇고 은은한 사선 빗줄기 — 꼬리는 위쪽(오른쪽 위)으로 흐리게 */
-      var r = Math.round(196 + 44 * day), g = Math.round(214 + 28 * day), b = Math.round(232 + 12 * day);
+      /* 빗줄기 색: 밤엔 푸른 회백(198,216,234) · 낮엔 밝은 골목 위에서도 읽히도록 차분한 슬레이트 블루(118,138,158) 로 연속 보간 */
+      var r = Math.round(200 - 130 * day), g = Math.round(218 - 126 * day), b = Math.round(236 - 122 * day);
       ctx.strokeStyle = 'rgb(' + r + ',' + g + ',' + b + ')';
       ctx.lineCap = 'round';
       for (var i = 0; i < drops.length; i++) {
         var d = drops[i];
-        ctx.globalAlpha = d.a * (0.92 + 0.20 * (1 - day));
+        ctx.globalAlpha = Math.min(0.85, d.a * (0.95 + 0.18 * (1 - day)) * (1 + 0.95 * day));
         ctx.lineWidth = d.w;
         ctx.beginPath();
         ctx.moveTo(d.x, d.y);
