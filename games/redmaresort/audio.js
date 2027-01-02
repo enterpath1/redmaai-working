@@ -22,7 +22,7 @@
  *    (`redmaresort_bgm_track_v1` = 'mystic' default | 'velvet').
  * ========================================================================== */
 
-import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=25';
+import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=26';
 
 const MUTE_KEY = 'redmaresort_baccarat_muted';
 const BGM_KEY = 'redmaresort_bgm_v1';
@@ -63,7 +63,7 @@ export const JACKPOT_SPARK = {
    이벤트 시작 → 평상시 mystic-bgm 0.4 s 페이드아웃 → 이벤트 BGM 0.4 s 페이드인 (loop · volume 0.28 · master 경유 → 🔊 음소거 연동)
    그 판 정산 / 슈 셔플 → 이벤트 BGM 0.8 s 페이드아웃 정지 + 평상시 mystic-bgm 0.8 s 페이드인 복귀 */
 export const EVENT_BGM = {
-  src: 'assets/jackpot-event-bgm.mp3?v=25',
+  src: 'assets/jackpot-event-bgm.mp3?v=26',
   volume: 0.28,      // master(0.9) 통과 → 실효 ~0.25 — 말 울음(0.92)이 또렷하게 위에 겹치는 선
   fadeIn: 0.4,       // s — 이벤트 시작 페이드 인 (+ 평상시 BGM 페이드 아웃)
   fadeOut: 0.8,      // s — 정산/셔플 시 페이드 아웃
@@ -302,6 +302,53 @@ export class BaccaratAudio {
       if (this.fanfareGain === out) this.fanfareGain = null;
     }, 2300);
     return true;
+  }
+
+  /** v26 — PAIR / TIE 적중 축하 차임 (Web Audio 합성, ~1.1초) — master 경유 🔊 음소거 연동. */
+  playSideHitChime(kind = 'pair') {
+    if (this.muted) return false;
+    if (!this.unlock()) return false;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed' || !this.master) return false;
+    if (!this.sideHit) this.sideHit = { plays: { pair: 0, tie: 0 }, last: null };
+    const t0 = ctx.currentTime + 0.012;
+    const out = ctx.createGain();
+    out.gain.value = kind === 'tie' ? 0.5 : 0.56;
+    out.connect(this.master);
+    const mtof = (m) => 440 * Math.pow(2, (m - 69) / 12);
+    const bell = (midi, when, dur, vol, type = 'sine') => {
+      try {
+        const fr = mtof(midi);
+        const o1 = ctx.createOscillator(); o1.type = type; o1.frequency.value = fr;
+        const o2 = ctx.createOscillator(); o2.type = 'sine'; o2.frequency.value = fr * 2.01;
+        const g1 = ctx.createGain(); g1.gain.setValueAtTime(0.0001, when); g1.gain.linearRampToValueAtTime(vol, when + 0.01); g1.gain.exponentialRampToValueAtTime(0.0003, when + dur);
+        const g2 = ctx.createGain(); g2.gain.setValueAtTime(0.0001, when); g2.gain.linearRampToValueAtTime(vol * 0.24, when + 0.009); g2.gain.exponentialRampToValueAtTime(0.0003, when + dur * 0.5);
+        o1.connect(g1); o2.connect(g2); g1.connect(out); g2.connect(out);
+        o1.start(when); o2.start(when);
+        o1.stop(when + dur + 0.05); o2.stop(when + dur * 0.52 + 0.05);
+      } catch (_e) { /* ignore */ }
+    };
+    if (kind === 'tie') {
+      // 에메랄드 차임 — E5 G#5 B5 E6 상승 + 반짝이는 고음
+      [76, 80, 83, 88].forEach((m, i) => bell(m, t0 + i * 0.072, 0.44, 0.4, 'sine'));
+      bell(95, t0 + 0.3, 0.5, 0.2, 'triangle');
+      bell(100, t0 + 0.36, 0.42, 0.15, 'triangle');
+    } else {
+      // 골드 차임 — D6 F#6 A6 D7 빠른 아르페지오 + 반짝임
+      [86, 90, 93, 98].forEach((m, i) => bell(m, t0 + i * 0.062, 0.4, 0.4, 'sine'));
+      bell(105, t0 + 0.27, 0.46, 0.19, 'triangle');
+    }
+    this.sideHit.plays[kind] = (this.sideHit.plays[kind] || 0) + 1;
+    this.sideHit.last = kind;
+    setTimeout(() => {
+      try { out.disconnect(); } catch (_e) { /* ignore */ }
+    }, 1500);
+    return true;
+  }
+
+  getSideHitState() {
+    if (!this.sideHit) return { plays: { pair: 0, tie: 0 }, last: null };
+    return { plays: { ...this.sideHit.plays }, last: this.sideHit.last };
   }
 
   stopFanfare() {

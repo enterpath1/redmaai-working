@@ -34,6 +34,7 @@ import {
   isJackpotMatch,
 } from '../engine.js';
 import { LocalTableAdapter, normalizeJackpotCards } from '../state.js';
+import { OnlineTableAdapter, ONLINE_SEAT_COLORS } from '../net.js';
 
 const results = [];
 function check(name, cond, detail = '') {
@@ -362,11 +363,203 @@ export function runTests() {
     const before = shoe.shuffleCount;
     shoe.ensure(20);
     check('ensure() reshuffles when low', shoe.remaining === SHOE_SIZE && shoe.shuffleCount === before + 1 && shoe.cutCardReached === false, `remaining=${shoe.remaining} count=${shoe.shuffleCount}`);
-    // playRound auto-reshuffles a short shoe instead of running dry
+    // playRound auto-reshuffles a short shoe instead of running dry (v26 — 문턱 = 컷카드 14장)
     const shoe2 = new Shoe(100);
-    while (shoe2.remaining > 17) shoe2.draw();
+    while (shoe2.remaining > 13) shoe2.draw();
     const rr = playRound(shoe2);
-    check('playRound auto-reshuffles a short shoe (remaining 17 < 20)', shoe2.remaining >= 410 && rr.dealOrder.length >= 4, `remaining=${shoe2.remaining}`);
+    check('playRound auto-reshuffles a short shoe (remaining 13 < 14 cut offset)', shoe2.remaining >= 410 && rr.dealOrder.length >= 4, `remaining=${shoe2.remaining}`);
+    // v26 — remaining 15 는 아직 컷카드 전 → 조용히 섞지 않고 그대로 한 판 더 딜한다
+    const shoe3 = new Shoe(101);
+    while (shoe3.remaining > 15) shoe3.draw();
+    const rr3 = playRound(shoe3);
+    check('playRound keeps dealing at remaining 15 (no silent reshuffle before cut card 14)', shoe3.shuffleCount === 1 && shoe3.remaining < 15 && shoe3.remaining >= 8 && rr3.dealOrder.length >= 4, `remaining=${shoe3.remaining} shuffles=${shoe3.shuffleCount}`);
+  }
+
+  /* ---------------------------------------------------- v26 cut card (LAST HAND) --- */
+  {
+    // 오프닝 4장을 딜한 뒤 remaining <= 14 → 이번 판이 LAST HAND · 정산 후에도 바로 섞지 않는다
+    const a = new LocalTableAdapter({ storage: null, seed: 31 });
+    a.shoe = createStackedShoe(['9H', '2C', 'KS', '3D', '8H', '5S', '6D', '7C', '10S', '4H', 'JD', 'QC']); // 12 cards → after 4: remaining 8
+    const open = a.sendAction({ type: 'DEAL_OPENING' });
+    let s = a.getSnapshot();
+    check('v26 DEAL_OPENING: remaining ≤ 14 → round.lastHand = true · shoe.cutCard = true', open.ok && s.round.lastHand === true && s.shoe.cutCard === true && s.shoe.remaining === 8, JSON.stringify({ r: s.round && s.round.lastHand, shoe: s.shoe }));
+    a.sendAction({ type: 'PLACE_BET', bet: 'player', amount: 1000 });
+    a.sendAction({ type: 'DEAL' });
+    s = a.getSnapshot();
+    check('v26 DEAL: lastHand stays true through the hand', s.round.lastHand === true && s.round.resolved === true);
+    const sc = a.shoe.shuffleCount;
+    const st = a.sendAction({ type: 'SETTLE' });
+    s = a.getSnapshot();
+    check('v26 SETTLE: LAST HAND settles normally — no immediate reshuffle (history 1 · roundNo 1 · same shoe)', st.ok && a.shoe.shuffleCount === sc && s.history.length === 1 && s.roundNo === 1 && s.lastResult && s.lastResult.roundNo === 1, JSON.stringify({ sc, now: a.shoe.shuffleCount, hist: s.history.length, r: s.roundNo }));
+    // 다음 판 시작(DEAL_OPENING) → 새 8덱(416장) 셔플 + 출목표·판수·R·미션 예약 초기화
+    const next = a.sendAction({ type: 'DEAL_OPENING' });
+    s = a.getSnapshot();
+    check('v26 next DEAL_OPENING after LAST HAND: shoe reshuffled + history/roundNo reset + reshuffled flag', next.ok && next.reshuffled === true && s.shoe.reshuffled === true && s.history.length === 0 && s.roundNo === 0 && s.round.roundNo === 1,
+      JSON.stringify({ next, shoe: s.shoe, hist: s.history.length, r: s.roundNo, rn: s.round && s.round.roundNo }));
+    check('v26 new shoe: jackpot nextRound stays valid (≤ 10)', s.jackpot.nextRound >= 1 && s.jackpot.nextRound <= 10, s.jackpot.nextRound);
+  }
+  {
+    // 검증 훅 SET_SHOE_REMAINING(14) — 베팅 중인 오프닝 핸드를 LAST HAND 로 만든다
+    const a = new LocalTableAdapter({ storage: null, seed: 32 });
+    a.sendAction({ type: 'DEAL_OPENING' });
+    let s = a.getSnapshot();
+    check('v26 seed shoe: round 1 is not LAST HAND (remaining 412)', s.round.lastHand === false && s.shoe.remaining === 412);
+    const hook = a.sendAction({ type: 'SET_SHOE_REMAINING', remaining: 14 });
+    s = a.getSnapshot();
+    check('v26 setShoeRemaining(14): remaining 14 · cutCard · current round LAST HAND', hook.ok && s.shoe.remaining === 14 && s.shoe.cutCard === true && s.round.lastHand === true && hook.lastHand === true);
+    a.sendAction({ type: 'PLACE_BET', bet: 'banker', amount: 1000 });
+    a.sendAction({ type: 'DEAL' });
+    a.sendAction({ type: 'SETTLE' });
+    s = a.getSnapshot();
+    check('v26 hook LAST HAND settles with result (history 1 · shoe still old)', s.history.length === 1 && s.roundNo === 1 && s.shoe.remaining <= 14 && s.lastResult && s.lastResult.winner);
+    a.sendAction({ type: 'DEAL_OPENING' });
+    s = a.getSnapshot();
+    check('v26 after hook LAST HAND → next DEAL_OPENING gives fresh 412/416 shoe · history 0 · R 0', s.shoe.total === 416 && s.shoe.remaining === 412 && s.history.length === 0 && s.roundNo === 0 && s.round.roundNo === 1);
+  }
+  {
+    // 오프닝 4장 뒤 remaining 16 → 아직 LAST HAND 아님 · 3번째 카드 2장으로 14에 닿으면 LAST HAND
+    const a = new LocalTableAdapter({ storage: null, seed: 33 });
+    const filler = Array.from({ length: 14 }, () => '2D');
+    a.shoe = createStackedShoe(['3S', '10C', '2H', '3D', '4C', '5H', ...filler]); // P 5 → 드로우, B 3 → 드로우 (총 6장)
+    a.sendAction({ type: 'DEAL_OPENING' });
+    let s = a.getSnapshot();
+    check('v26 remaining 16 after opening 4 → still not LAST HAND (cut card not reached)', s.round.lastHand === false && s.shoe.cutCard === false && s.shoe.remaining === 16, JSON.stringify(s.shoe));
+    a.sendAction({ type: 'PLACE_BET', bet: 'player', amount: 1000 });
+    a.sendAction({ type: 'DEAL' });
+    s = a.getSnapshot();
+    check('v26 DEAL: LAST HAND detected when the 3rd cards push remaining ≤ 14 (16 → 14 · 6-card round)', s.round.lastHand === true && s.shoe.remaining === 14 && s.round.playerCards.length === 3 && s.round.bankerCards.length === 3, JSON.stringify({ rem: s.shoe.remaining, lh: s.round.lastHand, pc: s.round.playerCards.length, bc: s.round.bankerCards.length }));
+  }
+  {
+    // RESET_ALL(슈 셔플) → 새 416장 · history/roundNo 초기화 · lastHand 없음 · ★ 보유 레드 보존
+    const a = new LocalTableAdapter({ storage: null, seed: 34 });
+    a.sendAction({ type: 'DEAL_OPENING' });
+    a.sendAction({ type: 'SET_SHOE_REMAINING', remaining: 14 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'player', amount: 1000 });
+    a.sendAction({ type: 'DEAL' });
+    a.sendAction({ type: 'SETTLE' });
+    const balBefore = a.getSnapshot().seats[0].balance;
+    const r = a.sendAction({ type: 'RESET_ALL' });
+    const s = a.getSnapshot();
+    check('v26 슈 셔플: fresh 416 shoe · history 0 · roundNo 0 · counts source empty', r.ok && s.shoe.remaining === 416 && s.shoe.total === 416 && s.history.length === 0 && s.roundNo === 0 && s.round === null);
+    check('v26 슈 셔플 잔액 보존: 정산 후 잔액 그대로 유지 (100,000 리셋 버그 0)', s.seats[0].balance === balBefore && balBefore !== 100000, { balBefore, after: s.seats[0].balance });
+  }
+  {
+    // ★ 회귀: 145,000 / 250,000 보유 → 슈 셔플 → 잔액 그대로 · 미확정 베팅은 환불되어 총액 보존
+    const a = new LocalTableAdapter({ storage: null, seed: 35 });
+    a._seats[0].balance = 145000;
+    a._seats[1].balance = 250000;
+    a.sendAction({ type: 'SET_MODE', mode: 2 });
+    a.sendAction({ type: 'DEAL_OPENING' });
+    a.sendAction({ type: 'SELECT_CHIP', amount: 10000 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'player' }); // seat0: 145,000 → 135,000 (미확정)
+    const mid = a.getSnapshot();
+    const r = a.sendAction({ type: 'RESET_ALL' });
+    const s = a.getSnapshot();
+    check('v26 ★ 슈 셔플 잔액 보존: 145,000 seat + 미확정 베팅 10,000 환불 → 정확히 145,000 (250,000 좌석도 그대로) · 베팅 0 · SHOE 416/416',
+      mid.seats[0].balance === 135000 && r.ok && s.seats[0].balance === 145000 && s.seats[1].balance === 250000 && s.seats[0].totalBet === 0 && s.seats[1].totalBet === 0 && s.shoe.remaining === 416 && s.roundNo === 0 && s.history.length === 0,
+      { mid: mid.seats.map((x) => x.balance), after: s.seats.map((x) => x.balance), shoe: s.shoe });
+    // 컷카드 새 슈 경로에서도 잔액 보존
+    a.sendAction({ type: 'DEAL_OPENING' });
+    a.sendAction({ type: 'SET_SHOE_REMAINING', remaining: 14 });
+    a.sendAction({ type: 'SELECT_CHIP', amount: 1000 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'banker' });
+    a.sendAction({ type: 'DEAL' });
+    a.sendAction({ type: 'SETTLE' });
+    const afterLast = a.getSnapshot().seats[0].balance;
+    a.sendAction({ type: 'DEAL_OPENING' });
+    const s2 = a.getSnapshot();
+    check('v26 ★ 컷카드 다음 판 자동 새 슈(412/416) → 보유 레드 그대로 유지', s2.shoe.remaining === 412 && s2.roundNo === 0 && s2.seats[0].balance === afterLast && s2.seats[1].balance === 250000 && afterLast !== 145000, { afterLast, now: s2.seats[0].balance, shoe: s2.shoe });
+  }
+
+  {
+    // v26 긴급 회귀 — TIE 결과: PLAYER/BANKER 베팅은 PUSH(원금 100% 환불 · 손실 0) · TIE 8:1 · 페어는 실제 페어일 때만 11:1
+    const a = new LocalTableAdapter({ storage: null, seed: 11 }); // round 1 = TIE, no pair
+    a.sendAction({ type: 'DEAL_OPENING' });
+    a.sendAction({ type: 'SELECT_CHIP', amount: 10000 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'player' });
+    const mid = a.getSnapshot();
+    a.sendAction({ type: 'DEAL' });
+    a.sendAction({ type: 'SETTLE' });
+    const s = a.getSnapshot();
+    const lr = s.lastResult;
+    check('v26 ★ TIE 푸시 정산: PLAYER 10,000 베팅 → winner tie · spots.player push(반환 10,000 · profit 0) · 잔액 100,000 그대로 (90,000 → 100,000) · net 0',
+      lr.winner === 'tie' && lr.payouts[0].spots.player.outcome === 'push' && lr.payouts[0].spots.player.returned === 10000 && lr.payouts[0].spots.player.profit === 0 && lr.payouts[0].net === 0 && mid.seats[0].balance === 90000 && s.seats[0].balance === 100000 && lr.payouts[0].spots.playerPair.outcome === 'none',
+      { w: lr.winner, spots: lr.payouts[0].spots, bal: s.seats[0].balance, mid: mid.seats[0].balance });
+    // TIE + TIE 베팅 8:1 동시 푸시
+    const b = new LocalTableAdapter({ storage: null, seed: 11 });
+    b.sendAction({ type: 'DEAL_OPENING' });
+    b.sendAction({ type: 'SELECT_CHIP', amount: 5000 });
+    b.sendAction({ type: 'PLACE_BET', bet: 'banker' });
+    b.sendAction({ type: 'SELECT_CHIP', amount: 1000 });
+    b.sendAction({ type: 'PLACE_BET', bet: 'tie' });
+    b.sendAction({ type: 'DEAL' });
+    b.sendAction({ type: 'SETTLE' });
+    const sb = b.getSnapshot();
+    const pb = sb.lastResult.payouts[0];
+    check('v26 ★ TIE 결과: BANKER 5,000 푸시 반환 + TIE 1,000 8:1 → 잔액 94,000 → 108,000 (net +8,000) · returned 5,000 + 9,000',
+      sb.lastResult.winner === 'tie' && pb.spots.banker.outcome === 'push' && pb.spots.banker.returned === 5000 && pb.spots.tie.outcome === 'win' && pb.spots.tie.profit === 8000 && pb.returned === 14000 && sb.seats[0].balance === 108000 && pb.net === 8000,
+      { spots: pb.spots, bal: sb.seats[0].balance, ret: pb.returned, net: pb.net });
+    // TIE + P.PAIR 베팅 (페어 없음) → 페어만 룰대로 패배, PLAYER 는 푸시
+    const c = new LocalTableAdapter({ storage: null, seed: 11 });
+    c.sendAction({ type: 'DEAL_OPENING' });
+    c.sendAction({ type: 'SELECT_CHIP', amount: 10000 });
+    c.sendAction({ type: 'PLACE_BET', bet: 'player' });
+    c.sendAction({ type: 'SELECT_CHIP', amount: 1000 });
+    c.sendAction({ type: 'PLACE_BET', bet: 'playerPair' });
+    c.sendAction({ type: 'DEAL' });
+    c.sendAction({ type: 'SETTLE' });
+    const sc = c.getSnapshot();
+    const pc = sc.lastResult.payouts[0];
+    check('v26 ★ TIE + 페어 없음: PLAYER 10,000 푸시(반환 10,000) · P.PAIR 1,000 만 룰대로 패배 → 잔액 89,000 → 99,000 (net −1,000)',
+      pc.spots.player.outcome === 'push' && pc.spots.player.returned === 10000 && pc.spots.playerPair.outcome === 'lose' && pc.spots.playerPair.returned === 0 && sc.seats[0].balance === 99000 && pc.net === -1000,
+      { spots: pc.spots, bal: sc.seats[0].balance, net: pc.net });
+  }
+
+  /* ---------------------------------------------------- v26 online 2P adapter --- */
+  {
+    const host = new OnlineTableAdapter({ role: 'host', code: '4821', nick: '태승', cid: 'ch' });
+    let hs = host.getSnapshot();
+    check('v26 online host snapshot: online.active · code · seat 0 · gold/cyan seats', hs.online.active === true && hs.online.code === '4821' && hs.online.mySeat === 0 && hs.mode === 2 && hs.seats[0].name === '태승' && hs.seats[1].name === '게스트' && hs.seats[0].color === ONLINE_SEAT_COLORS[0] && hs.seats[1].color === ONLINE_SEAT_COLORS[1], JSON.stringify({ o: hs.online, seats: hs.seats.map((x) => [x.name, x.color]) }));
+    check('v26 online host: bothReady false · no peer yet', hs.online.bothReady === false && hs.online.peerOnline === false);
+    // host bet + READY
+    host.sendAction({ type: 'SELECT_CHIP', amount: 10000 });
+    const b1 = host.sendAction({ type: 'PLACE_BET', bet: 'player' });
+    const r1 = host.sendAction({ type: 'READY' });
+    hs = host.getSnapshot();
+    check('v26 online host: bet 10,000 on PLAYER + READY (myReady ✓ · peerReady ✗)', b1.ok && r1.ok && hs.seats[0].bets.player === 10000 && hs.online.ready[0] === true && hs.online.ready[1] === false && hs.online.bothReady === false);
+    const lock = host.sendAction({ type: 'DEAL' });
+    check('v26 online host OPEN lock: guest not READY → DEAL rejected not-ready (who = 게스트)', lock.ok === false && lock.reason === 'not-ready' && lock.self === false && lock.who === '게스트', JSON.stringify(lock));
+    check('v26 online host: phase still betting & no resolved round after rejected OPEN', host.getSnapshot().phase === 'betting' && host.getSnapshot().round === null);
+    // guest intent: bet BANKER 1000 + READY
+    host._onIntent({ seq: 1, nick: '오케이', action: { type: 'PLACE_BET', bet: 'banker', amount: 1000 } });
+    host._onIntent({ seq: 2, nick: '오케이', action: { type: 'READY', on: true } });
+    hs = host.getSnapshot();
+    check('v26 online host: guest intent applied on seat 2 (nick 오케이 · banker 1,000 · ready ✓ · bothReady ✓)', hs.seats[1].name === '오케이' && hs.seats[1].bets.banker === 1000 && hs.online.ready[1] === true && hs.online.bothReady === true && hs.online.guestSeq === 2, JSON.stringify({ seat: hs.seats[1], on: hs.online }));
+    const bet = host.sendAction({ type: 'DEAL' });
+    hs = host.getSnapshot();
+    check('v26 online host: both READY → DEAL accepted (resolved round, phase dealing)', bet.ok === true && hs.phase === 'dealing' && hs.round && hs.round.resolved === true);
+    host.sendAction({ type: 'SETTLE' });
+    hs = host.getSnapshot();
+    check('v26 online host: SETTLE pays both seats · ready reset · round cleared', hs.lastResult && hs.lastResult.payouts.length === 2 && hs.online.bothReady === false && hs.round === null && hs.phase === 'betting');
+    check('v26 online host: locked actions rejected (SET_MODE / SELECT_SEAT)', host.sendAction({ type: 'SET_MODE', mode: 1 }).reason === 'online-locked' && host.sendAction({ type: 'SELECT_SEAT', index: 1 }).reason === 'online-locked');
+
+    // guest mirror adapter
+    const guest = new OnlineTableAdapter({ role: 'guest', code: '4821', nick: '오케이', cid: 'cg' });
+    let gs = guest.getSnapshot();
+    check('v26 online guest placeholder: seat 1 = me · activeSeat 1 · online active', gs.online.active === true && gs.online.mySeat === 1 && gs.activeSeat === 1 && gs.seats[1].name === '오케이');
+    // guest optimistic bet + ack through host snapshot
+    const gp = guest.sendAction({ type: 'PLACE_BET', bet: 'tie', amount: 5000 });
+    gs = guest.getSnapshot();
+    check('v26 online guest: optimistic bet shows immediately (pending) — seat 2 tie 5,000 · balance 95,000', gp.ok === true && gs.seats[1].bets.tie === 5000 && gs.seats[1].balance === 95000 && guest.pending.length === 1);
+    const lockG = guest.sendAction({ type: 'DEAL' });
+    check('v26 online guest OPEN lock: both not ready → not-ready (who = 방장)', lockG.ok === false && lockG.reason === 'not-ready' && lockG.self === false);
+    guest._onSnap({ snap: host.getSnapshot() });
+    gs = guest.getSnapshot();
+    check('v26 online guest: host snapshot mirrored (hostNick 태승 · guestNick 오케이 · activeSeat 1)', gs.online.hostNick === '태승' && gs.online.guestNick === '오케이' && gs.activeSeat === 1 && gs.online.peerNick === '태승' && gs.online.peerOnline === true);
+    guest.sendAction({ type: 'READY', on: true });
+    gs = guest.getSnapshot();
+    check('v26 online guest: READY optimistic → myReady true', gs.online.myReady === true);
+    check('v26 online guest: RESET_ALL / SETTLE / DEAL_OPENING are host-authority (host-only · noop · remote-authority)', guest.sendAction({ type: 'RESET_ALL' }).reason === 'host-only' && guest.sendAction({ type: 'SETTLE' }).noop === true && guest.sendAction({ type: 'DEAL_OPENING' }).reason === 'remote-authority');
   }
 
   /* ---------------------------------------------------- Big Road ------- */

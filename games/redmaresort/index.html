@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=25">
+<link rel="stylesheet" href="style.css?v=26">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -17,7 +17,7 @@
   <!-- ═══════════ OPENING FILM (auto plays · 건너뛰기 always available) ═══════════ -->
   <div id="opening" class="opening" aria-label="오프닝 영상">
     <div class="opening-frame">
-      <video id="openingVideo" class="opening-video" src="assets/opening-v8.mp4?v=25" playsinline preload="none" disablepictureinpicture></video>
+      <video id="openingVideo" class="opening-video" src="assets/opening-v8.mp4?v=26" playsinline preload="none" disablepictureinpicture></video>
     </div>
     <div class="opening-shade" aria-hidden="true"></div>
     <div class="opening-bar">
@@ -90,6 +90,17 @@
       </button>
     </div>
   </header>
+
+  <!-- ═══════════ v26 — ONLINE 2P ROOM BAR (방 코드 · 좌석 상태 칩 · 나가기) ═══════════ -->
+  <div id="onlineBar" class="online-bar hud" hidden aria-label="온라인 2인 방 상태">
+    <div class="ob-room">
+      <span class="ob-room-label">방</span>
+      <b id="obCode" class="ob-code">0000</b>
+      <button type="button" id="obCopy" class="ob-copy" aria-label="방 코드 복사">복사</button>
+    </div>
+    <div id="obSeats" class="ob-seats" aria-live="polite"></div>
+    <button type="button" id="obLeave" class="ob-leave">나가기</button>
+  </div>
 
   <!-- ═══════════ STAGE ═══════════ -->
   <main id="stage" class="stage">
@@ -256,6 +267,17 @@
             <!-- 2P seat selector tabs -->
             <div id="seatTabs" class="seat-tabs" role="group" aria-label="좌석 선택" hidden></div>
 
+            <!-- v26 — CUT CARD (LAST HAND): 검정&골드 컷카드 연출 + 상단 배너 (remaining ≤ 14) -->
+            <div id="cutCardFx" class="cut-card-fx" hidden aria-hidden="true">
+              <div class="cut-banner" id="cutBanner">
+                <span class="cut-mini-card" aria-hidden="true"><i>CUT</i></span>
+                <span class="cut-text">
+                  <b>컷카드! 이번 판이 마지막 판이에요</b>
+                  <i>CUT CARD · LAST HAND</i>
+                </span>
+              </div>
+            </div>
+
             <!-- result banner (v23 — JACKPOT ×10! block appears above the result for a mission hit) -->
             <div id="banner" class="banner" hidden aria-live="polite">
               <div id="bannerJackpot" class="banner-jp" hidden>
@@ -297,6 +319,9 @@
 
           <!-- v9 — FELT BETTING FLOOR: PLAYER | BANKER halves split by one thin centre line -->
           <div id="betBoard" class="bet-board hud" role="group" aria-label="베팅 바닥 — PLAYER · BANKER"></div>
+
+          <!-- v26 — PAIR / TIE 적중 축하: 베팅 칸 펄스 + 팝업 배지 + 스파클 (동적 배지 · 모바일은 밴드 밖 보드까지 덮도록 zoom-layer 기준) -->
+          <div id="hitFx" class="hit-fx" hidden aria-hidden="true"></div>
 
           <!-- v8 — mobile in-flow host: the open prompt sits BELOW the board, never over it -->
           <div id="promptHost" class="prompt-host"></div>
@@ -355,6 +380,7 @@
               <div class="dock-buttons">
                 <button type="button" id="dealBtn" class="deal-btn deal-neutral" aria-label="딜 시작">DEAL</button>
                 <div id="revealSplit" class="reveal-split hud" role="group" aria-label="카드 공개 — SQUEEZE" hidden>
+                  <button type="button" id="readyBtn" class="deal-btn ready-btn" aria-label="베팅 완료 READY" aria-pressed="false" hidden>READY</button>
                   <button type="button" id="squeezeBtn" class="deal-btn squeeze-btn" aria-label="자동 오픈 — 카드 자동 공개">OPEN</button>
                 </div>
               </div>
@@ -371,12 +397,16 @@
               <div class="derived-card" title="Small Road"><div id="derSrt" class="road-box"></div></div>
               <div class="derived-card" title="Cockroach Pig"><div id="derCoq" class="road-box"></div></div>
             </div>
-            <div class="road-stats" aria-label="확률 통계">
-              <span class="rs rs-p">P: <b id="pctP">0%</b></span>
-              <span class="rs-sep">|</span>
-              <span class="rs rs-b">B: <b id="pctB">0%</b></span>
-              <span class="rs-sep">|</span>
-              <span class="rs rs-t">T: <b id="pctT">0%</b></span>
+            <!-- v26 — 우측 하단 통계: % 대신 횟수 — 총 N판 · P n · B n · T n (파랑 P · 빨강 B · 초록 T) -->
+            <div class="road-stats" aria-label="총 판수와 P·B·T 횟수">
+              <div id="roadCounts" class="road-counts" aria-label="총 판수와 승자·페어 개수">
+                <span class="rc-total">총 <b id="cntTotal">0</b>판</span>
+                <span class="rc rc-p" title="플레이어 승">P <b id="cntP">0</b></span>
+                <span class="rc rc-b" title="뱅커 승">B <b id="cntB">0</b></span>
+                <span class="rc rc-t" title="타이">T <b id="cntT">0</b></span>
+                <span class="rc rc-pp" title="플레이어 페어"><i class="rc-dot" aria-hidden="true"></i>PP <b id="cntPP">0</b></span>
+                <span class="rc rc-bp" title="뱅커 페어"><i class="rc-dot" aria-hidden="true"></i>BP <b id="cntBP">0</b></span>
+              </div>
             </div>
           </div>
         </footer>
@@ -552,6 +582,51 @@
     </div>
   </aside>
 
+  <!-- ═══════════ v26 · ONLINE 2인 방 입장 모달 ═══════════ -->
+  <div id="onlineModal" class="online-modal" hidden role="dialog" aria-modal="true" aria-labelledby="omTitle">
+    <div class="om-card">
+      <header class="om-head">
+        <div class="om-title"><span class="om-badge" aria-hidden="true">2P</span><b id="omTitle">온라인 2인 방</b><i>ONLINE · REALTIME</i></div>
+        <button type="button" id="omClose" class="om-close" aria-label="닫기">✕</button>
+      </header>
+
+      <div id="omJoin" class="om-body">
+        <label class="om-field" for="omNick">
+          <span class="om-lbl">닉네임 <i>한 번 입력하면 다음에도 자동으로 채워져요</i></span>
+          <input id="omNick" class="om-input" type="text" maxlength="12" placeholder="예: 태승" autocomplete="off" spellcheck="false">
+        </label>
+
+        <div class="om-row om-row-create">
+          <button type="button" id="omCreate" class="om-btn om-btn-gold">방 만들기</button>
+          <span class="om-hint">4자리 숫자 방 코드가 만들어져요 · 좌석 1 <i class="om-dot om-dot-gold"></i>골드</span>
+        </div>
+
+        <div class="om-sep"><span>또는</span></div>
+
+        <div class="om-row om-row-join">
+          <input id="omCode" class="om-input om-code" type="text" inputmode="numeric" maxlength="4" placeholder="방 코드 4자리" autocomplete="off" aria-label="방 코드 4자리">
+          <button type="button" id="omJoinBtn" class="om-btn om-btn-cyan">방 입장</button>
+        </div>
+        <p class="om-note">입장하면 좌석 2 <i class="om-dot om-dot-cyan"></i>시안 · 예: 태승 · 예: 오케이</p>
+
+        <div id="omStatus" class="om-status" role="status" aria-live="polite"></div>
+
+        <button type="button" id="omLocal" class="om-local">로컬(한 기기) 2인으로 하기</button>
+      </div>
+
+      <div id="omRoom" class="om-body" hidden>
+        <div class="om-code-box">
+          <span class="om-code-lbl">방 코드</span>
+          <b id="omRoomCode" class="om-code-num">0000</b>
+          <button type="button" id="omCopy" class="om-copy">복사</button>
+        </div>
+        <div id="omWait" class="om-wait">상대 입장 대기 중…</div>
+        <div id="omStatusRoom" class="om-status" role="status" aria-live="polite"></div>
+        <button type="button" id="omLeave" class="om-btn om-btn-leave">방 나가기 · 1인 복귀</button>
+      </div>
+    </div>
+  </div>
+
   <!-- v16 — winner celebration: 8-frame gallop sprite (drawn 4x2 → 8x1 strip) runs across the table (pointer-events: none) -->
   <div id="winnerFx" class="winner-fx" aria-hidden="true">
     <div id="winnerTrack" class="winner-track">
@@ -583,6 +658,6 @@
   <audio id="bgmAudio" class="bgm-audio" src="assets/bgm-velvet-noir.mp3" loop preload="auto" playsinline aria-hidden="true"></audio>
 </div>
 
-<script type="module" src="app.js?v=25"></script>
+<script type="module" src="app.js?v=26"></script>
 </body>
 </html>

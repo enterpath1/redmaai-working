@@ -279,7 +279,9 @@ export function parseCard(str) {
  * has placed a bet and opens them (zero re-dealing, same exact cards).
  */
 export function drawOpeningHand(shoe) {
-  if (shoe && typeof shoe.ensure === 'function') shoe.ensure(20);
+  // v26 — 8덱 컷카드(뒤에서 14장) 정통 규칙: remaining <= 14 가 되면 다음 판 시작 전에 새 슈로 셔플한다(state.js).
+  //   ensure(20) 로는 remaining 15~19 에서 조용히 섞여 컷카드(LAST HAND) 안내와 어긋나므로 문턱을 14장으로 맞춘다.
+  if (shoe && typeof shoe.ensure === 'function') shoe.ensure(CUT_CARD_OFFSET);
 
   const p1 = shoe.draw();
   const b1 = shoe.draw();

@@ -35,7 +35,7 @@ import {
   jackpotGap,
   pickJackpotMissionCards,
   isJackpotMatch,
-} from './engine.js?v=25';
+} from './engine.js?v=26';
 
 // v22 — 새 저장 키: 구 v1 저장값(큰 테스트 잔액)과 충돌 없이 깔끔하게 100,000 레드로 시작.
 export const STORAGE_KEY = 'redmaresort_baccarat_v22';
@@ -250,6 +250,9 @@ export class LocalTableAdapter extends TransportAdapter {
         remaining: this.shoe.remaining,
         total: this.shoe.total,
         reshuffled: st.shoeReshuffled,
+        // v26 — 컷카드(뒤에서 14장) 도달 여부 · 이번 판이 LAST HAND 인지
+        cutCard: this.shoe.remaining <= CUT_CARD_OFFSET,
+        lastHand: !!(st.round && st.round.lastHand),
       },
     };
   }
@@ -397,6 +400,24 @@ export class LocalTableAdapter extends TransportAdapter {
           res = { ok: false, reason: 'round-exists' };
           break;
         }
+        // v26 — 정통 컷카드(LAST HAND): 컷카드 판이 정산된 뒤 다음 판을 시작할 때
+        //   새 8덱(416장)으로 자동 셔플하고 출목표·판수(P/B/T)·R(라운드 번호)·미션 예약을 초기화한다.
+        let newShoe = false;
+        if (this.shoe.remaining <= CUT_CARD_OFFSET) {
+          this.shoe.shuffle();
+          st.history = [];
+          st.roundNo = 0;
+          // 미션 예약(pending)은 훅으로 강제 예약된 경우에만 존재 → 새 슈에서도 유지
+          const keepPending = st.jackpot.pending;
+          const keepNext = Number.isFinite(Number(st.jackpot.nextRound)) ? Math.max(1, Math.floor(Number(st.jackpot.nextRound))) : null;
+          st.jackpot = { nextRound: null, pending: null, current: null, lastResult: null };
+          if (keepPending) {
+            st.jackpot.pending = keepPending;
+            st.jackpot.nextRound = keepNext || 1;
+          }
+          this._initJackpot();
+          newShoe = true;
+        }
         const base = drawOpeningHand(this.shoe);
         st.roundSeq += 1;
         const roundNo = st.roundNo + 1;
@@ -427,10 +448,21 @@ export class LocalTableAdapter extends TransportAdapter {
           resolved: false,
           payouts: [],
           mission,
+          // v26 — 이번 판의 오프닝 4장을 딜한 뒤 남은 카드가 컷카드(14장) 이하이면 이번 판이 LAST HAND
+          lastHand: this.shoe.remaining <= CUT_CARD_OFFSET,
           shoeRemainingAfter: this.shoe.remaining,
         };
-        st.shoeReshuffled = false;
-        res = { ok: true };
+        st.shoeReshuffled = newShoe;
+        res = { ok: true, reshuffled: newShoe };
+        break;
+      }
+
+      /* ---- v26 컷카드(LAST HAND) 검증/시연용 훅 — UI 버튼 없음 ---- */
+      case 'SET_SHOE_REMAINING': {
+        const n = safeInt(action.remaining, 0, this.shoe.total);
+        this.shoe.pos = Math.max(0, this.shoe.cards.length - n);
+        if (st.round && !st.round.resolved && n <= CUT_CARD_OFFSET) st.round.lastHand = true;
+        res = { ok: true, remaining: this.shoe.remaining, lastHand: !!(st.round && st.round.lastHand) };
         break;
       }
 
@@ -492,6 +524,8 @@ export class LocalTableAdapter extends TransportAdapter {
         round.hasBankerThird = !!outcome.bankerThirdCard;
         round.resolved = true;
         round.payouts = payouts;
+        // v26 — 3번째 카드까지 딜한 뒤 컷카드(14장)에 닿았으면 이번 판이 LAST HAND
+        round.lastHand = !!round.lastHand || this.shoe.remaining <= CUT_CARD_OFFSET;
         round.shoeRemainingAfter = this.shoe.remaining;
         st.phase = 'dealing';
         st.shoeReshuffled = false;
@@ -575,15 +609,11 @@ export class LocalTableAdapter extends TransportAdapter {
         // (DEAL_OPENING pre-deals 4 face-down cards for the next betting round).
         st.round = null;
 
-        // Cut card reached → reshuffle for the next round.
-        if (this.shoe.remaining <= CUT_CARD_OFFSET) {
-          this.shoe.shuffle();
-          st.shoeReshuffled = true;
-        } else {
-          st.shoeReshuffled = false;
-        }
+        // v26 — 컷카드(LAST HAND) 판은 여기서 바로 섞지 않는다: 정산·결과 배너·출목표까지 그대로 보여 주고,
+        //   다음 판 시작(DEAL_OPENING) 때 새 8덱(416장)으로 자동 셔플 + 출목표·판수·P/B/T·R 초기화.
+        st.shoeReshuffled = false;
         this._save();
-        res = { ok: true, reshuffled: st.shoeReshuffled };
+        res = { ok: true, reshuffled: false, lastHand: !!round.lastHand };
         break;
       }
 
@@ -670,8 +700,16 @@ export class LocalTableAdapter extends TransportAdapter {
           res = { ok: false, reason: 'busy' };
           break;
         }
+        // v26 (fix) — `슈 셔플` 은 카드 슈(416장) · 출목표/빅로드 · 판수(P/B/T/PP/BP) · 컷카드 · 미확정 베팅만 초기화한다.
+        //   ★ 보유 레드(잔액)는 절대 건드리지 않는다 (v16 은 좌석을 새로 만들어 100,000 으로 되돌리는 버그가 있었다).
+        //   · 진행 중이던 미확정 베팅은 그대로 환불 → 총 보유 레드 100% 보존.
         for (let i = 0; i < MAX_SEATS; i++) {
-          this._seats[i] = createSeat(i);
+          const seat = this._seats[i];
+          const pending = totalOf(seat.bets);
+          if (pending > 0) seat.balance += pending;
+          seat.bets = emptyBets();
+          seat.payout = 0;
+          seat.net = 0;
         }
         // v16 — 슈 셔플: build a fresh 416-card 8-deck shoe (SHOE 416/416 · R 0),
         // clear the three roadmaps, and stay in a playable betting phase.

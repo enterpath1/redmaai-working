@@ -5,9 +5,10 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=25';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=25';
-import { BaccaratAudio } from './audio.js?v=25';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=26';
+import { ResortNet, OnlineTableAdapter, ONLINE_SEAT_COLORS, NICK_KEY } from './net.js?v=26';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=26';
+import { BaccaratAudio } from './audio.js?v=26';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +30,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=25';
+} from './cards.js?v=26';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -84,6 +85,37 @@ const els = {
   setClearHistory: $('setClearHistory'),
   setResetAll: $('setResetAll'),
   setResetLabel: $('setResetLabel'),
+  // v26 — 온라인 2인 방 (방 바 · 모달 · READY · CUT CARD · 판수 배지)
+  onlineBar: $('onlineBar'),
+  obCode: $('obCode'),
+  obCopy: $('obCopy'),
+  obSeats: $('obSeats'),
+  obLeave: $('obLeave'),
+  onlineModal: $('onlineModal'),
+  omClose: $('omClose'),
+  omJoin: $('omJoin'),
+  omRoom: $('omRoom'),
+  omNick: $('omNick'),
+  omCreate: $('omCreate'),
+  omCode: $('omCode'),
+  omJoinBtn: $('omJoinBtn'),
+  omStatus: $('omStatus'),
+  omLocal: $('omLocal'),
+  omRoomCode: $('omRoomCode'),
+  omCopy: $('omCopy'),
+  omWait: $('omWait'),
+  omStatusRoom: $('omStatusRoom'),
+  omLeave: $('omLeave'),
+  readyBtn: $('readyBtn'),
+  cutCardFx: $('cutCardFx'),
+  cutBanner: $('cutBanner'),
+  cntTotal: $('cntTotal'),
+  cntP: $('cntP'),
+  cntB: $('cntB'),
+  cntT: $('cntT'),
+  cntPP: $('cntPP'),
+  cntBP: $('cntBP'),
+  hitFx: $('hitFx'),
   balanceBtn: $('balanceBtn'),
   balanceValue: $('balanceValue'),
   betPill: $('betPill'),
@@ -183,8 +215,24 @@ const params = new URLSearchParams(location.search);
 const seedRaw = params.get('seed');
 const seed = seedRaw != null && seedRaw !== '' && Number.isFinite(Number(seedRaw)) ? Number(seedRaw) >>> 0 : null;
 const audio = new BaccaratAudio({ storage, bgm: els.bgmAudio });
-const adapter = new LocalTableAdapter({ storage, seed });
+// v26 — 1인·로컬 2인용 테이블은 그대로 보존하고, 온라인 2인 방에 들어갈 때만 어댑터를 바꿔 끼운다.
+const soloAdapter = new LocalTableAdapter({ storage, seed });
+let adapter = soloAdapter;
+let adapterUnsub = null;
 let snap = adapter.getSnapshot();
+
+// v26 — 온라인 2인 방 상태
+const online = {
+  active: false,
+  adapter: null,
+  role: null, // 'host' | 'guest'
+  code: '',
+  nick: '',
+  modalOpen: false,
+  modalView: 'join', // 'join' | 'room'
+  resetSeen: 0,
+  guestWaitTimer: null,
+};
 
 /* table/card display scale (80–120% steps) — persisted in localStorage */
 const SCALE_KEY = 'redmaresort_scale_v1';
@@ -229,6 +277,9 @@ const view = {
   openTimers: [],
   revealedAt: {},
   openStartedAt: {},
+  // v26 — 컷카드(LAST HAND) 연출 판 id · 온라인 게스트가 카드를 연 판 id
+  cutShownRoundId: 0,
+  revealRoundId: 0,
   // v23 — JACKPOT MISSION ×10 state machine (idle → center → parked → idle)
   jackpot: { active: false, roundId: null, cards: null, phase: 'idle', parkTimer: null, hideTimer: null, leaveTimer: null },
 };
@@ -314,7 +365,15 @@ function render(s) {
   if (els.revealSplit) els.revealSplit.hidden = !splitVisible;
   els.dealBtn.hidden = splitVisible;
   els.dealBtn.disabled = !(betting && anyBet);
-  if (els.squeezeBtn) els.squeezeBtn.disabled = !betting;
+  const onlineOn = !!(s.online && s.online.active);
+  const onlineBothReady = onlineOn && !!s.online.bothReady;
+  if (els.squeezeBtn) {
+    els.squeezeBtn.disabled = !betting;
+    // v26 — 온라인 방: 양쪽 READY 전에는 OPEN 잠금 톤(is-waiting) · 양쪽 완료 순간 활성 펄스(is-ready)
+    els.squeezeBtn.classList.toggle('is-waiting', onlineOn && !onlineBothReady);
+    els.squeezeBtn.classList.toggle('is-ready', onlineOn && onlineBothReady);
+  }
+  renderOnline(s);
   if (els.dealBtn.textContent !== 'DEAL') els.dealBtn.textContent = 'DEAL';
   els.dealBtn.setAttribute('aria-label', '딜 시작');
   els.cancelBtn.disabled = !(betting && activeSeat.totalBet > 0);
@@ -353,6 +412,10 @@ function render(s) {
 
   // fresh table (boot / reset) → the movie's anchor card waits on PLAYER
   if (!view.busy && s.round == null && view.anchorActive) ensureAnchorCard();
+
+  // v26 — 컷카드(LAST HAND) 배너/연출 + 온라인 2인 방(게스트) 스냅샷 동기화
+  syncCutCard(s);
+  onlineSyncFromSnapshot(s);
 }
 
 function renderMarkers(s) {
@@ -362,7 +425,9 @@ function renderMarkers(s) {
     if (!zone || !box) continue;
     const prev = box._seatAmounts || [];
     const amounts = s.seats.map((seat) => seat.bets[spot] || 0);
-    const sig = amounts.join('|');
+    const onlineOn = !!(s.online && s.online.active);
+    // v26 — 온라인 방: 좌석별 닉네임 배지까지 서명에 포함해 이름이 바뀌면 즉시 다시 그린다
+    const sig = amounts.join('|') + (onlineOn ? '|' + s.seats.map((seat) => `${seat.name}:${seat.color}`).join(',') : '');
     const hasAny = amounts.some((a) => a > 0);
     zone.classList.toggle('has-bet', hasAny);
     box.classList.toggle('is-empty', !hasAny);
@@ -372,7 +437,10 @@ function renderMarkers(s) {
     s.seats.forEach((seat, i) => {
       const amt = amounts[i];
       if (amt > 0) {
-        html += `<div class="seat-stack"><div class="stack-rot">${betStackHTML(amt, seat.color, i, { drop: prev[i] !== amt, showPill: false })}</div><span class="amount-pill">${formatRed(amt)}</span></div>`;
+        const nameTag = onlineOn
+          ? `<span class="seat-name-tag" style="--seat:${seat.color}">${escapeHtml(seat.name)}</span>`
+          : '';
+        html += `<div class="seat-stack${onlineOn ? ' is-online' : ''}" data-seat="${i}" style="--seat:${seat.color}">${nameTag}<div class="stack-rot">${betStackHTML(amt, seat.color, i, { drop: prev[i] !== amt, showPill: false })}</div><span class="amount-pill">${formatRed(amt)}</span></div>`;
       }
     });
     box.innerHTML = html;
@@ -386,7 +454,8 @@ function renderMarkers(s) {
 }
 
 function renderSeatTabs(s) {
-  if (s.mode < 2) {
+  // v26 — 온라인 2인 방에서는 좌석이 방장(골드)·게스트(시안)로 고정 — 좌석 탭 숨김
+  if (s.mode < 2 || (s.online && s.online.active)) {
     els.seatTabs.hidden = true;
     els.seatTabs.innerHTML = '';
     return;
@@ -406,14 +475,21 @@ function renderSeatTabs(s) {
 }
 
 function roadCounts(history) {
-  const out = { p: 0, b: 0, t: 0, pair: 0, total: 0 };
+  const out = { p: 0, b: 0, t: 0, pair: 0, pp: 0, bp: 0, total: 0 };
   for (const h of history || []) {
     out.total += 1;
     if (h.winner === 'player') out.p += 1;
     else if (h.winner === 'banker') out.b += 1;
     else if (h.winner === 'tie') out.t += 1;
-    if (h.playerPair) out.pair += 1;
-    if (h.bankerPair) out.pair += 1;
+    // v26 — 페어 횟수는 베팅 여부와 무관하게 실제 딜 결과(라운드) 기준으로 집계
+    if (h.playerPair) {
+      out.pp += 1;
+      out.pair += 1;
+    }
+    if (h.bankerPair) {
+      out.bp += 1;
+      out.pair += 1;
+    }
   }
   return out;
 }
@@ -499,6 +575,13 @@ function renderRoads(s) {
   if (els.mPctB) els.mPctB.textContent = pb;
   if (els.mPctT) els.mPctT.textContent = pt;
   for (const el of document.querySelectorAll('[data-brtotal]')) el.textContent = `총 ${stats.total}판`;
+  // v26 — 총 N판 · P n · B n · T n (실시간 증가, 슈 셔플·컷카드 새 슈 시작 시 0 리셋)
+  if (els.cntTotal) els.cntTotal.textContent = String(stats.total);
+  if (els.cntP) els.cntP.textContent = String(stats.p);
+  if (els.cntB) els.cntB.textContent = String(stats.b);
+  if (els.cntT) els.cntT.textContent = String(stats.t);
+  if (els.cntPP) els.cntPP.textContent = String(stats.pp);
+  if (els.cntBP) els.cntBP.textContent = String(stats.bp);
 
   const key = [
     s.history.length,
@@ -875,6 +958,11 @@ async function dealNextOpeningHand() {
   if (s.phase !== 'betting' || s.round != null) return;
   const res = adapter.sendAction({ type: 'DEAL_OPENING' });
   if (!res.ok) return;
+  // v26 — 컷카드(LAST HAND) 뒤 새 판: 새 8덱(416장) 셔플 + 출목표·판수·P/B/T·R 초기화 안내
+  if (res.reshuffled) {
+    toast('새 슈 416장 셔플 완료 · 출목표·판수 초기화', 2600);
+    audio.play('shuffle');
+  }
   const round = adapter.getSnapshot().round;
   view.busy = true;
   startRound(round);
@@ -1172,9 +1260,36 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
 function settleRound(round) {
   // v11 — house win: sweep the losing chips across the felt into the dealer tray
   sweepRoundChips(round);
+  // v26 — 온라인 게스트: 정산 권위는 방장(SETTLE) → 방장의 lastResult 스냅샷이 도착하면 결과 배너를 띄운다
+  if (onlineActive() && online.role === 'guest') {
+    waitForLastResult(round.roundNo).then((fresh) => {
+      if (fresh) showResult(fresh);
+    });
+    return;
+  }
   adapter.sendAction({ type: 'SETTLE' });
   const fresh = adapter.getSnapshot();
   showResult(fresh);
+}
+
+/** v26 — 온라인 게스트: 방장의 정산(lastResult.roundNo 일치) 스냅샷을 기다린다 (최대 6초). */
+function waitForLastResult(roundNo) {
+  return new Promise((resolve) => {
+    const t0 = performance.now();
+    const tick = () => {
+      const cur = adapter.getSnapshot();
+      if (cur && cur.lastResult && cur.lastResult.roundNo === roundNo) {
+        resolve(cur);
+        return;
+      }
+      if (performance.now() - t0 > 6000 || !onlineActive()) {
+        resolve(null);
+        return;
+      }
+      setTimeout(tick, 40);
+    };
+    tick();
+  });
 }
 
 /* ------------------------------------------------------------ squeeze --- */
@@ -1810,6 +1925,8 @@ const CHIP_FLY = {
   lose: { base: 850, extra: 100, stagger: 40, lead: 40, ease: 'cubic-bezier(0.42, 0.0, 0.24, 1)' },
   win: { base: 920, extra: 130, stagger: 55, lead: 60, ease: 'cubic-bezier(0.32, 0.04, 0.2, 1)' },
   pay: { base: 1000, extra: 60, stagger: 90, lead: 190, ease: 'cubic-bezier(0.32, 0.04, 0.2, 1)' },
+  // v26 (fix) — TIE 푸시: PLAYER / BANKER 원금 칩이 딜러 트레이가 아닌 '내 칩 독'으로 그대로 돌아온다
+  push: { base: 880, extra: 90, stagger: 55, lead: 30, ease: 'cubic-bezier(0.32, 0.04, 0.2, 1)' },
 };
 
 function sweepRoundChips(round) {
@@ -1831,7 +1948,10 @@ function sweepRoundChips(round) {
     for (const spot of BET_SPOTS) {
       const sp = spots[spot];
       if (!sp || !(sp.stake > 0)) continue;
-      if (sp.outcome !== 'lose' && sp.outcome !== 'win') continue;
+      // v26 (fix) — TIE 결과: PLAYER / BANKER 베팅은 PUSH(원금 100% 반환). 칩을 딜러 트레이로 절대 쓸어가지 않고
+      //   내 칩 독으로 그대로 돌려보낸다 (kind 'push' → dockEnd · 트레이 is-hit 0회).
+      const isPush = sp.outcome === 'push' && (spot === 'player' || spot === 'banker');
+      if (sp.outcome !== 'lose' && sp.outcome !== 'win' && !isPush) continue;
       const box = els.betBoard.querySelector(`[data-markers="${spot}"]`);
       const stack = box ? box.querySelector(`.bet-stack[data-seat="${seatIdx + 1}"]`) : null;
       if (!stack) continue;
@@ -1841,7 +1961,7 @@ function sweepRoundChips(round) {
       for (const chip of chips) {
         const r = chip.getBoundingClientRect();
         if (!(r.width > 0)) continue;
-        flies.push({ html: chip.innerHTML, r, to, kind: sp.outcome === 'lose' ? 'lose' : 'win' });
+        flies.push({ html: chip.innerHTML, r, to, kind: sp.outcome === 'lose' ? 'lose' : isPush ? 'push' : 'win' });
       }
       // dealer pays a win: a payout chip leaves the tray and joins the chips down to the player
       if (sp.outcome === 'win' && trayP && dockP && sp.profit > 0) {
@@ -1862,7 +1982,7 @@ function sweepRoundChips(round) {
   if (!flies.length) return;
 
   layer.innerHTML = '';
-  const idx = { lose: 0, win: 0, pay: 0 };
+  const idx = { lose: 0, win: 0, pay: 0, push: 0 };
   const nodes = flies.map((f) => {
     const n = document.createElement('span');
     n.className = `fly-chip is-${f.kind}`;
@@ -1885,7 +2005,7 @@ function sweepRoundChips(round) {
       const dy = to.y - (r.top + r.height / 2);
       const delay = cfg.lead + j * cfg.stagger;
       const dur = cfg.base + Math.min(cfg.extra, j * 35);
-      const arc = (j % 2 ? 1 : -1) * (kind === 'lose' ? 16 + (j % 3) * 8 : 12 + (j % 3) * 7);
+      const arc = (j % 2 ? 1 : -1) * (kind === 'lose' ? 16 + (j % 3) * 8 : kind === 'push' ? 10 + (j % 3) * 5 : 12 + (j % 3) * 7);
       const end = delay + dur;
       if (kind === 'lose') trayEnd = Math.max(trayEnd, end);
       else dockEnd = Math.max(dockEnd, end);
@@ -1903,6 +2023,14 @@ function sweepRoundChips(round) {
           { transform: `translate(${(dx * 0.5).toFixed(1)}px, ${(dy * 0.5 + arc).toFixed(1)}px) scale(0.9) rotate(${(arc * 0.7).toFixed(1)}deg)`, opacity: 1, offset: 0.5 },
           { transform: `translate(${(dx * 0.95).toFixed(1)}px, ${(dy * 0.95).toFixed(1)}px) scale(0.72) rotate(${(arc * 1.1).toFixed(1)}deg)`, opacity: 0.92, offset: 0.86 },
           { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.52) rotate(${(arc * 1.2).toFixed(1)}deg)`, opacity: 0, offset: 1 },
+        ];
+      } else if (kind === 'push') {
+        // v26 — TIE 푸시 반환: 비슷한 결의 부드러운 호를 그리며 내 칩 독으로 돌아온다 (딜러 트레이 행 0)
+        frames = [
+          { transform: 'translate(0px, 0px) scale(1) rotate(0deg)', opacity: 1, offset: 0 },
+          { transform: `translate(${(dx * 0.5).toFixed(1)}px, ${(dy * 0.5 + arc).toFixed(1)}px) scale(0.92) rotate(${(arc * 0.5).toFixed(1)}deg)`, opacity: 1, offset: 0.5 },
+          { transform: `translate(${(dx * 0.95).toFixed(1)}px, ${(dy * 0.95).toFixed(1)}px) scale(0.76) rotate(${(arc * 0.8).toFixed(1)}deg)`, opacity: 0.94, offset: 0.86 },
+          { transform: `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(0.58) rotate(${(arc * 0.9).toFixed(1)}deg)`, opacity: 0, offset: 1 },
         ];
       } else {
         frames = [
@@ -2342,6 +2470,124 @@ function jackpotStateSnapshot() {
   };
 }
 
+/* ═══════════════════ v26 — PAIR / TIE 적중 축하 (칸 펄스 + 팝업 배지 + 스파클 + 차임) ═══════════════════ */
+const HIT_META = {
+  playerPair: { badge: 'P. PAIR', mult: 11, tone: 'gold' },
+  bankerPair: { badge: 'B. PAIR', mult: 11, tone: 'gold' },
+  tie: { badge: 'TIE', mult: 8, tone: 'emerald' },
+};
+const HIT_SPOTS = ['playerPair', 'bankerPair', 'tie'];
+const hitFx = { timers: [] };
+
+/** 정산 결과에서 실제로 적중한 사이드(PAIR·TIE) 베팅만 추린다 — 그 칸에 베팅하지 않았으면 아무것도 없다. */
+function collectSideHits(lr) {
+  const out = [];
+  for (const spot of HIT_SPOTS) {
+    let stake = 0;
+    let profit = 0;
+    let seats = 0;
+    for (const pay of (lr && lr.payouts) || []) {
+      const sp = pay && pay.spots && pay.spots[spot];
+      if (sp && sp.outcome === 'win' && sp.stake > 0) {
+        stake += sp.stake;
+        profit += sp.profit || 0;
+        seats += 1;
+      }
+    }
+    if (seats > 0) out.push({ spot, ...HIT_META[spot], stake, profit, seats });
+  }
+  return out;
+}
+
+function clearHitFx() {
+  for (const id of hitFx.timers) clearTimeout(id);
+  hitFx.timers = [];
+  if (els.hitFx) {
+    els.hitFx.innerHTML = '';
+    els.hitFx.hidden = true;
+  }
+  if (els.betBoard) {
+    els.betBoard.querySelectorAll('.zone-g.is-hit-gold, .zone-g.is-hit-emerald').forEach((z) => z.classList.remove('is-hit-gold', 'is-hit-emerald'));
+  }
+}
+
+function playSideHitFx(hits) {
+  clearHitFx();
+  if (!hits || !hits.length || !els.hitFx || !els.tableZone) return;
+  const tableR = (els.feltBox || els.tableZone).getBoundingClientRect();
+  if (!(tableR.width > 0)) return;
+  let pairShown = false;
+  let tieShown = false;
+  hits.forEach((h, hi) => {
+    const zone = els.betBoard ? els.betBoard.querySelector(`.zone-g[data-bet="${h.spot}"]`) : null;
+    if (zone) {
+      zone.classList.remove('is-hit-gold', 'is-hit-emerald');
+      void zone.offsetWidth;
+      zone.classList.add(h.tone === 'emerald' ? 'is-hit-emerald' : 'is-hit-gold');
+    }
+    const zr = zone ? zone.getBoundingClientRect() : null;
+    const cx = zr && zr.width > 0 ? ((zr.left + zr.width / 2 - tableR.left) / tableR.width) * 100 : h.spot === 'tie' ? 50 : h.spot === 'playerPair' ? 25 : 75;
+    const cy = zr && zr.height > 0 ? ((zr.top + zr.height / 2 - tableR.top) / tableR.height) * 100 : 46;
+    const parts = [];
+    for (let i = 0; i < 14; i++) {
+      const ang = Math.round((360 / 14) * i + (i % 2 ? 11 : -7));
+      const dist = 46 + (i % 4) * 12;
+      const dl = (i % 5) * 36;
+      parts.push(`<i class="hit-spark${h.tone === 'emerald' && i % 2 ? ' is-gold' : ''}" style="--a:${ang}deg;--d:${dist}px;--dl:${dl}ms"></i>`);
+    }
+    const badge = document.createElement('div');
+    badge.className = `hit-badge is-${h.tone}`;
+    badge.dataset.spot = h.spot;
+    badge.style.left = `${cx.toFixed(2)}%`;
+    badge.style.top = `${cy.toFixed(2)}%`;
+    badge.style.setProperty('--hit-i', String(hi));
+    badge.innerHTML = `<div class="hit-badge-in"><span class="hb-title">${h.badge} <b>×${h.mult}!</b></span><span class="hb-pay">+${formatRed(h.profit)}</span></div><span class="hit-sparks" aria-hidden="true">${parts.join('')}</span>`;
+    els.hitFx.appendChild(badge);
+    if (h.spot === 'tie') tieShown = true;
+    else pairShown = true;
+  });
+  els.hitFx.hidden = false;
+  // 차임: PAIR(골드) · TIE(에메랄드) — 동시 적중이면 TIE 를 반 박자 뒤에 순차로 울린다
+  if (pairShown) audio.playSideHitChime('pair');
+  if (tieShown) {
+    if (pairShown) {
+      hitFx.timers.push(setTimeout(() => audio.playSideHitChime('tie'), 360));
+      const tieBadge = els.hitFx.querySelector('.hit-badge[data-spot="tie"]');
+      if (tieBadge) tieBadge.style.animationDelay = '0.22s';
+    } else {
+      audio.playSideHitChime('tie');
+    }
+  }
+  hitFx.timers.push(
+    setTimeout(() => {
+      if (els.betBoard) els.betBoard.querySelectorAll('.zone-g.is-hit-gold, .zone-g.is-hit-emerald').forEach((z) => z.classList.remove('is-hit-gold', 'is-hit-emerald'));
+    }, 2350)
+  );
+  hitFx.timers.push(
+    setTimeout(() => {
+      if (els.hitFx) {
+        els.hitFx.innerHTML = '';
+        els.hitFx.hidden = true;
+      }
+      hitFx.timers = [];
+    }, 2850)
+  );
+}
+
+function sideHitFxState() {
+  const badges = els.hitFx ? Array.from(els.hitFx.querySelectorAll('.hit-badge')) : [];
+  const zones = els.betBoard ? Array.from(els.betBoard.querySelectorAll('.zone-g.is-hit-gold, .zone-g.is-hit-emerald')) : [];
+  return {
+    active: badges.length > 0,
+    badges: badges.map((b) => {
+      const r = b.getBoundingClientRect();
+      return { spot: b.dataset.spot, cls: b.className, title: (b.querySelector('.hb-title') || {}).textContent || '', pay: (b.querySelector('.hb-pay') || {}).textContent || '', sparks: b.querySelectorAll('.hit-spark').length, rect: { l: +r.left.toFixed(1), t: +r.top.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1) } };
+    }),
+    zones: zones.map((z) => ({ spot: z.dataset.bet, cls: z.className, anim: getComputedStyle(z).animationName })),
+    audio: audio.getSideHitState(),
+  };
+}
+
 function showResult(s) {
   const lr = s.lastResult;
   if (!lr) return;
@@ -2356,10 +2602,13 @@ function showResult(s) {
   els.bannerScore.textContent = `${lr.playerTotal} : ${lr.bankerTotal}`;
 
   const pairs = [];
-  if (lr.playerPair) pairs.push('P.PAIR');
-  if (lr.bankerPair) pairs.push('B.PAIR');
-  if (lr.natural) pairs.push('NATURAL');
-  els.bannerPairs.innerHTML = pairs.map((p) => `<span class="pair-chip">${p}</span>`).join('');
+  if (lr.playerPair) pairs.push('<span class="pair-chip">P.PAIR</span>');
+  if (lr.bankerPair) pairs.push('<span class="pair-chip">B.PAIR</span>');
+  if (lr.natural) pairs.push('<span class="pair-chip">NATURAL</span>');
+  // v26 — TIE 결과에서 PLAYER/BANKER 베팅이 있으면 PUSH(원금 반환) 안내 칩
+  const pushedMain = (lr.winner === 'tie' && (lr.payouts || []).some((p) => p.spots && ['player', 'banker'].some((k) => p.spots[k] && p.spots[k].outcome === 'push' && p.spots[k].stake > 0)));
+  if (pushedMain) pairs.push('<span class="pair-chip is-push">PUSH 반환</span>');
+  els.bannerPairs.innerHTML = pairs.join('');
 
   els.bannerSeats.innerHTML = lr.payouts
     .map((p) => {
@@ -2379,6 +2628,9 @@ function showResult(s) {
   els.banner.style.animation = '';
   if (view.bannerTimer) clearTimeout(view.bannerTimer);
   view.bannerTimer = setTimeout(hideBanner, 3400);
+
+  // v26 — PAIR / TIE 적중 축하: 적중한 베팅 칸만 펄스 발광 + 팝업 배지 + 스파클 + 차임
+  playSideHitFx(collectSideHits(lr));
 
   // v23 — JACKPOT ×10! block — shown ONLY on an exact mission hit, clearly apart from the regular win
   const jp = lr.jackpot || null;
@@ -2519,12 +2771,24 @@ async function onDealClick(revealMode = 'squeeze', sourceEl = els.dealBtn) {
   if (!view.introDone || view.busy) return;
   if (snap.phase !== 'betting') return;
   audio.unlock();
+  // v26 — 온라인 2인 방은 양쪽이 같은 순간 같은 카드를 자동 오픈한다(스퀴즈 대신 자동오픈)
+  if (onlineActive()) revealMode = 'open';
   const openingReady = !!(snap.round && snap.round.predealt && !snap.round.resolved);
   const res = adapter.sendAction({ type: 'DEAL' });
   if (!res.ok) {
+    if (res.reason === 'open-requested') {
+      // 게스트가 OPEN을 눌렀다 → 방장에게 요청됨, 방장의 스냅샷이 도착하면 양쪽이 함께 연다
+      return;
+    }
     if (res.reason === 'nobets') {
       toast(openingReady ? '칩을 먼저 베팅해 주세요' : '칩을 골라 베팅한 뒤 DEAL을 눌러 주세요');
       shakeEl(sourceEl || els.dealBtn);
+    } else if (res.reason === 'not-ready') {
+      // v26 — 양쪽 READY 전에는 절대 열리지 않는다 + 안내 토스트
+      toast(res.self ? 'READY를 누르면 OPEN할 수 있어요' : `상대방(${res.who || '상대'}) 베팅 대기 중이에요!`, 2400);
+      shakeEl(sourceEl || els.squeezeBtn || els.dealBtn);
+    } else if (res.reason === 'peer-offline') {
+      toast('상대 연결을 기다리는 중이에요');
     } else {
       toast('지금은 딜할 수 없습니다');
     }
@@ -2954,13 +3218,8 @@ function disarmReset() {
   if (els.setResetLabel) els.setResetLabel.textContent = '슈 셔플';
 }
 
-function doResetAll() {
-  const res = adapter.sendAction({ type: 'RESET_ALL' });
-  if (!res.ok) {
-    toast('지금은 슈를 섞을 수 없습니다');
-    return;
-  }
-  // v23 — 슈 셔플: any running JACKPOT MISSION event is torn down immediately
+/** v26 — 테이블 화면(카드·배지·배너·잭팟·컷카드)을 깨끗이 비운다 (어댑터 상태는 건드리지 않음). */
+function clearTableUi() {
   endJackpotMission({ immediate: true });
   view.jackpot.roundId = null;
   view.jackpot.cards = null;
@@ -2969,6 +3228,8 @@ function doResetAll() {
   view.anchorActive = false;
   view.anchorInSlot = false;
   view.shownRoundId = 0;
+  view.revealRoundId = 0;
+  view.cutShownRoundId = 0;
   view.slots = [];
   view.revealed = new Set();
   view.squeeze = null;
@@ -2999,22 +3260,573 @@ function doResetAll() {
     sl.classList.remove('is-squeeze-slot');
   });
   paintBadges(null);
+  if (els.quickOpen) els.quickOpen.hidden = true;
+  if (els.squeezeHint) els.squeezeHint.hidden = true;
+  if (els.cutBanner) els.cutBanner.classList.remove('is-on');
+  if (els.cutCardFx) els.cutCardFx.hidden = true;
+  clearHitFx();
+}
+
+function doResetAll() {
+  const res = adapter.sendAction({ type: 'RESET_ALL' });
+  if (!res.ok) {
+    toast(res.reason === 'host-only' ? '방장만 슈를 섞을 수 있어요' : '지금은 슈를 섞을 수 없습니다');
+    return;
+  }
+  clearTableUi();
   audio.play('shuffle');
   toast(`새 슈 셔플 완료 — ${res.shoeRemaining != null ? res.shoeRemaining : 416}장 · 출목표 비움`);
   render(adapter.getSnapshot());
+  // v26 — 온라인 방(방장): 새 슈로 다음 오프닝 핸드를 다시 딜해 양쪽 테이블을 맞춘다
+  if (onlineActive() && online.role === 'host') onlineHostDealOpening();
   // v16 — 슈 셔플 leaves a brand-new 416/416 shoe with an empty felt: the prompt
   // "칩을 먼저 베팅해 주세요" guides the first bet, and as soon as chips are down
   // the OPEN/SQUEEZE (DEAL) button lights up and deals the full 4-card hand.
 }
 
+/* ============================================================================
+ * v26 — ONLINE 2인 방 컨트롤러 (입장 모달 · 방 바 · READY · 방장/게스트 흐름)
+ * ========================================================================== */
+function onlineActive() {
+  return !!(online.active && online.adapter);
+}
+
+function omStatus(text, isErr) {
+  if (els.omStatus) {
+    els.omStatus.textContent = text || '';
+    els.omStatus.classList.toggle('is-err', !!isErr);
+  }
+}
+
+function loadSavedNick() {
+  try {
+    return storage ? ResortNet.sanitizeNick(storage.getItem(NICK_KEY) || '') : '';
+  } catch (_e) {
+    return '';
+  }
+}
+
+function saveNick(nick) {
+  const v = ResortNet.sanitizeNick(nick);
+  try {
+    if (v && storage) storage.setItem(NICK_KEY, v);
+  } catch (_e) {
+    /* ignore */
+  }
+  return v;
+}
+
+function readNickInput() {
+  const nick = ResortNet.sanitizeNick(els.omNick ? els.omNick.value : '');
+  if (els.omNick && nick !== els.omNick.value) els.omNick.value = nick;
+  return nick;
+}
+
+function showOnlineJoinView() {
+  online.modalView = 'join';
+  if (els.omJoin) els.omJoin.hidden = false;
+  if (els.omRoom) els.omRoom.hidden = true;
+}
+
+function showOnlineRoomView(code, waitText) {
+  online.modalView = 'room';
+  if (els.omJoin) els.omJoin.hidden = true;
+  if (els.omRoom) els.omRoom.hidden = false;
+  if (els.omRoomCode) els.omRoomCode.textContent = code;
+  if (els.omWait) els.omWait.textContent = waitText || '상대 입장 대기 중…';
+  if (els.omStatusRoom) {
+    els.omStatusRoom.textContent = '';
+    els.omStatusRoom.classList.remove('is-err');
+  }
+}
+
+function openOnlineModal() {
+  if (!els.onlineModal) return;
+  audio.unlock();
+  audio.play('click');
+  online.modalOpen = true;
+  els.onlineModal.hidden = false;
+  if (onlineActive()) {
+    const oa = online.adapter;
+    showOnlineRoomView(online.code, oa && oa.peerOnline ? '상대와 연결됐어요' : '상대 입장 대기 중…');
+    if (els.omLeave) els.omLeave.textContent = '방 나가기 · 1인 복귀';
+  } else {
+    showOnlineJoinView();
+    if (els.omNick && !els.omNick.value) els.omNick.value = loadSavedNick();
+    if (els.omCode) els.omCode.value = '';
+    omStatus('');
+    setTimeout(() => {
+      try {
+        if (els.omNick) els.omNick.focus();
+      } catch (_e) {
+        /* ignore */
+      }
+    }, 80);
+  }
+}
+
+function closeOnlineModal() {
+  online.modalOpen = false;
+  if (els.onlineModal) els.onlineModal.hidden = true;
+}
+
+async function copyRoomCode(code) {
+  const c = String(code || '');
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(c);
+      toast(`방 코드 ${c} 복사됨`, 1800);
+      audio.play('chip');
+      return;
+    }
+  } catch (_e) {
+    /* fall through */
+  }
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = c;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    toast(`방 코드 ${c} 복사됨`, 1800);
+  } catch (_e2) {
+    toast(`방 코드는 ${c} 입니다`, 2200);
+  }
+}
+
+/** 온라인 어댑터에 앱 콜백을 연결한다 (join 전에 호출). */
+function wireOnlineAdapter(oa) {
+  oa.onOpenRequest = () => {
+    // 게스트가 OPEN을 요청했고 양쪽 READY 완료 → 방장이 딜을 시작한다
+    if (onlineActive() && online.role === 'host' && !view.busy) onDealClick('open', els.squeezeBtn);
+  };
+  oa.onPeerJoin = (nick) => {
+    if (!onlineActive()) return;
+    const who = ResortNet.sanitizeNick(nick) || '상대';
+    audio.play('chipStack');
+    toast(`${who}님이 입장했어요!`, 2200);
+    if (online.modalOpen && online.modalView === 'room') closeOnlineModal();
+  };
+  oa.onPeerLeave = () => {
+    if (!onlineActive()) return;
+    const who = oa.peerNick || '상대';
+    audio.play('error');
+    toast(`${who}님이 나갔어요 — 1인으로 복귀할 수 있어요`, 3400);
+  };
+  oa.onFirstSnap = () => {
+    if (!onlineActive()) return;
+    if (online.modalOpen) closeOnlineModal();
+    toast(`방 ${online.code} 입장 완료!`, 2400);
+    audio.play('chipStack');
+  };
+  oa.onError = (kind) => {
+    if (kind === 'send-failed') toast('전송 실패 — 연결을 확인해 주세요', 2200);
+    else if (kind === 'channel') toast('연결이 불안정해요 — 다시 시도해 주세요', 2600);
+  };
+}
+
+async function enterOnlineMode(oa) {
+  online.active = true;
+  online.adapter = oa;
+  online.role = oa.role;
+  online.code = oa.code;
+  online.nick = oa.nick;
+  online.resetSeen = 0;
+  clearTableUi();
+  if (adapterUnsub) {
+    try {
+      adapterUnsub();
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+  adapter = oa;
+  adapterUnsub = adapter.subscribe(render);
+  snap = adapter.getSnapshot();
+  els.app.classList.toggle('is-online', true);
+  view.introDone = true;
+  render(adapter.getSnapshot());
+  if (oa.isHost) {
+    await onlineHostDealOpening();
+  } else if (oa.hasSnap) {
+    if (online.modalOpen) closeOnlineModal();
+    toast(`방 ${online.code} 입장 완료!`, 2400);
+  }
+}
+
+async function onlineHostDealOpening() {
+  if (!onlineActive() || online.role !== 'host') return;
+  const res = adapter.sendAction({ type: 'DEAL_OPENING' });
+  if (!res.ok) return;
+  if (res.reshuffled) {
+    toast('새 슈 416장 셔플 완료 · 출목표·판수 초기화', 2600);
+    audio.play('shuffle');
+  }
+  const s = adapter.getSnapshot();
+  if (s.round) await onlineBeginRound(s.round);
+}
+
+/** 방장: 방 만들기 */
+async function createOnlineRoom() {
+  if (onlineActive()) return;
+  const nick = readNickInput();
+  if (!nick) {
+    omStatus('닉네임을 입력해 주세요 (예: 태승)', true);
+    if (els.omNick) els.omNick.focus();
+    return;
+  }
+  saveNick(nick);
+  const code = ResortNet.randomCode();
+  const cid = ResortNet.getCid();
+  // v26 — 방장의 슈 시드: 기본 랜덤(null) · 검증용 ?seed= 가 있으면 그 시드로 결정론 셔플
+  const oa = new OnlineTableAdapter({ role: 'host', code, nick, cid, seed: seed == null ? null : seed });
+  wireOnlineAdapter(oa);
+  showOnlineRoomView(code, '상대 입장 대기 중…');
+  if (els.omCreate) els.omCreate.disabled = true;
+  const joined = await oa.join();
+  if (els.omCreate) els.omCreate.disabled = false;
+  if (!joined) {
+    try {
+      oa.leave();
+    } catch (_e) {
+      /* ignore */
+    }
+    showOnlineJoinView();
+    omStatus('연결에 실패했어요 — 잠시 후 다시 시도해 주세요', true);
+    return;
+  }
+  await enterOnlineMode(oa);
+  audio.play('chipStack');
+}
+
+/** 게스트: 방 입장 */
+async function joinOnlineRoom() {
+  if (onlineActive()) return;
+  const nick = readNickInput();
+  if (!nick) {
+    omStatus('닉네임을 입력해 주세요 (예: 오케이)', true);
+    if (els.omNick) els.omNick.focus();
+    return;
+  }
+  saveNick(nick);
+  const code = ResortNet.normalizeCode(els.omCode ? els.omCode.value : '');
+  if (els.omCode) els.omCode.value = code;
+  if (!ResortNet.validCode(code)) {
+    omStatus('4자리 숫자 방 코드를 입력해 주세요', true);
+    if (els.omCode) els.omCode.focus();
+    return;
+  }
+  const cid = ResortNet.getCid();
+  const oa = new OnlineTableAdapter({ role: 'guest', code, nick, cid });
+  wireOnlineAdapter(oa);
+  showOnlineRoomView(code, '방 연결 중…');
+  if (els.omJoinBtn) els.omJoinBtn.disabled = true;
+  const joined = await oa.join();
+  if (els.omJoinBtn) els.omJoinBtn.disabled = false;
+  if (!joined) {
+    try {
+      oa.leave();
+    } catch (_e) {
+      /* ignore */
+    }
+    showOnlineJoinView();
+    omStatus('방에 연결할 수 없어요 — 코드를 확인해 주세요', true);
+    return;
+  }
+  await enterOnlineMode(oa);
+  if (!oa.hasSnap) {
+    if (els.omWait) els.omWait.textContent = '방장의 응답을 기다리는 중…';
+    if (online.guestWaitTimer) clearTimeout(online.guestWaitTimer);
+    online.guestWaitTimer = setTimeout(() => {
+      if (onlineActive() && online.role === 'guest' && online.adapter && !online.adapter.hasSnap) {
+        if (els.omStatusRoom) {
+          els.omStatusRoom.textContent = '아직 방장의 응답이 없어요 — 방 코드를 확인해 주세요';
+          els.omStatusRoom.classList.add('is-err');
+        }
+      }
+    }, 6000);
+  }
+}
+
+/** 방 나가기 · 1인 복귀 */
+function leaveOnline(silent) {
+  const oa = online.adapter;
+  const wasActive = online.active;
+  online.active = false;
+  online.adapter = null;
+  online.role = null;
+  online.code = '';
+  if (online.guestWaitTimer) {
+    clearTimeout(online.guestWaitTimer);
+    online.guestWaitTimer = null;
+  }
+  if (oa) {
+    oa.onOpenRequest = null;
+    oa.onPeerJoin = null;
+    oa.onPeerLeave = null;
+    oa.onFirstSnap = null;
+    oa.onError = null;
+    try {
+      oa.leave();
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+  closeOnlineModal();
+  if (adapterUnsub) {
+    try {
+      adapterUnsub();
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+  adapter = soloAdapter;
+  adapterUnsub = adapter.subscribe(render);
+  clearTableUi();
+  els.app.classList.remove('is-online');
+  if (els.onlineBar) els.onlineBar.hidden = true;
+  if (els.readyBtn) els.readyBtn.hidden = true;
+  render(adapter.getSnapshot());
+  // 1인 테이블 복원: 앞서 딜되어 있던 오프닝 핸드를 다시 깔아 준다
+  const s = soloAdapter.getSnapshot();
+  if (s.phase === 'betting' && s.round && s.round.predealt && !s.round.resolved) {
+    onlineBeginRound(s.round);
+  }
+  if (wasActive && !silent) toast('1인 모드로 돌아왔어요', 2000);
+}
+
+/* ---- 온라인 스냅샷 → 게스트 화면 안무 ---- */
+async function onlineBeginRound(round) {
+  if (!round || view.busy) return;
+  view.busy = true;
+  try {
+    startRound(round);
+    render(adapter.getSnapshot());
+    await runOpeningDealSequence(round, { withAnchor: false });
+  } catch (e) {
+    console.error(e);
+  }
+  view.busy = false;
+  render(adapter.getSnapshot());
+}
+
+async function onlineBeginReveal(round) {
+  if (!round || view.busy) return;
+  view.busy = true;
+  view.revealRoundId = round.id;
+  try {
+    prepareRevealRound(round);
+    render(adapter.getSnapshot());
+    await runDealSequence(round, { predealt: true, reveal: 'open' });
+  } catch (e) {
+    console.error(e);
+  }
+  view.squeeze = null;
+  view.busy = false;
+  render(adapter.getSnapshot());
+}
+
+function onlineSyncFromSnapshot(s) {
+  if (!s || !s.online || !s.online.active) return;
+  if (!onlineActive() || online.role !== 'guest') return;
+  if (online.modalOpen && online.modalView === 'room' && online.adapter && online.adapter.hasSnap) closeOnlineModal();
+  const rs = Number(s.online.resetSeq) || 0;
+  if (rs !== online.resetSeen) {
+    online.resetSeen = rs;
+    if (rs > 0 && !view.busy) clearTableUi();
+  }
+  if (view.busy || view.squeeze) return;
+  if (s.phase === 'betting' && s.round && s.round.predealt && !s.round.resolved) {
+    if (view.shownRoundId !== s.round.id) onlineBeginRound(s.round);
+  } else if ((s.phase === 'dealing' || s.phase === 'squeeze') && s.round && s.round.resolved) {
+    if (view.revealRoundId !== s.round.id) onlineBeginReveal(s.round);
+  }
+}
+
+/* ---- 방 바(좌석 상태 칩 · READY 버튼 · OPEN 잠금) ---- */
+function renderOnline(s) {
+  const on = !!(s.online && s.online.active);
+  els.app.classList.toggle('is-online', on);
+  if (!on) {
+    if (els.onlineBar) els.onlineBar.hidden = true;
+    if (els.readyBtn) els.readyBtn.hidden = true;
+    return;
+  }
+  if (els.onlineBar) els.onlineBar.hidden = false;
+  if (els.obCode) els.obCode.textContent = s.online.code || '0000';
+  const placeholderPeer = !s.online.peerNick || s.online.peerNick === '게스트' || s.online.peerNick === '방장';
+  const html = (s.seats || [])
+    .slice(0, 2)
+    .map((seat, i) => {
+      const isMe = i === s.online.mySeat;
+      const offline = isMe ? false : !s.online.peerOnline;
+      const ready = !!s.online.ready[i];
+      const stTxt = offline ? (placeholderPeer ? '대기 중' : '연결 끊김') : ready ? '✓' : '베팅 중…';
+      const cls = ['ob-chip', ready ? 'is-ready' : '', isMe ? 'is-me' : '', offline ? 'is-off' : ''].filter(Boolean).join(' ');
+      return `<span class="${cls}" data-seat="${i}" data-state="${offline ? 'off' : ready ? 'ready' : 'betting'}" style="--seat:${seat.color}"><i class="ob-dot"></i><b>${escapeHtml(seat.name)}</b><em>${stTxt}</em></span>`;
+    })
+    .join('');
+  if (els.obSeats && els.obSeats.dataset.sig !== html) {
+    els.obSeats.dataset.sig = html;
+    els.obSeats.innerHTML = html;
+  }
+  const peerOff = !s.online.peerOnline;
+  if (els.obLeave) {
+    els.obLeave.textContent = peerOff && !placeholderPeer ? '1인으로 복귀' : '나가기';
+    els.obLeave.classList.toggle('is-return', peerOff && !placeholderPeer);
+  }
+  const canReady = s.phase === 'betting' && view.introDone && !view.busy && !!s.round && !s.round.resolved;
+  if (els.readyBtn) {
+    els.readyBtn.hidden = false;
+    els.readyBtn.disabled = !canReady;
+    els.readyBtn.classList.toggle('is-on', !!s.online.myReady);
+    els.readyBtn.textContent = s.online.myReady ? '✓ READY' : 'READY';
+    els.readyBtn.setAttribute('aria-pressed', s.online.myReady ? 'true' : 'false');
+    els.readyBtn.setAttribute('aria-label', s.online.myReady ? '베팅 완료 취소' : '베팅 완료 READY');
+  }
+}
+
+/* ---- CUT CARD (LAST HAND) 연출 ---- */
+function syncCutCard(s) {
+  const r = s.round;
+  const show = !!(r && r.lastHand && (s.phase === 'betting' || s.phase === 'dealing' || s.phase === 'squeeze'));
+  if (show) {
+    if (view.cutShownRoundId !== r.id) {
+      view.cutShownRoundId = r.id;
+      if (els.cutCardFx) els.cutCardFx.hidden = false;
+      if (els.cutBanner) {
+        els.cutBanner.classList.remove('is-on');
+        void els.cutBanner.offsetWidth;
+        els.cutBanner.classList.add('is-on');
+      }
+      audio.play('chipStack');
+    }
+  } else if (view.cutShownRoundId) {
+    view.cutShownRoundId = 0;
+    if (els.cutBanner) els.cutBanner.classList.remove('is-on');
+    if (els.cutCardFx) els.cutCardFx.hidden = true;
+  }
+}
+
+function bindOnlineEvents() {
+  if (els.onlineModal) {
+    els.onlineModal.addEventListener('click', (e) => {
+      if (e.target === els.onlineModal) closeOnlineModal();
+    });
+  }
+  if (els.omClose) {
+    els.omClose.addEventListener('click', () => {
+      audio.play('click');
+      closeOnlineModal();
+    });
+  }
+  if (els.omNick) {
+    els.omNick.addEventListener('input', () => {
+      saveNick(readNickInput());
+    });
+    els.omNick.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        if (els.omCode) els.omCode.focus();
+      }
+    });
+  }
+  if (els.omCode) {
+    els.omCode.addEventListener('input', () => {
+      els.omCode.value = ResortNet.normalizeCode(els.omCode.value);
+    });
+    els.omCode.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        joinOnlineRoom();
+      }
+    });
+  }
+  if (els.omCreate) {
+    els.omCreate.addEventListener('click', () => {
+      audio.unlock();
+      audio.play('click');
+      createOnlineRoom();
+    });
+  }
+  if (els.omJoinBtn) {
+    els.omJoinBtn.addEventListener('click', () => {
+      audio.unlock();
+      audio.play('click');
+      joinOnlineRoom();
+    });
+  }
+  if (els.omLocal) {
+    els.omLocal.addEventListener('click', () => {
+      audio.play('click');
+      if (onlineActive()) return;
+      closeOnlineModal();
+      adapter.sendAction({ type: 'SET_MODE', mode: 2 });
+      toast('로컬 2인 — 좌석 탭에서 플레이어를 바꿔 베팅하세요', 2200);
+    });
+  }
+  if (els.omCopy) {
+    els.omCopy.addEventListener('click', () => copyRoomCode(els.omRoomCode ? els.omRoomCode.textContent : online.code));
+  }
+  if (els.omLeave) {
+    els.omLeave.addEventListener('click', () => {
+      audio.play('click');
+      if (onlineActive()) leaveOnline();
+      else closeOnlineModal();
+    });
+  }
+  if (els.obCopy) {
+    els.obCopy.addEventListener('click', () => copyRoomCode(online.code || (els.obCode ? els.obCode.textContent : '')));
+  }
+  if (els.obLeave) {
+    els.obLeave.addEventListener('click', () => {
+      audio.play('click');
+      leaveOnline();
+    });
+  }
+  if (els.readyBtn) {
+    els.readyBtn.addEventListener('click', () => {
+      if (!onlineActive()) return;
+      audio.unlock();
+      const cur = adapter.getSnapshot();
+      if (!cur.online || cur.phase !== 'betting' || !cur.round || cur.round.resolved) return;
+      const next = !cur.online.myReady;
+      const res = adapter.sendAction({ type: 'READY', on: next });
+      if (!res.ok) return;
+      audio.play(next ? 'chip' : 'click');
+      if (next) {
+        const peerReady = !!(cur.online.peerReady && cur.online.peerOnline);
+        toast(peerReady ? '양쪽 베팅 완료 — OPEN을 누르면 카드가 열려요!' : 'READY ✓ — 상대 베팅을 기다리는 중…', 2000);
+      } else {
+        toast('READY 취소 — 베팅을 다시 바꿀 수 있어요', 1600);
+      }
+    });
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && online.modalOpen) closeOnlineModal();
+  });
+}
+
 function bindEvents() {
-  // mode toggle
+  // mode toggle — v26: `2인` = 온라인 2인 방 입장 모달 · `1인` = (온라인 방이면) 1인 복귀 / 로컬 1인 전환
   for (const btn of els.modeBtns) {
     btn.addEventListener('click', () => {
       if (!view.introDone || view.busy) return;
       audio.unlock();
       audio.play('click');
       const mode = Number(btn.dataset.mode);
+      if (mode === 2) {
+        openOnlineModal();
+        return;
+      }
+      if (onlineActive()) {
+        leaveOnline();
+        return;
+      }
       if (mode !== snap.mode) adapter.sendAction({ type: 'SET_MODE', mode });
     });
   }
@@ -3591,9 +4403,11 @@ syncSettingsUI();
 syncPromptHost();
 buildChipRack();
 bindEvents();
+bindOnlineEvents();
+if (els.omNick) els.omNick.value = loadSavedNick();
 applyScale(loadScalePercent(), { persist: false });
 syncFullscreenBtn();
-adapter.subscribe(render);
+adapterUnsub = adapter.subscribe(render);
 preloadCardFaces();
 
 // debug / automation handle (read + actions only — same actions the UI sends)
@@ -3627,6 +4441,32 @@ window.__redmaBaccarat = {
   setJackpotNextRound,
   getJackpotState: jackpotStateSnapshot,
   isJackpotActive: () => view.jackpot.active,
+  // v26 — 컷카드 검증 훅 (UI 버튼 노출 금지) · 온라인 2인 방
+  setShoeRemaining: (n) => adapter.sendAction({ type: 'SET_SHOE_REMAINING', remaining: n }),
+  getOnlineState: () => {
+    const s = adapter.getSnapshot();
+    return s.online
+      ? { ...s.online, status: online.adapter ? online.adapter.status : 'off', modalOpen: online.modalOpen, modalView: online.modalView, role: online.role || null }
+      : { active: false };
+  },
+  openOnlineModal,
+  closeOnlineModal,
+  leaveOnline,
+  getSideHitFxState: sideHitFxState,
+  collectSideHits,
+  getCutCardState: () => {
+    const s = adapter.getSnapshot();
+    const b = els.cutBanner;
+    const r = b ? b.getBoundingClientRect() : null;
+    return {
+      visible: !!(els.cutCardFx && !els.cutCardFx.hidden && b && b.classList.contains('is-on')),
+      text: b ? b.textContent.replace(/\s+/g, ' ').trim() : '',
+      roundId: view.cutShownRoundId,
+      lastHand: !!(s.round && s.round.lastHand),
+      shoe: s.shoe ? { remaining: s.shoe.remaining, total: s.shoe.total, reshuffled: !!s.shoe.reshuffled, cutCard: !!s.shoe.cutCard } : null,
+      rect: r ? { l: +r.left.toFixed(1), t: +r.top.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1) } : null,
+    };
+  },
 };
 // v23 — the brief's hook name: window.__redmaresort.triggerJackpotMission([card1, card2])
 window.__redmaresort = window.__redmaBaccarat;
