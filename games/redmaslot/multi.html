@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<title>[W] 적토마 멀티 슬롯 v45</title>
+<title>[W] 적토마 멀티 슬롯 v46</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="space-bg.css?v=45">
+<link rel="stylesheet" href="space-bg.css?v=46">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -41,6 +41,26 @@
     font-size: 11.5px; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
   }
   .mback:active { transform: scale(.96); }
+  /* v46 — 전체화면 토글 버튼 (헤더 오른쪽 · ← 대기 창과 균형) */
+  .mfs {
+    justify-self: end;
+    display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px;
+    border-radius: 999px; border: 1px solid rgba(251,191,36,.45);
+    background: rgba(15,23,42,.75); color: #FDE68A;
+    font-size: 11.5px; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
+    transition: transform .1s ease, border-color .15s ease, background .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+  .mfs:active { transform: scale(.96); }
+  .mfs .mfs-ico { display: block; line-height: 1; font-size: 12px; }
+  .mfs.on {
+    color: #2B1500; border-color: rgba(255,240,190,.95);
+    background: linear-gradient(180deg, #FFE27A 0%, #FBBF24 48%, #D97706 100%);
+    box-shadow: 0 0 12px rgba(250,204,21,.32), inset 0 1px 0 rgba(255,255,255,.4);
+  }
+  @media (max-width: 360px) {
+    .mbar { gap: 4px; padding-left: 6px; padding-right: 6px; }
+    .mback, .mfs { padding: 0 8px; font-size: 10.5px; gap: 3px; }
+  }
   .mtitle {
     margin: 0; text-align: center; white-space: nowrap;
     font-size: clamp(12.5px, 3.8vw, 16.5px); font-weight: 900; letter-spacing: .09em; line-height: 1.1;
@@ -55,7 +75,8 @@
     color: #CBD5E1; background: rgba(15,23,42,.85); border: 1px solid rgba(148,163,184,.4);
     -webkit-text-fill-color: #CBD5E1;
   }
-  .mbar-sp { min-width: 1px; }
+  /* v46 — 전체화면 폴백(미지원 기기·iframe 제한): 화면 가득 채움 */
+  body.is-fs { position: fixed; inset: 0; width: 100dvw; height: 100dvh; z-index: 9999; }
 
   /* ---------------- 분할 스테이지 (PC 좌우 2분할 · 모바일 상하 2분할) ---------------- */
   .mstage {
@@ -269,8 +290,8 @@
   </div>
   <header class="mbar">
     <button type="button" class="mback" id="btnBack">← 대기 창</button>
-    <h1 class="mtitle">적토마 멀티 슬롯 <span class="mver">v45</span></h1>
-    <span class="mbar-sp" aria-hidden="true"></span>
+    <h1 class="mtitle">적토마 멀티 슬롯 <span class="mver">v46</span></h1>
+    <button type="button" class="mfs" id="btnFs" aria-pressed="false" aria-label="전체화면" title="전체화면"><span class="mfs-ico" id="fsIco" aria-hidden="true">⛶</span><span class="mfs-label" id="fsLabel">전체화면</span></button>
   </header>
 
   <main class="mstage" id="mstage" data-count="0"></main>
@@ -323,11 +344,11 @@
     </div>
   </div>
 
-<script src="space-bg.js?v=45"></script>
+<script src="space-bg.js?v=46"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=45';
+  var V = 'v=46';
   var params = new URLSearchParams(location.search);
 
   /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 · v42: embed=multi (칸마다 초슬림 1줄 상단 바) */
@@ -415,7 +436,7 @@
   window.addEventListener('message', function (ev) {
     var d = ev.data;
     if (!d || typeof d !== 'object') return;
-    if (d.type === 'rg-back') { location.href = 'lobby.html?' + V; return; }
+    if (d.type === 'rg-back') { exitFs(); location.href = 'lobby.html?' + V; return; }
     /* rg-sound-state 는 참고용 — 전체 ON/OFF·포커스는 이 화면(부모)이 기준이다 */
     if (d.type === 'rg-toggle-theme') {
       var cur = 'dark';
@@ -530,8 +551,71 @@
   });
 
   document.getElementById('btnBack').addEventListener('click', function () {
+    exitFs();
     location.href = 'lobby.html?' + V;
   });
+
+  /* ============================================================
+     v46 — 전체화면 토글 (Fullscreen API 우선 + 미지원/iframe 제한 시 .is-fs 화면 채움 폴백)
+     ============================================================ */
+  var btnFs = document.getElementById('btnFs');
+  var fsIco = document.getElementById('fsIco');
+  var fsLabel = document.getElementById('fsLabel');
+  var fsFallback = false;
+  function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement || null; }
+  function isFsActive() { return !!fsEl() || fsFallback; }
+  function applyFsUI() {
+    var on = isFsActive();
+    btnFs.classList.toggle('on', on);
+    btnFs.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btnFs.setAttribute('aria-label', on ? '전체화면 나가기' : '전체화면');
+    btnFs.title = on ? '전체화면 나가기 (ESC)' : '전체화면';
+    fsIco.textContent = on ? '⤢' : '⛶';
+    fsLabel.textContent = on ? '나가기' : '전체화면';
+  }
+  function setFsFallback(on) {
+    fsFallback = !!on;
+    document.body.classList.toggle('is-fs', fsFallback);
+    applyFsUI();
+  }
+  function exitFs() {
+    if (fsEl()) {
+      try {
+        var ex = document.exitFullscreen || document.webkitExitFullscreen;
+        if (ex) { var r = ex.call(document); if (r && r.catch) r.catch(function () {}); }
+      } catch (e) {}
+    }
+    if (fsFallback) setFsFallback(false);
+    applyFsUI();
+  }
+  function enterFs() {
+    var el = document.documentElement;
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    var enabled = document.fullscreenEnabled !== false && document.webkitFullscreenEnabled !== false;
+    if (typeof req === 'function' && enabled) {
+      var p = null;
+      try { p = req.call(el); } catch (e) { setFsFallback(true); return; }
+      if (p && typeof p.then === 'function') {
+        p.then(function () { applyFsUI(); }).catch(function () { setFsFallback(true); });
+      } else {
+        setTimeout(function () { if (!fsEl() && !fsFallback) setFsFallback(true); applyFsUI(); }, 260);
+      }
+      return;
+    }
+    setFsFallback(true);   /* 미지원/iframe 제한 → CSS 화면 채움 */
+  }
+  function toggleFs() { if (isFsActive()) exitFs(); else enterFs(); }
+  btnFs.addEventListener('click', toggleFs);
+  ['fullscreenchange', 'webkitfullscreenchange'].forEach(function (ev) {
+    document.addEventListener(ev, function () {
+      if (!fsEl() && fsFallback) setFsFallback(false);   /* ESC 등으로 API 전체화면 해제 → 상태 동기화 */
+      applyFsUI();
+    });
+  });
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.key === 'Escape' || ev.key === 'Esc') && fsFallback) { ev.preventDefault(); exitFs(); }
+  });
+  applyFsUI();
 
   /* ============================================================
      v42 — 공통 모달: 4게임 배당표 · 오늘 랭킹
