@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=17';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=17';
-import { BaccaratAudio } from './audio.js?v=17';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=18';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=18';
+import { BaccaratAudio } from './audio.js?v=18';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=17';
+} from './cards.js?v=18';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -513,15 +513,21 @@ function createCardEl() {
   el.className = 'card is-down';
   // Face values stay OUT of the DOM until the card is actually revealed/squeezed
   // (pre-dealt cards must not leak their rank through markup or attributes).
+  // v18 — ONE rigid 3D card body: `.card-inner` (preserve-3d) holds the back sheet (rotateY 0) and
+  // the front sheet (rotateY 180, backface hidden) glued inset:0 — numbers and pips can never move
+  // separately from the card border while it flips.  The squeeze curl/flap sheets live inside the
+  // same body so they still sit between the face (z1) and the back sheet (z3) during the peel.
   el.innerHTML = `
-    <div class="card-front">
-      <div class="card-face-layer"></div>
-      <div class="card-index-mask card-index-mask-tl"><img class="idx-veil-img" alt="" draggable="false"></div>
-      <div class="card-index-mask card-index-mask-br"><img class="idx-veil-img" alt="" draggable="false"></div>
+    <div class="card-inner">
+      <div class="card-front">
+        <div class="card-face-layer"></div>
+        <div class="card-index-mask card-index-mask-tl"><img class="idx-veil-img" alt="" draggable="false"></div>
+        <div class="card-index-mask card-index-mask-br"><img class="idx-veil-img" alt="" draggable="false"></div>
+      </div>
+      <div class="card-curl-clip"><div class="card-curl"></div></div>
+      <div class="card-back-layer">${cardBackSVG()}</div>
+      <div class="card-flap-clip"><div class="card-flap">${cardBackSVG()}</div></div>
     </div>
-    <div class="card-curl-clip"><div class="card-curl"></div></div>
-    <div class="card-back-layer">${cardBackSVG()}</div>
-    <div class="card-flap-clip"><div class="card-flap">${cardBackSVG()}</div></div>
     <div class="card-sheen"></div>`;
   return el;
 }
@@ -795,15 +801,20 @@ async function dealNextOpeningHand() {
   render(adapter.getSnapshot());
 }
 
-/* ══════════════════════════ v17 — CINEMATIC 3D CARD OPEN ══════════════════════════
- * style.css: cardLiftOpen / cardFlip3D / faceReveal3D / cardGroundShadow = 0.82 s.
- *   · the back-layer crosses the 90° edge at ~51.9 % → 426 ms: the face + score badge appear then
- *   · each next card starts lifting 380 ms after the previous → 46 % overlap cadence,
- *     a dealer's hand-over rhythm instead of a mechanical 착착착 metronome
+/* ══════════════════════════ v17 — CINEMATIC 3D CARD OPEN (v18 — 1.44× slower clock · ONE rigid body) ══════════════════════════
+ * style.css: `.card-inner` (preserve-3d) carries cardFlip3D 1.18 s; the outer `.card` carries
+ * cardLiftOpen / cardGroundShadow 1.18 s.  The front sheet (numbers + pips) has no transform,
+ * scale, brightness or sheen of its own — it is glued to the back sheet inside the same body.
+ *   v18 slows only the clock — every keyframe, curve, lift height and shadow stay v17's; the
+ *   flip overshoot (183°→178°) and the landing bounce (0.6px) are removed for a single settle.
+ *   · the back crosses the 90° edge (rotateY 30°→92° bezier) at ~50.7 % → 598 ms:
+ *     the face + score badge appear exactly then
+ *   · each next card starts lifting 540 ms after the previous → ~45.8 % overlap cadence
+ *     (v17: 380 ms of 820 ms = 46.3 %), a dealer's hand-over rhythm instead of a 착착착 metronome
  */
-const OPEN_MOTION_MS = 820;
-const OPEN_REVEAL_MS = 426;
-const OPEN_STAGGER_MS = 380;
+const OPEN_MOTION_MS = 1180;
+const OPEN_REVEAL_MS = 598;
+const OPEN_STAGGER_MS = 540;
 
 function clearCinemaOpen() {
   if (view.openTimers && view.openTimers.length) {
@@ -817,8 +828,9 @@ function clearCinemaOpen() {
 
 /**
  * v17 — lift one face-down card off the felt into its cinematic 3D open motion.
- * Non-blocking: the 0.82 s animation runs on its own; the card is marked revealed the
- * moment its back turns past 90° (426 ms) so the score badge pops in sync with the face.
+ * v18 — the same motion at 1.18 s (was 0.82 s) as one rigid 3D body (`.card-inner` flip).
+ * Non-blocking: the 1.18 s animation runs on its own; the card is marked revealed the
+ * moment its back turns past 90° (598 ms) so the score badge pops in sync with the face.
  */
 function openCardCinematic(key, item, round, token) {
   const slot = slotEl(key);
@@ -926,7 +938,7 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
 
   // 2) every card that is NOT in the squeeze queue opens automatically (3rd cards dealt in order)
   // v17 — one continuous cinematic cadence: the next card starts lifting off the felt while the
-  // previous one is still turning over (0.82 s motion · 380 ms stagger → 46 % overlap).
+  // previous one is still turning over (v18: 1.18 s motion · 540 ms stagger → ~46 % overlap).
   let nextOpenAt = performance.now();
   let lastOpenAt = 0;
   for (let i = 0; i < slots.length; i++) {

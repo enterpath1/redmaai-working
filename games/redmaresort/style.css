@@ -478,6 +478,15 @@ button:disabled { cursor: default; }
    clipped to the EXACT rounded silhouette of the card-back SVG (outer rect inset 1.6 on the
    210×293 viewBox · corner radius 18 → border-radius + overflow:hidden + clip-path).
    Nothing painted by the front can ever poke out of the rounded corners — not by 1px. */
+/* v18 — RIGID 3D CARD BODY.  `.card-inner` is the one sheet that turns: the back sheet (rotateY 0)
+   and the front sheet (rotateY 180, backface hidden) are glued inset:0 inside it with preserve-3d,
+   so the border, the numbers and the pips are one rigid piece — 0 px of relative drift, ever. */
+.card-inner {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+}
 .card-front {
   position: absolute;
   inset: 0;
@@ -487,6 +496,12 @@ button:disabled { cursor: default; }
   -webkit-clip-path: inset(0.546% 0.762% round 8.571% / 6.143%);
   clip-path: inset(0.546% 0.762% round 8.571% / 6.143%);
   pointer-events: none;
+  /* v18 — the front is the far side of the rigid body: it faces away until the inner sheet has
+     turned past 90°.  It has no transformation of its own beyond this fixed pose (no scale, no
+     translate, no brightness, no animation) — the print is painted on the card, not above it. */
+  transform: rotateY(180deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 .card-face-layer { position: absolute; inset: 0; z-index: 1; }
 .card-face-layer img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; -webkit-user-drag: none; }
@@ -649,27 +664,35 @@ button:disabled { cursor: default; }
   transition: opacity 0.24s ease;
 }
 
-/* ══════════════════════════ v17 CINEMATIC 3D CARD OPEN ══════════════════════════
-   A real dealer lifts the card off the felt, stands it upright and lets it turn
-   over softly onto the cloth.  One 0.82 s timeline, three felt-beats:
-     0 → 30 %   LIFT   card rises (translateY −15px · scale 1.065 · rotateX 13°) and a
-                       deep soft ground shadow spreads below it
-     30 → 72 %  STAND  card stands further upright (rotateX 14→18°) while the back turns
+/* ══════════════════════════ v17/v18 CINEMATIC 3D CARD OPEN — ONE RIGID BODY ══════════════════════════
+   A real dealer lifts the card off the felt, stands it upright and lets it turn over softly onto the
+   cloth.  One 1.18 s timeline (v18 = v17's 0.82 s motion slowed ×1.44 — same three felt-beats):
+     0 → 30 %   LIFT   card rises (translateY −15px · scale 1.065 · rotateX 13°) and a deep soft
+                       ground shadow spreads below it
+     30 → 72 %  STAND  card stands further upright (rotateX 14→18°) while the WHOLE card turns
                        rotateY 0 → −9° (wind-up) → 90° → 180° with perspective(1100px)
-     72 → 100 % SETTLE card sinks back onto the felt (rotateX→0 · scale→1 · shadow thins)
-                       with a quiet golden sheen sweeping across the face
-   The inner back-layer keeps rotating under `.is-up` (squeeze reuses it with a brisker 0.56 s).
-   Outer lift/stand/settle lives on `.is-cinema-open` so the squeeze transform is untouched. */
-.card.is-up .card-back-layer { animation: cardFlip3D 0.82s linear forwards; }
-.card.is-squeezing .card-back-layer { animation-duration: 0.56s; }
+     72 → 100 % SETTLE card sinks back onto the felt in ONE weighty decelerating arc
+                       (rotateX→0 · scale→1 · shadow thins) — no overshoot, no rebound
+   v18 — the card is one rigid 3D sheet: `.card-inner` (preserve-3d) carries the rotateY flip, and
+   `.card-back-layer` (rotateY 0) + `.card-front` (rotateY 180, backface hidden) are glued inset:0
+   inside it.  The face (numbers + pips) has NO transform, scale, brightness or sheen of its own, so
+   it can never lift off the card while it turns.
+   Squeeze keeps the v10 peel (flat layers, the back sheet clipped away by --peel — rules below). */
+.card.is-up .card-inner { transform: perspective(1100px) rotateY(180deg); }
+.card.is-cinema-open .card-inner { animation: cardFlip3D 1.18s linear both; }
+/* v18 — SQUEEZE: flat layers, no 3D flip.  The back sheet stays on top and is clipped away by
+   --peel to expose the flat face sheet beneath (declared after the .is-up rule → wins while
+   squeezing, same specificity).  When `is-squeezing` is removed the card falls back to the
+   face-up pose above; 180°(inner)+180°(front) = the same upright face. */
+.card.is-squeezing .card-inner { transform: none; transform-style: flat; }
+.card.is-squeezing .card-front { transform: none; -webkit-backface-visibility: visible; backface-visibility: visible; }
+/* v10 timing hook kept: the squeeze card's back sheet still runs the brisker 0.56 s cardFlip3D
+   (it is already peeled to zero area by the time `is-up` lands). */
+.card.is-squeezing.is-up .card-back-layer { animation: cardFlip3D 0.56s linear forwards; }
 .card.is-up .card-flap,
 .card.is-up .card-curl { display: none; }
-.card.is-up .card-face-layer { animation: faceReveal3D 0.82s linear both; }
-.card.is-squeezing .card-face-layer { animation-duration: 0.56s; }
 
-.card.is-cinema-open { animation: cardLiftOpen 0.82s linear both; }
-.card.is-cinema-open .card-sheen { animation: cinemaSheenFade 0.82s linear both; }
-.card.is-cinema-open .card-sheen::before { animation: sheenSweep 0.52s cubic-bezier(0.3, 0.1, 0.2, 1) 0.32s both; }
+.card.is-cinema-open { animation: cardLiftOpen 1.18s linear both; }
 
 @keyframes cardLiftOpen {
   0% {
@@ -692,16 +715,8 @@ button:disabled { cursor: default; }
     filter: var(--card-shadow-mid);
     animation-timing-function: cubic-bezier(0.3, 0.06, 0.2, 1);
   }
-  88% {
-    transform: perspective(1100px) translateY(0.6px) rotateX(2.4deg) rotateY(0.4deg) scale(1.01);
-    filter: var(--card-shadow-land);
-    animation-timing-function: cubic-bezier(0.25, 0.6, 0.35, 1);
-  }
-  95% {
-    transform: perspective(1100px) translateY(0.3px) rotateX(0deg) rotateY(0deg) scale(0.996);
-    filter: var(--card-shadow-land);
-    animation-timing-function: ease-out;
-  }
+  /* v18 — the 88 % / 95 % rebound keyframes (translateY 0.6px → 0.3px · scale 0.996) are gone:
+     72 % → 100 % lands in one smooth, heavy ease-out with zero bounce. */
   100% {
     transform: perspective(1100px) translateY(0) rotateX(0deg) rotateY(0deg) scale(1);
     filter: var(--card-shadow);
@@ -713,26 +728,11 @@ button:disabled { cursor: default; }
   28% { transform: perspective(1100px) rotateY(0deg); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
   36% { transform: perspective(1100px) rotateY(-9deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
   44% { transform: perspective(1100px) rotateY(30deg); animation-timing-function: cubic-bezier(0.35, 0.05, 0.45, 1); }
+  /* the back crosses 90° at 50.67 % → 597.9 ms (v18 badge reveal = 598 ms) */
   52% { transform: perspective(1100px) rotateY(92deg); animation-timing-function: cubic-bezier(0.3, 0.1, 0.35, 1); }
   64% { transform: perspective(1100px) rotateY(158deg); animation-timing-function: cubic-bezier(0.25, 0.4, 0.35, 1); }
-  74% { transform: perspective(1100px) rotateY(183deg); animation-timing-function: cubic-bezier(0.3, 0.2, 0.3, 1); }
-  84% { transform: perspective(1100px) rotateY(178deg); animation-timing-function: ease-out; }
+  /* v18 — the 74 % 183° / 84 % 178° overshoot wobble is gone: 158° → 180° in one decelerating arc */
   100% { transform: perspective(1100px) rotateY(180deg); }
-}
-
-@keyframes faceReveal3D {
-  0% { transform: scale(0.97); filter: brightness(1.32); }
-  48% { transform: scale(0.985); filter: brightness(1.2); }
-  72% { transform: scale(1.03); filter: brightness(1.05); }
-  88% { transform: scale(1.012); filter: brightness(1); }
-  100% { transform: scale(1); filter: brightness(1); }
-}
-
-@keyframes cinemaSheenFade {
-  0%, 38% { opacity: 0; }
-  50% { opacity: 1; }
-  82% { opacity: 1; }
-  100% { opacity: 0; }
 }
 
 /* soft ground shadow on the felt (slot pseudo-element) — spreads as the card lifts, thins as it lands */
@@ -749,7 +749,7 @@ button:disabled { cursor: default; }
   z-index: 0;
   opacity: 0;
   will-change: transform, opacity, filter;
-  animation: cardGroundShadow 0.82s both;
+  animation: cardGroundShadow 1.18s both; /* v18 — 820 ms → 1180 ms, synced with cardLiftOpen */
 }
 @keyframes cardGroundShadow {
   0% {
