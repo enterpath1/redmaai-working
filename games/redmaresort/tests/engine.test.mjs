@@ -28,7 +28,12 @@ import {
   buildDerivedRoads,
   formatRed,
   shortRed,
+  jackpotNaturalPairs,
+  pickJackpotMissionCards,
+  jackpotGap,
+  isJackpotMatch,
 } from '../engine.js';
+import { LocalTableAdapter, normalizeJackpotCards } from '../state.js';
 
 const results = [];
 function check(name, cond, detail = '') {
@@ -501,6 +506,147 @@ export function runTests() {
       (nextP[k].cells.length === dr[k].cells.length || nextP[k].cells.length === dr[k].cells.length + 1) &&
       (nextB[k].cells.length === dr[k].cells.length || nextB[k].cells.length === dr[k].cells.length + 1));
     check('Ask Road replay: appending one hypothetical P or B adds at most one derived mark per road', deriveGrow);
+  }
+
+  /* ------------------------------------------- v23 JACKPOT MISSION ---- */
+  {
+    const rng = createRng(20270102);
+    const pairs = jackpotNaturalPairs();
+    check('v23 jackpot pairs: only distinct cards forming Natural 8 or Natural 9', pairs.length > 100 && pairs.every(([a, b]) => {
+      const t = (cardValue(a) + cardValue(b)) % 10;
+      return (t === 8 || t === 9) && !(a.r === b.r && a.s === b.s);
+    }), pairs.length);
+    let okDraw = true;
+    const seenFaces = new Set();
+    for (let i = 0; i < 400; i++) {
+      const c = pickJackpotMissionCards(rng);
+      const t = (cardValue(c[0]) + cardValue(c[1])) % 10;
+      if (!(c.length === 2 && (t === 8 || t === 9) && !(c[0].r === c[1].r && c[0].s === c[1].s) && SUITS.includes(c[0].s) && RANKS.includes(c[0].r))) okDraw = false;
+      seenFaces.add(c[0].r + c[0].s);
+      seenFaces.add(c[1].r + c[1].s);
+    }
+    check('v23 pickJackpotMissionCards: 400 random missions are all Natural 8/9 distinct-card pairs', okDraw);
+    check('v23 pickJackpotMissionCards: spreads across the deck (≥ 40 distinct card faces in 400 draws)', seenFaces.size >= 40, seenFaces.size);
+    const g1 = createRng(99);
+    const g2 = createRng(99);
+    eq('v23 jackpotGap deterministic for a seed', Array.from({ length: 12 }, () => jackpotGap(g1)), Array.from({ length: 12 }, () => jackpotGap(g2)));
+    const gaps = new Set(Array.from({ length: 600 }, () => jackpotGap(rng)));
+    check('v23 jackpotGap only 5..10 and hits both ends', [...gaps].every((n) => n >= 5 && n <= 10) && gaps.has(5) && gaps.has(10), [...gaps].sort().join(','));
+    check('v23 isJackpotMatch: order irrelevant exact rank+suit', isJackpotMatch([{ r: '9', s: 'H' }, { r: 'K', s: 'S' }], [{ r: 'K', s: 'S' }, { r: '9', s: 'H' }]) === true);
+    check('v23 isJackpotMatch: same ranks, different suits → false', isJackpotMatch([{ r: '9', s: 'H' }, { r: 'K', s: 'D' }], [{ r: 'K', s: 'S' }, { r: '9', s: 'H' }]) === false);
+    check('v23 isJackpotMatch: same suit different rank → false', isJackpotMatch([{ r: '9', s: 'H' }, { r: 'K', s: 'S' }], [{ r: '8', s: 'S' }, { r: '9', s: 'H' }]) === false);
+    eq('v23 normalizeJackpotCards accepts "KS"/"9H" strings', normalizeJackpotCards(['KS', '9H']), [{ r: 'K', s: 'S' }, { r: '9', s: 'H' }]);
+    check('v23 normalizeJackpotCards rejects duplicate / invalid cards', normalizeJackpotCards(['KS', 'KS']) === null && normalizeJackpotCards(['KS']) === null && normalizeJackpotCards(['ZZ', '9H']) === null);
+  }
+  {
+    // adapter: 5~10 round schedule · mission clearing · no bonus leak across 45 auto rounds
+    const a = new LocalTableAdapter({ storage: null, seed: 20270102 });
+    const firstNext = a.getSnapshot().jackpot.nextRound;
+    check('v23 fresh table: first mission scheduled 5..10 rounds ahead', firstNext >= 5 && firstNext <= 10, firstNext);
+    const missionRounds = [];
+    let prevMission = null;
+    let allOk = true;
+    for (let i = 0; i < 45; i++) {
+      const r = a.sendAction({ type: 'DEAL_OPENING' });
+      if (!r.ok) { allOk = false; break; }
+      a.sendAction({ type: 'SELECT_CHIP', amount: 1000 });
+      const bid = a.sendAction({ type: 'PLACE_BET', bet: 'player' });
+      if (!bid.ok) { allOk = false; break; }
+      const rnd = a.getSnapshot().round;
+      if (rnd.mission) {
+        missionRounds.push(rnd.roundNo);
+        if (prevMission == null && !(rnd.roundNo >= 5 && rnd.roundNo <= 10)) allOk = false;
+        if (prevMission != null && !(rnd.roundNo - prevMission >= 5 && rnd.roundNo - prevMission <= 10)) allOk = false;
+        prevMission = rnd.roundNo;
+      }
+      const d = a.sendAction({ type: 'DEAL' });
+      const st = a.sendAction({ type: 'SETTLE' });
+      if (!d.ok || !st.ok) { allOk = false; break; }
+      if (a.getSnapshot().jackpot.current !== null) allOk = false;
+    }
+    check('v23 adapter: 45 auto rounds — missions fire every 5..10 rounds and clear on settle', allOk && missionRounds.length >= 4 && missionRounds.length <= 9, missionRounds.join(','));
+  }
+  {
+    // exact match → stake ×10 bonus, credited apart from the regular payout
+    const a = new LocalTableAdapter({ storage: null, seed: 7 });
+    a.shoe = createStackedShoe(['9H', '2C', 'KS', '3D']); // P: 9♥ K♠ = natural 9 · B: 2♣ 3♦ = 5
+    a.sendAction({ type: 'DEAL_OPENING' });
+    const forced = a.sendAction({ type: 'FORCE_JACKPOT_MISSION', cards: ['KS', '9H'] }); // reversed order
+    check('v23 FORCE_JACKPOT_MISSION attaches mission to the current pre-dealt round', forced.ok && forced.mode === 'current' && !!a.getSnapshot().round.mission);
+    a.sendAction({ type: 'SELECT_CHIP', amount: 10000 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'player' });
+    a.sendAction({ type: 'DEAL' });
+    const dealSnap = a.getSnapshot();
+    check('v23 exact-match round is a PLAYER natural win', dealSnap.round.winner === 'player' && dealSnap.round.natural === true && dealSnap.round.playerTotal === 9);
+    a.sendAction({ type: 'SETTLE' });
+    const s1 = a.getSnapshot();
+    const jp1 = s1.lastResult.jackpot;
+    check('v23 JACKPOT hit: exact match (order irrelevant) → hit · multiplier 10 · stake 10,000 → bonus 100,000',
+      !!jp1 && jp1.hit === true && jp1.exact === true && jp1.multiplier === 10 && jp1.bonusTotal === 100000 && jp1.winners.length === 1 && jp1.winners[0].stake === 10000 && jp1.winners[0].bonus === 100000, JSON.stringify(jp1));
+    eq('v23 balance after jackpot = deposit − stake + regular win + ×10 bonus (210,000)', s1.seats[0].balance, 210000);
+    eq('v23 regular net stays separate from the jackpot bonus (net +10,000)', s1.lastResult.payouts[0].net, 10000);
+    check('v23 jackpot.current cleared after settle', s1.jackpot.current === null);
+  }
+  {
+    // same ranks, different suit → normal win only, NO jackpot
+    const a = new LocalTableAdapter({ storage: null, seed: 8 });
+    a.shoe = createStackedShoe(['9H', '2C', 'KS', '3D']);
+    a.sendAction({ type: 'DEAL_OPENING' });
+    a.sendAction({ type: 'FORCE_JACKPOT_MISSION', cards: [{ r: 'K', s: 'D' }, { r: '9', s: 'H' }] });
+    a.sendAction({ type: 'SELECT_CHIP', amount: 10000 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'player' });
+    a.sendAction({ type: 'DEAL' });
+    a.sendAction({ type: 'SETTLE' });
+    const s = a.getSnapshot();
+    check('v23 same numbers different suit: exact=false · hit=false · no bonus', !!s.lastResult.jackpot && s.lastResult.jackpot.exact === false && s.lastResult.jackpot.hit === false && s.lastResult.jackpot.bonusTotal === 0);
+    eq('v23 normal win only: 100,000 − 10,000 + 20,000 = 110,000', s.seats[0].balance, 110000);
+  }
+  {
+    // exact match but the player did NOT bet the winning side → no jackpot
+    const a = new LocalTableAdapter({ storage: null, seed: 9 });
+    a.shoe = createStackedShoe(['9H', '2C', 'KS', '3D']);
+    a.sendAction({ type: 'DEAL_OPENING' });
+    a.sendAction({ type: 'FORCE_JACKPOT_MISSION', cards: ['9H', 'KS'] });
+    a.sendAction({ type: 'SELECT_CHIP', amount: 5000 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'banker' });
+    a.sendAction({ type: 'DEAL' });
+    a.sendAction({ type: 'SETTLE' });
+    const s = a.getSnapshot();
+    check('v23 exact match but bet on the losing side → exact=true · hit=false · no bonus', s.lastResult.jackpot.exact === true && s.lastResult.jackpot.hit === false && s.lastResult.jackpot.winners.length === 0);
+    eq('v23 losing-side bet balance 95,000 (no jackpot)', s.seats[0].balance, 95000);
+  }
+  {
+    // 2 seats: only the winning-side stake earns the ×10 bonus
+    const a = new LocalTableAdapter({ storage: null, seed: 10 });
+    a.sendAction({ type: 'SET_MODE', mode: 2 });
+    a.shoe = createStackedShoe(['9H', '2C', 'KS', '3D']);
+    a.sendAction({ type: 'DEAL_OPENING' });
+    a.sendAction({ type: 'FORCE_JACKPOT_MISSION', cards: ['KS', '9H'] });
+    a.sendAction({ type: 'SELECT_CHIP', amount: 10000 });
+    a.sendAction({ type: 'SELECT_SEAT', index: 0 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'player' });
+    a.sendAction({ type: 'PLACE_BET', bet: 'banker' });
+    a.sendAction({ type: 'SELECT_SEAT', index: 1 });
+    a.sendAction({ type: 'SELECT_CHIP', amount: 5000 });
+    a.sendAction({ type: 'PLACE_BET', bet: 'banker' });
+    a.sendAction({ type: 'DEAL' });
+    a.sendAction({ type: 'SETTLE' });
+    const s = a.getSnapshot();
+    check('v23 2 seats: only the winning-side stake earns ×10 (seat0 player 10,000 → 100,000; seat1 no win)',
+      s.lastResult.jackpot.hit === true && s.lastResult.jackpot.bonusTotal === 100000 && s.lastResult.jackpot.winners.length === 1 && s.lastResult.jackpot.winners[0].seatIndex === 0,
+      JSON.stringify(s.lastResult.jackpot));
+    eq('v23 2 seats balances (200,000 · 95,000)', s.seats.map((x) => x.balance), [200000, 95000]);
+  }
+  {
+    // forced mission queued for the NEXT dealt round (no current round) + schedule jumps 5..10 after it
+    const a = new LocalTableAdapter({ storage: null, seed: 11 });
+    a.shoe = createStackedShoe(['9H', '2C', 'KS', '3D']);
+    const q = a.sendAction({ type: 'FORCE_JACKPOT_MISSION', cards: ['KS', '9H'] });
+    check('v23 forced mission with no round → queued for the next dealt round', q.ok && q.mode === 'next');
+    a.sendAction({ type: 'DEAL_OPENING' });
+    const s = a.getSnapshot();
+    check('v23 queued mission appears on the next DEAL_OPENING with the forced cards', !!s.round.mission && s.round.mission.cards[0].r === 'K' && s.round.mission.cards[0].s === 'S' && s.round.mission.cards[1].r === '9' && s.round.mission.cards[1].s === 'H');
+    check('v23 next mission rescheduled 5..10 rounds after this one', s.jackpot.nextRound >= s.round.roundNo + 5 && s.jackpot.nextRound <= s.round.roundNo + 10, s.jackpot.nextRound);
   }
 
   /* ---------------------------------------------------- formatting ----- */

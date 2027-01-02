@@ -86,6 +86,66 @@ export function cardLabel(card) {
   return `${card.r}${suit}`;
 }
 
+/** v23 — suit glyph first (♠K · ♥9) for the JACKPOT MISSION plaque. */
+export function cardGlyphLabel(card) {
+  const suit = { S: '♠', H: '♥', D: '♦', C: '♣' }[card.s] || card.s;
+  return `${suit}${card.r}`;
+}
+
+/* ----------------------------------------------- v23 JACKPOT MISSION ---- */
+/**
+ * v23 — REDMA JACKPOT MISSION ×10
+ *   · 5~10판마다 랜덤 1번 발동 (jackpotGap → 5..10).
+ *   · 미션 카드는 정통 Natural 8 / Natural 9 를 이루는 실제 서로 다른 2장.
+ *   · 유저가 PLAYER/BANKER 에 베팅해 이기고, 이긴 쪽 첫 두 장이 미션 카드 2장과
+ *     숫자+무늬 완전 일치(순서 무관)하면 그 승리 베팅금 × 10 보너스.
+ */
+export const JACKPOT_MULTIPLIER = 10;
+export const JACKPOT_MIN_GAP = 5;
+export const JACKPOT_MAX_GAP = 10;
+
+/** Round gap until the next mission: 5..10 rounds inclusive. */
+export function jackpotGap(rng = Math.random) {
+  const span = JACKPOT_MAX_GAP - JACKPOT_MIN_GAP + 1;
+  const n = Math.floor((Number(rng()) || 0) * span);
+  return JACKPOT_MIN_GAP + Math.max(0, Math.min(span - 1, n));
+}
+
+let _jackpotPairs = null;
+/** All distinct 2-card pairs (one 52-card deck) whose baccarat values total Natural 8 or 9. */
+export function jackpotNaturalPairs() {
+  if (_jackpotPairs) return _jackpotPairs;
+  const deck = [];
+  for (const s of SUITS) for (const r of RANKS) deck.push({ r, s });
+  const out = [];
+  for (let i = 0; i < deck.length; i++) {
+    for (let j = i + 1; j < deck.length; j++) {
+      const t = (rankValue(deck[i].r) + rankValue(deck[j].r)) % 10;
+      if (t === 8 || t === 9) out.push([deck[i], deck[j]]);
+    }
+  }
+  _jackpotPairs = out;
+  return out;
+}
+
+/** Random mission pair — two real, distinct cards forming a Natural 8 or Natural 9. */
+export function pickJackpotMissionCards(rng = Math.random) {
+  const pairs = jackpotNaturalPairs();
+  const idx = Math.max(0, Math.min(pairs.length - 1, Math.floor((Number(rng()) || 0) * pairs.length)));
+  const [a, b] = pairs[idx];
+  return [{ r: a.r, s: a.s }, { r: b.r, s: b.s }];
+}
+
+/** Exact rank + suit match of two two-card hands — order irrelevant ([A,B] == [B,A]). */
+export function isJackpotMatch(cards, missionCards) {
+  if (!Array.isArray(cards) || !Array.isArray(missionCards)) return false;
+  if (cards.length < 2 || missionCards.length < 2) return false;
+  const key = (c) => `${c.r}${c.s}`;
+  const a = [key(cards[0]), key(cards[1])].sort().join('|');
+  const b = [key(missionCards[0]), key(missionCards[1])].sort().join('|');
+  return a === b;
+}
+
 /* ------------------------------------------------- third-card decisions --- */
 /**
  * Player third-card rule (applied only when neither side has a natural).

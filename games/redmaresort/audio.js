@@ -22,7 +22,7 @@
  *    (`redmaresort_bgm_track_v1` = 'mystic' default | 'velvet').
  * ========================================================================== */
 
-import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=22';
+import { MysticBgm, MYSTIC_BGM } from './mystic-bgm.js?v=23';
 
 const MUTE_KEY = 'redmaresort_baccarat_muted';
 const BGM_KEY = 'redmaresort_bgm_v1';
@@ -46,6 +46,18 @@ export const NATURAL_FANFARE = {
   durSec: 2.05,     // 약 2초 팡파레/차임
   duckMul: 0.5,     // 재생 중 BGM은 잠시 0.5배로 덕킹
   duckHoldMs: 1500,
+};
+/* v23 — JACKPOT MISSION ×10 : 확정 말 울음(1번 · "이이잉-!") + Web Audio 합성 전기 지지직 스파크 */
+export const JACKPOT_NEIGH = {
+  src: 'assets/jackpot-horse-neigh.mp3',
+  gain: 0.92,        // master(0.9) 통과 → 실효 ~0.83
+  duckMul: 0.5,
+  duckHoldMs: 1700,
+};
+export const JACKPOT_SPARK = {
+  durSec: 1.5,       // 등장 순간의 은은한 전기 지지직(1.5초)
+  humPeak: 0.04,
+  cracklePeak: 0.075,
 };
 export function normalizeBgmTrack(id) {
   return id === 'velvet' ? 'velvet' : 'mystic';
@@ -98,6 +110,19 @@ export class BaccaratAudio {
     this.fanfareTimer = null;
     this.bgmDuck = 1;
     this._duckTimer = null;
+    // v23 — JACKPOT MISSION audio (horse neigh buffer + synthesized electric spark)
+    this.neighBuffer = null;
+    this.neighPromise = null;
+    this.neighSource = null;
+    this.neighGain = null;
+    this.jackpot = {
+      neighPlays: 0,
+      neighBlocked: 0,
+      neighPlaying: false,
+      sparkPlays: 0,
+      sparkBlocked: 0,
+      lastEvent: null,
+    };
     if (bgm) this.attachBgm(bgm);
   }
 
@@ -118,6 +143,7 @@ export class BaccaratAudio {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, t, 0.02);
     }
     if (this.muted) this.stopVoice();
+    if (this.muted) this._stopNeighSource();
     this._syncBgm();
   }
 
@@ -323,6 +349,146 @@ export class BaccaratAudio {
         durSec: NATURAL_FANFARE.durSec,
       },
       bgmDuck: this.bgmDuck,
+    };
+  }
+
+  /* ------------------------------------------------- v23 JACKPOT audio --- */
+  _loadNeigh(ctx = this.ctx) {
+    if (!ctx || ctx.state === 'closed') return Promise.reject(new Error('no-ctx'));
+    if (this.neighBuffer) return Promise.resolve(this.neighBuffer);
+    if (this.neighPromise) return this.neighPromise;
+    const p = fetch(JACKPOT_NEIGH.src)
+      .then((r) => { if (!r.ok) throw new Error('http ' + r.status); return r.arrayBuffer(); })
+      .then((ab) => new Promise((res, rej) => {
+        try {
+          const pr = ctx.decodeAudioData(ab, (b) => res(b), (e) => rej(e || new Error('decode')));
+          if (pr && pr.then) pr.then(res, rej);
+        } catch (e) { rej(e); }
+      }))
+      .then((buf) => {
+        if (this.ctx === ctx) this.neighBuffer = buf;
+        this.neighPromise = null;
+        return buf;
+      }, (err) => { this.neighPromise = null; throw err; });
+    this.neighPromise = p;
+    return p;
+  }
+
+  /** v23 — 확정 1번 말 울음 ("이이잉-"). 🔊 음소거·BGM 설정 준수, 자동재생 차단 시 무에러 통과. */
+  playJackpotNeigh() {
+    this.jackpot.lastEvent = 'neigh';
+    if (this.muted) { this.jackpot.neighBlocked++; return false; }
+    if (!this.unlock()) { this.jackpot.neighBlocked++; return false; }
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed') { this.jackpot.neighBlocked++; return false; }
+    const start = (buf) => {
+      if (!buf || this.muted || !this.master || this.ctx !== ctx) return false;
+      this._stopNeighSource();
+      try {
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        const g = ctx.createGain();
+        g.gain.value = JACKPOT_NEIGH.gain;
+        src.connect(g); g.connect(this.master);
+        src.onended = () => {
+          if (this.neighSource === src) {
+            this.neighSource = null; this.neighGain = null; this.jackpot.neighPlaying = false;
+          }
+        };
+        src.start();
+        this.neighSource = src;
+        this.neighGain = g;
+        this.jackpot.neighPlaying = true;
+        this.jackpot.neighPlays++;
+        this.jackpot.lastEvent = 'neigh-start';
+        return true;
+      } catch (_e) { return false; }
+    };
+    this.duckBgm(JACKPOT_NEIGH.duckMul, JACKPOT_NEIGH.duckHoldMs);
+    if (this.neighBuffer) return start(this.neighBuffer);
+    this._loadNeigh(ctx).then(start).catch(() => { this.jackpot.neighBlocked++; });
+    return true;
+  }
+
+  _stopNeighSource() {
+    const src = this.neighSource;
+    this.neighSource = null;
+    this.neighGain = null;
+    this.jackpot.neighPlaying = false;
+    if (src) {
+      try { src.onended = null; src.stop(); } catch (_e) { /* ignore */ }
+      try { src.disconnect(); } catch (_e) { /* ignore */ }
+    }
+  }
+
+  /** v23 — Web Audio API 합성 전기 '지지직-' 스파크 (등장 순간, 은은하게 ~1.5초). */
+  playJackpotSpark(durSec = JACKPOT_SPARK.durSec) {
+    this.jackpot.lastEvent = 'spark';
+    if (this.muted) { this.jackpot.sparkBlocked++; return false; }
+    if (!this.unlock()) { this.jackpot.sparkBlocked++; return false; }
+    const ctx = this.ctx;
+    if (!ctx || ctx.state === 'closed' || !this.bus) { this.jackpot.sparkBlocked++; return false; }
+    const dur = Math.max(0.4, Math.min(4, Number(durSec) || JACKPOT_SPARK.durSec));
+    const t0 = this._now() + 0.02;
+    // 1) low electric hum — 62Hz saw through bandpass, swelling then dying away
+    try {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(60, t0);
+      osc.frequency.linearRampToValueAtTime(94, t0 + dur * 0.32);
+      osc.frequency.linearRampToValueAtTime(56, t0 + dur);
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 210; f.Q.value = 0.9;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.linearRampToValueAtTime(JACKPOT_SPARK.humPeak, t0 + 0.16);
+      g.gain.setValueAtTime(JACKPOT_SPARK.humPeak, t0 + dur * 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(f); f.connect(g); g.connect(this.bus);
+      osc.start(t0); osc.stop(t0 + dur + 0.08);
+    } catch (_e) { /* ignore */ }
+    // 2) crackle bursts — tiny high-pass noise ticks + occasional zap chirps
+    const n = 24;
+    for (let i = 0; i < n; i++) {
+      const p = i / n;
+      const tt = t0 + Math.pow(p, 0.9) * dur + Math.random() * 0.03;
+      const amp = (0.045 + Math.random() * 0.04) * (1 - p * 0.55);
+      try {
+        this._noise(tt, 0.016 + Math.random() * 0.03, {
+          type: 'highpass', freq: 2600 + Math.random() * 3200, q: 0.8, peak: amp, attack: 0.002,
+        });
+        if (i % 4 === 0) {
+          this._tone(tt, 1700 + Math.random() * 1500, 0.05, {
+            type: 'square', peak: 0.016, attack: 0.002, freqEnd: 620 + Math.random() * 320,
+          });
+        }
+      } catch (_e) { /* ignore */ }
+    }
+    this.jackpot.sparkPlays++;
+    this.jackpot.lastEvent = 'spark-start';
+    return true;
+  }
+
+  getJackpotState() {
+    const dur = this.neighBuffer ? Number(this.neighBuffer.duration.toFixed(2)) : 0;
+    return {
+      neigh: {
+        plays: this.jackpot.neighPlays,
+        blocked: this.jackpot.neighBlocked,
+        playing: !!this.jackpot.neighPlaying,
+        decoded: !!this.neighBuffer,
+        duration: dur,
+        src: JACKPOT_NEIGH.src,
+        gain: JACKPOT_NEIGH.gain,
+      },
+      spark: {
+        plays: this.jackpot.sparkPlays,
+        blocked: this.jackpot.sparkBlocked,
+        durSec: JACKPOT_SPARK.durSec,
+      },
+      muted: this.muted,
+      ctxState: this.ctx ? this.ctx.state : 'none',
+      lastEvent: this.jackpot.lastEvent,
     };
   }
 
@@ -635,6 +801,8 @@ export class BaccaratAudio {
     if (this.mystic) this.mystic.attach(this.ctx);
     // v13 — warm the natural-win voice buffers (tiny 1.4–1.8 s MP3s) so the first natural win speaks instantly
     try { this._loadVoice('player', this.ctx).catch(() => {}); this._loadVoice('banker', this.ctx).catch(() => {}); } catch (_e) { /* ignore */ }
+    // v23 — warm the JACKPOT horse neigh buffer (tiny 1.6 s MP3)
+    try { this._loadNeigh(this.ctx).catch(() => {}); } catch (_e) { /* ignore */ }
     // a real gesture unlocks the BGM bed too (autoplay policy)
     if (this._bgmWanted()) this._syncBgm();
     return true;

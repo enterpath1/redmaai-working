@@ -2379,3 +2379,386 @@ button:disabled { cursor: default; }
 @media (max-width: 360px) {
   .chip-btn { width: 37px; height: 37px; }
 }
+
+/* ══════════════════════════ v23 JACKPOT MISSION ×10 ══════════════════════════ */
+.jackpot-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 31;
+  pointer-events: none;
+}
+.jp-arc-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  pointer-events: none;
+}
+.jp-arc-canvas.is-on { opacity: 1; }
+
+/* table-wide short quake (0.7s) — PLAYER / BANKER / letters / lines / cards all shake together */
+.table-zone.is-jp-shake { animation: jpTableShake 0.7s cubic-bezier(0.36, 0.07, 0.19, 0.97) both; }
+@keyframes jpTableShake {
+  0% { transform: translate(0, 0) rotate(0deg) scale(1); }
+  8% { transform: translate(-3px, 2px) rotate(-0.22deg) scale(1.006); }
+  17% { transform: translate(3px, -2px) rotate(0.2deg) scale(1.006); }
+  27% { transform: translate(-2.6px, -1.6px) rotate(-0.18deg) scale(1.006); }
+  38% { transform: translate(2.4px, 2px) rotate(0.16deg) scale(1.006); }
+  50% { transform: translate(-1.8px, 1.2px) rotate(-0.12deg) scale(1.004); }
+  62% { transform: translate(1.5px, -1.2px) rotate(0.1deg) scale(1.004); }
+  74% { transform: translate(-1px, 0.8px) rotate(-0.06deg) scale(1.002); }
+  86% { transform: translate(0.6px, -0.5px) rotate(0.03deg) scale(1.002); }
+  100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+
+/* ── centre plaque (0 ~ 2.2 s) ── */
+.jp-plaque {
+  position: absolute;
+  left: 50%;
+  top: 10.35cqw;
+  z-index: 2;
+  transform: translate(-50%, 0) scale(0.82);
+  transform-origin: 50% 50%;
+  opacity: 0;
+  transition: transform 0.5s cubic-bezier(0.18, 1.12, 0.3, 1), opacity 0.32s ease;
+  will-change: transform, opacity;
+}
+.jp-plaque.is-on { transform: translate(-50%, 0) scale(1); opacity: 1; }
+.jp-plaque.is-parked {
+  transform: translate(-50%, 0) translate(var(--jp-dx, -30cqw), var(--jp-dy, 10cqw)) scale(var(--jp-park-scale, 0.24));
+  opacity: 0;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.5s ease 0.1s;
+}
+.jp-plaque-inner {
+  position: relative;
+  padding: 0.6cqw 2.2cqw 0.7cqw;
+  border-radius: 1.05cqw;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 34%),
+    radial-gradient(120% 170% at 50% -40%, rgba(214, 176, 118, 0.3) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(180deg, #191b1f 0%, #0c0e12 46%, #050608 100%);
+  border: 0.15cqw solid rgba(214, 184, 120, 0.92);
+  box-shadow:
+    0 0.95cqw 2.4cqw rgba(0, 0, 0, 0.74),
+    0 0 1.7cqw rgba(246, 214, 140, 0.3),
+    inset 0 0.1cqw 0 rgba(255, 244, 214, 0.26),
+    inset 0 -0.14cqw 0.22cqw rgba(0, 0, 0, 0.82);
+  text-align: center;
+  white-space: nowrap;
+}
+.jp-plaque-inner::before {
+  content: '';
+  position: absolute;
+  inset: 0.24cqw;
+  border-radius: 0.78cqw;
+  border: 0.05cqw solid rgba(246, 227, 176, 0.42);
+  pointer-events: none;
+}
+.jp-cap {
+  font-size: 0.72cqw;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  color: rgba(246, 227, 176, 0.82);
+  line-height: 1.2;
+}
+.jp-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: 2.42cqw;
+  letter-spacing: 0.075em;
+  line-height: 1.18;
+  background: linear-gradient(180deg, #fff7dc 0%, #f3d99f 46%, #c79c55 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0.08cqw 0.1cqw rgba(0, 0, 0, 0.85));
+}
+.jp-title b {
+  font-size: 2.86cqw;
+  background: linear-gradient(180deg, #ffffff 0%, #d9f6ff 40%, #7fe6ff 75%, #f3d99f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+.jp-cards {
+  display: flex;
+  justify-content: center;
+  gap: 0.55cqw;
+  margin-top: 0.5cqw;
+}
+.jp-card {
+  position: relative;
+  display: block;
+  width: 7.5cqw;
+  aspect-ratio: 210 / 293;
+  border-radius: 0.56cqw;
+  overflow: hidden;
+  background: #fbf6ea;
+  box-shadow:
+    0 0 0 0.14cqw rgba(246, 227, 176, 0.92),
+    0 0.5cqw 1.1cqw rgba(0, 0, 0, 0.66),
+    0 0 1.5cqw rgba(246, 214, 140, 0.42);
+}
+.jp-card img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.jp-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(112deg, transparent 34%, rgba(255, 247, 220, 0.38) 48%, rgba(140, 238, 255, 0.22) 54%, transparent 68%);
+  transform: translateX(-120%);
+  animation: jpCardShine 2.2s ease-in-out 0.35s infinite;
+  pointer-events: none;
+}
+@keyframes jpCardShine {
+  0%, 55% { transform: translateX(-120%); }
+  100% { transform: translateX(120%); }
+}
+
+/* ── parked mini capsule (2.2 ~ 2.75 s → round end) ── */
+.jp-mini {
+  position: absolute;
+  left: 20.5cqw;
+  top: 7.15cqw;
+  z-index: 2;
+  opacity: 0;
+  transform: translateY(-0.5cqw) scale(0.9);
+  transition: opacity 0.3s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+.jp-mini.is-show { opacity: 1; transform: none; }
+.jp-mini-inner {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42cqw;
+  padding: 0.36cqw 0.72cqw 0.36cqw 0.6cqw;
+  border-radius: 0.9cqw;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0) 40%),
+    linear-gradient(180deg, #17191d 0%, #0b0d11 52%, #050608 100%);
+  border: 0.1cqw solid rgba(232, 203, 142, 0.88);
+  box-shadow:
+    0 0.32cqw 0.85cqw rgba(0, 0, 0, 0.66),
+    0 0 0.9cqw rgba(246, 214, 140, 0.26),
+    inset 0 0.07cqw 0 rgba(255, 244, 214, 0.22);
+  white-space: nowrap;
+}
+.jp-mini-inner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(108deg, transparent 32%, rgba(255, 242, 196, 0.34) 48%, rgba(140, 238, 255, 0.22) 56%, transparent 72%);
+  transform: translateX(-130%);
+  animation: jpMiniGlint 2.1s ease-in-out infinite;
+  pointer-events: none;
+}
+@keyframes jpMiniGlint {
+  0%, 46% { transform: translateX(-130%); }
+  82%, 100% { transform: translateX(130%); }
+}
+.jp-mini.is-show .jp-mini-inner { animation: jpMiniPulse 1.5s ease-in-out infinite alternate; }
+@keyframes jpMiniPulse {
+  0% { box-shadow: 0 0.32cqw 0.85cqw rgba(0, 0, 0, 0.66), 0 0 0.7cqw rgba(246, 214, 140, 0.22), inset 0 0.07cqw 0 rgba(255, 244, 214, 0.22); }
+  100% { box-shadow: 0 0.32cqw 0.85cqw rgba(0, 0, 0, 0.66), 0 0 1.35cqw rgba(255, 226, 150, 0.52), 0 0 0.9cqw rgba(127, 230, 255, 0.28), inset 0 0.07cqw 0 rgba(255, 244, 214, 0.3); }
+}
+.jp-mini-tag {
+  font-size: 0.72cqw;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #f3d99f;
+  text-shadow: 0 0 0.5cqw rgba(246, 214, 140, 0.55);
+  margin-right: 0.12cqw;
+}
+.jp-mini-card {
+  display: block;
+  width: 2.55cqw;
+  aspect-ratio: 210 / 293;
+  border-radius: 0.26cqw;
+  overflow: hidden;
+  background: #fbf6ea;
+  box-shadow: 0 0 0 0.07cqw rgba(246, 227, 176, 0.9), 0 0.14cqw 0.34cqw rgba(0, 0, 0, 0.6);
+  flex: none;
+}
+.jp-mini-card img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.jp-mini-x {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: 1.56cqw;
+  line-height: 1;
+  margin-left: 0.12cqw;
+  background: linear-gradient(180deg, #ffffff 0%, #d9f6ff 42%, #7fe6ff 78%, #f3d99f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 0.4cqw rgba(127, 230, 255, 0.45));
+}
+
+.banner.is-jackpot .banner-seats { border-left: none; padding-left: 0; }
+
+
+/* ══════════════════════════ v23 — 테이블 하단 즉시 리필 필 (보유 레드 바로 옆) ══════════════════════════ */
+.table-refill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.18cqw;
+  height: 1.9cqw;
+  padding: 0 0.66cqw 0 0.5cqw;
+  border-radius: 999px;
+  flex: none;
+  white-space: nowrap;
+  font-family: inherit;
+  font-size: 0.84cqw;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.18s, border-color 0.18s, box-shadow 0.18s, color 0.18s, transform 0.12s, filter 0.18s;
+}
+.table-refill .tr-plus { font-size: 0.98cqw; font-weight: 800; line-height: 1; margin-top: -0.04cqw; }
+.table-refill:active { transform: scale(0.94); }
+/* balance ≥ 1,000 — 차분한 잠금 톤이지만 항상 클릭 가능(누르면 안내 토스트) */
+.table-refill.is-locked {
+  color: rgba(236, 215, 162, 0.62);
+  background: linear-gradient(180deg, rgba(246, 227, 176, 0.09), rgba(246, 227, 176, 0.02));
+  border: 0.08cqw solid rgba(214, 184, 120, 0.38);
+  box-shadow: inset 0 0.06cqw 0 rgba(255, 255, 255, 0.08);
+  filter: saturate(0.72);
+}
+.table-refill.is-locked:hover { color: rgba(246, 227, 176, 0.88); border-color: rgba(232, 203, 142, 0.66); }
+/* balance < 1,000 — 붉은 골드 강조 + 은은한 펄스 */
+.table-refill.is-low {
+  color: #2a1006;
+  background: linear-gradient(180deg, #ffd98a 0%, #f0a24a 46%, #d4553c 100%);
+  border: 0.08cqw solid rgba(255, 226, 150, 0.95);
+  box-shadow: inset 0 0.08cqw 0 rgba(255, 255, 255, 0.55), 0 0 0.9cqw rgba(255, 120, 70, 0.55), 0 0.2cqw 0.5cqw rgba(0, 0, 0, 0.5);
+  text-shadow: 0 0.04cqw 0 rgba(255, 240, 200, 0.5);
+  animation: tableRefillPulse 1.25s ease-in-out infinite;
+}
+@keyframes tableRefillPulse {
+  0%, 100% { box-shadow: inset 0 0.08cqw 0 rgba(255, 255, 255, 0.55), 0 0 0 0 rgba(255, 150, 80, 0.72), 0 0 0.9cqw rgba(255, 120, 70, 0.5), 0 0.2cqw 0.5cqw rgba(0, 0, 0, 0.5); }
+  50% { box-shadow: inset 0 0.08cqw 0 rgba(255, 255, 255, 0.55), 0 0 0 0.42cqw rgba(255, 150, 80, 0), 0 0 1.3cqw rgba(255, 120, 70, 0.78), 0 0.2cqw 0.5cqw rgba(0, 0, 0, 0.5); }
+}
+
+/* leaving: fade the whole event overlay cleanly at round end */
+.jackpot-fx.is-leaving .jp-mini { opacity: 0; transform: translateY(-0.35cqw) scale(0.94); transition: opacity 0.42s ease, transform 0.42s ease; }
+.jackpot-fx.is-leaving .jp-arc-canvas { opacity: 0; }
+
+/* ── JACKPOT ×10! result banner (gold / cyan, clearly apart from the regular win) ── */
+.banner.is-jackpot {
+  flex-direction: column;
+  gap: 0.5cqw;
+  padding: 0.85cqw 1.8cqw 0.95cqw;
+  border-color: rgba(127, 230, 255, 0.55);
+  background:
+    radial-gradient(120% 180% at 50% -30%, rgba(127, 230, 255, 0.2) 0%, rgba(0, 0, 0, 0) 58%),
+    linear-gradient(180deg, rgba(24, 21, 12, 0.96), rgba(4, 12, 10, 0.96));
+  animation: bannerIn 0.34s var(--ease-out) both, jpBannerGlow 1.05s ease-in-out infinite alternate;
+}
+@keyframes jpBannerGlow {
+  0% { box-shadow: 0 0.8cqw 2.2cqw rgba(0, 0, 0, 0.66), 0 0 1.8cqw rgba(246, 214, 140, 0.36), 0 0 1.2cqw rgba(127, 230, 255, 0.24), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.16); }
+  100% { box-shadow: 0 0.8cqw 2.2cqw rgba(0, 0, 0, 0.66), 0 0 3cqw rgba(255, 226, 150, 0.62), 0 0 2.2cqw rgba(127, 230, 255, 0.46), inset 0 0.08cqw 0 rgba(255, 255, 255, 0.22); }
+}
+.banner-jp { display: flex; flex-direction: column; align-items: center; gap: 0.12cqw; }
+.banner-jp .bj-title {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-weight: 700;
+  font-size: 3.05cqw;
+  letter-spacing: 0.08em;
+  line-height: 1.06;
+  background: linear-gradient(180deg, #fffbe8 0%, #ffe08a 42%, #f0b64e 78%, #c98a2e 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0.1cqw 0.16cqw rgba(0, 0, 0, 0.8)) drop-shadow(0 0 0.9cqw rgba(246, 214, 140, 0.55));
+  animation: jpTitlePop 0.5s cubic-bezier(0.18, 1.25, 0.3, 1) both;
+}
+.banner-jp .bj-title b {
+  font-size: 3.4cqw;
+  background: linear-gradient(180deg, #ffffff 0%, #d9f6ff 45%, #7fe6ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+@keyframes jpTitlePop {
+  0% { opacity: 0; transform: scale(0.6) translateY(0.4cqw); }
+  70% { opacity: 1; transform: scale(1.06); }
+  100% { opacity: 1; transform: scale(1); }
+}
+.banner-jp .bj-cards { font-size: 1.02cqw; font-weight: 800; letter-spacing: 0.05em; color: #cdefff; }
+.banner-jp-pay {
+  padding: 0.2cqw 1cqw 0.24cqw;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(246, 214, 140, 0.2), rgba(246, 214, 140, 0.06));
+  border: 0.1cqw solid rgba(246, 214, 140, 0.85);
+  color: #ffeab6;
+  font-size: 1.16cqw;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 1.1cqw rgba(246, 214, 140, 0.35), inset 0 0.06cqw 0 rgba(255, 255, 255, 0.18);
+}
+.banner-jp-pay b { font-family: Georgia, 'Times New Roman', serif; font-size: 1.42cqw; color: #fff6d8; }
+.banner-jp-pay i { font-style: normal; font-weight: 700; color: rgba(205, 239, 255, 0.9); font-size: 0.92cqw; margin-left: 0.3cqw; }
+
+/* ── mobile 390 : plaque stays inside the band · mini capsule directly below the dealer tray (left) ── */
+@media (orientation: portrait), (max-width: 960px) {
+  .jp-plaque { top: 9.6cqw; }
+  .jp-plaque-inner {
+    padding: 1.5cqw 3cqw 1.8cqw;
+    border-radius: 3cqw;
+    border-width: 0.45cqw;
+    box-shadow:
+      0 2.8cqw 7cqw rgba(0, 0, 0, 0.74),
+      0 0 5cqw rgba(246, 214, 140, 0.3),
+      inset 0 0.3cqw 0 rgba(255, 244, 214, 0.26),
+      inset 0 -0.4cqw 0.65cqw rgba(0, 0, 0, 0.82);
+  }
+  .jp-plaque-inner::before { inset: 0.7cqw; border-radius: 2.3cqw; border-width: 0.16cqw; }
+  .jp-cap { font-size: 2.1cqw; letter-spacing: 0.26em; }
+  .jp-title { font-size: 5.25cqw; letter-spacing: 0.05em; }
+  .jp-title b { font-size: 6.1cqw; }
+  .jp-cards { gap: 1.6cqw; margin-top: 1.3cqw; }
+  .jp-card {
+    width: 15.2cqw;
+    border-radius: 1.6cqw;
+    box-shadow: 0 0 0 0.4cqw rgba(246, 227, 176, 0.92), 0 1.4cqw 3cqw rgba(0, 0, 0, 0.66), 0 0 4cqw rgba(246, 214, 140, 0.42);
+  }
+  .jp-mini { left: 1.4cqw; top: 5.85cqw; }
+  .jp-mini-inner {
+    gap: 0.7cqw;
+    padding: 0.9cqw 1.1cqw 0.9cqw 1.0cqw;
+    border-radius: 2cqw;
+    border-width: 0.24cqw;
+    box-shadow: 0 0.9cqw 2.4cqw rgba(0, 0, 0, 0.66), 0 0 2.4cqw rgba(246, 214, 140, 0.26), inset 0 0.2cqw 0 rgba(255, 244, 214, 0.22);
+  }
+  .jp-mini.is-show .jp-mini-inner { animation-name: jpMiniPulseM; }
+  @keyframes jpMiniPulseM {
+    0% { box-shadow: 0 0.9cqw 2.4cqw rgba(0, 0, 0, 0.66), 0 0 1.8cqw rgba(246, 214, 140, 0.22), inset 0 0.2cqw 0 rgba(255, 244, 214, 0.22); }
+    100% { box-shadow: 0 0.9cqw 2.4cqw rgba(0, 0, 0, 0.66), 0 0 3.6cqw rgba(255, 226, 150, 0.52), 0 0 2.4cqw rgba(127, 230, 255, 0.28), inset 0 0.2cqw 0 rgba(255, 244, 214, 0.3); }
+  }
+  .jp-mini-tag { font-size: 1.66cqw; letter-spacing: 0.02em; margin-right: 0; }
+  .jp-mini-card { width: 5.9cqw; border-radius: 0.6cqw; box-shadow: 0 0 0 0.18cqw rgba(246, 227, 176, 0.9), 0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.6); }
+  .jp-mini-x { font-size: 3.6cqw; margin-left: 0; }
+  .banner.is-jackpot { gap: 1.2cqw; padding: 2.2cqw 4cqw 2.4cqw; border-radius: 3.4cqw; border-width: 1px; }
+  .banner-jp .bj-title { font-size: 7.2cqw; }
+  .banner-jp .bj-title b { font-size: 8.1cqw; }
+  .banner-jp .bj-cards { font-size: 2.6cqw; }
+  .banner-jp-pay { font-size: 3cqw; padding: 0.5cqw 2.4cqw 0.6cqw; border-width: 1px; }
+  .banner-jp-pay b { font-size: 3.7cqw; }
+  .banner-jp-pay i { font-size: 2.4cqw; }
+  .table-refill { height: 24px; padding: 0 9px 0 7px; gap: 2px; font-size: 11.5px; border-width: 1px; }
+  .table-refill .tr-plus { font-size: 13px; margin-top: -1px; }
+  .table-refill.is-locked { border-width: 1px; }
+  .table-refill.is-low { border-width: 1px; }
+}

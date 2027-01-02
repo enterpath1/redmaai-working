@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=22';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=22';
-import { BaccaratAudio } from './audio.js?v=22';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=23';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=23';
+import { BaccaratAudio } from './audio.js?v=23';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -29,7 +29,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=22';
+} from './cards.js?v=23';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -116,6 +116,14 @@ const els = {
   bannerScore: $('bannerScore'),
   bannerPairs: $('bannerPairs'),
   bannerSeats: $('bannerSeats'),
+  bannerJackpot: $('bannerJackpot'),
+  bannerJackpotCards: $('bannerJackpotCards'),
+  bannerJackpotPay: $('bannerJackpotPay'),
+  // v23 — JACKPOT MISSION ×10 overlay
+  jackpotFx: $('jackpotFx'),
+  jackpotArc: $('jackpotArc'),
+  jackpotPlaque: $('jackpotPlaque'),
+  jackpotMini: $('jackpotMini'),
   quickOpen: $('quickOpen'),
   squeezeHint: $('squeezeHint'),
   betBoard: $('betBoard'),
@@ -132,6 +140,7 @@ const els = {
   squeezeBtn: $('squeezeBtn'),
   bankValue: $('bankValue'),
   bankBetValue: $('bankBetValue'),
+  tableRefillBtn: $('tableRefillBtn'),
   beadPanel: $('beadPanel'),
   beadBox: $('beadBox'),
   bigroadPanel: $('bigroadPanel'),
@@ -220,6 +229,8 @@ const view = {
   openTimers: [],
   revealedAt: {},
   openStartedAt: {},
+  // v23 — JACKPOT MISSION ×10 state machine (idle → center → parked → idle)
+  jackpot: { active: false, roundId: null, cards: null, phase: 'idle', parkTimer: null, hideTimer: null, leaveTimer: null },
 };
 
 /* ============================================================================
@@ -263,6 +274,21 @@ function render(s) {
   if (els.bankBetValue) els.bankBetValue.textContent = formatRed(activeSeat.totalBet);
   if (els.betPillValue) els.betPillValue.textContent = formatRed(tableBet);
   if (els.betPill) els.betPill.classList.toggle('is-zero', tableBet <= 0);
+
+  // v23 — 테이블 하단 '보유 레드' 옆 즉시 리필 필: 항상 클릭 가능 · 1,000 미만이면 붉은 골드 강조+펄스(.is-low), 이상이면 차분한 잠금 톤(.is-locked)
+  if (els.tableRefillBtn) {
+    const lowBal = activeBalance < REFILL_MIN_BALANCE;
+    els.tableRefillBtn.disabled = false;
+    els.tableRefillBtn.classList.toggle('is-low', lowBal);
+    els.tableRefillBtn.classList.toggle('is-locked', !lowBal);
+    els.tableRefillBtn.title = lowBal ? `누르면 ${formatRed(REFILL_TARGET)} 레드로 리필` : '보유 레드 1,000 미만일 때 리필 가능';
+    els.tableRefillBtn.setAttribute(
+      'aria-label',
+      lowBal
+        ? `리필 — 잔액 ${formatRed(activeBalance)} 레드 → ${formatRed(REFILL_TARGET)} 레드`
+        : '리필 — 보유 레드 1,000 미만일 때 100,000 레드로 충전'
+    );
+  }
 
   // sound state
   els.soundBtn.setAttribute('aria-pressed', audio.isMuted() ? 'true' : 'false');
@@ -779,6 +805,13 @@ function startRound(round) {
   view.anchorActive = false;
 
   paintBadges(round);
+
+  // v23 — JACKPOT MISSION ×10: a mission round enters (centre plaque → top-left capsule) before betting starts
+  if (round && round.mission && Array.isArray(round.mission.cards)) {
+    maybeStartJackpotMission(round);
+  } else if (view.jackpot.active) {
+    endJackpotMission({ immediate: true });
+  }
 }
 
 /**
@@ -918,9 +951,11 @@ function openCardCinematic(key, item, round, token) {
  * v13 — 정통 스퀴즈 규칙: 유저가 베팅한 사이드의 카드만 스퀴즈 큐에 넣는다.
  *   · PLAYER / P.PAIR 베팅 → PLAYER 카드(P1·P2·[P3])만 스퀴즈 · BANKER 카드는 자동 오픈
  *   · BANKER / B.PAIR 베팅 → BANKER 카드(B1·B2·[B3])만 스퀴즈 · PLAYER 카드는 자동 오픈
- *   · 양쪽 베팅 → 베팅액이 큰 쪽 먼저(같으면 PLAYER → BANKER) 양쪽 스퀴즈
+ *   · 양쪽 베팅 → 양쪽 다 스퀴즈, 오픈 순서는 항상 PLAYER → BANKER (v23 고정)
  *   · TIE 단독 베팅(사이드 베팅 없음) → 양쪽 모두 자동 오픈
  *   · 3번째 추가 카드(히트)도 베팅한 사이드의 카드만 스퀴즈, 반대쪽 추가 카드는 자동 오픈
+ *   · v23 (steering fix) — 스퀴즈 모드에서도 오픈 순서는 항상 PLAYER (P1→P2) 먼저 → BANKER (B1→B2) 다음.
+ *     베팅액이 커도 BANKER가 PLAYER보다 먼저 열리지 않는다.
  */
 function betSidesFromRound(round) {
   let pMain = 0, bMain = 0, tie = 0, pPair = 0, bPair = 0;
@@ -935,18 +970,15 @@ function betSidesFromRound(round) {
   const player = pMain + pPair;
   const banker = bMain + bPair;
   const sides = [];
-  if (player > 0 && banker > 0) {
-    if (player >= banker) sides.push('P', 'B');
-    else sides.push('B', 'P');
-  } else if (player > 0) sides.push('P');
-  else if (banker > 0) sides.push('B');
+  if (player > 0) sides.push('P');
+  if (banker > 0) sides.push('B');
   return { player, banker, tie, main: { player: pMain, banker: bMain }, pair: { player: pPair, banker: bPair }, sides };
 }
 
-/** v20 — order the squeeze cards by the player's bet priority (bigger bet side first). */
+/** v20/v23 — squeeze queue order: PLAYER side first, then BANKER side; card index ascending. */
 function orderSqueezeItems(sides, items) {
   const queue = [];
-  for (const side of sides) for (const item of items) if (item.side === side) queue.push(item);
+  for (const side of ['P', 'B']) if (sides.includes(side)) for (const item of items) if (item.side === side) queue.push(item);
   return queue;
 }
 
@@ -1082,18 +1114,31 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
 
   // v20 — STAGE 1: the OPENING FOUR only (P1 B1 P2 B2). The 3rd-card slots stay EMPTY
   // and the spread stays a clean 2:2 — the layout never hints at a coming 3rd card.
+  // v23 (steering fix) — 정통 Punto Banco 오픈 순서는 스퀴즈 모드에서도 100% 고정:
+  //   항상 PLAYER (P1 → P2) 먼저 → BANKER (B1 → B2) 다음! (B가 P보다 먼저 열리는 일 0%)
+  //   · CASE 1  PLAYER 베팅 → P1·P2 스퀴즈(그동안 B1·B2는 뒷면 대기) → P2 완료 후 B1→B2 1.18 s 순차 자동 오픈
+  //   · CASE 2  BANKER 베팅 → P1→P2 1.18 s 순차 자동 오픈 → 완료 후 B1·B2 스퀴즈
+  //   · CASE 3  양쪽/타이/페어 → P1·P2 먼저(베팅한 사이드는 스퀴즈, 아니면 자동) → 그다음 B1·B2
   const base = slots.filter((it) => it.idx <= 2);
   const baseSqueeze = orderSqueezeItems(squeezeSides, base);
-  const baseAuto = base.filter((it) => !squeezeSides.includes(it.side));
   view.squeezeQueue = baseSqueeze.map((it) => ({ key: it.key, side: it.side, idx: it.idx }));
   const autoPad = isOpenMode || squeezeSides.length === 0 ? 240 : 160;
+  const squeezeSet = new Set(isOpenMode ? [] : squeezeSides);
+  const sideCards = (side) => base.filter((it) => it.side === side).sort((a, b) => a.idx - b.idx);
 
-  // 2) every base card NOT in the squeeze queue opens automatically (v22: 1.18 s each, fully sequential P1→P2→B1→B2)
-  await autoOpenStaggered(baseAuto, round, token, { pad: autoPad });
-  if (token !== view.seq) return;
-  // 3) squeeze every base card of the bet side(s), one after another
-  await squeezeSequential(baseSqueeze, round, token);
-  if (token !== view.seq) return;
+  // 2) PLAYER block FIRST (P1 → P2: squeeze when the player backed PLAYER, otherwise 1.18 s auto open)
+  // 3) BANKER block NEXT  (B1 → B2: stays FACE-DOWN until P2's squeeze has fully finished, then opens/squeezes)
+  for (const side of ['P', 'B']) {
+    const cards = sideCards(side);
+    if (!cards.length) continue;
+    if (squeezeSet.has(side)) {
+      await squeezeSequential(cards, round, token);
+      if (token !== view.seq) return;
+    } else {
+      await autoOpenStaggered(cards, round, token, { pad: autoPad });
+      if (token !== view.seq) return;
+    }
+  }
 
   // v20 — STAGE 2: Punto Banco is decided ONLY after the opening four are face-up.
   // NATURAL (8 or 9 on the first two cards of either side) → no more cards, settle now.
@@ -1385,7 +1430,7 @@ function naturalCardPool() {
   return naturalFx.imgs;
 }
 
-function playNaturalFx(winner) {
+function playNaturalFx(winner, { jackpot = false } = {}) {
   const cv = els.naturalFx;
   if (!cv || !cv.getContext) return false;
   const ctx = cv.getContext('2d');
@@ -1399,19 +1444,22 @@ function playNaturalFx(winner) {
   const now = performance.now();
   const rnd = (a, b) => a + Math.random() * (b - a);
   naturalFx.startedAt = now;
-  naturalFx.until = now + 2700;
+  naturalFx.until = now + (jackpot ? 3300 : 2700);
   naturalFx.lastWinner = winner;
+  naturalFx.jackpot = jackpot;
   naturalFx.runs += 1;
   naturalFx.peakParts = 0;
   naturalFx.firedBursts = 0;
   naturalFx.cardsDrawn = 0;
-  naturalFx.theme = winner === 'banker'
+  naturalFx.theme = jackpot
+    ? { a: '#ffd66b', b: '#ffe9ad', c: '#7fe9ff', accent: '#ffd66b' }
+    : winner === 'banker'
     ? { a: '#ff5a4a', b: '#ff8a6a', c: '#ffd66b', accent: '#ff6a55' }
     : { a: '#5aa8ff', b: '#9bd0ff', c: '#ffd66b', accent: '#6fb6ff' };
-  // fireworks: 5 staggered bursts across the upper-middle of the table
-  const bt = [0, 240, 480, 760, 1020];
-  const bx = [0.16, 0.5, 0.83, 0.31, 0.69];
-  const by = [0.3, 0.2, 0.3, 0.4, 0.42];
+  // fireworks: 5 staggered bursts across the upper-middle of the table (7 for JACKPOT ×10!)
+  const bt = jackpot ? [0, 180, 360, 560, 760, 980, 1180] : [0, 240, 480, 760, 1020];
+  const bx = jackpot ? [0.14, 0.86, 0.5, 0.28, 0.72, 0.45, 0.58] : [0.16, 0.5, 0.83, 0.31, 0.69];
+  const by = jackpot ? [0.32, 0.32, 0.18, 0.42, 0.42, 0.5, 0.24] : [0.3, 0.2, 0.3, 0.4, 0.42];
   naturalFx.bursts = bt.map((dt, k) => ({
     t: now + dt,
     x: W * (bx[k] + rnd(-0.04, 0.04)),
@@ -1599,6 +1647,8 @@ function naturalFxState() {
     running: naturalFx.running,
     runs: naturalFx.runs,
     lastWinner: naturalFx.lastWinner,
+    jackpot: !!naturalFx.jackpot,
+    theme: naturalFx.theme ? { ...naturalFx.theme } : null,
     parts: naturalFx.parts.length,
     peakParts: naturalFx.peakParts,
     bursts: naturalFx.bursts.length,
@@ -1773,10 +1823,407 @@ function sweepRoundChips(round) {
 }
 
 
+/* ═══════════════════ v23 — JACKPOT MISSION ×10 ═══════════════════
+ * 5~10판마다 랜덤 1번 (state.js: nextRound = round + 5..10), 직전 판이 끝나고 다음 판이 딜되는 순간:
+ *   0 ~ 2.2 s   테이블 전체 짧은 진동(0.7 s) + 마호가니 테두리를 따라 골드·시안 전기 아크(지지직-!)
+ *               + 중앙 옵시디언·브러시드 골드 명패 'JACKPOT MISSION ×10' + 내추럴 2장 미션 카드
+ *               + 확정 말 울음 1번 + 합성 전기 스파크 사운드
+ *   2.2 ~ 2.75 s 좌상단 빈 펠트(딜러 칩 트레이 왼쪽 — 모바일은 트레이 바로 아래 좌측)로 스르륵 축소 주차
+ *   ~ 정산        주차된 미니 캡슐(미션 2장 + ×10 반짝) + 전기 아크가 그 판이 끝날 때까지 유지 → 정산 순간 깔끔 소멸
+ * ========================================================================== */
+const JACKPOT_TIMING = { centerMs: 2200, parkMs: 600, fadeMs: 520 };
+const JP_RIM = { cx: 672, cy: 380, a: 728, b: 352, n: 2.5 };
+const jackpotArc = { on: false, raf: 0, frames: 0, ctx: null, lastDraw: 0 };
+
+/** Same superellipse as the mahogany rail (#artRail) → the electric arcs hug the table border. */
+function jpRimPoint(t) {
+  const c = Math.cos(t);
+  const s = Math.sin(t);
+  const e = 2 / JP_RIM.n;
+  return {
+    x: JP_RIM.cx + JP_RIM.a * Math.sign(c) * Math.pow(Math.abs(c), e),
+    y: JP_RIM.cy + JP_RIM.b * Math.sign(s) * Math.pow(Math.abs(s), e),
+  };
+}
+
+const JP_BOLTS = [
+  { color: '#ffd97a', core: '#fff0c4', alpha: 0.92, width: 3.2 },
+  { color: '#63e4ff', core: '#c9f8ff', alpha: 0.88, width: 2.6 },
+  { color: '#ffc85c', core: '#ffe9b4', alpha: 0.86, width: 2.2 },
+  { color: '#8deeff', core: '#e2fcff', alpha: 0.84, width: 2.0 },
+];
+
+function drawJackpotArcs(ctx, now) {
+  const W = 1344;
+  const H = 756;
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const T = Math.PI * 2;
+  const rimN = 240;
+  const pulse = 0.6 + 0.4 * Math.abs(Math.sin(now * 0.0052));
+  // restless rim trace (full loop) — thin cyan glow + flickering gold hairline right on the mahogany border
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.beginPath();
+    for (let i = 0; i <= rimN; i++) {
+      const p = jpRimPoint((i / rimN) * T);
+      const dx = p.x - JP_RIM.cx;
+      const dy = p.y - JP_RIM.cy;
+      const len = Math.hypot(dx, dy) || 1;
+      const j = (Math.random() - 0.5) * (pass === 0 ? 7 : 3.5);
+      const x = p.x + (dx / len) * j;
+      const y = p.y + (dy / len) * j;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = pass === 0 ? '#63e4ff' : '#ffd97a';
+    ctx.lineWidth = pass === 0 ? 5.4 : 1.7;
+    ctx.globalAlpha = (pass === 0 ? 0.3 : 0.7) * pulse;
+    ctx.stroke();
+  }
+  // jagged lightning bolts riding random stretches of the rim
+  for (let b = 0; b < 5; b++) {
+    const spec = JP_BOLTS[b % JP_BOLTS.length];
+    const start = Math.random() * T;
+    const span = T * (0.2 + Math.random() * 0.3);
+    const steps = 24 + Math.floor(Math.random() * 12);
+    const amp = 13 + Math.random() * 17;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const p = jpRimPoint(start + span * u);
+      const dx = p.x - JP_RIM.cx;
+      const dy = p.y - JP_RIM.cy;
+      const len = Math.hypot(dx, dy) || 1;
+      const env = Math.sin(Math.PI * u);
+      const r = Math.random();
+      const spike = (r < 0.2 ? (Math.random() - 0.5) * 2.3 : r < 0.45 ? (Math.random() < 0.5 ? -1 : 1) * 0.6 : Math.random() - 0.5) * amp * (0.3 + env);
+      pts.push({ x: p.x + (dx / len) * spike, y: p.y + (dy / len) * spike });
+    }
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    ctx.strokeStyle = spec.color;
+    ctx.lineWidth = spec.width * 4.6;
+    ctx.globalAlpha = spec.alpha * 0.36;
+    ctx.stroke();
+    ctx.strokeStyle = spec.core;
+    ctx.lineWidth = spec.width;
+    ctx.globalAlpha = spec.alpha;
+    ctx.stroke();
+    // an occasional short fork off the bolt
+    if (pts.length > 8) {
+      const k = 4 + Math.floor(Math.random() * (pts.length - 8));
+      const base = pts[k];
+      const ang = Math.random() * T;
+      const fl = 16 + Math.random() * 22;
+      ctx.beginPath();
+      ctx.moveTo(base.x, base.y);
+      ctx.lineTo(base.x + Math.cos(ang) * fl * 0.5 + (Math.random() - 0.5) * 10, base.y + Math.sin(ang) * fl * 0.5 + (Math.random() - 0.5) * 10);
+      ctx.lineTo(base.x + Math.cos(ang) * fl, base.y + Math.sin(ang) * fl);
+      ctx.strokeStyle = spec.core;
+      ctx.lineWidth = Math.max(1, spec.width * 0.55);
+      ctx.globalAlpha = spec.alpha * 0.85;
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}
+
+function startJackpotArcs() {
+  const cv = els.jackpotArc;
+  if (!cv || !cv.getContext) return;
+  const ctx = cv.getContext('2d');
+  if (!ctx) return;
+  jackpotArc.ctx = ctx;
+  jackpotArc.on = true;
+  jackpotArc.frames = 0;
+  jackpotArc.lastDraw = 0;
+  cv.classList.add('is-on');
+  if (jackpotArc.raf) cancelAnimationFrame(jackpotArc.raf);
+  const loop = (now) => {
+    if (!jackpotArc.on) return;
+    if (now - jackpotArc.lastDraw >= 33) {
+      jackpotArc.lastDraw = now;
+      drawJackpotArcs(jackpotArc.ctx, now);
+      jackpotArc.frames += 1;
+    }
+    jackpotArc.raf = requestAnimationFrame(loop);
+  };
+  jackpotArc.raf = requestAnimationFrame(loop);
+}
+
+function stopJackpotArcs({ clear = true, fadeMs = 420 } = {}) {
+  jackpotArc.on = false;
+  if (jackpotArc.raf) {
+    cancelAnimationFrame(jackpotArc.raf);
+    jackpotArc.raf = 0;
+  }
+  const cv = els.jackpotArc;
+  if (cv) cv.classList.remove('is-on');
+  if (clear) {
+    const paint = () => {
+      try {
+        const ctx = jackpotArc.ctx || (cv && cv.getContext ? cv.getContext('2d') : null);
+        if (ctx && cv) ctx.clearRect(0, 0, cv.width, cv.height);
+      } catch (_e) {
+        /* ignore */
+      }
+      jackpotArc.ctx = null;
+    };
+    if (fadeMs > 0) setTimeout(paint, fadeMs);
+    else paint();
+  }
+}
+
+function clearJackpotTimers() {
+  const j = view.jackpot;
+  for (const k of ['parkTimer', 'hideTimer', 'leaveTimer']) {
+    if (j[k]) {
+      clearTimeout(j[k]);
+      j[k] = null;
+    }
+  }
+}
+
+function paintJackpotCards(cards) {
+  const img = (c) => `<img src="${cardFaceSrc(c)}" alt="${cardGlyphLabel(c)}" draggable="false">`;
+  document.querySelectorAll('#jackpotPlaque .jp-card').forEach((el, i) => {
+    el.innerHTML = cards[i] ? img(cards[i]) : '';
+  });
+  document.querySelectorAll('#jackpotMini .jp-mini-card').forEach((el, i) => {
+    el.innerHTML = cards[i] ? img(cards[i]) : '';
+  });
+}
+
+/** Mission round dealt → 0~2.2 s centre plaque + quake + rim arcs + audio; then park top-left. */
+function beginJackpotMission(round) {
+  if (!round || !round.mission || !Array.isArray(round.mission.cards) || round.mission.cards.length < 2) return false;
+  const cards = round.mission.cards.map((c) => ({ r: c.r, s: c.s }));
+  clearJackpotTimers();
+  const j = view.jackpot;
+  j.active = true;
+  j.roundId = round.id;
+  j.cards = cards;
+  j.phase = 'center';
+  paintJackpotCards(cards);
+
+  els.jackpotFx.hidden = false;
+  els.jackpotFx.classList.remove('is-leaving');
+  els.jackpotPlaque.hidden = false;
+  els.jackpotPlaque.classList.remove('is-parked', 'is-on');
+  els.jackpotPlaque.style.removeProperty('--jp-dx');
+  els.jackpotPlaque.style.removeProperty('--jp-dy');
+  els.jackpotPlaque.style.removeProperty('--jp-park-scale');
+  els.jackpotMini.hidden = true;
+  els.jackpotMini.classList.remove('is-show');
+  void els.jackpotPlaque.offsetWidth;
+  els.jackpotPlaque.classList.add('is-on');
+
+  // 1) table-wide short quake (0.6~0.75 s)
+  els.tableZone.classList.remove('is-jp-shake');
+  void els.tableZone.offsetWidth;
+  els.tableZone.classList.add('is-jp-shake');
+  setTimeout(() => els.tableZone.classList.remove('is-jp-shake'), 760);
+
+  // 2) gold · cyan electric arcs along the mahogany rim — kept until the round ends
+  startJackpotArcs();
+
+  // 3) audio: 확정 말 울음 1번 + 합성 전기 지지직 스파크 (muted / autoplay-blocked → no error)
+  audio.playJackpotNeigh();
+  audio.playJackpotSpark();
+
+  // 4) 2.2 s → shrink & glide to the top-left empty felt
+  j.parkTimer = setTimeout(() => {
+    j.parkTimer = null;
+    parkJackpotMission();
+  }, JACKPOT_TIMING.centerMs);
+  return true;
+}
+
+function parkJackpotMission() {
+  const j = view.jackpot;
+  if (!j.active || j.phase !== 'center') return;
+  j.phase = 'parked';
+  const plaque = els.jackpotPlaque;
+  const mini = els.jackpotMini;
+  // measure the plaque (centre pose) and the parked capsule in the same local space → exact glide
+  const pr = plaque.getBoundingClientRect();
+  mini.hidden = false;
+  mini.classList.remove('is-show');
+  const mr = mini.getBoundingClientRect();
+  const k = pr.width / (plaque.offsetWidth || pr.width) || 1;
+  const dx = mr.left + mr.width / 2 - (pr.left + pr.width / 2);
+  const dy = mr.top + mr.height / 2 - (pr.top + pr.height / 2);
+  plaque.style.setProperty('--jp-dx', `${(dx / k).toFixed(1)}px`);
+  plaque.style.setProperty('--jp-dy', `${(dy / k).toFixed(1)}px`);
+  plaque.style.setProperty('--jp-park-scale', Math.max(0.08, Math.min(1, mr.height / (pr.height || 1))).toFixed(3));
+  plaque.classList.remove('is-on');
+  plaque.classList.add('is-parked');
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      if (view.jackpot.active && view.jackpot.phase === 'parked') mini.classList.add('is-show');
+    })
+  );
+  j.hideTimer = setTimeout(() => {
+    j.hideTimer = null;
+    if (view.jackpot.phase === 'parked') {
+      plaque.hidden = true;
+      plaque.classList.remove('is-parked');
+    }
+  }, JACKPOT_TIMING.parkMs + 60);
+}
+
+function endJackpotMission({ immediate = false } = {}) {
+  const j = view.jackpot;
+  const wasAnything = j.active || (els.jackpotFx && !els.jackpotFx.hidden);
+  j.active = false;
+  j.phase = 'idle';
+  clearJackpotTimers();
+  els.tableZone.classList.remove('is-jp-shake');
+  stopJackpotArcs({ clear: true, fadeMs: immediate ? 0 : 430 });
+  if (!wasAnything) return;
+  if (immediate) {
+    els.jackpotFx.hidden = true;
+    els.jackpotFx.classList.remove('is-leaving');
+    els.jackpotPlaque.hidden = true;
+    els.jackpotPlaque.classList.remove('is-on', 'is-parked');
+    els.jackpotMini.hidden = true;
+    els.jackpotMini.classList.remove('is-show');
+    return;
+  }
+  els.jackpotFx.classList.add('is-leaving');
+  els.jackpotMini.classList.remove('is-show');
+  j.leaveTimer = setTimeout(() => {
+    j.leaveTimer = null;
+    if (view.jackpot.active) return;
+    els.jackpotFx.hidden = true;
+    els.jackpotFx.classList.remove('is-leaving');
+    els.jackpotPlaque.hidden = true;
+    els.jackpotPlaque.classList.remove('is-on', 'is-parked');
+    els.jackpotMini.hidden = true;
+  }, JACKPOT_TIMING.fadeMs);
+}
+
+function maybeStartJackpotMission(round) {
+  if (!round || !round.mission || !Array.isArray(round.mission.cards) || round.mission.cards.length < 2) return;
+  if (view.jackpot.active && view.jackpot.roundId === round.id) return;
+  beginJackpotMission(round);
+}
+
+/* ---- v23 verification / demo hooks (no UI buttons) ---- */
+function normalizeHookCards(cards) {
+  if (cards == null) return undefined;
+  if (!Array.isArray(cards) || cards.length !== 2) return null;
+  const out = [];
+  for (const raw of cards) {
+    if (typeof raw === 'string') {
+      const s = raw.slice(-1).toUpperCase();
+      const r = raw.slice(0, -1).toUpperCase();
+      if (!r || !s) return null;
+      out.push({ r, s });
+    } else if (raw && typeof raw === 'object' && raw.r && raw.s) {
+      out.push({ r: String(raw.r).toUpperCase(), s: String(raw.s).toUpperCase() });
+    } else {
+      return null;
+    }
+  }
+  return out;
+}
+
+function triggerJackpotMission(cards) {
+  const c = normalizeHookCards(cards);
+  if (c === null) return { ok: false, reason: 'bad-cards' };
+  const res = adapter.sendAction(c === undefined ? { type: 'FORCE_JACKPOT_MISSION' } : { type: 'FORCE_JACKPOT_MISSION', cards: c });
+  if (!res.ok) return res;
+  const s = adapter.getSnapshot();
+  if (res.mode === 'current' && s.round && s.round.mission) {
+    beginJackpotMission(s.round);
+    return { ok: true, mode: 'current', roundNo: s.round.roundNo, cards: s.round.mission.cards, multiplier: s.round.mission.multiplier };
+  }
+  return { ok: true, mode: 'next', nextRound: res.nextRound, cards: res.cards };
+}
+
+function setJackpotMission(cards) {
+  const c = normalizeHookCards(cards);
+  if (c === null) return { ok: false, reason: 'bad-cards' };
+  const res = adapter.sendAction(c === undefined ? { type: 'SET_JACKPOT_MISSION', cards: null } : { type: 'SET_JACKPOT_MISSION', cards: c });
+  return res;
+}
+
+function setJackpotNextRound(roundNo) {
+  return adapter.sendAction({ type: 'SET_JACKPOT_NEXT', roundNo });
+}
+
+function jackpotStateSnapshot() {
+  const s = adapter.getSnapshot();
+  const rect = (el) => {
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { l: +r.left.toFixed(1), t: +r.top.toFixed(1), r: +r.right.toFixed(1), b: +r.bottom.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1) };
+  };
+  const cv = els.jackpotArc;
+  let alphaPixels = 0;
+  let goldPixels = 0;
+  let cyanPixels = 0;
+  if (cv && cv.getContext) {
+    try {
+      const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      for (let i = 0; i < d.length; i += 4 * 7) {
+        const a = d[i + 3];
+        if (a <= 20) continue;
+        alphaPixels += 1;
+        const r = d[i];
+        const g = d[i + 1];
+        const b = d[i + 2];
+        if (r > 170 && r - b > 34) goldPixels += 1;
+        if (b > 170 && g > 150 && r < 195) cyanPixels += 1;
+      }
+    } catch (_e) {
+      /* ignore */
+    }
+  }
+  return {
+    active: view.jackpot.active,
+    phase: view.jackpot.phase,
+    roundId: view.jackpot.roundId,
+    cards: view.jackpot.cards ? view.jackpot.cards.map((c) => ({ r: c.r, s: c.s })) : null,
+    mission: s.round && s.round.mission ? JSON.parse(JSON.stringify(s.round.mission)) : null,
+    nextRound: s.jackpot ? s.jackpot.nextRound : null,
+    roundNo: s.roundNo,
+    tableRoundNo: s.round ? s.round.roundNo : null,
+    arcs: { on: jackpotArc.on, frames: jackpotArc.frames, canvasOn: !!(cv && cv.classList.contains('is-on')), alphaPixels, goldPixels, cyanPixels },
+    shake: els.tableZone.classList.contains('is-jp-shake'),
+    fxHidden: els.jackpotFx.hidden,
+    leaving: els.jackpotFx.classList.contains('is-leaving'),
+    plaque: { hidden: els.jackpotPlaque.hidden, cls: els.jackpotPlaque.className, rect: rect(els.jackpotPlaque) },
+    mini: { hidden: els.jackpotMini.hidden, cls: els.jackpotMini.className, rect: rect(els.jackpotMini) },
+    banner: {
+      hidden: els.banner.hidden,
+      jackpot: els.banner.classList.contains('is-jackpot'),
+      title: els.bannerTitle.textContent,
+      score: els.bannerScore.textContent,
+      jpTitle: els.bannerJackpot ? !els.bannerJackpot.hidden : false,
+      jpTitleText: els.bannerJackpot ? els.bannerJackpot.textContent.replace(/\s+/g, ' ').trim() : '',
+      jpCards: els.bannerJackpotCards ? els.bannerJackpotCards.textContent : '',
+      jpPay: els.bannerJackpotPay ? els.bannerJackpotPay.textContent : '',
+      seats: els.bannerSeats ? els.bannerSeats.textContent : '',
+    },
+    audio: audio.getJackpotState(),
+    fx: naturalFxState(),
+    lastResult: s.lastResult ? { roundNo: s.lastResult.roundNo, winner: s.lastResult.winner, natural: s.lastResult.natural, jackpot: s.lastResult.jackpot } : null,
+  };
+}
+
 function showResult(s) {
   const lr = s.lastResult;
   if (!lr) return;
   paintBadgesFinal(lr);
+
+  // v23 — the mission round is settled → the rim electricity + parked capsule fade away cleanly
+  if (view.jackpot.active) endJackpotMission();
 
   const title = lr.winner === 'player' ? 'PLAYER WIN' : lr.winner === 'banker' ? 'BANKER WIN' : 'TIE';
   els.bannerTitle.textContent = title;
@@ -1808,6 +2255,23 @@ function showResult(s) {
   if (view.bannerTimer) clearTimeout(view.bannerTimer);
   view.bannerTimer = setTimeout(hideBanner, 3400);
 
+  // v23 — JACKPOT ×10! block — shown ONLY on an exact mission hit, clearly apart from the regular win
+  const jp = lr.jackpot || null;
+  const jpHit = !!(jp && jp.hit);
+  els.banner.classList.toggle('is-jackpot', jpHit);
+  if (els.bannerJackpot) {
+    els.bannerJackpot.hidden = !jpHit;
+    els.bannerJackpotCards.textContent = jpHit
+      ? `${cardGlyphLabel(jp.cards[0])} + ${cardGlyphLabel(jp.cards[1])} 완전 일치 · ${jp.winner === 'banker' ? 'BANKER' : 'PLAYER'}`
+      : '';
+  }
+  if (els.bannerJackpotPay) {
+    els.bannerJackpotPay.hidden = !jpHit;
+    els.bannerJackpotPay.innerHTML = jpHit
+      ? `잭팟 보너스 <b>+${formatRed(jp.bonusTotal)}</b> 레드 <i>베팅금 ×${jp.multiplier}</i>`
+      : '';
+  }
+
   // v10 — winning hand for the player's seat → winner horse celebration
   // v13 — NATURAL win (two-card 8/9, player/banker): voice + fanfare + fireworks & card shower.
   //       When the player's bet also won, the fireworks/cards burst FIRST and the winner horse
@@ -1815,7 +2279,19 @@ function showResult(s) {
   const meSeat = s.seats[Math.min(s.activeSeat || 0, s.seats.length - 1)];
   const myPay = lr.payouts.find((p) => p.seatId === (meSeat && meSeat.id));
   const natWin = !!(lr.natural && (lr.winner === 'player' || lr.winner === 'banker'));
-  if (natWin) {
+  if (jpHit) {
+    // v23 — JACKPOT ×10! : gold/cyan fireworks + 말 울음 리프레이 + (내추럴 승리 음성·팡파레) + WINNER 말
+    if (natWin) audio.playNaturalWin(lr.winner);
+    playNaturalFx(lr.winner, { jackpot: true });
+    audio.playJackpotNeigh();
+    if (view.natHorseTimer) clearTimeout(view.natHorseTimer);
+    if (myPay && myPay.net > 0) {
+      view.natHorseTimer = setTimeout(() => {
+        view.natHorseTimer = null;
+        playWinnerHorse();
+      }, 1050);
+    }
+  } else if (natWin) {
     audio.playNaturalWin(lr.winner);
     playNaturalFx(lr.winner);
     if (myPay && myPay.net > 0) {
@@ -2353,6 +2829,10 @@ function doResetAll() {
     toast('지금은 슈를 섞을 수 없습니다');
     return;
   }
+  // v23 — 슈 셔플: any running JACKPOT MISSION event is torn down immediately
+  endJackpotMission({ immediate: true });
+  view.jackpot.roundId = null;
+  view.jackpot.cards = null;
   view.seq += 1;
   clearCinemaOpen();
   view.anchorActive = false;
@@ -2562,6 +3042,38 @@ function bindEvents() {
     }
     if (settingsOpen()) syncSettingsUI();
   });
+  // v23 — 테이블 하단 즉시 리필 필: 상단 + · ⚙ 설정 리필과 100% 동일한 v22 통일 레드 정책(항상 클릭 가능)
+  if (els.tableRefillBtn) {
+    els.tableRefillBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!view.introDone) return;
+      audio.unlock();
+      const cur = adapter.getSnapshot();
+      const seat = cur.seats[Math.min(cur.activeSeat, cur.seats.length - 1)];
+      if (seat.balance >= REFILL_MIN_BALANCE) {
+        audio.play('click');
+        toast('보유 레드가 1,000 미만일 때 리필할 수 있어요', 2200);
+        if (settingsOpen()) syncSettingsUI();
+        return;
+      }
+      if (view.busy || cur.phase !== 'betting') {
+        toast('지금은 리필할 수 없습니다');
+        return;
+      }
+      const res = adapter.sendAction({ type: 'REFILL' });
+      if (res.ok && res.added > 0) {
+        audio.play('chip');
+        toast('100,000 레드로 리필됐어요!', 2200);
+      } else if (res.ok) {
+        toast(`최대 보유 한도(${formatRed(MAX_BALANCE)} 레드)입니다`);
+      } else if (res.reason === 'balance-too-high') {
+        toast('보유 레드가 1,000 미만일 때 리필할 수 있어요', 2200);
+      } else {
+        toast('지금은 리필할 수 없습니다');
+      }
+      if (settingsOpen()) syncSettingsUI();
+    });
+  }
   els.settingsClose.addEventListener('click', () => {
     audio.play('click');
     closeSettings();
@@ -2978,7 +3490,15 @@ window.__redmaBaccarat = {
   getVoiceState: () => audio.getVoiceState(),
   openRoadModal,
   closeRoadModal,
+  // v23 — JACKPOT MISSION ×10 hooks (verification / demo only · no UI buttons)
+  triggerJackpotMission,
+  setJackpotMission,
+  setJackpotNextRound,
+  getJackpotState: jackpotStateSnapshot,
+  isJackpotActive: () => view.jackpot.active,
 };
+// v23 — the brief's hook name: window.__redmaresort.triggerJackpotMission([card1, card2])
+window.__redmaresort = window.__redmaBaccarat;
 
 els.app.dataset.intro = 'intro';
 els.app.dataset.lifted = '0';

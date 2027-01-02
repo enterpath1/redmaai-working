@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -17,7 +17,7 @@
   <!-- ═══════════ OPENING FILM (auto plays · 건너뛰기 always available) ═══════════ -->
   <div id="opening" class="opening" aria-label="오프닝 영상">
     <div class="opening-frame">
-      <video id="openingVideo" class="opening-video" src="assets/opening-v8.mp4?v=22" playsinline preload="none" disablepictureinpicture></video>
+      <video id="openingVideo" class="opening-video" src="assets/opening-v8.mp4?v=23" playsinline preload="none" disablepictureinpicture></video>
     </div>
     <div class="opening-shade" aria-hidden="true"></div>
     <div class="opening-bar">
@@ -256,14 +256,42 @@
             <!-- 2P seat selector tabs -->
             <div id="seatTabs" class="seat-tabs" role="group" aria-label="좌석 선택" hidden></div>
 
-            <!-- result banner -->
+            <!-- result banner (v23 — JACKPOT ×10! block appears above the result for a mission hit) -->
             <div id="banner" class="banner" hidden aria-live="polite">
+              <div id="bannerJackpot" class="banner-jp" hidden>
+                <span class="bj-title">JACKPOT <b>×10!</b></span>
+                <span id="bannerJackpotCards" class="bj-cards"></span>
+              </div>
               <div class="banner-main">
                 <span id="bannerTitle" class="banner-title">PLAYER WIN</span>
                 <span id="bannerScore" class="banner-score">7 : 6</span>
                 <span id="bannerPairs" class="banner-pairs"></span>
               </div>
+              <div id="bannerJackpotPay" class="banner-jp-pay" hidden></div>
               <div id="bannerSeats" class="banner-seats"></div>
+            </div>
+
+            <!-- v23 — JACKPOT MISSION ×10 overlay: rim electric arcs → centre obsidian/gold plaque → top-left mini capsule -->
+            <div id="jackpotFx" class="jackpot-fx" hidden aria-hidden="true">
+              <canvas id="jackpotArc" class="jp-arc-canvas" width="1344" height="756"></canvas>
+              <div id="jackpotPlaque" class="jp-plaque" hidden>
+                <div class="jp-plaque-inner">
+                  <div class="jp-cap">REDMA JACKPOT MISSION</div>
+                  <div class="jp-title">JACKPOT MISSION <b>×10</b></div>
+                  <div class="jp-cards">
+                    <span class="jp-card" data-jp-card="0"></span>
+                    <span class="jp-card" data-jp-card="1"></span>
+                  </div>
+                </div>
+              </div>
+              <div id="jackpotMini" class="jp-mini" hidden>
+                <div class="jp-mini-inner">
+                  <span class="jp-mini-tag">JACKPOT</span>
+                  <span class="jp-mini-card" data-jp-mini="0"></span>
+                  <span class="jp-mini-card" data-jp-mini="1"></span>
+                  <b class="jp-mini-x">×10</b>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -295,6 +323,10 @@
                 <span class="bank-label">보유</span>
                 <span class="bank-val"><b id="bankValue">100,000</b><i>레드</i></span>
               </div>
+              <!-- v23 — 즉시 리필 필: 보유 레드 숫자 바로 옆, 항상 클릭 가능(1,000 미만일 때만 100,000 충전) -->
+              <button type="button" id="tableRefillBtn" class="table-refill is-locked" title="보유 레드 1,000 미만일 때 리필 가능" aria-label="리필 — 보유 레드 1,000 미만일 때 100,000 레드로 충전">
+                <span class="tr-plus" aria-hidden="true">＋</span><span class="tr-label">리필</span>
+              </button>
               <span class="bank-div" aria-hidden="true"></span>
               <div class="bank-item">
                 <span class="bank-label">베팅</span>
@@ -551,6 +583,6 @@
   <audio id="bgmAudio" class="bgm-audio" src="assets/bgm-velvet-noir.mp3" loop preload="auto" playsinline aria-hidden="true"></audio>
 </div>
 
-<script type="module" src="app.js?v=22"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>

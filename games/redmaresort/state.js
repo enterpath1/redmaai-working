@@ -27,7 +27,15 @@ import {
   SHOE_SIZE,
   CUT_CARD_OFFSET,
   MAX_SEATS,
-} from './engine.js?v=22';
+  createRng,
+  RANKS,
+  SUITS,
+  parseCard,
+  JACKPOT_MULTIPLIER,
+  jackpotGap,
+  pickJackpotMissionCards,
+  isJackpotMatch,
+} from './engine.js?v=23';
 
 // v22 — 새 저장 키: 구 v1 저장값(큰 테스트 잔액)과 충돌 없이 깔끔하게 100,000 레드로 시작.
 export const STORAGE_KEY = 'redmaresort_baccarat_v22';
@@ -59,6 +67,60 @@ export function totalOf(bets) {
   let t = 0;
   for (const k of BET_SPOTS) t += Math.max(0, Number(bets && bets[k]) || 0);
   return t;
+}
+
+/* ==========================================================================
+ * v23 — JACKPOT MISSION ×10 helpers
+ * ========================================================================== */
+/** Accept [{r,s},{r,s}] or ['KS','9H'] → two valid, DISTINCT cards (or null). */
+export function normalizeJackpotCards(input) {
+  if (!Array.isArray(input) || input.length !== 2) return null;
+  const out = [];
+  for (const raw of input) {
+    let c = null;
+    if (typeof raw === 'string') {
+      try { c = parseCard(raw); } catch (_e) { c = null; }
+    } else if (raw && typeof raw === 'object' && RANKS.includes(raw.r) && SUITS.includes(raw.s)) {
+      c = { r: raw.r, s: raw.s };
+    }
+    if (!c) return null;
+    out.push(c);
+  }
+  if (out[0].r === out[1].r && out[0].s === out[1].s) return null;
+  return out;
+}
+
+/**
+ * v23 — settle a round that carried a JACKPOT MISSION.
+ *   win = the player's bet on the WINNING side (player/banker main spot) was a win,
+ *         AND the winner's first two cards equal the mission pair (rank+suit, any order).
+ *   bonus = that winning stake × multiplier (10).
+ * Pure — reads round.payouts (per seat, same order as seats).
+ */
+export function evaluateJackpot(round, mission) {
+  if (!round || !mission || !Array.isArray(mission.cards) || mission.cards.length < 2) return null;
+  const mult = Math.max(1, Math.floor(Number(mission.multiplier) || JACKPOT_MULTIPLIER));
+  const side = round.winner === 'player' ? 'player' : round.winner === 'banker' ? 'banker' : null;
+  const winCards = side === 'player' ? (round.playerCards || []).slice(0, 2) : side === 'banker' ? (round.bankerCards || []).slice(0, 2) : null;
+  const exact = !!side && isJackpotMatch(winCards, mission.cards);
+  const winners = [];
+  if (exact) {
+    (round.payouts || []).forEach((pay, i) => {
+      const sp = pay && pay.spots && pay.spots[side];
+      if (sp && sp.outcome === 'win' && sp.stake > 0) {
+        winners.push({ seatIndex: i, seatId: pay.seatId, stake: sp.stake, bonus: sp.stake * mult });
+      }
+    });
+  }
+  return {
+    hit: winners.length > 0,
+    exact,
+    winner: round.winner,
+    cards: mission.cards.map((c) => ({ r: c.r, s: c.s })),
+    multiplier: mult,
+    winners,
+    bonusTotal: winners.reduce((sum, w) => sum + w.bonus, 0),
+  };
 }
 
 function createSeat(index) {
@@ -112,6 +174,12 @@ export class LocalTableAdapter extends TransportAdapter {
     this.listeners = new Set();
     this.seed = seed;
     this.shoe = new Shoe(seed == null ? undefined : seed >>> 0);
+    // v23 — mission schedule / mission cards own deterministic RNG (kept apart from the shoe shuffle)
+    this.missionRng = createRng(
+      seed == null
+        ? (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0
+        : (seed ^ 0x51ed270b) >>> 0
+    );
     this._seats = SEAT_ROSTER.map((_, i) => createSeat(i));
     this.state = {
       mode: 1, // active seats: 1 = solo (션박), 2 = 션박 + 게스트; expandable to MAX_SEATS
@@ -124,8 +192,20 @@ export class LocalTableAdapter extends TransportAdapter {
       lastResult: null,
       history: [],
       shoeReshuffled: false,
+      // v23 — JACKPOT MISSION ×10 : nextRound = roundNo that will carry the next mission (5~10판마다)
+      jackpot: { nextRound: null, pending: null, current: null, lastResult: null },
     };
     this._restore();
+    this._initJackpot();
+  }
+
+  /* v23 — keep the 5~10 round mission schedule sane (fresh start / restore / reset). */
+  _initJackpot() {
+    const jp = this.state.jackpot;
+    const n = Number(jp.nextRound);
+    if (!Number.isFinite(n) || n <= this.state.roundNo) {
+      jp.nextRound = this.state.roundNo + jackpotGap(this.missionRng);
+    }
   }
 
   /* ---------------------------------------------------------- snapshots -- */
@@ -155,6 +235,17 @@ export class LocalTableAdapter extends TransportAdapter {
       round: st.round,
       lastResult: st.lastResult,
       history: st.history,
+      jackpot: {
+        nextRound: st.jackpot.nextRound,
+        pending: st.jackpot.pending ? st.jackpot.pending.map((c) => ({ r: c.r, s: c.s })) : null,
+        current: st.jackpot.current
+          ? {
+              roundNo: st.jackpot.current.roundNo,
+              cards: st.jackpot.current.cards.map((c) => ({ r: c.r, s: c.s })),
+              multiplier: st.jackpot.current.multiplier,
+            }
+          : null,
+      },
       shoe: {
         remaining: this.shoe.remaining,
         total: this.shoe.total,
@@ -308,9 +399,19 @@ export class LocalTableAdapter extends TransportAdapter {
         }
         const base = drawOpeningHand(this.shoe);
         st.roundSeq += 1;
+        const roundNo = st.roundNo + 1;
+        // v23 — JACKPOT MISSION ×10 trigger: 5~10판마다 랜덤 1번, 직전 판이 끝난 직후 → 다음 판 시작 전
+        let mission = null;
+        if (!Number.isFinite(Number(st.jackpot.nextRound)) || roundNo >= st.jackpot.nextRound) {
+          const cards = st.jackpot.pending || pickJackpotMissionCards(this.missionRng);
+          st.jackpot.pending = null;
+          mission = { cards, multiplier: JACKPOT_MULTIPLIER };
+          st.jackpot.current = { roundNo, cards, multiplier: JACKPOT_MULTIPLIER };
+          st.jackpot.nextRound = roundNo + jackpotGap(this.missionRng);
+        }
         st.round = {
           id: st.roundSeq,
-          roundNo: st.roundNo + 1,
+          roundNo,
           playerCards: base.playerCards,
           bankerCards: base.bankerCards,
           dealOrder: base.dealOrder,
@@ -325,6 +426,7 @@ export class LocalTableAdapter extends TransportAdapter {
           predealt: true,
           resolved: false,
           payouts: [],
+          mission,
           shoeRemainingAfter: this.shoe.remaining,
         };
         st.shoeReshuffled = false;
@@ -405,6 +507,7 @@ export class LocalTableAdapter extends TransportAdapter {
           break;
         }
         st.round = null;
+        st.jackpot.current = null;
         res = { ok: true };
         break;
       }
@@ -425,6 +528,8 @@ export class LocalTableAdapter extends TransportAdapter {
           break;
         }
         const round = st.round;
+        // v23 — JACKPOT MISSION ×10 : exact match of the winner's first two cards → stake × 10 bonus
+        const jp = evaluateJackpot(round, round.mission || null);
         for (let i = 0; i < st.mode; i++) {
           const seat = this._seats[i];
           const pay = round.payouts[i];
@@ -435,6 +540,12 @@ export class LocalTableAdapter extends TransportAdapter {
           }
           seat.lastBets = cloneBets(seat.bets);
           seat.bets = emptyBets();
+        }
+        if (jp && jp.hit) {
+          for (const w of jp.winners) {
+            const seat = this._seats[w.seatIndex];
+            if (seat) seat.balance += w.bonus;
+          }
         }
         st.history.push({
           winner: round.winner,
@@ -455,7 +566,10 @@ export class LocalTableAdapter extends TransportAdapter {
           bankerPair: round.bankerPair,
           natural: round.natural,
           payouts: round.payouts.map((p) => ({ ...p })),
+          jackpot: jp,
         };
+        st.jackpot.current = null;
+        st.jackpot.lastResult = jp;
         st.phase = 'betting';
         // v7 — the finished hand leaves the table; the next round is dealt fresh
         // (DEAL_OPENING pre-deals 4 face-down cards for the next betting round).
@@ -470,6 +584,58 @@ export class LocalTableAdapter extends TransportAdapter {
         }
         this._save();
         res = { ok: true, reshuffled: st.shoeReshuffled };
+        break;
+      }
+
+      /* ---- v23 JACKPOT MISSION ×10 (검증/시연용 훅 포함) ---- */
+      case 'FORCE_JACKPOT_MISSION': {
+        // test/demo hook: attach a mission to the CURRENT pre-dealt round, or queue it for the next dealt round.
+        let forced = null;
+        if (action.cards !== undefined && action.cards !== null) {
+          forced = normalizeJackpotCards(action.cards);
+          if (!forced) {
+            res = { ok: false, reason: 'bad-cards' };
+            break;
+          }
+        }
+        const cards = forced || pickJackpotMissionCards(this.missionRng);
+        const round = st.round;
+        if (round && round.predealt && !round.resolved && st.phase === 'betting') {
+          const mission = { cards, multiplier: JACKPOT_MULTIPLIER };
+          round.mission = mission;
+          st.jackpot.current = { roundNo: round.roundNo, cards, multiplier: JACKPOT_MULTIPLIER };
+          st.jackpot.pending = null;
+          st.jackpot.nextRound = round.roundNo + jackpotGap(this.missionRng);
+          res = { ok: true, mode: 'current', roundNo: round.roundNo, cards, mission };
+        } else {
+          st.jackpot.pending = cards;
+          st.jackpot.nextRound = st.roundNo + 1;
+          res = { ok: true, mode: 'next', nextRound: st.jackpot.nextRound, cards };
+        }
+        break;
+      }
+
+      case 'SET_JACKPOT_MISSION': {
+        // force-set the mission cards for the NEXT dealt round (no immediate announcement).
+        const cards = action.cards == null ? null : normalizeJackpotCards(action.cards);
+        if (action.cards != null && !cards) {
+          res = { ok: false, reason: 'bad-cards' };
+          break;
+        }
+        st.jackpot.pending = cards;
+        st.jackpot.nextRound = st.roundNo + 1;
+        res = { ok: true, nextRound: st.jackpot.nextRound, cards };
+        break;
+      }
+
+      case 'SET_JACKPOT_NEXT': {
+        const n = Math.floor(Number(action.roundNo));
+        if (!Number.isFinite(n) || n < st.roundNo + 1) {
+          res = { ok: false, reason: 'bad-round' };
+          break;
+        }
+        st.jackpot.nextRound = n;
+        res = { ok: true, nextRound: n };
         break;
       }
 
@@ -517,6 +683,8 @@ export class LocalTableAdapter extends TransportAdapter {
         st.lastResult = null;
         st.activeSeat = 0;
         st.phase = 'betting';
+        st.jackpot = { nextRound: null, pending: null, current: null, lastResult: null };
+        this._initJackpot();
         this._save();
         res = { ok: true, shuffled: true, shoeRemaining: this.shoe.remaining };
         break;
@@ -535,7 +703,7 @@ export class LocalTableAdapter extends TransportAdapter {
     if (!this.storage) return;
     try {
       const data = {
-        v: 22,
+        v: 23,
         mode: this.state.mode,
         activeSeat: this.state.activeSeat,
         selectedChip: this.state.selectedChip,
@@ -543,6 +711,7 @@ export class LocalTableAdapter extends TransportAdapter {
         balances: {},
         lastBets: {},
         history: this.state.history,
+        jackpot: { nextRound: this.state.jackpot.nextRound },
       };
       for (const s of this._seats) {
         data.balances[s.id] = s.balance;
@@ -566,6 +735,9 @@ export class LocalTableAdapter extends TransportAdapter {
     if (!data || typeof data !== 'object') return;
     try {
       if (data.mode === 1 || data.mode === 2) this.state.mode = data.mode;
+      if (data.jackpot && Number.isFinite(Number(data.jackpot.nextRound))) {
+        this.state.jackpot.nextRound = Math.floor(Number(data.jackpot.nextRound));
+      }
       if (Number.isFinite(Number(data.roundNo))) this.state.roundNo = Math.max(0, Math.floor(Number(data.roundNo)));
       if (CHIPS.includes(data.selectedChip)) this.state.selectedChip = data.selectedChip;
       if (typeof data.activeSeat === 'number') {
