@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<title>[W] 적토마 멀티 슬롯 v46</title>
+<title>[W] 레드마 멀티 슬롯 v47</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="space-bg.css?v=46">
+<link rel="stylesheet" href="space-bg.css?v=47">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -290,7 +290,7 @@
   </div>
   <header class="mbar">
     <button type="button" class="mback" id="btnBack">← 대기 창</button>
-    <h1 class="mtitle">적토마 멀티 슬롯 <span class="mver">v46</span></h1>
+    <h1 class="mtitle">레드마 멀티 슬롯 <span class="mver">v47</span></h1>
     <button type="button" class="mfs" id="btnFs" aria-pressed="false" aria-label="전체화면" title="전체화면"><span class="mfs-ico" id="fsIco" aria-hidden="true">⛶</span><span class="mfs-label" id="fsLabel">전체화면</span></button>
   </header>
 
@@ -326,10 +326,10 @@
         <section class="mm-pane" id="mmPanePay" role="tabpanel" aria-labelledby="mmTabPay">
           <div class="mm-chips" id="mmChips" role="group" aria-label="머신 선택"></div>
           <div class="mm-sum">
-            <div><span>1스핀 베팅</span><b>1,000레드</b></div>
+            <div><span>1스핀 베팅</span><b>500레드</b></div>
             <div><span>라인</span><b>10라인</b></div>
-            <div><span>당첨 빈도</span><b>80.2%</b></div>
-            <div><span>잭팟 WILD×4</span><b>600,000</b></div>
+            <div><span>당첨 빈도</span><b>74.5%</b></div>
+            <div><span>잭팟 WILD×4</span><b>300,000</b></div>
           </div>
           <div id="mmPayTable"></div>
           <p class="mm-note">4게임 모두 같은 4×4 · 10라인 확률·배당 엔진을 쓰고 심볼 이름만 다릅니다. WILD는 다른 심볼을 대체합니다(자연 심볼 1개 이상). 가상 레드(게임 내 포인트) 전용 오락 콘텐츠이며 현금·상품으로 환전할 수 없습니다.</p>
@@ -344,11 +344,11 @@
     </div>
   </div>
 
-<script src="space-bg.js?v=46"></script>
+<script src="space-bg.js?v=47"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=46';
+  var V = 'v=47';
   var params = new URLSearchParams(location.search);
 
   /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 · v42: embed=multi (칸마다 초슬림 1줄 상단 바) */
@@ -621,9 +621,9 @@
      v42 — 공통 모달: 4게임 배당표 · 오늘 랭킹
      ============================================================ */
   var SYMS = ['horseshoe', 'whip', 'saddle', 'carrot', 'trophy', 'goldsilk', 'champion', 'wild'];
-  var WEIGHTS = [22, 20, 19, 17, 6, 5, 1, 10];   /* v44: engine.js 와 동일 (WILD 7→10 · 챔피언 백마 4→1) */
-  var PAY4 = [1800, 2400, 3400, 3600, 9000, 18000, 90000, 600000];
-  var PAY3 = [40, 50, 60, 80, 200, 400, 1500, 5000];
+  var WEIGHTS = [22, 20, 19, 17, 6, 5, 3, 8];    /* v47: engine.js 와 동일 (WILD 8% · 챔피언 백마 3) */
+  var PAY4 = [900, 1200, 1700, 1800, 4500, 9000, 45000, 300000];   /* v47: ×0.5 */
+  var PAY3 = [20, 25, 30, 40, 100, 200, 750, 2500];                 /* v47: ×0.5 */
   var GRADE = ['저배당', '저배당', '저배당', '저배당', '중배당', '중배당', '고배당', '특수'];
   var MACHINES = {
     redma: {

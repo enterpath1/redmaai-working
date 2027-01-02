@@ -54,7 +54,7 @@
     for (var i = 0; i < Engine.NAMES.length; i++) { Engine.NAMES[i] = KN[i]; Engine.EN[i] = KNE[i]; }
   })();
   var START_BALANCE = 1000000;
-  var BET = Engine.BET;                 /* 1스핀 1,000 레드 */
+  var BET = Engine.BET;                 /* 1스핀 500 레드 (v47) */
   var LS_BAL = 'redma_slot_balance_v1';
   var LS_SOUND = 'redma_slot_sound_v1';
   var LS_THEME = 'redma_slot_theme_v1';
@@ -80,9 +80,9 @@
   var DEMO_COURSE_LABELS = ['', '1단계 꽝', '2단계 꽝', '3단계 꽝', '4단계 꽝', '5단계 꽝', '5단계 잭팟'];
   var DEMO_LEAD_MIN = 2, DEMO_LEAD_MAX = 3;
   var DEMO_HOLD_MIN = 3, DEMO_HOLD_MAX = 4;
-  /* 1단계(빨강) 예고 문턱 — 4×4·10라인 시뮬레이션 60만 스핀 실측: total ≥ 2,400 & < 3,500 = 6.30% (약 15.9스핀에 1번 · 10~20스핀 구간). 배당은 0줄 변경 */
-  var STAGE_1_MIN = 2400;
-  /* v12: 올 레드마(16칸 전부 WILD) 잭팟 — 10라인 모두 WILD×4 = 6,000,000 레드 */
+  /* 1단계(빨강) 예고 문턱 — v47: 1스핀 500·배당 ×0.5 스케일 (구 2,400 → 1,200). 1,200~1,749 = 1단계 · ≥ 1,750 = 2단계 */
+  var STAGE_1_MIN = 1200;               /* v47: 2,400 → 1,200 (×0.5) */
+  /* v12: 올 레드마(16칸 전부 WILD) 잭팟 — 10라인 모두 WILD×4 = 3,000,000 레드 (v47: ×0.5) */
   var ALL_WILD_GRID = [7,7,7,7, 7,7,7,7, 7,7,7,7, 7,7,7,7];
   /* v12: 2·3·4열 1칸 슬립 위치(행 0~3) — 열마다 서로 달라야 함 (2열 0행 · 3열 3행 · 4열 2행) */
   var JACKPOT_SLIP_ROWS = { 1: 0, 2: 3, 3: 2 };
@@ -110,29 +110,29 @@
   var STAGE2_BONUS_LEAD = 900;                              /* 스핀 시작 → 4열 착지·카운트업 완료까지 실측 ≈ 0.9초 */
   var STAGE2_BONUS_CODA = 2450;                             /* 6.42초 최종 히트 + 2.45초 = 8.87초 — 8.80초 자연 마무리 직후 0단계 복귀 */
   var STAGE2_BONUS_LABEL = '2단계 보너스 지급중..';           /* 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
-  /* v15 — 3단계(🟡 노랑) 꽝 전용: D안(148 BPM · 9.00초 · -14.0 LUFS · 강박 2.20·4.40·6.60초) — 1·2단계 패턴 그대로 + 0.22초 크로스페이드 · 100만 레드 · 실버 레드마 동전 */
+  /* v15 — 3단계(🟡 노랑) 꽝 전용: D안(148 BPM · 9.00초 · -14.0 LUFS · 강박 2.20·4.40·6.60초) — 1·2단계 패턴 그대로 + 0.22초 크로스페이드 · 50만 레드(v47) · 실버 레드마 동전 */
   var STAGE3_BONUS_FILE = 'audio/stage3-bonus-fanfare.mp3';
   var STAGE3_BONUS_GAIN = 0.26;                              /* 1·2단계와 동일 게인 (BGM 0.20과 균일) */
   var STAGE3_BONUS_BEATS = [2200, 4400, 6600];              /* D안 강박(ms, 팡파레 파일 0초 기준) */
   var STAGE3_BONUS_LEAD = 900;                              /* 스핀 시작 → 4열 착지·카운트업 완료까지 ≈ 0.9초 */
   var STAGE3_BONUS_CODA = 2400;                             /* 6.60초 최종 히트 + 2.40초 = 9.00초 — 파일 자연 마무리와 정확히 일치 → 0단계 복귀 */
   var STAGE3_BONUS_LABEL = '3단계 보너스 지급중..';           /* 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
-  /* v15 — 4단계(🟢 초록) 꽝 전용: B안(156 BPM · 9.20초 · -14.0 LUFS · 강박 2.20·4.40·6.60초) — 3단계 D안 패턴 그대로 + 0.22초 크로스페이드 · 300만 레드 · 실버 레드마 동전 */
+  /* v15 — 4단계(🟢 초록) 꽝 전용: B안(156 BPM · 9.20초 · -14.0 LUFS · 강박 2.20·4.40·6.60초) — 3단계 D안 패턴 그대로 + 0.22초 크로스페이드 · 150만 레드(v47) · 실버 레드마 동전 */
   var STAGE4_BONUS_FILE = 'audio/stage4-bonus-fanfare.mp3';
   var STAGE4_BONUS_GAIN = 0.26;                              /* 1·2·3단계와 동일 게인 (BGM 0.20과 균일) */
   var STAGE4_BONUS_BEATS = [2200, 4400, 6600];              /* B안 강박(ms, 팡파레 파일 0초 기준) */
   var STAGE4_BONUS_LEAD = 900;                              /* 스핀 시작 → 4열 착지·카운트업 완료까지 ≈ 0.9초 */
   var STAGE4_BONUS_CODA = 2600;                             /* 6.60초 최종 히트 + 2.60초 = 9.20초 — 파일 자연 마무리와 정확히 일치 → 0단계 복귀 */
   var STAGE4_BONUS_LABEL = '4단계 보너스 지급중..';           /* 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
-  /* v15 — 5단계(🔵 파랑) 꽝 전용: C안(반전 강박 비트 · 15.00초 · -14.0 LUFS · 강박 3.80·7.60·11.40초) — 4단계 패턴 그대로 + 0.22초 크로스페이드 · 400만 레드 · 실버 레드마 동전 + 350° 회전 빔 */
+  /* v15 — 5단계(🔵 파랑) 꽝 전용: C안(반전 강박 비트 · 15.00초 · -14.0 LUFS · 강박 3.80·7.60·11.40초) — 4단계 패턴 그대로 + 0.22초 크로스페이드 · 200만 레드(v47) · 실버 레드마 동전 + 350° 회전 빔 */
   var STAGE5_BONUS_FILE = 'audio/stage5-bonus-fanfare.mp3';
   var STAGE5_BONUS_GAIN = 0.26;                              /* 1~4단계와 동일 게인 (BGM 0.20과 균일) */
   var STAGE5_BONUS_BEATS = [3800, 7600, 11400];             /* C안 강박(ms, 팡파레 파일 0초 기준) */
   var STAGE5_BONUS_LEAD = 1000;                             /* 스핀 시작 → 4열 착지·카운트업 완료까지 ≈ 1.0초 */
   var STAGE5_BONUS_CODA = 3600;                             /* 11.40초 최종 히트 + 3.60초 = 15.00초 — 파일 자연 마무리와 정확히 일치 → 0단계 복귀 */
   var STAGE5_BONUS_LABEL = '5단계 보너스 지급중..';           /* 문구 — 배너 큰 제목·승리바 큰 줄 정확히 이 문구 */
-  /* v15 — 단계별 스톱 보너스 지급 총액(1단계 10,000 · 2단계 100,000 · 3단계 100만 · 4단계 300만 · 5단계 400만) — 3판 분할 합계 = total 정확 일치 */
-  var STAGE_BONUS_TOTAL = { 1: 10000, 2: 100000, 3: 1000000, 4: 3000000, 5: 4000000 };
+  /* v15 — 단계별 스톱 보너스 지급 총액 — v47: ×0.5 (1단계 5,000 · 2단계 50,000 · 3단계 50만 · 4단계 150만 · 5단계 200만) — 3판 분할 합계 = total 정확 일치 */
+  var STAGE_BONUS_TOTAL = { 1: 5000, 2: 50000, 3: 500000, 4: 1500000, 5: 2000000 };
   /* v15: 5단계 꽝(예시 스톱 보너스) 중에만 true — 5단계 실버 동전 판정 (잭팟은 false → 황금 동전) */
   var bonusMode = false;
   /* v15 — 꽝 전용 축하 음악 단계 설정 (1단계 A안 확정 · 2단계 A안 확정 · 3단계 D안 확정 · 4단계 B안 확정) */
@@ -180,7 +180,7 @@
     2: [6,3,2,1, 4,0,7,3, 2,5,0,6, 3,3,3,3], /* 2단계 · 당근 4매치 3,600 */
     3: [6,3,2,1, 4,0,7,3, 2,5,0,6, 5,5,5,5], /* 3단계 · 골드 실크 4매치 18,400 */
     4: [6,6,6,6, 4,0,7,3, 2,5,0,6, 1,7,4,5], /* 4단계 · 챔피언 백마 4매치 90,000 */
-    5: ALL_WILD_GRID                           /* 5단계 · 올 레드마 16칸 잭팟 6,000,000 */
+    5: ALL_WILD_GRID                           /* 5단계 · 올 레드마 16칸 잭팟 3,000,000 (v47) */
   };
   /* v16 — 꽝(예시 스톱) 판 안전망 그리드: 당첨 0줄 + 앞 3열 리치 0 (자연 꽝 추첨이 400번 모두 빗나갈 때만 사용) */
   var DEMO_LOSE_GRID = [3,4,2,0, 0,0,2,2, 1,3,5,4, 7,5,4,3];
@@ -256,8 +256,8 @@
   /* v32 — 머신별 독립 잭팟 풀·최근 당첨 키 (대기 창 GRAND JACKPOT 합산은 이 키들을 그대로 읽는다) */
   var LS_LAST_JP = IS_POSEIDON ? 'redmaslot_last_jackpot_poseidon_v1' : (IS_YAIN ? 'redmaslot_last_jackpot_yain_v1' : (IS_CASINO ? 'redmaslot_last_jackpot_casino_v1' : 'redmaslot_last_jackpot_v1'));
   var LS_JP_POOL = IS_POSEIDON ? 'redmaslot_jp_pool_poseidon_v1' : (IS_YAIN ? 'redmaslot_jp_pool_yain_v1' : (IS_CASINO ? 'redmaslot_jp_pool_casino_v1' : 'redmaslot_jp_pool_v1'));
-  var JP_POOL_MAX = 6000000;
-  var JP_POOL_STEP = 30000;   /* 200판 × 30,000 = 6,000,000 (유저 화면엔 판수 비노출 · 숫자만 실시간 상승) */
+  var JP_POOL_MAX = 3000000;  /* v47: ×0.5 (6,000,000 → 3,000,000) */
+  var JP_POOL_STEP = 15000;   /* v47: ×0.5 — 200판 × 15,000 = 3,000,000 (유저 화면엔 판수 비노출 · 숫자만 실시간 상승) */
   var jpAmtEl = $('jpAmt');
   var jpWinnerEl = $('jpWinner'), jpWinnerTextEl = $('jpWinnerText');
   var jpPoolVal = (function () {
@@ -7232,12 +7232,13 @@
     return tier;
   }
   /* 단계 ↔ 보상 매칭 (헛티저 0%): 추첨 결과 등급이 그대로 예고 단계
-     — 1단계 문턱은 1,800(저배당 4매치급) 이상. 40~1,799 소당첨은 stage 0(예고 없이 깔끔한 축하만) */
+     — v47: 배당 ×0.5 스케일(구 90,000/9,000/3,500/2,400 → 45,000/4,500/1,750/1,200)
+     — 1단계 1,200~1,749 · 2단계 ≥ 1,750 · 20~1,199 소당첨은 stage 0(예고 없이 깔끔한 축하만) */
   function planTeaser(res) {
     if (res.hasJackpot) return 5;
-    if (res.total >= 90000) return 4;
-    if (res.total >= 9000) return 3;
-    if (res.total >= 3500) return 2;
+    if (res.total >= 45000) return 4;
+    if (res.total >= 4500) return 3;
+    if (res.total >= 1750) return 2;
     if (res.total >= STAGE_1_MIN) return 1;
     return 0;
   }
@@ -7427,7 +7428,7 @@
      · 코스 3: 0 → 1 → 2 → 3단계 → 꽝(3단계 보너스 1,000,000 · 실버 · D안) → 0단계 복귀
      · 코스 4: 0 → 1 → 2 → 3 → 4단계 → 꽝(4단계 보너스 3,000,000 · 실버 · B안) → 0단계 복귀
      · 코스 5: 0 → 1 → 2 → 3 → 4 → 5단계 → 꽝(5단계 보너스 4,000,000 · 실버 · C안 · 350° 빔) → 0단계 복귀
-     · 코스 6: 0 → 1 → 2 → 3 → 4 → 5단계 → 올 레드마 16칸 잭팟(6,000,000 · 황금 · 5단계 BGM 유지 · 클럽 빔 · 긴 슬립 15.3s) → 코스 1로 순환
+     · 코스 6: 0 → 1 → 2 → 3 → 4 → 5단계 → 올 레드마 16칸 잭팟(3,000,000 · 황금 · 5단계 BGM 유지 · 클럽 빔 · 긴 슬립 15.3s) → 코스 1로 순환
      · 각 단계 진입 판은 대본 그리드(DEMO_GRIDS), 유지 판은 자연 추첨(현재 단계 이하 예고만 · 꽝 없음)
      · 꽝 판 = 당첨 없는 자연 추첨 → runStageBonus(activeStage) 가 그 단계 보너스를 3판 분할 지급
      ============================================================ */
@@ -7958,7 +7959,7 @@
     var total = 0;
     try { total = Engine.evaluate(DEMO_GRIDS[stage]).total; } catch (e) { total = 0; }
     var cfg = STAGE_FANFARE[stage] || null;      /* v15: 1단계(빨강)·2단계(주황) 꽝 전용 — A안 축하 음악 · 'N단계 보너스 지급중..' (3~4단계는 기존 그대로) */
-    if (cfg) total = cfg.total;                  /* 스톱 보너스 총액 — 1단계 10,000 · 2단계 100,000 레드 (3판 분할 합계 정확 일치) */
+    if (cfg) total = cfg.total;                  /* 스톱 보너스 총액 — 1단계 5,000 · 2단계 50,000 레드 (v47 ×0.5 · 3판 분할 합계 정확 일치) */
     var N = STAGE_BONUS_ROUNDS;
     var parts = splitParts(total, N);
     var isFan = !!cfg;
@@ -8105,7 +8106,7 @@
     FX.clear();
     setWinbar('', '🎰', '릴이 돌아갑니다…', '');
     state.balance -= BET; persistBalance();
-    addJpPool(JP_POOL_STEP);   /* v21: 스핀마다 전광판 +30,000 적립 (최대 6,000,000) */
+    addJpPool(JP_POOL_STEP);   /* v21: 스핀마다 전광판 +15,000 적립 (최대 3,000,000 · v47) */
     balanceEl.textContent = fmt(state.balance);
     updateActions();
 
@@ -8289,7 +8290,7 @@
           retireRealStage();
         } else {
           /* v12: 1~4단계 예시 스톱(꽝) — 단계 보너스를 몇 판에 나눠 연속 그림 매칭으로 분할 지급 후 기본색·평시 BGM 복귀
-             v15: 5단계 꽝(예시 스톱 보너스 400만)도 같은 경로 — C안 팡파레·실버 동전·350° 빔 */
+             v15: 5단계 꽝(예시 스톱 보너스 200만 · v47)도 같은 경로 — C안 팡파레·실버 동전·350° 빔 */
           await wait(plan >= 1 ? 260 : 120);
           await runStageBonus(activeStage);
         }
@@ -8468,7 +8469,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_THEMED) { window.location.href = 'lobby.html?v=38'; return; }
+    if (IS_THEMED) { window.location.href = 'lobby.html?v=47'; return; }   /* v47: 대기 창 캐시 버스팅 */
     location.href = '../../index.html#redgame';
   });
 
@@ -8479,10 +8480,11 @@
     var gradeTxt = ['저배당', '저배당', '저배당', '저배당', '중배당', '중배당', '고배당', '특수'];
     var html = '';
     /* v11: 배당표 요약은 '당첨 빈도'부터 3장만 — 수익률·정책 문구는 표시하지 않는다 */
+    /* v47: 당첨 빈도·4매치·백마·WILD×4 실측 갱신 (5M 스핀 시뮬 · 전수 열거 WILD×4 1/2,441) */
     html += '<div class="pay-summary">' +
-      '<div class="ps-item"><span>당첨 빈도</span><strong>80.2%</strong><em>약 1.25스핀마다</em></div>' +
+      '<div class="ps-item"><span>당첨 빈도</span><strong>74.5%</strong><em>약 1.34스핀마다</em></div>' +
       '<div class="ps-item"><span>1스핀 베팅</span><strong>' + fmt(E.BET) + '<i>레드</i></strong><em>10라인 × ' + E.LINE_BET + '</em></div>' +
-      '<div class="ps-item"><span>잭팟</span><strong>' + fmt(E.PAY4[7]) + '<i>레드</i></strong><em>WILD×4 · 약 1,000스핀마다</em></div>' +
+      '<div class="ps-item"><span>잭팟</span><strong>' + fmt(E.PAY4[7]) + '<i>레드</i></strong><em>WILD×4 · 약 2,440스핀마다</em></div>' +
       '</div>';
     html += '<h3 class="pay-h">심볼별 배당 · 가중치 (100칸 가중 스트립)</h3>';
     html += '<div class="pay-table-wrap"><table class="pay-table">' +
@@ -8517,7 +8519,7 @@
       '<li><b>3매치 소당첨</b> — 라인 안의 3칸 창(1-2-3 · 2-3-4)에서 3칸이 같은 심볼이면 지급.</li>' +
       '<li><b>잭팟</b> — 한 라인에 레드마 WILD 4개 = <b>' + fmt(E.PAY4[7]) + ' 레드</b>.</li>' +
       '<li><b>지급</b> — 한 라인에서는 가장 높은 배당 1개만 지급하고, 여러 라인이 동시에 맞으면 모두 합산합니다.</li>' +
-      '<li><b>당첨 빈도 80.2%</b> · 4매치 4.0스핀마다 · 백마 4매치 2,200스핀마다</li>' +
+      '<li><b>당첨 빈도 74.5%</b> · 4매치 5.0스핀마다 · 백마 4매치 950스핀마다</li>' +
       '</ul>';
 
     /* 예시 단계 비주얼 가이드 — 그림·색상·한 줄 타이틀만 (금액·확률 스포일러 없음) */
@@ -8572,21 +8574,21 @@
       var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
       var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v38');
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v47');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_YAIN) {
       document.title = '[W] 야인시대 · 4×4 · 10라인';
       var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
       var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
-      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v38');
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v47');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_CASINO) {
       document.title = '[W] 카지노 로열 · 4×4 · 10라인';
       var payT3 = $('payTitle'); if (payT3) payT3.textContent = '카지노 로열 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '카지노 로열 4×4 릴');
       var ft3 = $('feverTitle'); if (ft3) ft3.textContent = '올 카지노 로열 잭팟!';
-      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v38');
+      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v47');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     }
     /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
@@ -8756,30 +8758,8 @@
     }
     run().catch(function () { if (testPrev.runId === my) testPreviewFinish(my); });
   }
-  function buildTestBar() {
-    if (params.get('test') !== '1' || document.getElementById('redmaTestBar')) return;
-    var bar = document.createElement('div');
-    bar.id = 'redmaTestBar';
-    bar.setAttribute('aria-label', '테스트 미리보기');
-    bar.style.cssText = 'position:fixed;left:50%;bottom:6px;transform:translateX(-50%);z-index:95;display:flex;gap:3px;padding:3px 5px;border-radius:999px;background:rgba(6,10,20,.86);border:1px solid rgba(148,163,184,.45);box-shadow:0 6px 18px -8px rgba(0,0,0,.8);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);white-space:nowrap';
-    var labels = [['1', '1단계'], ['2', '2단계'], ['3', '3단계'], ['4', '4단계'], ['5', '5단계'], ['JP', '잭팟 미리보기'], ['✕', '해제'], ['전체', '전체 진행 예시보기']];
-    labels.forEach(function (p) {
-      var b = document.createElement('button'); b.type = 'button'; b.textContent = p[0]; b.setAttribute('aria-label', p[1]); b.setAttribute('data-test-act', p[0]);
-      var isAll = p[0] === '전체';
-      b.style.cssText = 'min-width:26px;height:26px;padding:0 ' + (isAll ? '8px' : '7px') + ';border-radius:999px;border:1px solid ' + (isAll ? 'rgba(120,230,255,.8)' : 'rgba(255,214,120,.55)') + ';background:' + (isAll ? 'rgba(14,52,74,.94)' : 'rgba(20,26,40,.9)') + ';color:' + (isAll ? '#B8F4FF' : '#FFE9A8') + ';font:800 12px/1 system-ui,sans-serif;cursor:pointer';
-      b.addEventListener('click', function (ev) {
-        ev.stopPropagation(); ev.preventDefault();
-        if (p[0] === '✕') { testPreviewCancel(); return; }
-        if (p[0] === '전체') { testPreviewAll(); return; }
-        if (p[0] === 'JP') { testPreviewJackpot(); return; }
-        var n = parseInt(p[0], 10);
-        if (n >= 1 && n <= 5) { testPreviewStage(n); }
-      });
-      bar.appendChild(b);
-    });
-    ['pointerdown', 'mousedown', 'touchstart'].forEach(function (t) { bar.addEventListener(t, function (e) { e.stopPropagation(); }, true); });
-    document.body.appendChild(bar);
-  }
+  /* v47 — 정식 오픈: ?test=1 미리보기 바 제거(비활성) — DOM 생성 0 */
+  function buildTestBar() { return; }
   /* v42 — 멀티 4분할 초슬림 임베드(embed=multi / multi=1): JACKPOT 금액을 헤더 '제목'과 같은 1줄로 옮긴다 */
   function applyMultiEmbed() {
     if (!EMBED_MULTI) return;
@@ -8804,6 +8784,7 @@
     /* 초기 레이아웃 확정 후 한 번 더 측정 (폰트 로드 영향) */
     setTimeout(layout, 250);
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { layout(); }).catch(function () {}); }
+    /* v47: buildTestBar() 비활성 — ?test=1 미리보기 바는 정식 오픈에서 제공하지 않는다 */
     buildTestBar();
   }
   init();

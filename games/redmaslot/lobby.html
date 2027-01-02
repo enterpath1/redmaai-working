@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0A0E17">
-<title>[W] 적토마 · 대기 창</title>
-<link rel="stylesheet" href="space-bg.css?v=46">
+<title>[W] 레드마 슬롯 · 대기 창</title>
+<link rel="stylesheet" href="space-bg.css?v=47">
 <style>
   :root {
     --bg: #080C15;
@@ -453,7 +453,7 @@
     <header class="hdr">
       <div>
         <button type="button" class="back-btn" id="btnHubBack">← 레드겜 목록</button>
-        <h1 class="title">적토마 <span class="ver">v46</span></h1>
+        <h1 class="title">레드마 슬롯 <span class="ver">v47</span></h1>
       </div>
       <div class="trophy" aria-hidden="true">🏆</div>
     </header>
@@ -461,7 +461,7 @@
     <!-- v35 — 오픈 머신 4대(적토마·포세이돈·야인시대·카지노 로열) 잭팟 풀 합산 GRAND JACKPOT 슬림 LED 전광판 -->
     <section class="grand" id="grandBox" aria-label="오픈 머신 4대 합산 그랜드 잭팟">
       <div class="grand-label"><span class="g-ico" aria-hidden="true">👑</span><span>GRAND JACKPOT</span><span class="g-ico" aria-hidden="true">👑</span></div>
-      <div class="grand-amt" id="grandAmt" aria-live="polite">24,000,000<span class="gunit">레드</span></div>
+      <div class="grand-amt" id="grandAmt" aria-live="polite">12,000,000<span class="gunit">레드</span></div>
       <div class="grand-sub" id="grandSub">4대 합산 · 적토마 + 포세이돈 + 야인시대 + 카지노 로열</div>
       <div class="ticker" id="ticker" aria-label="최근 잭팟 당첨 소식">
         <div class="ticker-track" id="tickerTrack">
@@ -484,7 +484,7 @@
         <img class="emblem" src="icons/wild.webp" alt="적토마">
         <div>
           <h2 class="c-title">적토마</h2>
-          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp1">JACKPOT 6,000,000 레드</span></p>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp1">JACKPOT 3,000,000 레드</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter1">입장하기</button>
       </article>
@@ -497,7 +497,7 @@
         <img class="emblem" src="icons-poseidon/emblem.webp" alt="포세이돈">
         <div>
           <h2 class="c-title">포세이돈</h2>
-          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp2">JACKPOT 6,000,000 레드</span></p>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp2">JACKPOT 3,000,000 레드</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter2">입장하기</button>
       </article>
@@ -510,7 +510,7 @@
         <img class="emblem" src="icons-yain/emblem.webp" alt="야인시대">
         <div>
           <h2 class="c-title">야인시대</h2>
-          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp3">JACKPOT 6,000,000 레드</span></p>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp3">JACKPOT 3,000,000 레드</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter3">입장하기</button>
       </article>
@@ -523,7 +523,7 @@
         <img class="emblem" src="icons-casino/emblem.webp" alt="카지노 로열">
         <div>
           <h2 class="c-title">카지노 로열</h2>
-          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp4">JACKPOT 6,000,000 레드</span></p>
+          <p class="c-meta">4×4 · 10라인<span class="c-jp" id="lobbyJp4">JACKPOT 3,000,000 레드</span></p>
         </div>
         <button type="button" class="btn-enter" id="btnEnter4">입장하기</button>
       </article>
@@ -532,11 +532,11 @@
 
   <div class="lobby-toast" id="lobbyToast" role="status" hidden></div>
 
-<script src="space-bg.js?v=46"></script>
+<script src="space-bg.js?v=47"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=46';
+  var V = 'v=47';
 
   /* ============================================================
      잭팟 풀 · 최근 당첨 기록 (각 머신이 app.js 에서 쓰는 키 그대로 읽는다)
@@ -545,7 +545,7 @@
      · 야인시대: redmaslot_jp_pool_yain_v1 / redmaslot_last_jackpot_yain_v1
      · 카지노 로열: redmaslot_jp_pool_casino_v1 / redmaslot_last_jackpot_casino_v1
      ============================================================ */
-  var JP_MAX = 6000000;
+  var JP_MAX = 3000000;
   var MACHINES = [
     { id: 'redma',    name: '적토마',     poolKey: 'redmaslot_jp_pool_v1',            lastKey: 'redmaslot_last_jackpot_v1',            open: true },
     { id: 'poseidon', name: '포세이돈',   poolKey: 'redmaslot_jp_pool_poseidon_v1',   lastKey: 'redmaslot_last_jackpot_poseidon_v1',   open: true },
@@ -562,7 +562,7 @@
         if (isFinite(n) && n >= 0 && n <= JP_MAX) return n;
       }
     } catch (e) {}
-    return JP_MAX;   /* app.js 와 동일: 기록이 없으면 최대치(6,000,000)에서 시작 */
+    return JP_MAX;   /* app.js 와 동일: 기록이 없으면 최대치(3,000,000 · v47)에서 시작 */
   }
   function fmt(n) { return Number(n).toLocaleString('en-US'); }
 
@@ -594,13 +594,13 @@
      · 실제 기록이 아직 없을 때(또는 함께) 보여 줄 working 흐름 확인용 샘플 4건
        → 운영 전에는 TICKER_DEMO_ON = false 한 줄로 끄면 실제 기록만 표시된다
      ============================================================ */
-  var TICKER_DEMO_ON = true;   /* working 흐름 확인용 샘플 ON/OFF 스위치 */
+  var TICKER_DEMO_ON = false;  /* v47: 정식 오픈 — 가짜 데모 티커 OFF (실제 당첨 기록만 표시) */
   var DEMO_TICKER_SAMPLES = [   /* working 흐름 확인용 샘플 — 실제 당첨 기록이 아님 (운영 시 TICKER_DEMO_ON=false) */
-    { machine: '적토마',   nick: '레드마킹',   amount: 6000000, time: '19:12' },
-    { machine: '포세이돈', nick: '블루웨이브', amount: 6000000, time: '19:28' },
-    { machine: '야인시대', nick: '종로의밤',   amount: 6000000, time: '19:45' },
-    { machine: '야인시대', nick: '우미관단골', amount: 6000000, time: '20:03' },
-    { machine: '카지노 로열', nick: '007요원', amount: 6000000, time: '20:21' }
+    { machine: '적토마',   nick: '레드마킹',   amount: 3000000, time: '19:12' },
+    { machine: '포세이돈', nick: '블루웨이브', amount: 3000000, time: '19:28' },
+    { machine: '야인시대', nick: '종로의밤',   amount: 3000000, time: '19:45' },
+    { machine: '야인시대', nick: '우미관단골', amount: 3000000, time: '20:03' },
+    { machine: '카지노 로열', nick: '007요원', amount: 3000000, time: '20:21' }
   ];
   var EMPTY_TICKER_TEXT = '✦ 첫 번째 잭팟의 주인공이 되어 보세요 · 당첨 즉시 실시간 공개 ✦';
 
