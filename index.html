@@ -17255,7 +17255,7 @@ const IDLE_SETTING_KEY = 'redma_idle_timeout_minutes_v1';
 const IDLE_CHOICES = [0, 15, 30, 60, 120];
 const IDLE_ACTIVITY_EVENTS = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click', 'pointerdown'];
 const IDLE_THROTTLE_MS = 5000;
-var IDLE = { minutes: 30, lastMem: 0, lastWrite: 0, warnOpen: false, busy: false, timer: null, bound: false };
+var IDLE = { minutes: 30, lastMem: 0, lastWrite: 0, warnOpen: false, busy: false, timer: null, bound: false, frameTimer: null, iframeHits: 0, iframeLast: 0, iframeDocs: 0 };
 function idleNormMinutes(v){ var n = Number(v); return IDLE_CHOICES.indexOf(n) >= 0 ? n : 30; }
 function idleTimeoutMs(){
   try{ var testMs = Number(window.__REDMA_IDLE_TIMEOUT_MS__ || 0); if(testMs > 0) return testMs; }catch(e){}
@@ -17275,6 +17275,79 @@ function idleOnActivity(){
   if(now - IDLE.lastWrite < IDLE_THROTTLE_MS) return;   /* 5초 throttle */
   idleWriteActivity(now);
 }
+/* 🎮 게임 iframe 안 조작도 부모의 유휴 활동으로 인정 (2026-12-30 완치)
+   · 게임(레드겜 스테이지·팝업 등)은 같은 출처 iframe 안에서 클릭·베팅·스핀이 일어나므로
+     부모 document 리스너에만 기대면 30분 뒤 활동 없음으로 자동 로그아웃된다.
+   · iframe.contentDocument 에 같은 IDLE_ACTIVITY_EVENTS 리스너를 바인딩(문서당 1회, WeakSet 중복 방지)
+   · 실제 조작 이벤트가 있을 때만 idleOnActivity() 호출 — 가만히 두면 기존처럼 30분 후 로그아웃된다. */
+var IDLE_IFRAME_BOUND = (typeof WeakSet === 'function') ? new WeakSet() : null;
+function idleIframeActivity(ev){
+  IDLE.iframeHits++; IDLE.iframeLast = idleNow();
+  try{ idleOnActivity(); }catch(e){}
+}
+function idleBindIframe(frame){
+  if(!frame || !frame.tagName || String(frame.tagName).toUpperCase() !== 'IFRAME') return false;
+  var doc = null;
+  try{ doc = frame.contentDocument; }catch(e){ return false; }
+  if(!doc) return false;   /* 교차 출처 iframe 은 접근 불가 — 그대로 무시 */
+  if(IDLE_IFRAME_BOUND && IDLE_IFRAME_BOUND.has(doc)) return false;
+  try{
+    var evs = IDLE_ACTIVITY_EVENTS.concat(['wheel']);
+    evs.forEach(function(ev){
+      try{ doc.addEventListener(ev, idleIframeActivity, { capture: true, passive: true }); }
+      catch(e){ doc.addEventListener(ev, idleIframeActivity, true); }
+    });
+  }catch(e){ return false; }
+  if(IDLE_IFRAME_BOUND) IDLE_IFRAME_BOUND.add(doc);
+  IDLE.iframeDocs++;
+  try{ frame.dataset.idleBound = '1'; }catch(e){}
+  return true;
+}
+function idleBindAllFrames(){
+  var list = [];
+  try{
+    var stage = document.getElementById('redgameStage');
+    if(stage){ [].forEach.call(stage.querySelectorAll('iframe'), function(f){ list.push(f); }); }
+    [].forEach.call(document.querySelectorAll('iframe'), function(f){ if(list.indexOf(f) < 0) list.push(f); });
+  }catch(e){ list = []; }
+  var n = 0;
+  list.forEach(function(f){ try{ if(idleBindIframe(f)) n++; }catch(e){} });
+  return n;
+}
+try{
+  /* 새 iframe 문서가 로드(게임 전환·재오픈·팝업)될 때마다 그 문서에 활동 리스너를 다시 바인딩 */
+  document.addEventListener('load', function(ev){
+    var t = ev && ev.target;
+    if(t && t.tagName && String(t.tagName).toUpperCase() === 'IFRAME'){ try{ idleBindIframe(t); }catch(e){} }
+  }, true);
+}catch(e){}
+try{
+  /* 게임이 부모에 보내는 활동 핑(REDMA_ACTIVITY)도 활동으로 인정 */
+  window.addEventListener('message', function(ev){
+    var d = ev && ev.data;
+    if(d && typeof d === 'object' && (d.type === 'REDMA_ACTIVITY' || d.type === 'redma-activity')){
+      IDLE.iframeHits++; IDLE.iframeLast = idleNow();
+      try{ idleOnActivity(); }catch(e){}
+    }
+  }, false);
+}catch(e){}
+function idleEnsureFrameWatch(){
+  if(IDLE.frameTimer) return;
+  /* 게임이 열려 있는 동안 1분마다 iframe 바인딩 상태를 점검·재바인딩(활동 타임스탬프는 실제 조작 때만 갱신) */
+  IDLE.frameTimer = setInterval(function(){
+    try{
+      if(!SUPA.session) return;
+      var st = document.getElementById('redgameStage');
+      var vis = !!(st && !st.hidden && st.style.display !== 'none');
+      if(!vis) return;
+      idleBindAllFrames();
+    }catch(e){}
+  }, 60000);
+}
+window.__REDMA_IDLE_BIND_FRAMES__ = idleBindAllFrames;
+window.__REDMA_IDLE_STATE__ = function(){
+  return { minutes: IDLE.minutes, timeoutMs: idleTimeoutMs(), lastMem: IDLE.lastMem, lastWrite: IDLE.lastWrite, warnOpen: IDLE.warnOpen, iframeHits: IDLE.iframeHits, iframeLast: IDLE.iframeLast, iframeDocs: IDLE.iframeDocs };
+};
 function idleEnsureBound(){
   if(IDLE.bound) return;
   IDLE.bound = true;
@@ -17387,6 +17460,7 @@ function idleTick(){
 function idleOnSession(session){
   if(session){
     idleEnsureBound();
+    try{ idleBindAllFrames(); idleEnsureFrameWatch(); }catch(e){}
     if(!IDLE.timer){
       IDLE.timer = setInterval(idleTick, 500);
       idleWriteActivity(idleNow());
@@ -17396,6 +17470,7 @@ function idleOnSession(session){
     idleLoadSetting();
   } else {
     if(IDLE.timer){ clearInterval(IDLE.timer); IDLE.timer = null; }
+    if(IDLE.frameTimer){ clearInterval(IDLE.frameTimer); IDLE.frameTimer = null; }
     idleHideWarning();
     try{ localStorage.removeItem(IDLE_ACTIVITY_KEY); }catch(e){}
     IDLE.lastMem = 0; IDLE.lastWrite = 0;
@@ -21562,7 +21637,7 @@ function setAuthMode(m){
   authMode = m; authMsg = ''; authMsgOk = false; renderAuth();
 }
 /* ⏱️ 인증 요청 상한 — 네트워크가 멈춰도 로그인 버튼이 '처리 중…'에 갇히지 않도록 (2026-12-30) */
-const AUTH_TIMEOUT_MS = 12000;
+const AUTH_TIMEOUT_MS = 8000;
 const AUTH_HANDLE_TIMEOUT_MS = 10000;
 function authWithTimeout(promise, ms){
   return new Promise(function(resolve, reject){
@@ -21613,8 +21688,8 @@ async function authSubmit(){
       const { data, error } = await authWithTimeout(sb.auth.signUp({ email: e, password: pw, options: { data: { nickname } } }));
       if(error) throw error;
       _signedInSession = (data && data.session) || null;
-      if(!_signedInSession){ authMsg = '가입 완료. 이메일 확인 후 로그인해 주세요.'; authMsgOk = true; authMode = 'login'; _skipSessionSync = true; return; }
-      authMsg = '🎉 가입 완료 — ' + nickname + ' 님, 로그인되었습니다.'; authMsgOk = true;
+      if(!_signedInSession){ authMsg = '가입 완료. 이메일 확인 후 로그인해 주세요.'; authMsgOk = true; authMode = 'login'; _skipSessionSync = true; }
+      else { authMsg = '🎉 가입 완료 — ' + nickname + ' 님, 로그인되었습니다.'; authMsgOk = true; }
     } else {
       const { data, error } = await authWithTimeout(sb.auth.signInWithPassword({ email: e, password: pw }));
       if(error) throw error;
@@ -21625,39 +21700,38 @@ async function authSubmit(){
     authMsg = (err && err.message) ? err.message : String(err);
     if(/Invalid login/i.test(authMsg)) authMsg = (TEST_INVITE_ONLY ? '아이디 또는 비밀번호가 올바르지 않습니다. (계정은 관리자가 개설합니다)' : '이메일 또는 비밀번호가 올바르지 않습니다.');
     authMsgOk = false;
-  }finally{
-    let _after = '', _adminTab = 0, _trialRegion = null;
-    if(authMsgOk && !_skipSessionSync){
-      try{
-        const _gatePendingView = window.authPendingView;
-        /* 세션 조회가 실패·지연돼도 방금 로그인한 세션으로 이어서 진행한다 */
-        let _sess = _signedInSession;
-        try{
-          const _sdRes = await authWithTimeout(sb.auth.getSession(), AUTH_TIMEOUT_MS);
-          if(_sdRes && _sdRes.data && _sdRes.data.session) _sess = _sdRes.data.session;
-        }catch(e){ console.warn('auth getSession', e); }
-        try{ await authWithTimeout(supaHandleSession(_sess), AUTH_HANDLE_TIMEOUT_MS); }
-        catch(e){ console.warn('auth handleSession', e); }
-        if(SUPA.session){ try{ await authWithTimeout(authLogStart(), 5000); }catch(e){} }
-        authResetSubmitBtn();
-        if(SUPA.session && authPendingAdminTab != null && SUPA.isAdmin){
-          _adminTab = authPendingAdminTab; authPendingAdminTab = null;
-          closeAuth(); _after = 'admin';
-        } else if(SUPA.session && _gatePendingView){
-          closeAuth();   // 🔒 게이트에서 로그인 성공 — 원래 보려던 탭이 바로 열리도록 모달을 닫는다
-          _after = 'gate';
-        } else if(SUPA.session && window.dailyTrialPending){
-          _trialRegion = window.dailyTrialPending; window.dailyTrialPending = null;
-          closeAuth(); _after = 'trial';
-        }
-      }catch(e){ console.warn('auth finally', e); }
-    }
-    if(!_after){ try{ renderAuth(); }catch(e){ console.warn('renderAuth', e); } }
-    authResetSubmitBtn();
-    authBusy = false;
-    if(_after === 'admin'){ try{ openAdmin(_adminTab); }catch(e){ console.warn('openAdmin', e); } }
-    else if(_after === 'trial'){ setTimeout(function(){ try{ startDailyFreeTrial(_trialRegion); }catch(e){} }, 80); }
   }
+  authResetSubmitBtn();
+  authBusy = false;
+  /* ❌ 실패 · 이메일 확인 필요 · 세션 없음 → 모달에 메시지만 표시하고 끝 (처리 중… 즉시 해제) */
+  if(!authMsgOk || _skipSessionSync || !_signedInSession){
+    if(authMsgOk && !_skipSessionSync){ authMsg = '로그인 세션을 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.'; authMsgOk = false; }
+    try{ renderAuth(); }catch(e){ console.warn('renderAuth', e); }
+    return;
+  }
+  /* ✅ 로그인 성공 — 세션·헤더를 즉시 반영하고 모달을 바로 닫는다 (2026-12-30 완치: 내 구독 창 전환·헤더 미갱신 방지) */
+  const _sessNow = _signedInSession;
+  const _uNow = _sessNow.user || {};
+  const _emailNow = _uNow.email || e;
+  SUPA.session = _sessNow;
+  SUPA.profile = { user_id: _uNow.id, email: _emailNow, nickname: String(_emailNow || '').split('@')[0] || '회원', role: (SUPA.profile && SUPA.profile.email === _emailNow && SUPA.profile.role) || 'user' };
+  if(typeof idleOnSession === 'function'){ try{ idleOnSession(SUPA.session); }catch(e){} }
+  try{ supaUpdateHeaderBtn(); }catch(e){ console.warn('auth header immediate', e); }
+  try{ closeAuth(); }catch(e){ console.warn('closeAuth', e); }
+  /* 후속 동기화(권한·픽·관리자·게이트·무료체험)는 UI를 붙잡지 않고 백그라운드로 — 실패해도 방금 로그인 세션·헤더는 유지 */
+  (async function(){
+    try{ await authWithTimeout(supaHandleSession(_sessNow), AUTH_HANDLE_TIMEOUT_MS); }
+    catch(e){ console.warn('auth handleSession', e); }
+    try{ if(SUPA.session) await authWithTimeout(authLogStart(), 5000); }catch(e){}
+    try{ if(SUPA.session) supaUpdateHeaderBtn(); }catch(e){}
+    if(SUPA.session && authPendingAdminTab != null && SUPA.isAdmin){
+      const _t = authPendingAdminTab; authPendingAdminTab = null;
+      try{ openAdmin(_t); }catch(e){ console.warn('openAdmin', e); }
+    } else if(SUPA.session && window.dailyTrialPending){
+      const _r = window.dailyTrialPending; window.dailyTrialPending = null;
+      setTimeout(function(){ try{ startDailyFreeTrial(_r); }catch(e){} }, 80);
+    }
+  })();
 }
 async function authLogout(endReason){
   document.documentElement.classList.remove('has-auth-hint');   /* 🔒 로그아웃 즉시 게이트 표시 허용 */
@@ -21802,8 +21876,17 @@ async function supaHandleSession(session){
   if(!SUPA.session) closeMyPage();
   /* 🎬 로그아웃(세션 없음)이면 오프닝 영상 1회 재생 플래그를 초기화 — 재로그인 첫 진입 때 다시 1회 재생 (2026-12-29) */
   if(!session && typeof heroOpeningReset === 'function'){ try{ heroOpeningReset(); }catch(e){} }
+  /* 👤 세션이 있으면 프로필 조회를 기다리지 않고 헤더부터 즉시 로그인 상태로 (닉네임/이메일 앞부분) */
+  if(SUPA.session && !SUPA.profile){
+    const _su = SUPA.session.user || {};
+    const _se = _su.email || '';
+    SUPA.profile = { user_id: _su.id, email: _se, nickname: String(_se).split('@')[0] || '회원', role: 'user' };
+  }
+  try{ if(SUPA.session) supaUpdateHeaderBtn(); }catch(e){ console.warn('supaHandleSession header', e); }
   /* 🔒 어떤 예외·지연이 나도 아래 화면 갱신(게이트·힌트 해제·renderAuth)까지 반드시 도달하도록 단계마다 격리 (2026-12-30) */
   try{ await authWithTimeout(supaRefreshAccess(), AUTH_HANDLE_TIMEOUT_MS); }catch(e){ console.warn('supaRefreshAccess', e); }
+  /* 프로필 조회가 실패·시간 초과돼도 헤더(닉네임·마이페이지·로그아웃)는 반드시 로그인 상태로 갱신 */
+  try{ if(SUPA.session && !SUPA.profile){ const _su2 = SUPA.session.user || {}; const _se2 = _su2.email || ''; SUPA.profile = { user_id: _su2.id, email: _se2, nickname: String(_se2).split('@')[0] || '회원', role: 'user' }; } supaUpdateHeaderBtn(); }catch(e){ console.warn('supaHandleSession header final', e); }
   try{ if (window.WonilToolbox) WonilToolbox.setAllowedForEmail(SUPA.session && SUPA.isAdmin ? ((SUPA.profile && SUPA.profile.email) || (SUPA.session.user && SUPA.session.user.email) || '') : ''); }catch(e){}
   try{ renderPublicRaces(); renderManagers(); renderExperts(); renderJapanRaces(); renderChat(); }catch(e){ console.warn('supaHandleSession render', e); }
   /* 🔒 세션 확인 완료 — 첫 페인트용 힌트 해제(세션이 없으면 이때 #view-gate 가 드러난다)
@@ -22271,8 +22354,27 @@ async function quantApplySubmit(ev){
   var DESK = window.matchMedia ? window.matchMedia('(min-width: 1024px)') : { matches: false };
   var RIGHT_DEFAULT = { eyebrow: 'NOTICE · 안내', body: '안녕하세요. 레드마 AI 입니다. 여러분의 많은 의견과 참신한 아이디어를 기다리고 있습니다. 많은 참여 부탁드립니다.' };
   var shown = false;
-  function ymdToday(){ var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); }
+  /* 🗓️ '오늘 하루 보지 않기' 날짜는 브라우저 로컬 시간대와 무관하게 항상 한국시간(KST · Asia/Seoul) YYYY-MM-DD 로 계산 (2026-12-30 완치) */
+  function ymdKST(){
+    try{
+      var parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+      var y = '', m = '', d = '';
+      for(var i = 0; i < parts.length; i++){ var p = parts[i]; if(p.type === 'year') y = p.value; else if(p.type === 'month') m = p.value; else if(p.type === 'day') d = p.value; }
+      if(y && m && d) return y + '-' + m + '-' + d;
+    }catch(e){}
+    return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
+  }
+  window.__redmaPromoYmdKST = ymdKST;
   function isClosed(side){ return !CARD[side] || CARD[side].classList.contains('closed'); }
+  var CHK = { L: document.getElementById('promoHideToday'), R: document.getElementById('promoHideTodayR') };
+  /* 체크박스 change 즉시 저장(체크 → KEY=오늘 KST 날짜 · 해제 → KEY 삭제) + PC 좌/우 체크박스 상태 동기화 */
+  function promoSetHideToday(on){
+    try{ if(on) localStorage.setItem(KEY, ymdKST()); else localStorage.removeItem(KEY); }catch(e){}
+    ['L', 'R'].forEach(function(s){ if(CHK[s]) CHK[s].checked = !!on; });
+  }
+  ['L', 'R'].forEach(function(s){
+    if(CHK[s]) CHK[s].addEventListener('change', function(){ promoSetHideToday(!!CHK[s].checked); });
+  });
   /* side: 'L' | 'R' (PC에서 한쪽만 닫기) / 생략 시 열린 팝업 모두 닫기 (오버레이 클릭·Esc·모바일) */
   window.closePromo = function(side){
     if(side && !DESK.matches) side = null;
@@ -22280,11 +22382,11 @@ async function quantApplySubmit(ev){
     var hidToday = false;
     sides.forEach(function(s){
       if(isClosed(s)) return;
-      var chk = document.getElementById(s === 'L' ? 'promoHideToday' : 'promoHideTodayR');
+      var chk = CHK[s] || document.getElementById(s === 'L' ? 'promoHideToday' : 'promoHideTodayR');
       if(chk && chk.checked) hidToday = true;
       CARD[s].classList.add('closed');
     });
-    try{ if(hidToday) localStorage.setItem(KEY, ymdToday()); }catch(e){}
+    try{ if(hidToday) localStorage.setItem(KEY, ymdKST()); }catch(e){}
     if(isClosed('L') && isClosed('R')){
       M.classList.remove('open'); M.hidden = true;
       document.body.style.overflow = '';
@@ -22329,8 +22431,8 @@ async function quantApplySubmit(ev){
     if(cfg.enabled === false){ M.hidden = true; return; }
     if(shown) return;
     var hiddenToday = false;
-    try{ hiddenToday = localStorage.getItem(KEY) === ymdToday(); }catch(e){}
-    if(hiddenToday) return;
+    try{ hiddenToday = localStorage.getItem(KEY) === ymdKST(); }catch(e){}
+    if(hiddenToday){ try{ M.hidden = true; M.classList.remove('open'); if(SPLIT) SPLIT.classList.remove('solo'); }catch(e){} return; }   /* 오늘 하루 보지 않기 체크됨 → 절대 재노출 안 함 */
     shown = true;
     setTimeout(function(){
       ['L', 'R'].forEach(function(s){ if(CARD[s]) CARD[s].classList.remove('closed'); });
@@ -30795,7 +30897,7 @@ function opsOnOpen(){
     if (!stage.hidden) closeRedgameGame(true);
   });
 
-  frame.addEventListener('load', function () { setTimeout(postTheme, 30); });
+  frame.addEventListener('load', function () { setTimeout(postTheme, 30); try{ if(typeof window.__REDMA_IDLE_BIND_FRAMES__ === 'function') window.__REDMA_IDLE_BIND_FRAMES__(); }catch(e){} });
   window.addEventListener('message', function (ev) {
     var d = ev.data;
     if (!d || typeof d !== 'object') return;
