@@ -35,7 +35,7 @@ import {
   jackpotGap,
   pickJackpotMissionCards,
   isJackpotMatch,
-} from './engine.js?v=26';
+} from './engine.js?v=27';
 
 // v22 — 새 저장 키: 구 v1 저장값(큰 테스트 잔액)과 충돌 없이 깔끔하게 100,000 레드로 시작.
 export const STORAGE_KEY = 'redmaresort_baccarat_v22';
@@ -206,6 +206,63 @@ export class LocalTableAdapter extends TransportAdapter {
     if (!Number.isFinite(n) || n <= this.state.roundNo) {
       jp.nextRound = this.state.roundNo + jackpotGap(this.missionRng);
     }
+  }
+
+  /* ------------------------------------------------------------------------
+   * v27 — 1인 지갑 ↔ 온라인 2인 방 '단일 지갑' (보유 레드 100% 연속성)
+   *   · 1인 지갑 = 1번 석(seat1 · 기기 주인 좌석) — 미확정 베팅까지 포함한 실제 보유 레드.
+   *   · 온라인 방 입장 시 이 금액을 그대로 방 좌석 초기 잔액으로 가져가고,
+   *     정산·퇴장 시 최신 잔액을 그대로 1인 지갑(localStorage)에 기록한다.
+   * ---------------------------------------------------------------------- */
+  /** 1번 석의 실제 보유 레드 = 잔액 + 미확정 베팅 (온라인 방에 들고 갈 금액) */
+  getWalletBalance() {
+    const seat = this._seats[0];
+    return seat.balance + totalOf(seat.bets);
+  }
+  /** 온라인 방에 들어가기 전: 1번 석의 미확정 베팅을 환불하고 실제 보유 레드를 반환 */
+  withdrawWallet() {
+    const seat = this._seats[0];
+    const pending = totalOf(seat.bets);
+    if (pending > 0) {
+      seat.balance += pending;
+      seat.bets = emptyBets();
+      this._save();
+    }
+    return seat.balance;
+  }
+  /** 최신 보유 레드를 1인 지갑에 즉시 기록(localStorage 저장) — 온라인 정산·퇴장 시 사용. 변화 없으면 저장 안 함 */
+  setWalletBalance(balance) {
+    const seat = this._seats[0];
+    const n = Math.floor(Number(balance));
+    if (!Number.isFinite(n) || n < 0) return false;
+    const next = Math.min(MAX_BALANCE, n);
+    const pending = totalOf(seat.bets);
+    if (seat.balance === next && pending === 0) return false;
+    seat.balance = next;
+    if (pending > 0) seat.bets = emptyBets();
+    this._save();
+    return true;
+  }
+  /** 지정한 좌석의 잔액을 직접 지정 (온라인 방 좌석 초기 잔액 = 각자 1인 지갑) */
+  setSeatBalance(index, balance, { save = true, clearBets = false } = {}) {
+    const seat = this._seats[index];
+    const n = Math.floor(Number(balance));
+    if (!seat || !Number.isFinite(n) || n < 0) return false;
+    seat.balance = Math.min(MAX_BALANCE, n);
+    if (clearBets) seat.bets = emptyBets();
+    if (save) this._save();
+    return true;
+  }
+  /** 지정한 좌석의 미확정 베팅을 환불한다 (온라인 게스트 퇴장 시) — 환불한 금액 반환 */
+  refundSeatBets(index) {
+    const seat = this._seats[index];
+    if (!seat) return 0;
+    const pending = totalOf(seat.bets);
+    if (pending <= 0) return 0;
+    seat.balance += pending;
+    seat.bets = emptyBets();
+    this._save();
+    return pending;
   }
 
   /* ---------------------------------------------------------- snapshots -- */

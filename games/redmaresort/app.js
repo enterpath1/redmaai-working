@@ -5,10 +5,10 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=26';
-import { ResortNet, OnlineTableAdapter, ONLINE_SEAT_COLORS, NICK_KEY } from './net.js?v=26';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=26';
-import { BaccaratAudio } from './audio.js?v=26';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, cardGlyphLabel, BET_SPOTS } from './engine.js?v=27';
+import { ResortNet, OnlineTableAdapter, ONLINE_SEAT_COLORS, NICK_KEY } from './net.js?v=27';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_TARGET, REFILL_MIN_BALANCE, MAX_BALANCE, totalOf } from './state.js?v=27';
+import { BaccaratAudio } from './audio.js?v=27';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -30,7 +30,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=26';
+} from './cards.js?v=27';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -291,7 +291,7 @@ function render(s) {
   snap = s;
   const activeSeat = s.seats[Math.min(s.activeSeat, s.seats.length - 1)];
 
-  els.app.dataset.phase = s.phase;
+  els.app.dataset.phase = view.squeeze ? 'squeeze' : s.phase;
   els.app.dataset.mode = String(s.mode);
 
   // mode toggle
@@ -416,6 +416,8 @@ function render(s) {
   // v26 — 컷카드(LAST HAND) 배너/연출 + 온라인 2인 방(게스트) 스냅샷 동기화
   syncCutCard(s);
   onlineSyncFromSnapshot(s);
+  // v27 — 온라인 2인 방: 내 좌석의 최신 잔액을 1인 지갑(localStorage)에 즉시 저장
+  syncOnlineWallet(s);
 }
 
 function renderMarkers(s) {
@@ -1047,7 +1049,19 @@ function openCardCinematic(key, item, round, token) {
  */
 function betSidesFromRound(round) {
   let pMain = 0, bMain = 0, tie = 0, pPair = 0, bPair = 0;
+  // v27 — 온라인 2인 방: 각자 자기 좌석의 베팅만 스퀴즈 대상 (상대가 베팅한 사이드까지 내가 스퀴즈하지 않는다)
+  let onlySeatId = null;
+  try {
+    const cur = adapter && adapter.getSnapshot ? adapter.getSnapshot() : null;
+    if (cur && cur.online && cur.online.active) {
+      const me = cur.seats && cur.seats[cur.online.mySeat];
+      if (me) onlySeatId = me.id;
+    }
+  } catch (_e) {
+    /* ignore */
+  }
   for (const pay of (round && round.payouts) || []) {
+    if (onlySeatId && pay.seatId !== onlySeatId) continue;
     const sp = pay.spots || {};
     pMain += (sp.player && sp.player.stake) || 0;
     bMain += (sp.banker && sp.banker.stake) || 0;
@@ -1231,7 +1245,7 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
   // v20 — STAGE 2: Punto Banco is decided ONLY after the opening four are face-up.
   // NATURAL (8 or 9 on the first two cards of either side) → no more cards, settle now.
   if (round.natural) {
-    settleRound(round);
+    await settleRound(round);
     return;
   }
 
@@ -1253,7 +1267,7 @@ async function runDealSequence(round, { predealt = false, reveal = 'squeeze' } =
   }
 
   // 4) every dealt card is open/squeezed → settle (pay seats, Big Road, result banner)
-  settleRound(round);
+  await settleRound(round);
 }
 
 /** Shared settle: pay seats, push Big Road entry, show the result banner. */
@@ -1261,18 +1275,20 @@ function settleRound(round) {
   // v11 — house win: sweep the losing chips across the felt into the dealer tray
   sweepRoundChips(round);
   // v26 — 온라인 게스트: 정산 권위는 방장(SETTLE) → 방장의 lastResult 스냅샷이 도착하면 결과 배너를 띄운다
+  // v27 — 방장이 스퀴즈 중이면 정산이 늦어질 수 있으므로 그동안 기다렸다가(await) 배너를 띄운 뒤 reveal을 끝낸다
   if (onlineActive() && online.role === 'guest') {
-    waitForLastResult(round.roundNo).then((fresh) => {
+    return waitForLastResult(round.roundNo).then((fresh) => {
       if (fresh) showResult(fresh);
     });
-    return;
   }
   adapter.sendAction({ type: 'SETTLE' });
   const fresh = adapter.getSnapshot();
   showResult(fresh);
+  return Promise.resolve();
 }
 
-/** v26 — 온라인 게스트: 방장의 정산(lastResult.roundNo 일치) 스냅샷을 기다린다 (최대 6초). */
+/** v26 — 온라인 게스트: 방장의 정산(lastResult.roundNo 일치) 스냅샷을 기다린다.
+ *  v27 — 방장이 스퀴즈 중이면 정산(SETTLE)이 늦어질 수 있으므로 최대 2분까지 기다린다(방을 나가면 즉시 해제). */
 function waitForLastResult(roundNo) {
   return new Promise((resolve) => {
     const t0 = performance.now();
@@ -1282,7 +1298,7 @@ function waitForLastResult(roundNo) {
         resolve(cur);
         return;
       }
-      if (performance.now() - t0 > 6000 || !onlineActive()) {
+      if (performance.now() - t0 > 120000 || !onlineActive()) {
         resolve(null);
         return;
       }
@@ -1400,6 +1416,8 @@ function beginSqueeze(item, idx, round, opts = {}) {
   materializeFace(card, item.card);
   const s = { key: item.key, idx, card, slot, round, done: false, peel: 0, peelUp: 0, peelX: 0, axis: null, axisSide: 0, drag: null, travel: 220, side: item.side, queueIndex: opts.queueIndex == null ? 0 : opts.queueIndex, queueLen: opts.queueLen == null ? 1 : opts.queueLen, mode: 'up', twist: 0, twistSide: null, twistPx: 0, twistDir: 0, landscapeW: 300, scale: 1 };
   view.squeeze = s;
+  // v27 — 온라인 게스트도 스퀴즈 카드가 바로 위로 올라오도록 표시 상태를 즉시 squeeze로 (cards-layer z-index 20)
+  els.app.dataset.phase = 'squeeze';
   slot.classList.add('is-squeeze-slot');
   els.quickOpen.hidden = false;
   els.squeezeHint.hidden = false;
@@ -1942,9 +1960,22 @@ function sweepRoundChips(round) {
   };
   const trayP = center(tray, 0.52);
   const dockP = center(dock, 0.5);
+  // v27 — 온라인 2인 방: 상대 좌석(seatIdx !== mySeat)의 win/push/배당 칩은 내 칩 독이 아니라
+  //   상단 방 바의 상대방 상태 칩/닉네임(ob-chip[data-seat]) 쪽으로 날아간다 (내 칩 자리로 0개).
+  //   · lose 칩은 좌석 무관 상단 딜러 칩 트레이로 수거. · 로컬 1·2인은 모든 좌석이 내 좌석.
+  const cur = adapter && adapter.getSnapshot ? adapter.getSnapshot() : snap;
+  const onlineOn = !!(cur && cur.online && cur.online.active);
+  const mySeatIdx = onlineOn ? cur.online.mySeat : -1;
+  const peerP = (seatIdx) => {
+    if (!onlineOn) return dockP;
+    const chip = els.obSeats ? els.obSeats.querySelector(`.ob-chip[data-seat="${seatIdx}"]`) : null;
+    return center(chip, 0.5) || center(els.onlineBar, 0.5) || center(els.topbar, 0.5) || dockP;
+  };
   const flies = [];
   round.payouts.forEach((pay, seatIdx) => {
     const spots = pay.spots || {};
+    const mine = !onlineOn || seatIdx === mySeatIdx; // 내 좌석인가 (상대 좌석 칩은 내 칩 독으로 보내지 않는다)
+    const winP = mine ? dockP : peerP(seatIdx);
     for (const spot of BET_SPOTS) {
       const sp = spots[spot];
       if (!sp || !(sp.stake > 0)) continue;
@@ -1956,15 +1987,15 @@ function sweepRoundChips(round) {
       const stack = box ? box.querySelector(`.bet-stack[data-seat="${seatIdx + 1}"]`) : null;
       if (!stack) continue;
       const chips = Array.from(stack.querySelectorAll('.stack-chip'));
-      const to = sp.outcome === 'lose' ? trayP : dockP;
+      const to = sp.outcome === 'lose' ? trayP : winP;
       if (!to) continue;
       for (const chip of chips) {
         const r = chip.getBoundingClientRect();
         if (!(r.width > 0)) continue;
-        flies.push({ html: chip.innerHTML, r, to, kind: sp.outcome === 'lose' ? 'lose' : isPush ? 'push' : 'win' });
+        flies.push({ html: chip.innerHTML, r, to, mine, kind: sp.outcome === 'lose' ? 'lose' : isPush ? 'push' : 'win' });
       }
-      // dealer pays a win: a payout chip leaves the tray and joins the chips down to the player
-      if (sp.outcome === 'win' && trayP && dockP && sp.profit > 0) {
+      // dealer pays a win: a payout chip leaves the tray and joins the chips down to the winner's side
+      if (sp.outcome === 'win' && trayP && winP && sp.profit > 0) {
         const base = chips.length ? chips[chips.length - 1].getBoundingClientRect() : null;
         const w = base && base.width > 0 ? base.width : 34;
         const pays = chipStackFor(sp.profit).slice(0, 2);
@@ -1972,7 +2003,8 @@ function sweepRoundChips(round) {
           flies.push({
             html: chipSVG(denom),
             r: { left: trayP.x - w / 2, top: trayP.y - w / 2 + (k ? 3 : 0), width: w, height: w },
-            to: dockP,
+            to: winP,
+            mine,
             kind: 'pay',
           });
         });
@@ -1993,13 +2025,14 @@ function sweepRoundChips(round) {
     n.innerHTML = f.html;
     layer.appendChild(n);
     const j = idx[f.kind]++;
-    return { n, r: f.r, to: f.to, kind: f.kind, j };
+    return { n, r: f.r, to: f.to, kind: f.kind, j, mine: f.mine };
   });
 
   requestAnimationFrame(() => {
     let trayEnd = 0;
     let dockEnd = 0;
-    nodes.forEach(({ n, r, to, kind, j }) => {
+    let peerEnd = 0;
+    nodes.forEach(({ n, r, to, kind, j, mine }) => {
       const cfg = CHIP_FLY[kind];
       const dx = to.x - (r.left + r.width / 2);
       const dy = to.y - (r.top + r.height / 2);
@@ -2008,7 +2041,8 @@ function sweepRoundChips(round) {
       const arc = (j % 2 ? 1 : -1) * (kind === 'lose' ? 16 + (j % 3) * 8 : kind === 'push' ? 10 + (j % 3) * 5 : 12 + (j % 3) * 7);
       const end = delay + dur;
       if (kind === 'lose') trayEnd = Math.max(trayEnd, end);
-      else dockEnd = Math.max(dockEnd, end);
+      else if (mine) dockEnd = Math.max(dockEnd, end);
+      else peerEnd = Math.max(peerEnd, end);
       let frames;
       if (kind === 'lose') {
         frames = [
@@ -2064,6 +2098,12 @@ function sweepRoundChips(round) {
           setTimeout(() => els.chips && els.chips.classList.remove('is-land'), 520);
         }
       }, Math.max(0, dockEnd - 60));
+    }
+    // v27 — 상대방 당첨/푸시 칩이 상대 상태 칩에 도착: 내 칩 독 펄스(is-land) 없이 칩 소리만
+    if (peerEnd > 0) {
+      setTimeout(() => {
+        audio.play('chip');
+      }, Math.max(0, peerEnd - 60));
     }
   });
   audio.play('chipStack');
@@ -2730,6 +2770,12 @@ function hideBanner(autoNext = true) {
       if (s.phase === 'betting' && s.round == null && !view.busy && view.introDone) dealNextOpeningHand();
     }, 80);
   }
+  // v27 — 온라인 게스트: 결과 배너가 닫힌 뒤 다음 판 오프닝 핸드를 이어서 받는다
+  try {
+    onlineSyncFromSnapshot(adapter.getSnapshot());
+  } catch (_e) {
+    /* ignore */
+  }
 }
 
 /* ============================================================================
@@ -2771,8 +2817,9 @@ async function onDealClick(revealMode = 'squeeze', sourceEl = els.dealBtn) {
   if (!view.introDone || view.busy) return;
   if (snap.phase !== 'betting') return;
   audio.unlock();
-  // v26 — 온라인 2인 방은 양쪽이 같은 순간 같은 카드를 자동 오픈한다(스퀴즈 대신 자동오픈)
-  if (onlineActive()) revealMode = 'open';
+  // v27 — 온라인 2인 방에서도 내 카드 오픈 방식 설정을 그대로 따른다: 스퀴즈 ON → 내가 베팅한 사이드 카드를 내 화면에서 스퀴즈
+  //   (상대 폰은 각자 설정대로 자동오픈/스퀴즈 · 방장이 정산(SETTLE)하면 양쪽 결과·잔액 동일 동기화)
+  if (onlineActive()) revealMode = currentRevealMode();
   const openingReady = !!(snap.round && snap.round.predealt && !snap.round.resolved);
   const res = adapter.sendAction({ type: 'DEAL' });
   if (!res.ok) {
@@ -3291,6 +3338,43 @@ function onlineActive() {
   return !!(online.active && online.adapter);
 }
 
+/* ============================================================================
+ * v27 — 단일 지갑: 이 기기의 1인 보유 레드(localStorage) ↔ 온라인 2인 방 좌석
+ *   · 방 만들기/입장: 1인 지갑의 실제 보유 레드를 그대로 방 좌석 초기 잔액으로 가져간다.
+ *   · 매 판 정산 후: 방 좌석의 내 최신 잔액을 1인 지갑(localStorage)에 즉시 기록한다.
+ *   · 방 퇴장/연결 끊김 → 1인 복귀: 방에서 증감된 최신 잔액을 그대로 1인 지갑에 보존한다.
+ * ========================================================================== */
+function soloWalletBalance() {
+  try {
+    return soloAdapter.getWalletBalance();
+  } catch (_e) {
+    const s0 = soloAdapter.getSnapshot();
+    return s0 && s0.seats && s0.seats[0] ? s0.seats[0].balance : 0;
+  }
+}
+
+/** 1인 테이블에 미확정 베팅이 있으면 환불하고, 실제 1인 보유 레드 전액을 돌려준다 (온라인 방 입장 직전). */
+function takeSoloWalletOnline() {
+  try {
+    return soloAdapter.withdrawWallet();
+  } catch (_e) {
+    return soloWalletBalance();
+  }
+}
+
+/** 온라인 방 스냅샷의 내 좌석 잔액을 1인 지갑(localStorage)에 즉시 저장. 베팅이 걸린 중간 잔액(미정산)은 저장하지 않는다. */
+function syncOnlineWallet(s) {
+  if (!s || !s.online || !s.online.active) return;
+  const seat = s.seats && s.seats[s.online.mySeat];
+  if (!seat) return;
+  if ((seat.totalBet || 0) > 0) return; // 정산 전 — 베팅금이 빠진 중간 잔액은 1인 지갑에 쓰지 않는다
+  try {
+    soloAdapter.setWalletBalance(seat.balance);
+  } catch (_e) {
+    /* ignore */
+  }
+}
+
 function omStatus(text, isErr) {
   if (els.omStatus) {
     els.omStatus.textContent = text || '';
@@ -3482,8 +3566,10 @@ async function createOnlineRoom() {
   saveNick(nick);
   const code = ResortNet.randomCode();
   const cid = ResortNet.getCid();
+  // v27 — 방장이 이 기기의 1인 지갑(보유 레드)을 그대로 들고 방에 들어간다 (100,000 덮어쓰기 금지)
+  const myBalance = takeSoloWalletOnline();
   // v26 — 방장의 슈 시드: 기본 랜덤(null) · 검증용 ?seed= 가 있으면 그 시드로 결정론 셔플
-  const oa = new OnlineTableAdapter({ role: 'host', code, nick, cid, seed: seed == null ? null : seed });
+  const oa = new OnlineTableAdapter({ role: 'host', code, nick, cid, seed: seed == null ? null : seed, myBalance });
   wireOnlineAdapter(oa);
   showOnlineRoomView(code, '상대 입장 대기 중…');
   if (els.omCreate) els.omCreate.disabled = true;
@@ -3521,7 +3607,9 @@ async function joinOnlineRoom() {
     return;
   }
   const cid = ResortNet.getCid();
-  const oa = new OnlineTableAdapter({ role: 'guest', code, nick, cid });
+  // v27 — 게스트가 이 기기의 1인 지갑(보유 레드)을 그대로 들고 방에 들어간다 (100,000 덮어쓰기 금지)
+  const myBalance = takeSoloWalletOnline();
+  const oa = new OnlineTableAdapter({ role: 'guest', code, nick, cid, myBalance });
   wireOnlineAdapter(oa);
   showOnlineRoomView(code, '방 연결 중…');
   if (els.omJoinBtn) els.omJoinBtn.disabled = true;
@@ -3556,6 +3644,17 @@ async function joinOnlineRoom() {
 function leaveOnline(silent) {
   const oa = online.adapter;
   const wasActive = online.active;
+  // v27 — 방을 나가기 전, 방 안에서 증감된 내 최신 보유 레드를 1인 지갑에 확정 저장 (미확정 베팅은 환불 포함)
+  if (oa && wasActive) {
+    try {
+      const rs = oa.getSnapshot();
+      const mySeat = rs.online && rs.online.active ? rs.online.mySeat : oa.mySeat;
+      const seat = rs.seats && rs.seats[mySeat];
+      if (seat) soloAdapter.setWalletBalance((Number(seat.balance) || 0) + (Number(seat.totalBet) || 0));
+    } catch (_e) {
+      /* ignore */
+    }
+  }
   online.active = false;
   online.adapter = null;
   online.role = null;
@@ -3621,7 +3720,8 @@ async function onlineBeginReveal(round) {
   try {
     prepareRevealRound(round);
     render(adapter.getSnapshot());
-    await runDealSequence(round, { predealt: true, reveal: 'open' });
+    // v27 — 온라인 2인 방 게스트도 내 오픈 방식 설정(자동오픈/스퀴즈)대로 내가 베팅한 사이드를 스퀴즈한다
+    await runDealSequence(round, { predealt: true, reveal: currentRevealMode() });
   } catch (e) {
     console.error(e);
   }
@@ -3640,6 +3740,8 @@ function onlineSyncFromSnapshot(s) {
     if (rs > 0 && !view.busy) clearTableUi();
   }
   if (view.busy || view.squeeze) return;
+  // v27 — 결과 배너가 떠 있는 동안에는 다음 판 오프닝을 시작하지 않는다 (스퀴즈 완료 → 결과 배너를 정상 시간만큼 보여 준다)
+  if (!els.banner.hidden) return;
   if (s.phase === 'betting' && s.round && s.round.predealt && !s.round.resolved) {
     if (view.shownRoundId !== s.round.id) onlineBeginRound(s.round);
   } else if ((s.phase === 'dealing' || s.phase === 'squeeze') && s.round && s.round.resolved) {

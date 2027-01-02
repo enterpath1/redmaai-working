@@ -1,6 +1,11 @@
 /* ============================================================================
- * REDMA RESORT · 바카라 v26 — net.js
+ * REDMA RESORT · 바카라 v27 — net.js
  * 온라인 2인 방 (고스톱과 같은 Supabase Realtime Broadcast + Presence 방식)
+ *
+ *   · v27 — 단일 지갑 100% 연속성: 방 만들기/입장 시 각자 기기의 1인 보유 레드(myBalance)를
+ *     그대로 방 좌석 초기 잔액으로 가져간다(방장 = 좌석 1 · 게스트 = 좌석 2 · 100,000 덮어쓰기 금지).
+ *     게스트는 hello/intent에 자기 보유 레드를 실어 보내고 방장은 그 값을 좌석 2에 1회 채택,
+ *     정산·퇴장 후 최신 잔액은 app.js가 각자 1인 지갑(localStorage)에 즉시 기록한다.
  *
  *   · 별도 DB 테이블/SQL 0개 — redmaai.com 이 쓰는 같은 Supabase 프로젝트의 공개
  *     publishable 키로 Realtime 채널만 사용한다.
@@ -21,9 +26,10 @@ import {
   BET_SPOTS,
   REFILL_MIN_BALANCE,
   REFILL_TARGET,
+  MAX_BALANCE,
   totalOf,
   emptyBets,
-} from './state.js?v=26';
+} from './state.js?v=27';
 
 export const ONLINE_SEAT_COLORS = ['#e8b84b', '#35cfe0']; // 좌석 1 골드 · 좌석 2 시안
 export const NICK_KEY = 'redmaresort_nickname_v1';
@@ -337,16 +343,18 @@ function decorateSnapshot(raw, blk, mySeat) {
     bothReady: ready[0] && ready[1],
     resetSeq: Number(blk.resetSeq) || 0,
     guestSeq: Number(blk.guestSeq) || 0,
+    // v27 — 방장이 게스트의 1인 지갑 잔액을 좌석 2에 채택했는지 (그 전에는 게스트가 자기 보유 레드를 표시)
+    guestWalletReady: !!blk.guestWalletReady,
   };
   return snap;
 }
 
-function makeEmptySeat(index, name) {
+function makeEmptySeat(index, name, balance) {
   return {
     id: `seat${index + 1}`,
     name,
     color: ONLINE_SEAT_COLORS[index],
-    balance: 100000,
+    balance: balance == null ? 100000 : balance,
     bets: emptyBets(),
     lastBets: emptyBets(),
     totalBet: 0,
@@ -407,7 +415,7 @@ function applyPending(raw, action) {
  * sendAction / subscribe)를 갖는 온라인 2인 방 어댑터. app.js 는 어댑터만 바꿔 끼운다.
  * ========================================================================== */
 export class OnlineTableAdapter {
-  constructor({ role = 'host', code = '', nick = '', cid = '', seed = null } = {}) {
+  constructor({ role = 'host', code = '', nick = '', cid = '', seed = null, myBalance = null } = {}) {
     this.role = role === 'guest' ? 'guest' : 'host';
     this.isHost = this.role === 'host';
     this.code = code;
@@ -435,8 +443,15 @@ export class OnlineTableAdapter {
     this.onPeerLeave = null;
     this.onFirstSnap = null;
     this.onError = null;
+    // v27 — 이 기기의 1인 보유 레드(= 1인 지갑). 방 좌석 초기 잔액으로 그대로 가져간다.
+    const mb = Number(myBalance);
+    this.myBalance = myBalance != null && Number.isFinite(mb) && mb >= 0 ? Math.min(MAX_BALANCE, Math.floor(mb)) : null;
+    // v27 — 방장: 게스트가 hello/intent에 실어 보낸 1인 보유 레드를 좌석 2에 채택했는지
+    this.guestWalletReady = false;
     if (this.isHost) {
       this.local = new LocalTableAdapter({ storage: null, seed });
+      // v27 — 방장이 기기에 갖고 있던 1인 보유 레드를 방 좌석 1(방장 좌석) 초기 잔액으로 (100,000 덮어쓰기 금지!)
+      if (this.myBalance != null) this.local.setSeatBalance(0, this.myBalance, { save: false, clearBets: true });
       this.local.sendAction({ type: 'SET_MODE', mode: 2 });
       this.local.state.activeSeat = 0;
       this._unsub = this.local.subscribe(() => this._hostLocalChanged());
@@ -497,7 +512,7 @@ export class OnlineTableAdapter {
 
   _hello() {
     this.lastHello = Date.now();
-    this._rawSend({ type: 'hello', nick: this.nick });
+    this._rawSend({ type: 'hello', nick: this.nick, balance: this.myBalance });
   }
 
   _onStatus(st) {
@@ -527,9 +542,26 @@ export class OnlineTableAdapter {
     this.peerOnline = true;
     const n = sanitizeNick(msg && msg.nick);
     if (n) this.peerNick = n;
+    // v27 — 게스트가 들고 온 1인 보유 레드를 좌석 2 초기 잔액으로 1회만 채택 (재연결 시 새로 채택)
+    if (!this.guestWalletReady) this._adoptGuestWallet(msg && msg.balance);
     if (!was) this._peerJoined();
     this._emitAll();
     this._broadcastSnap();
+  }
+
+  /** v27 — 게스트의 1인 지갑 잔액을 좌석 2(게스트 좌석) 잔액으로 채택한다 — 100,000으로 덮어쓰지 않는다. */
+  _adoptGuestWallet(balance) {
+    if (this.guestWalletReady) return false;
+    this.guestWalletReady = true;
+    const b = Number(balance);
+    if (balance == null || !Number.isFinite(b) || b < 0) return false; // 잔액이 없으면 기본값 유지
+    return this.local.setSeatBalance(1, b, { save: false, clearBets: true });
+  }
+
+  /** v27 — 게스트 퇴장 시 좌석 2의 미확정 베팅을 환불한다 (레드가 사라지지 않도록). */
+  _refundGuestBets() {
+    if (!this.local) return 0;
+    return this.local.refundSeatBets(1);
   }
 
   _onPresence(list) {
@@ -541,7 +573,10 @@ export class OnlineTableAdapter {
       const n = sanitizeNick(peer.nick);
       if (n) this.peerNick = n;
       if (this.isHost) {
-        if (!was) this._peerJoined();
+        if (!was) {
+          this.guestWalletReady = false; // v27 — 새 게스트 연결: hello에 실려 오는 1인 보유 레드를 다시 채택
+          this._peerJoined();
+        }
         this._emitAll();
         this._broadcastSnap();
       } else {
@@ -552,7 +587,11 @@ export class OnlineTableAdapter {
       }
     } else if (was) {
       this.peerOnline = false;
-      if (this.isHost) this.ready[1] = false;
+      if (this.isHost) {
+        this.ready[1] = false;
+        this.guestWalletReady = false;
+        this._refundGuestBets(); // v27 — 게스트 퇴장: 미확정 베팅 환불 (보유 레드 보존)
+      }
       this._emitAll();
       if (this.isHost) this._broadcastSnap();
       this._peerLeft();
@@ -589,6 +628,7 @@ export class OnlineTableAdapter {
       peerOnline: this.peerOnline,
       guestSeq: this.guestSeq,
       resetSeq: this.resetSeq,
+      guestWalletReady: this.guestWalletReady,
     };
   }
 
@@ -599,6 +639,11 @@ export class OnlineTableAdapter {
       return decorateSnapshot(raw, this._hostBlock(), 0);
     }
     const raw = this.remoteSnap ? cloneSnap(this.remoteSnap) : this._placeholderRaw();
+    const rblk = raw.online || {};
+    // v27 — 방장이 아직 내 1인 지갑 잔액을 채택하기 전에는 좌석 2 잔액을 100,000 대신 내 실제 보유 레드로 표시
+    if (!rblk.guestWalletReady && this.myBalance != null && raw.seats && raw.seats[1]) {
+      raw.seats[1].balance = this.myBalance;
+    }
     for (const p of this.pending) applyPending(raw, p.action);
     raw.selectedChip = this.selectedChip;
     const blk = raw.online || {};
@@ -612,6 +657,7 @@ export class OnlineTableAdapter {
         peerOnline: this.peerOnline && this.hasSnap,
         resetSeq: blk.resetSeq || 0,
         guestSeq: blk.guestSeq || 0,
+        guestWalletReady: !!blk.guestWalletReady,
       },
       1
     );
@@ -627,7 +673,10 @@ export class OnlineTableAdapter {
       roundSeq: 0,
       selectedChip: this.selectedChip,
       chips: CHIPS.slice(),
-      seats: [makeEmptySeat(0, this.peerNick || '방장'), makeEmptySeat(1, this.nick)],
+      seats: [
+        makeEmptySeat(0, this.peerNick || '방장'),
+        makeEmptySeat(1, this.nick, this.myBalance != null ? this.myBalance : 100000),
+      ],
       round: null,
       lastResult: null,
       history: [],
@@ -698,7 +747,12 @@ export class OnlineTableAdapter {
     this.peerOnline = true;
     const n = sanitizeNick(msg && msg.nick);
     if (n) this.peerNick = n;
-    if (!was) this._peerJoined();
+    if (!was) {
+      this.guestWalletReady = false;
+      this._peerJoined();
+    }
+    // v27 — hello를 놓쳤더라도 intent에 실려 온 게스트의 1인 보유 레드를 채택
+    if (!this.guestWalletReady) this._adoptGuestWallet(msg && msg.balance);
     const local = this.local;
     const t = action.type;
     let res = { ok: false, reason: 'unknown-action' };
@@ -760,7 +814,7 @@ export class OnlineTableAdapter {
     const seq = ++this.mySeq;
     this.pending.push({ seq, action });
     this._emitAll(); // 낙관적 즉시 표시
-    const p = this._rawSend({ type: 'intent', seq, nick: this.nick, action });
+    const p = this._rawSend({ type: 'intent', seq, nick: this.nick, balance: this.myBalance, action });
     Promise.resolve(p)
       .then((sent) => {
         if (sent === false && this.status === 'joined') {

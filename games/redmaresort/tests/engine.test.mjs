@@ -562,6 +562,82 @@ export function runTests() {
     check('v26 online guest: RESET_ALL / SETTLE / DEAL_OPENING are host-authority (host-only · noop · remote-authority)', guest.sendAction({ type: 'RESET_ALL' }).reason === 'host-only' && guest.sendAction({ type: 'SETTLE' }).noop === true && guest.sendAction({ type: 'DEAL_OPENING' }).reason === 'remote-authority');
   }
 
+  /* ------------------------------------------- v27 single wallet continuity --- */
+  {
+    // 1) 1인 지갑(1번 석) = 미확정 베팅 포함 실제 보유 레드 · 입장 전 전액 회수 · 최신 잔액 localStorage 즉시 저장
+    const store = { data: {}, getItem(k) { return Object.prototype.hasOwnProperty.call(this.data, k) ? this.data[k] : null; }, setItem(k, v) { this.data[k] = String(v); } };
+    const solo = new LocalTableAdapter({ storage: store, seed: 41 });
+    eq('v27 solo start wallet 100,000', solo.getWalletBalance(), 100000);
+    solo.sendAction({ type: 'DEAL_OPENING' });
+    solo.sendAction({ type: 'SELECT_CHIP', amount: 50000 });
+    solo.sendAction({ type: 'PLACE_BET', bet: 'player' });
+    check('v27 1인 지갑 = 잔액 + 미확정 베팅 (50,000 + 50,000 = 100,000)', solo.getSnapshot().seats[0].balance === 50000 && solo.getWalletBalance() === 100000);
+    const w = solo.withdrawWallet();
+    check('v27 withdrawWallet: 미확정 베팅 환불 후 100,000 반환 · 베팅 0', w === 100000 && solo.getWalletBalance() === 100000 && solo.getSnapshot().seats[0].totalBet === 0);
+    solo.setWalletBalance(250000);
+    check('v27 setWalletBalance(250,000) → 잔액 + localStorage redmaresort_baccarat_v22 balances.seat1 = 250,000',
+      solo.getWalletBalance() === 250000 && JSON.parse(store.data.redmaresort_baccarat_v22).balances.seat1 === 250000, store.data.redmaresort_baccarat_v22);
+    check('v27 setWalletBalance: 같은 값이면 저장 안 함(false)', solo.setWalletBalance(250000) === false);
+
+    // 2) 방 만들기(방장 250,000) · 방 입장(게스트 175,000) — 100,000 덮어쓰기 금지
+    const host = new OnlineTableAdapter({ role: 'host', code: '5555', nick: '태승', cid: 'h1', seed: 49, myBalance: 250000 });
+    let hs = host.getSnapshot();
+    check('v27 host room: 방장 좌석 1 = 250,000 (100,000 덮어쓰기 0) · 게스트 좌석은 아직 미채택', hs.seats[0].balance === 250000 && hs.seats[1].balance === 100000 && hs.online.guestWalletReady === false, [hs.seats[0].balance, hs.seats[1].balance]);
+    const guest = new OnlineTableAdapter({ role: 'guest', code: '5555', nick: '오케이', cid: 'g1', myBalance: 175000 });
+    let gs = guest.getSnapshot();
+    check('v27 guest placeholder: 내 좌석 = 175,000', gs.seats[1].balance === 175000);
+    guest._onSnap({ snap: host.getSnapshot() });
+    gs = guest.getSnapshot();
+    check('v27 guest: 방장이 채택하기 전 스냅샷이 와도 100,000으로 덮지 않고 내 175,000 유지', gs.seats[1].balance === 175000 && gs.online.guestWalletReady === false);
+    host._onHello({ nick: '오케이', balance: 175000 });
+    hs = host.getSnapshot();
+    check('v27 host: hello에 실린 게스트 1인 보유 레드를 좌석 2에 채택 → 175,000 · guestWalletReady', hs.seats[1].balance === 175000 && hs.online.guestWalletReady === true, hs.seats[1].balance);
+    host._onHello({ nick: '오케이', balance: 100000 });
+    check('v27 host: 반복 hello는 방 잔액을 다시 덮어쓰지 않는다 (175,000 유지)', host.getSnapshot().seats[1].balance === 175000);
+    guest._onSnap({ snap: host.getSnapshot() });
+    gs = guest.getSnapshot();
+    check('v27 guest: 채택된 스냅샷 → 175,000 · guestWalletReady true', gs.seats[1].balance === 175000 && gs.online.guestWalletReady === true);
+
+    // 3) 1판(seed 49: PLAYER 승) 정산 — 방장 PLAYER 10,000 · 게스트 BANKER 5,000
+    host.sendAction({ type: 'DEAL_OPENING' });
+    host.sendAction({ type: 'SELECT_CHIP', amount: 10000 });
+    host.sendAction({ type: 'PLACE_BET', bet: 'player' });
+    host.sendAction({ type: 'READY' });
+    host._onIntent({ seq: 1, nick: '오케이', action: { type: 'PLACE_BET', bet: 'banker', amount: 5000 } });
+    host._onIntent({ seq: 2, nick: '오케이', action: { type: 'READY', on: true } });
+    const d = host.sendAction({ type: 'DEAL' });
+    host.sendAction({ type: 'SETTLE' });
+    hs = host.getSnapshot();
+    check('v27 settle: PLAYER 승 → 방장 250,000 + 10,000 = 260,000 · 게스트 175,000 − 5,000 = 170,000',
+      d.ok === true && hs.lastResult && hs.lastResult.winner === 'player' && hs.seats[0].balance === 260000 && hs.seats[1].balance === 170000,
+      [hs.lastResult && hs.lastResult.winner, hs.seats[0].balance, hs.seats[1].balance]);
+    guest._onSnap({ snap: host.getSnapshot() });
+    gs = guest.getSnapshot();
+    check('v27 settle mirrored to guest: 내 좌석 170,000', gs.seats[1].balance === 170000);
+    // 각자 최신 잔액을 자기 1인 지갑(localStorage)에 즉시 저장 (app.js render → 전화면 동일 동작)
+    const hStore = { data: {}, getItem(k) { return this.data[k] || null; }, setItem(k, v) { this.data[k] = String(v); } };
+    const gStore = { data: {}, getItem(k) { return this.data[k] || null; }, setItem(k, v) { this.data[k] = String(v); } };
+    const hSolo = new LocalTableAdapter({ storage: hStore, seed: 1 });
+    const gSolo = new LocalTableAdapter({ storage: gStore, seed: 1 });
+    hSolo.setWalletBalance(hs.seats[0].balance);
+    gSolo.setWalletBalance(gs.seats[1].balance);
+    check('v27 localStorage 즉시 저장: host seat1 260,000 · guest seat1 170,000',
+      JSON.parse(hStore.data.redmaresort_baccarat_v22).balances.seat1 === 260000 && JSON.parse(gStore.data.redmaresort_baccarat_v22).balances.seat1 === 170000);
+
+    // 4) 게스트가 미확정 베팅을 걸고 연결 끊김 → 방장이 좌석 2 베팅 환불 (레드 증발 0) · 재입장 시 최신 지갑 채택
+    const host2 = new OnlineTableAdapter({ role: 'host', code: '5556', nick: '태승', cid: 'h2', seed: 7, myBalance: 250000 });
+    host2._onHello({ nick: '오케이', balance: 175000 });
+    host2.sendAction({ type: 'DEAL_OPENING' });
+    host2._onIntent({ seq: 1, nick: '오케이', action: { type: 'PLACE_BET', bet: 'player', amount: 50000 } });
+    let h2s = host2.getSnapshot();
+    check('v27 guest pending bet 50,000 → 좌석 2 잔액 125,000 (+ 베팅 50,000)', h2s.seats[1].balance === 125000 && h2s.seats[1].totalBet === 50000);
+    host2._onPresence([]);
+    h2s = host2.getSnapshot();
+    check('v27 게스트 연결 끊김 → 미확정 베팅 환불: 좌석 2 = 175,000 · bets 0 · guestWalletReady false', h2s.seats[1].balance === 175000 && h2s.seats[1].totalBet === 0 && h2s.online.guestWalletReady === false, [h2s.seats[1].balance, h2s.seats[1].totalBet]);
+    host2._onHello({ nick: '오케이', balance: 160000 });
+    check('v27 재입장한 게스트가 들고 온 지갑(160,000)을 다시 채택', host2.getSnapshot().seats[1].balance === 160000);
+  }
+
   /* ---------------------------------------------------- Big Road ------- */
   {
     const H = (seq) => Array.from(seq).map((ch) => ({ winner: ch === 'P' ? 'player' : ch === 'B' ? 'banker' : 'tie', playerPair: false, bankerPair: false }));
