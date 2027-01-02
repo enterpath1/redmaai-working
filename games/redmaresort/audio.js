@@ -1,6 +1,6 @@
 /* ============================================================================
- * REDMA RESORT · 바카라 v1 — audio.js
- * One clean Web Audio API graph. No `new Audio()` elements, no stray timers.
+ * REDMA RESORT · 바카라 v12 — audio.js
+ * One clean Web Audio API graph for the SFX, plus one ambient BGM bed.
  *
  *   [voices] → busGain → lowpass(safety) → compressor(limiter) → masterGain → out
  *
@@ -9,12 +9,24 @@
  *  · Every voice has a soft attack/decay envelope and low peak gain, routed
  *    through a compressor so overlapping sounds never clip.
  *  · Mute toggle persisted in localStorage (`redmaresort_baccarat_muted`).
+ *
+ * v12 — ambient BGM (B안 · Velvet Noir, 72 BPM, 147 s loop, 120 kbps MP3):
+ *  · A single <audio id="bgmAudio"> element (`attachBgm`), loop = true.
+ *  · Plays ONLY on the live table (`setBgmZone('live')`); it waits while the
+ *    opening film is on (`setBgmZone('intro')`), so the two never overlap.
+ *  · Fades in for 1.5 s up to BGM_VOLUME (0.24) — a quiet bed under the SFX.
+ *  · Follows the top-bar 🔊 mute instantly (fade out → pause, fade back in),
+ *    and has its own menu switch persisted as `redmaresort_bgm_v1` (default ON).
  * ========================================================================== */
 
 const MUTE_KEY = 'redmaresort_baccarat_muted';
+const BGM_KEY = 'redmaresort_bgm_v1';
+export const BGM_VOLUME = 0.24; // 은은한 배경 레벨 (0.22–0.28) — SFX를 덮지 않는 선
+export const BGM_FADE_IN = 1.5; // s
+export const BGM_FADE_OUT = 0.25; // s
 
 export class BaccaratAudio {
-  constructor({ storage = null } = {}) {
+  constructor({ storage = null, bgm = null } = {}) {
     this.storage = storage;
     this.ctx = null;
     this.master = null;
@@ -27,6 +39,18 @@ export class BaccaratAudio {
     } catch (_e) {
       this.muted = false;
     }
+    // v12 — ambient BGM bed
+    this.bgm = null;
+    this.bgmZone = 'intro'; // 'intro' = opening film (BGM waits) · 'live' = table (BGM plays)
+    this.bgmEnabled = true;
+    try {
+      this.bgmEnabled = this.storage ? this.storage.getItem(BGM_KEY) !== '0' : true;
+    } catch (_e) {
+      this.bgmEnabled = true;
+    }
+    this._bgmFadeTimer = null;
+    this._bgmGestureBound = false;
+    if (bgm) this.attachBgm(bgm);
   }
 
   isMuted() {
@@ -44,6 +68,174 @@ export class BaccaratAudio {
       const t = this.ctx.currentTime;
       this.master.gain.cancelScheduledValues(t);
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.9, t, 0.02);
+    }
+    this._syncBgm();
+  }
+
+  /* --------------------------------------------------------- v12 BGM ----- */
+  attachBgm(el) {
+    if (!el) return;
+    this.bgm = el;
+    try {
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      el.muted = false;
+    } catch (_e) {
+      /* ignore */
+    }
+    if (!this._bgmGestureBound) {
+      this._bgmGestureBound = true;
+      const retry = () => {
+        if (this._bgmWanted() && this.bgm && this.bgm.paused) this._bgmPlay(BGM_FADE_IN);
+      };
+      const opts = { passive: true };
+      window.addEventListener('pointerdown', retry, opts);
+      window.addEventListener('touchstart', retry, opts);
+      window.addEventListener('keydown', retry, opts);
+    }
+  }
+
+  isBgmEnabled() {
+    return this.bgmEnabled;
+  }
+
+  /** Menu switch — persisted (default ON). */
+  setBgmEnabled(on) {
+    this.bgmEnabled = !!on;
+    try {
+      if (this.storage) this.storage.setItem(BGM_KEY, this.bgmEnabled ? '1' : '0');
+    } catch (_e) {
+      /* ignore */
+    }
+    this._syncBgm();
+    return this.bgmEnabled;
+  }
+
+  /** 'intro' while the opening film is on (BGM waits) · 'live' on the table (BGM plays). */
+  setBgmZone(zone) {
+    const next = zone === 'live' ? 'live' : 'intro';
+    if (this.bgmZone === next) {
+      this._syncBgm();
+      return;
+    }
+    this.bgmZone = next;
+    this._syncBgm();
+  }
+
+  getBgmState() {
+    const el = this.bgm;
+    return {
+      enabled: this.bgmEnabled,
+      zone: this.bgmZone,
+      muted: this.muted,
+      playing: !!(el && !el.paused && !el.ended),
+      paused: el ? !!el.paused : true,
+      loop: el ? !!el.loop : false,
+      volume: el ? Number(el.volume.toFixed(3)) : 0,
+      currentTime: el ? Number(el.currentTime.toFixed(2)) : 0,
+      duration: el && Number.isFinite(el.duration) ? Number(el.duration.toFixed(2)) : 0,
+      readyState: el ? el.readyState : 0,
+    };
+  }
+
+  _bgmWanted() {
+    return this.bgmZone === 'live' && this.bgmEnabled && !this.muted;
+  }
+
+  _syncBgm() {
+    if (!this.bgm) return;
+    if (this._bgmWanted()) this._bgmPlay(BGM_FADE_IN);
+    else this._bgmStop(BGM_FADE_OUT);
+  }
+
+  _bgmPlay(fade = BGM_FADE_IN) {
+    const el = this.bgm;
+    if (!el) return;
+    if (!el.paused) {
+      this._fadeBgmTo(BGM_VOLUME, fade);
+      return;
+    }
+    let p = null;
+    try {
+      p = el.play();
+    } catch (_e) {
+      p = null;
+    }
+    if (p && typeof p.then === 'function') {
+      p.then(() => {
+        if (this._bgmWanted()) this._fadeBgmTo(BGM_VOLUME, fade);
+        else this._bgmStop(BGM_FADE_OUT);
+      }).catch(() => {
+        /* autoplay blocked before the first gesture → the gesture retry starts it */
+      });
+    } else {
+      this._fadeBgmTo(BGM_VOLUME, fade);
+    }
+  }
+
+  _bgmStop(fade = BGM_FADE_OUT) {
+    const el = this.bgm;
+    if (!el) return;
+    if (el.paused) {
+      this._fadeCancel();
+      try {
+        el.volume = 0;
+      } catch (_e) {
+        /* ignore */
+      }
+      return;
+    }
+    this._fadeBgmTo(0, fade, () => {
+      try {
+        el.pause();
+      } catch (_e) {
+        /* ignore */
+      }
+    });
+  }
+
+  _fadeBgmTo(target, seconds, done) {
+    const el = this.bgm;
+    if (!el) return;
+    this._fadeCancel();
+    const to = Math.max(0, Math.min(1, target));
+    let from = 0;
+    try {
+      from = Number(el.volume) || 0;
+    } catch (_e) {
+      from = 0;
+    }
+    if (!(seconds > 0) || Math.abs(to - from) < 0.001) {
+      try {
+        el.volume = to;
+      } catch (_e) {
+        /* ignore */
+      }
+      if (done) done();
+      return;
+    }
+    const t0 = Date.now();
+    const dur = seconds * 1000;
+    this._bgmFadeTimer = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / dur);
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; // easeInOutQuad
+      try {
+        el.volume = Math.max(0, Math.min(1, from + (to - from) * e));
+      } catch (_e) {
+        /* ignore */
+      }
+      if (k >= 1) {
+        this._fadeCancel();
+        if (done) done();
+      }
+    }, 30);
+  }
+
+  _fadeCancel() {
+    if (this._bgmFadeTimer) {
+      clearInterval(this._bgmFadeTimer);
+      this._bgmFadeTimer = null;
     }
   }
 
@@ -100,6 +292,8 @@ export class BaccaratAudio {
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
+    // v12 — a real gesture unlocks the BGM bed too (autoplay policy)
+    if (this.bgm && this._bgmWanted() && this.bgm.paused) this._bgmPlay(BGM_FADE_IN);
     return true;
   }
 

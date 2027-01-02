@@ -9,7 +9,7 @@
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=12">
 </head>
 <body>
 <div id="app" class="app" data-phase="betting" data-mode="1" data-intro="intro" data-lifted="0">
@@ -411,6 +411,7 @@
   <div id="menu" class="menu" role="menu" hidden>
     <button type="button" role="menuitem" data-menu="refill">＋ 리필 <small id="menuRefillNote">현재 좌석 → +100,000,000 레드</small></button>
     <button type="button" role="menuitem" data-menu="replay">▶ 오프닝 다시보기</button>
+    <button type="button" role="menuitem" data-menu="bgm" id="menuBgm">♪ 바탕음악 (BGM) <small id="menuBgmState" class="is-on">ON</small></button>
     <button type="button" role="menuitem" data-menu="clearhistory">출목표 지우기</button>
     <button type="button" role="menuitem" data-menu="resetall" id="menuResetAll">전체 초기화 <small>잔액 · 출목표</small></button>
   </div>
@@ -439,8 +440,11 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <div id="scaleFlash" class="scale-flash" aria-hidden="true">100%</div>
+
+  <!-- v12 — ambient BGM bed (B안 · Velvet Noir, 72 BPM · 147 s seamless loop · starts on the live table, 1.5 s fade-in) -->
+  <audio id="bgmAudio" class="bgm-audio" src="assets/bgm-velvet-noir.mp3" loop preload="auto" playsinline aria-hidden="true"></audio>
 </div>
 
-<script type="module" src="app.js?v=11"></script>
+<script type="module" src="app.js?v=12"></script>
 </body>
 </html>

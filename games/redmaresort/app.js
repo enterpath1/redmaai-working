@@ -5,9 +5,9 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=11';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=11';
-import { BaccaratAudio } from './audio.js?v=11';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=12';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=12';
+import { BaccaratAudio } from './audio.js?v=12';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
@@ -26,7 +26,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=11';
+} from './cards.js?v=12';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -149,6 +149,8 @@ const els = {
   dealerTray: $('dealerTray'),
   dealerTrayWell: $('dealerTrayWell'),
   chipFly: $('chipFly'),
+  bgmAudio: $('bgmAudio'),
+  menuBgmState: $('menuBgmState'),
   sqHands: $('sqHands'),
   sqHandLeft: document.querySelector('#sqHands .sq-hand-left'),
   sqHandRight: document.querySelector('#sqHands .sq-hand-right'),
@@ -158,7 +160,7 @@ const storage = safeStorage();
 const params = new URLSearchParams(location.search);
 const seedRaw = params.get('seed');
 const seed = seedRaw != null && seedRaw !== '' && Number.isFinite(Number(seedRaw)) ? Number(seedRaw) >>> 0 : null;
-const audio = new BaccaratAudio({ storage });
+const audio = new BaccaratAudio({ storage, bgm: els.bgmAudio });
 const adapter = new LocalTableAdapter({ storage, seed });
 let snap = adapter.getSnapshot();
 
@@ -947,20 +949,27 @@ function beginSqueeze(item, idx, round) {
  * lower corners and hide the numeric indices while the bottom edge rolls up,
  * so only the centre picture (pips) shows. They drift up with the peel and,
  * on the reveal, slide softly outwards to both sides and fade away.
+ *
+ * v12 — the photo cut-outs were replaced by the approved 3D renders (black
+ * tuxedo cuff + gold cufflink sleeve): the anchor is the real THUMB TIP
+ * (`tipX`/`tipY` of each asset, normalised by the asset height), placed at
+ * `tipIn` × card width in from each card end and `cy` × card height down.
+ * Box height (asset height) = scale × landscape card height.
  */
 const SQ_HAND = {
-  scale: 1.3, // hand box height = scale × landscape card height (asset 558px tall)
-  tipX: 0.3, // thumb tip reaches 30% in from each card end (hides the index block)
-  cy: 0.87, // thumb pad centre over the lower corner index (0..1 of card height)
+  scale: 1.3, // hand box height = scale × landscape card height
+  tipIn: 0.3, // thumb tip reaches 30% in from each card end (hides the index block)
+  cy: 0.87, // thumb tip height over the lower corner index (0..1 of card height)
   rise: 0.035, // hands drift up with the peel (× card height)
   fadeInMs: 430, // appear once the card has glided to the front (0.55s glide)
   exitMs: 520,
   spread: 0.3, // each hand slides outwards by this × its own width while leaving
 };
-// per-asset geometry (normalised: thumb tip at 50% of the asset height)
+// per-asset geometry recovered from the 3D renders (see README v12):
+//   w = asset width / height · tipX/tipY = thumb tip in the asset (normalised)
 const SQ_HAND_GEO = {
-  left: { w: 533 / 558, h: 558 / 558, tipX: 0.991 },
-  right: { w: 569 / 558, h: 614 / 558, tipX: 0.007 },
+  left: { w: 1.40727, h: 1, tipX: 0.95788, tipY: 0.24665, tipIn: 0.3, cyAdd: 0 },
+  right: { w: 1.48134, h: 1, tipX: 0, tipY: 0.2444, tipIn: 0.325, cyAdd: 0.012 },
 };
 
 function stopSqueezeHands(instant = true) {
@@ -1015,7 +1024,7 @@ function startSqueezeHands(s) {
     }
     const w = r.width;
     const h = r.height;
-    const k = (SQ_HAND.scale * h) / 558; // asset px → screen px
+    const LH = SQ_HAND.scale * h; // asset height in screen px (box height)
     const peel = clamp(Number(s.peel) || 0, 0, 1);
     const e = H.leaveAt ? clamp((now - H.leaveAt) / SQ_HAND.exitMs, 0, 1) : 0;
     const ease = 1 - Math.pow(1 - e, 3);
@@ -1023,22 +1032,28 @@ function startSqueezeHands(s) {
     const cy = r.top + SQ_HAND.cy * h - SQ_HAND.rise * h * peel;
 
     const GL = SQ_HAND_GEO.left;
-    const LW = GL.w * 558 * k;
-    const LH = GL.h * 558 * k;
-    const lx = r.left + SQ_HAND.tipX * w - LW * GL.tipX - ease * SQ_HAND.spread * LW;
-    const ly = cy - LH * 0.5 - ease * 0.06 * LH;
+    const LW = GL.w * LH;
+    const lx = r.left + GL.tipIn * w - LW * GL.tipX - ease * SQ_HAND.spread * LW;
+    const ly = cy - LH * GL.tipY - ease * 0.06 * LH;
     els.sqHandLeft.style.width = `${LW.toFixed(1)}px`;
     els.sqHandLeft.style.transform = `translate3d(${lx.toFixed(1)}px, ${ly.toFixed(1)}px, 0) rotate(${(-ease * 7).toFixed(2)}deg)`;
     els.sqHandLeft.style.opacity = e > 0 ? String(fade.toFixed(3)) : '';
 
     const GR = SQ_HAND_GEO.right;
-    const RW = GR.w * 558 * k;
-    const RH = GR.h * 558 * k;
-    const rx = r.left + (1 - SQ_HAND.tipX) * w - RW * GR.tipX + ease * SQ_HAND.spread * RW;
-    const ry = cy - RH * 0.5 - ease * 0.06 * RH;
+    const RW = GR.w * LH;
+    const cyR = cy + (GR.cyAdd || 0) * h; // the 3D right thumb sits a hair lower over the corner index
+    const rx = r.left + (1 - GR.tipIn) * w - RW * GR.tipX + ease * SQ_HAND.spread * RW;
+    const ry = cyR - LH * GR.tipY - ease * 0.06 * LH;
     els.sqHandRight.style.width = `${RW.toFixed(1)}px`;
     els.sqHandRight.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0) rotate(${(ease * 7).toFixed(2)}deg)`;
     els.sqHandRight.style.opacity = e > 0 ? String(fade.toFixed(3)) : '';
+    // thumb-tip anchors (viewport px) — used by the verification suite
+    H.tips = {
+      left: { x: lx + LW * GL.tipX, y: cy },
+      right: { x: rx + RW * GR.tipX, y: cyR },
+      card: { x: r.left, y: r.top, w, h },
+      peel,
+    };
 
     if (H.leaveAt && e >= 1) {
       stopSqueezeHands(true);
@@ -1527,6 +1542,7 @@ let openingToken = 0;
 
 async function startOpening({ first = false } = {}) {
   const token = ++openingToken;
+  audio.setBgmZone('intro'); // v12 — the BGM bed waits while the opening film plays
   view.introState = 'intro';
   view.introDone = false;
   els.app.dataset.intro = 'intro';
@@ -1615,6 +1631,7 @@ async function finishIntro(reason) {
   const anchor = slotEl('p1') ? slotEl('p1').querySelector('.card.is-anchor') : null;
 
   audio.unlock();
+  audio.setBgmZone('live'); // v12 — opening film is over → fade the BGM bed in (1.5 s) on the table
   // let the cut frame (scale 1.08, HUD opacity 0) paint first
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   if (token !== openingToken) return;
@@ -1840,9 +1857,18 @@ function buildChipRack() {
   });
 }
 
+function updateBgmMenu() {
+  if (!els.menuBgmState) return;
+  const on = audio.isBgmEnabled();
+  els.menuBgmState.textContent = on ? 'ON' : 'OFF';
+  els.menuBgmState.classList.toggle('is-on', on);
+  els.menuBgmState.classList.toggle('is-off', !on);
+}
+
 function toggleMenu(force) {
   const show = force != null ? force : els.menu.hidden;
   if (show) {
+    updateBgmMenu();
     els.menu.hidden = false;
     els.menuBtn.setAttribute('aria-expanded', 'true');
   } else {
@@ -1880,6 +1906,11 @@ function onMenuAction(name, btn) {
     } else {
       toast('지금은 리필할 수 없습니다');
     }
+    closeMenu();
+  } else if (name === 'bgm') {
+    const on = audio.setBgmEnabled(!audio.isBgmEnabled());
+    updateBgmMenu();
+    toast(on ? '바탕음악을 켰습니다' : '바탕음악을 껐습니다');
     closeMenu();
   } else if (name === 'replay') {
     closeMenu();
@@ -2305,6 +2336,7 @@ buildTableArt();
 buildBetBoard();
 buildDealerTray();
 buildFeltPicker();
+updateBgmMenu();
 syncPromptHost();
 buildChipRack();
 bindEvents();
@@ -2318,6 +2350,7 @@ window.__redmaBaccarat = {
   adapter,
   audio,
   view,
+  getBgmState: () => audio.getBgmState(),
   getSnapshot: () => adapter.getSnapshot(),
   sendAction: (a) => adapter.sendAction(a),
   isMobile,
