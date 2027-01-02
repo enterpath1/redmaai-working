@@ -6787,6 +6787,10 @@
     var prev = activeStage;
     if (lv !== activeStage) stageSpins = 0;
     activeStage = lv;
+    /* v49 — 멀티 4분할(multi.html): 예시 단계 점등/상승(1~5)과 종료(0)를 부모에 알린다 → 금빛 테두리·소리 자동 포커스 */
+    if (EMBED_MULTI && lv !== prev) {
+      try { if (window.parent && window.parent !== window) window.parent.postMessage({ source: 'redgame-slot', type: 'rg-stage', machine: MACHINE, stage: lv }, '*'); } catch (e) {}
+    }
     applyStageVisual(activeStage);
     Bgm.setStage(activeStage);   /* 0→5단계 배경음악 크로스페이드 — 단계가 끝날 때까지 계속 */
     /* v34 — 2호기 포세이돈 전용: 단계 진입 순간 3D 볼류메트릭 번개·강진동·테두리 지지직 잔상 (다른 머신은 no-op) */
@@ -8469,7 +8473,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_THEMED) { window.location.href = 'lobby.html?v=48'; return; }   /* v48: 대기 창 캐시 버스팅 */
+    if (IS_THEMED) { window.location.href = 'lobby.html?v=49'; return; }   /* v49: 대기 창 캐시 버스팅 */
     location.href = '../../index.html#redgame';
   });
 
@@ -8574,21 +8578,21 @@
       var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
       var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v48');
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v49');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_YAIN) {
       document.title = '[W] 야인시대 · 4×4 · 10라인';
       var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
       var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
-      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v48');
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v49');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_CASINO) {
       document.title = '[W] 카지노 로열 · 4×4 · 10라인';
       var payT3 = $('payTitle'); if (payT3) payT3.textContent = '카지노 로열 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '카지노 로열 4×4 릴');
       var ft3 = $('feverTitle'); if (ft3) ft3.textContent = '올 카지노 로열 잭팟!';
-      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v48');
+      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v49');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     }
     /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
