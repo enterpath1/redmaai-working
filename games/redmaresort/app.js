@@ -5,12 +5,13 @@
  * (real photographic card → crisp game card slow morph).
  * ========================================================================== */
 
-import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=13';
-import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=13';
-import { BaccaratAudio } from './audio.js?v=13';
+import { buildBigRoad, buildBeadPlate, buildDerivedRoads, formatRed, cardValue, BET_SPOTS } from './engine.js?v=14';
+import { LocalTableAdapter, CHIPS, MIN_CHIP, REFILL_AMOUNT, MAX_BALANCE, totalOf } from './state.js?v=14';
+import { BaccaratAudio } from './audio.js?v=14';
 import {
   CARD_DEFS_SVG,
   cardFaceHTML,
+  cardFaceSrc,
   cardBackSVG,
   allCardFaceSrcs,
   chipSVG,
@@ -26,7 +27,7 @@ import {
   bigRoadSVG,
   derivedRoadSVG,
   superellipsePath,
-} from './cards.js?v=13';
+} from './cards.js?v=14';
 
 /* ------------------------------------------------------------ helpers --- */
 const $ = (id) => document.getElementById(id);
@@ -495,12 +496,14 @@ function createCardEl() {
   // Face values stay OUT of the DOM until the card is actually revealed/squeezed
   // (pre-dealt cards must not leak their rank through markup or attributes).
   el.innerHTML = `
-    <div class="card-face-layer"></div>
-    <div class="card-index-mask card-index-mask-tl"></div>
-    <div class="card-index-mask card-index-mask-br"></div>
-    <div class="card-curl"></div>
+    <div class="card-front">
+      <div class="card-face-layer"></div>
+      <div class="card-index-mask card-index-mask-tl"><img class="idx-frost-img" alt="" draggable="false"></div>
+      <div class="card-index-mask card-index-mask-br"><img class="idx-frost-img" alt="" draggable="false"></div>
+    </div>
+    <div class="card-curl-clip"><div class="card-curl"></div></div>
     <div class="card-back-layer">${cardBackSVG()}</div>
-    <div class="card-flap">${cardBackSVG()}</div>
+    <div class="card-flap-clip"><div class="card-flap">${cardBackSVG()}</div></div>
     <div class="card-sheen"></div>`;
   return el;
 }
@@ -548,7 +551,13 @@ function updateShoe(s) {
 function materializeFace(cardEl, card) {
   if (!cardEl || !card) return;
   const layer = cardEl.querySelector('.card-face-layer');
-  if (layer && !layer.firstChild) layer.innerHTML = cardFaceHTML(card);
+  if (layer && !layer.firstChild) {
+    layer.innerHTML = cardFaceHTML(card);
+    // v14 — the ivory frosted index veils overlay a blurred copy of the SAME face
+    for (const im of cardEl.querySelectorAll('.card-index-mask .idx-frost-img')) {
+      im.src = cardFaceSrc(card);
+    }
+  }
 }
 
 /** Warm the browser cache with all 52 card faces (instant flips, no pop-in). */
@@ -958,6 +967,10 @@ function frameSqueezeCard(card) {
   card.style.setProperty('--sq-x', `${dx.toFixed(1)}px`);
   card.style.setProperty('--sq-y', `${dy.toFixed(1)}px`);
   card.style.setProperty('--sq-scale', scale.toFixed(3));
+  // v14 — ivory-frost index veil blur: 5% of the card's own (unscaled) width, so after the
+  // squeeze scale it renders as ≈ 10–16 px regardless of viewport (desktop ≈ 5.4px local,
+  // mobile ≈ 2.6px local — the same soft frosted glass on every screen).
+  card.style.setProperty('--idx-blur', `${Math.max(2.4, (card.offsetWidth || cr.width) * 0.05).toFixed(2)}px`);
   return { travel: landscapeH, landscapeH };
 }
 

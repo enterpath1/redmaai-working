@@ -540,8 +540,39 @@ button:disabled { cursor: default; }
   filter: drop-shadow(0 1.05cqw 1.15cqw rgba(0, 0, 0, 0.52));
   transition: transform 0.28s var(--ease-out), filter 0.28s var(--ease-out);
 }
+/* ══════════════════════════ v14 FRONT CLIP ══════════════════════════ */
+/* The card FRONT (face image + the two corner index veils) is wrapped in `.card-front`, which is
+   clipped to the EXACT rounded silhouette of the card-back SVG (outer rect inset 1.6 on the
+   210×293 viewBox · corner radius 18 → border-radius + overflow:hidden + clip-path).
+   Nothing painted by the front can ever poke out of the rounded corners — not by 1px. */
+.card-front {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  border-radius: 8.571% / 6.143%;
+  -webkit-clip-path: inset(0.546% 0.762% round 8.571% / 6.143%);
+  clip-path: inset(0.546% 0.762% round 8.571% / 6.143%);
+  pointer-events: none;
+}
 .card-face-layer { position: absolute; inset: 0; z-index: 1; }
 .card-face-layer img { width: 100%; height: 100%; display: block; object-fit: fill; pointer-events: none; -webkit-user-drag: none; }
+
+/* the curled lip (z2) and the lifted flap (z4) are clipped to the same rounded silhouette —
+   their peel boxes are rectangles, so without this a paper corner could stick out of the
+   card's rounded corner during the lift */
+.card-curl-clip,
+.card-flap-clip {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 8.571% / 6.143%;
+  -webkit-clip-path: inset(0.546% 0.762% round 8.571% / 6.143%);
+  clip-path: inset(0.546% 0.762% round 8.571% / 6.143%);
+  pointer-events: none;
+}
+.card-curl-clip { z-index: 2; }
+.card-flap-clip { z-index: 4; }
 .card-face-layer svg,
 .card-back-layer svg,
 .card-flap svg { width: 100%; height: 100%; display: block; }
@@ -611,14 +642,16 @@ button:disabled { cursor: default; }
   background: linear-gradient(90deg, rgba(0, 0, 0, 0.38) 0%, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.08) 58%, rgba(0, 0, 0, 0.34) 100%);
 }
 .card.is-squeezing .card-flap svg { opacity: 0.2; }
-/* v10 — bottom-edge grab handle (local left edge = screen bottom of the horizontal card) */
+/* v10 — bottom-edge grab handle (local left edge = screen bottom of the horizontal card)
+   v14 — the glow bar stops short of the card's rounded corners (top 6.3% .. 93.7%) so it
+   never pokes a little tab out of the bottom corners. */
 .card.is-squeezing::after {
   content: '';
   position: absolute;
   left: 0;
-  top: 0;
+  top: 6.3%;
   width: 3.4%;
-  height: 100%;
+  height: 87.4%;
   border-radius: 8px;
   background: linear-gradient(90deg, rgba(246, 220, 150, 0) 0%, rgba(250, 234, 184, 0.9) 55%, rgba(246, 220, 150, 0) 100%);
   box-shadow: 0 0 12px rgba(246, 220, 150, 0.55);
@@ -632,52 +665,100 @@ button:disabled { cursor: default; }
 }
 .card.is-squeezing.is-up::after { display: none; }
 
-/* ══════════════════════════ v13 INDEX-BLIND SQUEEZE MASK ══════════════════════════ */
+/* ══════════════════════════ v14 IVORY-FROST INDEX VEIL (SQUEEZE) ══════════════════════════ */
 /* While SQUEEZING (before the card opens) the two corner index blocks (rank + mini suit)
-   are covered by a soft deep-velvet mask → only the centre pips / court art show.
-   The masks sit in the card's own local axes (so they turn with the -90° card):
-     top-left index   (local x 0..18% · y 0..25%)  → screen bottom-left end of the card
-     bottom-right idx (local x 81..100% · y 76..100%) → screen top-right end of the card
-   The instant the card opens (58% drag threshold / release ≥ 8% / QUICK OPEN) `.is-opening`
-   fades both masks away smoothly → the whole face (indices included) is revealed 100%. */
-/* soft deep-velvet oval vignette centred on the index block (radius reaches the
-   whole rank+mini-suit block, fully opaque there, then feathers into the paper) */
+   are veiled by a soft IVORY FROSTED GLASS — the card's own white/ivory paper tone
+   (rgba(252,250,245,.88) → .62 → transparent soft feather) over a blurred copy of the same
+   face — so the numbers melt away while the centre pips / court art show.
+   v13's dark velvet vignette is GONE: no black stain ever again. Both veils live INSIDE the
+   clipped `.card-front` (border-radius + overflow:hidden + clip-path), so they can never leak
+   outside the rounded corners — 0 px at every corner.
+   The frosted blur is the card's own face image cloned inside the veil and blurred with
+   `filter: blur()` (NOT backdrop-filter): the blur is feathered by `mask-image` together with
+   the tint, so there is no hard blur seam — and the blur ellipse sits inside the opaque core
+   of the ivory tint, so blurred dark ink can never bleed out as a grey smudge.
+   The veils sit in the card's own local axes (they turn with the -90° card):
+     top-left index   (local x 0..19% · y 0..25%)  → screen bottom-left end of the card
+     bottom-right idx (local x 81..100% · y 75..100%) → screen top-right end of the card
+   Covered (peel 0) the veil is completely off → a pristine white&gold back.
+   On open (58% drag threshold / release ≥ 8% / QUICK OPEN) `.is-opening` fades the frost out
+   (0.24s) AND relaxes the blur to 0 → the numbers snap into crisp focus. */
 .card-index-mask {
   position: absolute;
-  z-index: 1; /* over .card-face-layer (z1, earlier in DOM) · under curl(z2)/back(z3)/flap(z4) */
+  z-index: 1; /* over .card-face-layer (z1, earlier in DOM) · inside the clipped .card-front */
+  width: 34%;
+  height: 42%;
+  overflow: hidden;
   pointer-events: none;
   opacity: 0;
-  transition: opacity 0.22s ease;
-  will-change: opacity;
+  visibility: hidden;
+  transition: none;
 }
-.card-index-mask-tl {
+.card-index-mask-tl { left: 0; top: 0; }
+.card-index-mask-br { right: 0; bottom: 0; }
+/* blurred copy of the same face — sized to the whole card, cropped by the 34%×42% veil box.
+   Its own mask-image is written in CARD coordinates (the img box IS the whole card), and its
+   feather ends before the ivory veil thins out → no dark bleed, no hard blur edge. */
+.card-index-mask .idx-frost-img {
+  position: absolute;
+  width: 294.118%;   /* 100 / 34 */
+  height: 238.095%;  /* 100 / 42 */
+  display: block;
+  object-fit: fill;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  filter: blur(var(--idx-blur, 5px));
+  transition: filter 0.24s ease;
+}
+.card-index-mask-tl .idx-frost-img {
   left: 0;
   top: 0;
-  width: 34%;
-  height: 42%;
-  border-top-left-radius: 11% 5.5%;
-  background: radial-gradient(ellipse 47% 56% at 26.5% 29.8%,
-    rgba(3, 13, 9, 0.995) 0%,
-    rgba(3, 13, 9, 0.992) 76%,
-    rgba(3, 13, 9, 0.86) 86%,
-    rgba(3, 13, 9, 0.42) 94%,
-    rgba(3, 13, 9, 0) 100%);
+  -webkit-mask-image: radial-gradient(ellipse 15% 20% at 9% 12.5%,
+    #000 0%, #000 55%, rgba(0, 0, 0, 0.75) 75%, rgba(0, 0, 0, 0.3) 90%, rgba(0, 0, 0, 0) 100%);
+  mask-image: radial-gradient(ellipse 15% 20% at 9% 12.5%,
+    #000 0%, #000 55%, rgba(0, 0, 0, 0.75) 75%, rgba(0, 0, 0, 0.3) 90%, rgba(0, 0, 0, 0) 100%);
 }
-.card-index-mask-br {
-  right: 0;
-  bottom: 0;
-  width: 34%;
-  height: 42%;
-  border-bottom-right-radius: 11% 5.5%;
-  background: radial-gradient(ellipse 47% 56% at 73.5% 70.2%,
-    rgba(3, 13, 9, 0.995) 0%,
-    rgba(3, 13, 9, 0.992) 76%,
-    rgba(3, 13, 9, 0.86) 86%,
-    rgba(3, 13, 9, 0.42) 94%,
-    rgba(3, 13, 9, 0) 100%);
+.card-index-mask-br .idx-frost-img {
+  left: -194.118%;   /* -(100 - 34) / 34 */
+  top: -138.095%;    /* -(100 - 42) / 42 */
+  -webkit-mask-image: radial-gradient(ellipse 15% 20% at 91% 87.5%,
+    #000 0%, #000 55%, rgba(0, 0, 0, 0.75) 75%, rgba(0, 0, 0, 0.3) 90%, rgba(0, 0, 0, 0) 100%);
+  mask-image: radial-gradient(ellipse 15% 20% at 91% 87.5%,
+    #000 0%, #000 55%, rgba(0, 0, 0, 0.75) 75%, rgba(0, 0, 0, 0.3) 90%, rgba(0, 0, 0, 0) 100%);
 }
-.card.is-squeezing .card-index-mask { opacity: 1; }
-.card.is-squeezing.is-opening .card-index-mask { opacity: 0; transition: opacity 0.24s ease; }
+/* the ivory frosted-glass sheet itself (white/ivory paper tone, soft feather to transparent) */
+.card-index-mask::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 53% 64% at 26.5% 29.8%,
+    rgba(252, 250, 245, 0.90) 0%,
+    rgba(252, 250, 245, 0.88) 62%,
+    rgba(252, 250, 245, 0.80) 80%,
+    rgba(252, 250, 245, 0.62) 90%,
+    rgba(252, 250, 245, 0) 100%);
+}
+.card-index-mask-br::after {
+  background: radial-gradient(ellipse 53% 64% at 73.5% 70.2%,
+    rgba(252, 250, 245, 0.90) 0%,
+    rgba(252, 250, 245, 0.88) 62%,
+    rgba(252, 250, 245, 0.80) 80%,
+    rgba(252, 250, 245, 0.62) 90%,
+    rgba(252, 250, 245, 0) 100%);
+}
+/* covered card (peel 0): veil fully off → the back is a pristine white&gold rounded card */
+.card.is-squeezing .card-index-mask {
+  opacity: min(1, calc(var(--peel) * 40));
+  visibility: visible;
+}
+/* open: 0.24s fade-out + blur→0 → the numbers pull into sharp focus */
+.card.is-squeezing.is-opening .card-index-mask {
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.card.is-squeezing.is-opening .card-index-mask .idx-frost-img {
+  filter: blur(0px);
+}
 
 .card.is-up .card-back-layer { animation: cardFlip 0.36s cubic-bezier(0.35, 0, 0.3, 1) forwards; }
 .card.is-up .card-flap,
