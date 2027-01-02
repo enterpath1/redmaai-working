@@ -19,6 +19,8 @@
   var EMBED_RAW = params.get('embed');
   var EMBED_MULTI = EMBED_RAW === 'multi' || params.get('multi') === '1';
   var EMBED = EMBED_RAW === '1' || EMBED_MULTI;
+  /* v51 — 단일 통합 지갑(멀티): embed=multi 인 칸은 마스터 잔액 소유자가 아니다 (부모 multi.html 이 유일 소유) */
+  var WALLET_MASTER = EMBED_MULTI;
   /* v32 — 2호기 포세이돈 / v33 — 3호기 야인시대: ?theme=poseidon|yain 하나로 테마 전환(engine.js·1~5단계 예시 음악·배율 로직 100% 공유) */
   /* v35 — 4호기 카지노 로열: ?theme=casino 추가 (1~3호기 코드 경로 100% 불변) */
   var MACHINE = (params.get('theme') === 'poseidon') ? 'poseidon' : (params.get('theme') === 'yain' ? 'yain' : (params.get('theme') === 'casino' ? 'casino' : 'redma'));
@@ -337,8 +339,11 @@
     lastWin: 0
   };
   try {
-    var sb = parseInt(localStorage.getItem(LS_BAL), 10);
-    if (isFinite(sb) && sb >= 0) state.balance = sb;
+    /* v51 — 멀티(embed=multi)에선 localStorage[LS_BAL] 직접 읽기 0: 부모(multi.html)의 rg-wallet-sync 로만 받는다 */
+    if (!WALLET_MASTER) {
+      var sb = parseInt(localStorage.getItem(LS_BAL), 10);
+      if (isFinite(sb) && sb >= 0) state.balance = sb;
+    }
     if (localStorage.getItem(LS_SOUND) === '0') state.sound = false;
   } catch (e) {}
   if (FORCE_MUTE) state.sound = false;   /* v32 멀티 슬롯: 2호기 기본 음소거(저장값은 건드리지 않음) */
@@ -351,7 +356,60 @@
   var tickTimer = null;
 
   function curTheme() { return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark'; }
-  function persistBalance() { try { localStorage.setItem(LS_BAL, String(state.balance)); } catch (e) {} }
+  function persistBalance() { if (WALLET_MASTER) return; try { localStorage.setItem(LS_BAL, String(state.balance)); } catch (e) {} }
+
+  /* ============================================================
+     v51 — 단일 통합 지갑(Single Master Wallet) 프로토콜 (embed=multi 전용)
+     · 마스터 잔액(multi.html) 이 유일한 진실 공급원 — iframe 은 localStorage[LS_BAL] 쓰기 0
+     · 베팅 차감(-500) · 당첨금(+win) · 단계 보너스(+bonus) · 무료 충전(recharge) 모두
+       parent.postMessage({ type: 'rg-wallet-delta', id, delta, reason }) 로 요청
+     · 부모가 원자적으로 처리 → 모든 iframe 에 { type: 'rg-wallet-sync', balance } 브로드캐스트
+       (요청한 iframe 에는 ackId 가 붙어 도착 → 그 시점에 요청 Promise 가 풀린다)
+     · 잔액 부족 거절은 { type: 'rg-wallet-reject', ackId, balance }
+     ============================================================ */
+  var walletSeq = 0, walletPending = {}, walletSynced = false, walletSyncCount = 0;
+  var walletStats = { spins: 0, bets: 0, wins: 0, charges: 0 };
+  function walletPost(msg) {
+    try { if (window.parent && window.parent !== window) window.parent.postMessage(msg, '*'); } catch (e) {}
+  }
+  function walletHello() {
+    if (!WALLET_MASTER) return;
+    walletPost({ source: 'redgame-redmaslot', type: 'rg-wallet-hello', machine: MACHINE });
+  }
+  function walletDelta(delta, reason) {
+    delta = Math.round(Number(delta) || 0);
+    if (!WALLET_MASTER) return Promise.resolve({ ok: true, balance: state.balance, local: true });
+    return new Promise(function (resolve) {
+      var id = MACHINE + '-' + (++walletSeq);
+      walletPending[id] = resolve;
+      walletPost({ source: 'redgame-redmaslot', type: 'rg-wallet-delta', id: id, machine: MACHINE, delta: delta, reason: reason || '' });
+    });
+  }
+  function applyWalletBalance(balance) {
+    var b = Math.round(Number(balance));
+    if (!isFinite(b) || b < 0) return;
+    state.balance = b;
+    walletSynced = true;
+    balanceEl.textContent = fmt(b);
+    try { updateActions(); } catch (e) {}
+  }
+  function onWalletSync(d) {
+    if (!d || typeof d.balance === 'undefined') return;
+    walletSyncCount++;
+    applyWalletBalance(d.balance);
+    if (d.ackId && walletPending[d.ackId]) {
+      var done = walletPending[d.ackId]; delete walletPending[d.ackId];
+      done({ ok: true, balance: state.balance });
+    }
+  }
+  function onWalletReject(d) {
+    if (!d) return;
+    if (typeof d.balance !== 'undefined') applyWalletBalance(d.balance);
+    if (d.ackId && walletPending[d.ackId]) {
+      var done = walletPending[d.ackId]; delete walletPending[d.ackId];
+      done({ ok: false, balance: state.balance, reason: d.reason || '' });
+    }
+  }
 
   /* ============================================================
      사운드 (Web Audio 합성 — 외부 파일 0)
@@ -7313,12 +7371,13 @@
         var p = Math.min(1, (now - t0) / dur);
         var e = 1 - Math.pow(1 - p, 2.4);
         var v = Math.round(total * e);
-        balanceEl.textContent = fmt(from + v);
+        /* v51 — 멀티 통합 지갑: 보유 레드 표시는 오직 rg-wallet-sync(마스터 잔액)만 반영한다 */
+        if (!WALLET_MASTER) balanceEl.textContent = fmt(from + v);
         if (!keepWinbarMain) wbMain.textContent = '당첨 +' + fmt(v);
         if (withCelebrate) cbAmount.textContent = '+' + fmt(v) + ' 레드';
         if (p < 1) requestAnimationFrame(step);
         else {
-          balanceEl.textContent = fmt(state.balance);
+          if (!WALLET_MASTER) balanceEl.textContent = fmt(state.balance);
           if (!keepWinbarMain) wbMain.textContent = '당첨 +' + fmt(total);
           if (withCelebrate) cbAmount.textContent = '+' + fmt(total) + ' 레드';
           resolve();
@@ -7887,7 +7946,9 @@
       clearWinVisuals();
       showWins(ev);
       var amt = parts[r];
-      state.balance += amt; persistBalance(); state.lastWin = amt;
+      /* v51 — 잭팟 분할 지급도 마스터 지갑에 원자적 합산 요청 */
+      if (WALLET_MASTER) { state.lastWin = amt; await walletDelta(amt, 'jackpot'); walletStats.wins += amt; }
+      else { state.balance += amt; persistBalance(); state.lastWin = amt; walletStats.wins += amt; }
       feverState.paid += amt; feverState.rounds = r + 1;
       var logEntry = { round: r + 1, amount: amt, at: Math.round(performance.now() - feverStartAt), lines: ev.lines.length, gridTotal: ev.total };
       feverState.log.push(logEntry);
@@ -8026,7 +8087,9 @@
       clearWinVisuals();
       showWins(ev);
       var amt = parts[r];
-      state.balance += amt; persistBalance(); state.lastWin = amt;
+      /* v51 — 단계 보너스 분할 지급도 마스터 지갑에 원자적 합산 요청 */
+      if (WALLET_MASTER) { state.lastWin = amt; await walletDelta(amt, 'stage-bonus'); walletStats.wins += amt; }
+      else { state.balance += amt; persistBalance(); state.lastWin = amt; walletStats.wins += amt; }
       stageBonusState.paid += amt; stageBonusState.rounds = r + 1;
       stageBonusState.log.push({ round: r + 1, amount: amt, at: Math.round(performance.now() - startAt), lines: ev.lines.length });
       var mr = monitorEl.getBoundingClientRect();
@@ -8115,7 +8178,7 @@
 
   async function runSpin() {
     if (state.busy) { return; }
-    if (state.balance < BET) {
+    if (!WALLET_MASTER && state.balance < BET) {
       toast('보유 레드가 부족합니다 · 무료 충전을 눌러 주세요');
       pulseRecharge();
       stopAuto();
@@ -8127,9 +8190,24 @@
     clearWinVisuals();
     FX.clear();
     setWinbar('', '🎰', '릴이 돌아갑니다…', '');
-    state.balance -= BET; persistBalance();
+    if (WALLET_MASTER) {
+      /* v51 — 베팅 차감은 마스터(multi.html)가 원자적으로 승인/거절 (거절 = rg-wallet-reject → 스핀 취소) */
+      var betRes = await walletDelta(-BET, 'bet');
+      if (!betRes || !betRes.ok) {
+        state.busy = false; state.spinning = false;
+        toast('보유 레드가 부족합니다 · 무료 충전을 눌러 주세요');
+        pulseRecharge();
+        stopAuto();
+        updateActions();
+        return;
+      }
+      walletStats.spins++; walletStats.bets += BET;
+    } else {
+      state.balance -= BET; persistBalance();
+      walletStats.spins++; walletStats.bets += BET;
+      balanceEl.textContent = fmt(state.balance);
+    }
     addJpPool(JP_POOL_STEP);   /* v21: 스핀마다 전광판 +15,000 적립 (최대 3,000,000 · v47) */
-    balanceEl.textContent = fmt(state.balance);
     updateActions();
 
     /* ── 예고 지속(hold) 진행: 1~4단계면 이번 판 카운트 +1 (5단계는 잭팟 피날레 종료 때 기본색 복귀) ── */
@@ -8283,7 +8361,9 @@
         else if (tier === 3) showCelebrate(winSummary(res), 'MEGA WIN', 3);
         else showCelebrate(MT('레드마 WILD ×4'), 'JACKPOT!', 4);
       }
-      state.balance += res.total; persistBalance(); state.lastWin = res.total;
+      /* v51 — 당첨금도 마스터 지갑에 원자적 합산 요청 후 표시 (단독 모드는 기존 직접 반영 그대로) */
+      if (WALLET_MASTER) { state.lastWin = res.total; await walletDelta(res.total, 'win'); walletStats.wins += res.total; }
+      else { state.balance += res.total; persistBalance(); state.lastWin = res.total; walletStats.wins += res.total; }
       if (tier === 4 && !res.isRedma4Entry) enterStage(5, 'wild4-jackpot');   /* v50: 초희소 WILD×4 전용 5단계 — 일반 순차 사다리와 분리된 예외 */
       fireWinFx(res, tier);
       await countUp(res.total, dur, tier >= 2);
@@ -8420,6 +8500,15 @@
   btnRecharge.addEventListener('click', function () {
     sfx.click();
     if (state.busy) { toast('스핀이 끝난 뒤 충전할 수 있습니다'); return; }
+    if (WALLET_MASTER) {
+      /* v51 — 무료 충전도 마스터 지갑에 요청 (원자적 · 상한 100,000) */
+      if (state.balance >= START_BALANCE) { toast('보유 레드가 충분합니다 (최대 100,000)'); return; }
+      walletDelta(START_BALANCE - state.balance, 'recharge').then(function (r) {
+        if (r && r.ok) { walletStats.charges++; toast('무료 충전 완료 · 100,000 레드'); }
+        else { toast('보유 레드가 충분합니다 (최대 100,000)'); }
+      });
+      return;
+    }
     if (state.balance >= START_BALANCE) { toast('보유 레드가 충분합니다 (최대 100,000)'); return; }
     state.balance = START_BALANCE; persistBalance();
     balanceEl.textContent = fmt(state.balance);
@@ -8488,6 +8577,9 @@
     /* v32 멀티 슬롯(multi.html) ↔ 머신 iframe 제어 */
     else if (d.type === 'rg-sound') setSoundFromParent(d.on);
     else if (d.type === 'rg-spin') { if (!state.busy) kickSpin(); }
+    /* v51 — 단일 통합 지갑: 마스터 잔액 동기화 / 거절 응답 */
+    else if (d.type === 'rg-wallet-sync') onWalletSync(d);
+    else if (d.type === 'rg-wallet-reject') onWalletReject(d);
   });
   btnBack.addEventListener('click', function (ev) {
     ev.preventDefault();
@@ -8496,7 +8588,7 @@
       try { window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-back' }, '*'); } catch (e) {}
       return;
     }
-    if (IS_THEMED) { window.location.href = 'lobby.html?v=50'; return; }   /* v50: 대기 창 캐시 버스팅 */
+    if (IS_THEMED) { window.location.href = 'lobby.html?v=51'; return; }   /* v50: 대기 창 캐시 버스팅 */
     location.href = '../../index.html#redgame';
   });
 
@@ -8601,21 +8693,21 @@
       var payT = $('payTitle'); if (payT) payT.textContent = '포세이돈 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '포세이돈 4×4 릴');
       var ft = $('feverTitle'); if (ft) ft.textContent = '올 포세이돈 잭팟!';
-      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v50');
+      var vb = $('verBadge'); if (vb) vb.setAttribute('title', '포세이돈 v51');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_YAIN) {
       document.title = '[W] 야인시대 · 4×4 · 10라인';
       var payT2 = $('payTitle'); if (payT2) payT2.textContent = '야인시대 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '야인시대 4×4 릴');
       var ft2 = $('feverTitle'); if (ft2) ft2.textContent = '올 김두한 잭팟!';
-      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v50');
+      var vb2 = $('verBadge'); if (vb2) vb2.setAttribute('title', '야인시대 v51');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     } else if (IS_CASINO) {
       document.title = '[W] 카지노 로열 · 4×4 · 10라인';
       var payT3 = $('payTitle'); if (payT3) payT3.textContent = '카지노 로열 배당표';
       if (monitorEl) monitorEl.setAttribute('aria-label', '카지노 로열 4×4 릴');
       var ft3 = $('feverTitle'); if (ft3) ft3.textContent = '올 카지노 로열 잭팟!';
-      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v50');
+      var vb3 = $('verBadge'); if (vb3) vb3.setAttribute('title', '카지노 로열 v51');
       if (back) { back.innerHTML = '<span aria-hidden="true">←</span> 대기 창'; back.setAttribute('aria-label', '대기 창으로 돌아가기'); }
     }
     /* 포세이돈·야인시대는 일러스트 고정 테마 — 라이트/다크 토글 숨김 */
@@ -8813,6 +8905,8 @@
     if (document.fonts && document.fonts.ready) { document.fonts.ready.then(function () { layout(); }).catch(function () {}); }
     /* v47: buildTestBar() 비활성 — ?test=1 미리보기 바는 정식 오픈에서 제공하지 않는다 */
     buildTestBar();
+    /* v51 — 멀티 통합 지갑: 준비 완료 알림 → 부모가 현재 마스터 잔액(rg-wallet-sync)을 보내 준다 */
+    if (WALLET_MASTER) walletHello();
   }
   init();
 
@@ -8943,6 +9037,14 @@
     REAL_STAGE: { MAX: REAL_STAGE_MAX, GAP_MIN: REAL_STAGE_GAP_MIN, GAP_MAX: REAL_STAGE_GAP_MAX, BONUS_PCT: REAL_STAGE_BONUS_PCT },
     get machine() { return MACHINE; },
     get iconDir() { return ICON_DIR; },
+    wallet: {
+      get master() { return WALLET_MASTER; },
+      get synced() { return walletSynced; },
+      get syncCount() { return walletSyncCount; },
+      get pending() { return Object.keys(walletPending).length; },
+      get stats() { return { spins: walletStats.spins, bets: walletStats.bets, wins: walletStats.wins, charges: walletStats.charges }; },
+      delta: walletDelta
+    },
     poseidonHero: function () {
       var el = poseidonHeroEl;
       if (!el) return null;

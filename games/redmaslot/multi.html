@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<title>[W] 레드마 멀티 슬롯 v50</title>
+<title>[W] 레드마 멀티 슬롯 v51</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="space-bg.css?v=50">
+<link rel="stylesheet" href="space-bg.css?v=51">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -137,6 +137,29 @@
   .mfoot-in {
     display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px;
     width: min(100%, 660px); margin: 0 auto;
+  }
+  /* v51 — 하단 통합 지갑 배지 (Single Master Wallet · 모든 칸이 공유하는 하나의 보유 레드) */
+  .mwallet {
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    width: min(100%, 660px); margin: 0 auto 3px; height: 20px;
+    white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums;
+  }
+  .mwallet .mw-k { font-size: 10.5px; font-weight: 800; letter-spacing: .04em; color: #94A3B8; }
+  .mwallet .mw-v {
+    display: inline-block; font-size: 14px; font-weight: 900; letter-spacing: .01em; color: #FFF7D6;
+    text-shadow: 0 0 14px rgba(251,191,36,.4);
+  }
+  .mwallet .mw-sep { font-size: 10px; color: rgba(148,163,184,.55); }
+  .mwallet .mw-rule { font-size: 10.5px; font-weight: 700; color: #CBD5E1; }
+  .mwallet.bump .mw-v { animation: mwBump .3s ease; }
+  @keyframes mwBump {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.16); color: #FFFFFF; }
+    100% { transform: scale(1); }
+  }
+  @media (max-width: 360px) {
+    .mwallet { gap: 4px; }
+    .mwallet .mw-k, .mwallet .mw-rule { font-size: 10px; }
   }
   /* 좌우 아이콘 버튼: 🔊 전체 소리 ON/OFF · 📋 배당표·랭킹 */
   .mbtn {
@@ -290,13 +313,20 @@
   </div>
   <header class="mbar">
     <button type="button" class="mback" id="btnBack">← 대기 창</button>
-    <h1 class="mtitle">레드마 멀티 슬롯 <span class="mver">v50</span></h1>
+    <h1 class="mtitle">레드마 멀티 슬롯 <span class="mver">v51</span></h1>
     <button type="button" class="mfs" id="btnFs" aria-pressed="false" aria-label="전체화면" title="전체화면"><span class="mfs-ico" id="fsIco" aria-hidden="true">⛶</span><span class="mfs-label" id="fsLabel">전체화면</span></button>
   </header>
 
   <main class="mstage" id="mstage" data-count="0"></main>
 
   <footer class="mfoot">
+    <!-- v51 — 통합 보유 레드 배지: 마스터 지갑(multi.html) 하나의 잔액을 항상 실시간 표시 -->
+    <div class="mwallet" id="mWallet" aria-live="polite" aria-atomic="true">
+      <span class="mw-k">💰 통합 보유 레드</span>
+      <span class="mw-v" id="mWalletVal">100,000</span>
+      <span class="mw-sep" aria-hidden="true">·</span>
+      <span class="mw-rule">1스핀 500</span>
+    </div>
     <div class="mfoot-in">
       <button type="button" class="mbtn msnd-all on" id="btnSoundAll" aria-pressed="true" aria-label="전체 소리 끄기" title="전체 소리 ON/OFF"><span class="mbtn-ico" id="sndAllIco" aria-hidden="true">🔊</span></button>
       <div class="msplit" id="mspinSplit" role="group" aria-label="전체 스핀 · 50판 오토">
@@ -344,11 +374,11 @@
     </div>
   </div>
 
-<script src="space-bg.js?v=50"></script>
+<script src="space-bg.js?v=51"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=50';
+  var V = 'v=51';
   var params = new URLSearchParams(location.search);
 
   /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 · v42: embed=multi (칸마다 초슬림 1줄 상단 바) */
@@ -375,6 +405,94 @@
   function post(id, msg) {
     try { var f = frames[id]; if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); } catch (e) {}
   }
+
+  /* ============================================================
+     v51 — 단일 통합 지갑 (Single Master Wallet)
+     · multi.html 이 유일한 masterBalance 소유자 (localStorage 'redma_slot_balance_v2')
+     · 각 iframe(app.js · embed=multi)은 rg-wallet-delta 요청만 — localStorage 직접 쓰기 0
+     · 원자적 처리(부족 시 rg-wallet-reject) 즉시 모든 활성 iframe 에
+       { type: 'rg-wallet-sync', balance: masterBalance } 를 브로드캐스트
+     · 하단 통합 배지(#mWalletVal)도 같은 값으로 즉시 갱신
+     ============================================================ */
+  var LS_BAL = 'redma_slot_balance_v2';
+  var MASTER_START = 100000;
+  var masterBalance = (function () {
+    try {
+      var v = parseInt(localStorage.getItem(LS_BAL), 10);
+      if (isFinite(v) && v >= 0) return v;
+    } catch (e) {}
+    return MASTER_START;
+  })();
+  var walletLedger = [];   /* 검증용 입출금 원장: { t, machine, delta, reason, balance } */
+  var walletEl = document.getElementById('mWallet');
+  var walletValEl = document.getElementById('mWalletVal');
+  function fmtWallet(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function renderMasterWallet(bump) {
+    if (walletValEl) walletValEl.textContent = fmtWallet(masterBalance);
+    if (walletEl) {
+      walletEl.setAttribute('data-balance', String(masterBalance));
+      if (bump) { walletEl.classList.remove('bump'); void walletEl.offsetWidth; walletEl.classList.add('bump'); }
+    }
+  }
+  function persistMasterWallet() { try { localStorage.setItem(LS_BAL, String(masterBalance)); } catch (e) {} }
+  try { if (localStorage.getItem(LS_BAL) === null) persistMasterWallet(); } catch (e) {}
+  renderMasterWallet(false);
+  function walletSourceId(win) {
+    for (var id in frames) { if (frames[id] && frames[id].contentWindow === win) return id; }
+    return null;
+  }
+  function walletSendSync(id, ackId, delta, reason) {
+    var msg = { source: 'redgame-multi', type: 'rg-wallet-sync', balance: masterBalance };
+    if (ackId) { msg.ackId = ackId; msg.delta = delta; msg.reason = reason; }
+    post(id, msg);
+  }
+  function walletBroadcastSync(ackId, ackTo, delta, reason) {
+    order.forEach(function (id) { walletSendSync(id, (ackId && id === ackTo) ? ackId : '', delta, reason); });
+  }
+  function onWalletHello(ev) {
+    var srcId = walletSourceId(ev.source);
+    if (srcId) walletSendSync(srcId);
+  }
+  function onWalletDelta(ev, d) {
+    var srcId = walletSourceId(ev.source);
+    if (!srcId) return;   /* 우리 iframe 이 보낸 요청만 처리 (임의 스크립트의 지갑 조작 차단) */
+    var machine = srcId;
+    var ackId = (d && d.id != null) ? String(d.id) : '';
+    var reason = (d && d.reason) ? String(d.reason) : '';
+    var delta = Math.round(Number(d && d.delta));
+    if (!isFinite(delta) || delta === 0) {
+      /* 0 델타: 잔액 변화 없이 동기화만 회신 */
+      walletSendSync(srcId, ackId, 0, reason);
+      return;
+    }
+    var next;
+    if (reason === 'recharge') {
+      if (masterBalance >= MASTER_START) {
+        post(srcId, { source: 'redgame-multi', type: 'rg-wallet-reject', ackId: ackId, balance: masterBalance, delta: delta, reason: reason });
+        return;
+      }
+      next = MASTER_START;   /* 무료 충전은 최대 100,000 상한까지만 */
+    } else {
+      next = masterBalance + delta;
+    }
+    if (next < 0) {
+      /* 잔액 부족 → 원자적 거절 (변경 0) */
+      post(srcId, { source: 'redgame-multi', type: 'rg-wallet-reject', ackId: ackId, balance: masterBalance, delta: delta, reason: reason });
+      return;
+    }
+    var applied = next - masterBalance;
+    masterBalance = next;
+    persistMasterWallet();
+    renderMasterWallet(true);
+    walletLedger.push({ t: Date.now(), machine: machine, delta: applied, reason: reason, balance: masterBalance });
+    if (walletLedger.length > 5000) walletLedger.splice(0, walletLedger.length - 5000);
+    walletBroadcastSync(ackId, srcId, applied, reason);
+  }
+  window.__redmaMultiWallet = {
+    get balance() { return masterBalance; },
+    get ledger() { return walletLedger.slice(); },
+    get lsBalance() { try { return localStorage.getItem(LS_BAL); } catch (e) { return null; } }
+  };
 
   var btnSoundAll = document.getElementById('btnSoundAll');
   var sndAllIco = document.getElementById('sndAllIco');
@@ -430,6 +548,8 @@
     fr.addEventListener('load', function () {
       stageOf[id] = 0;   /* v49: 새로 로드된 머신은 0단계부터 시작 */
       post(id, { source: 'redgame-multi', type: 'rg-sound', on: isSound(id) });
+      /* v51 — 로드된 칸에도 마스터 잔액을 즉시 밀어 준다 (hello 와 이중 안전망) */
+      post(id, { source: 'redgame-multi', type: 'rg-wallet-sync', balance: masterBalance });
       /* 같은 출처 iframe 내부 클릭/탭 → 이 칸으로 소리 포커스 이동 */
       try {
         var d = fr.contentDocument;
@@ -453,6 +573,9 @@
     var d = ev.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'rg-back') { exitFs(); location.href = 'lobby.html?' + V; return; }
+    /* v51 — 단일 통합 지갑 프로토콜: hello → 현재 잔액 sync · delta → 원자 처리 후 전체 브로드캐스트 */
+    if (d.type === 'rg-wallet-hello') { onWalletHello(ev); return; }
+    if (d.type === 'rg-wallet-delta') { onWalletDelta(ev, d); return; }
     /* v49 — 머신 예시 단계(rg-stage): 1~5 점등/상승이면 금빛 테두리·소리 자동 포커스, 0이면 추적 해제 */
     if (d.type === 'rg-stage') { onStageMsg(d.machine, d.stage); return; }
     /* rg-sound-state 는 참고용 — 전체 ON/OFF·포커스는 이 화면(부모)이 기준이다 */
