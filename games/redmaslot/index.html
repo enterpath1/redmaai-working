@@ -8,11 +8,11 @@
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
-<link rel="stylesheet" href="style.css?v=41">
-<link rel="stylesheet" href="theme-poseidon.css?v=41">
-<link rel="stylesheet" href="theme-yain.css?v=41">
-<link rel="stylesheet" href="theme-casino.css?v=41">
-<link rel="stylesheet" href="space-bg.css?v=41">
+<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="theme-poseidon.css?v=42">
+<link rel="stylesheet" href="theme-yain.css?v=42">
+<link rel="stylesheet" href="theme-casino.css?v=42">
+<link rel="stylesheet" href="space-bg.css?v=42">
 <style>
 /* 버전 배지 — 클릭·레이아웃에 영향 없음 */
 .ver-badge{position:fixed;right:9px;bottom:9px;z-index:65;pointer-events:none;user-select:none;padding:2px 7px;border-radius:999px;font:700 10px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.05em;color:rgba(226,232,240,.72);background:rgba(5,8,15,.5);border:1px solid rgba(148,163,184,.28);opacity:.85}
@@ -63,6 +63,111 @@ html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="2"]) .rs
 html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="3"]) .rsb-tint { --tint-a: rgba(250,204,21,.22); --tint-b: rgba(250,204,21,.09); opacity: 1; }
 html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="4"]) .rsb-tint { --tint-a: rgba(34,197,94,.24); --tint-b: rgba(34,197,94,.09); opacity: 1; }
 html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="5"]) .rsb-tint { --tint-a: rgba(59,130,246,.28); --tint-b: rgba(59,130,246,.11); opacity: 1; }
+/* ============================================================
+   v42 — 멀티 4분할 임베드(embed=multi / multi=1) 전용 '초슬림 · 풀스크린' 모드
+   · 각 칸 상단: 제목 + JACKPOT 금액 1줄만 (오늘 랭킹·배당표·소리·라이트·레드겜 목록 숨김)
+   · 최근 당첨 기록 · SPIN 안내 줄 · AUTO 10/50 · 무료 충전 줄 숨김 → 릴판 최대화
+   · 일반 접속(index.html 단독) · 허브 embed=1 화면은 이 블록의 영향을 받지 않는다(100% 그대로)
+   ============================================================ */
+html[data-embed="multi"] body { overflow: hidden; }
+.mf-snd { display: none; }   /* v42 — 소리 포커스 아이콘은 embed=multi(멀티 4분할)에서만 보인다 */
+html[data-embed="multi"] .app {
+  width: 100%; max-width: none; margin: 0; height: 100dvh; min-height: 0;
+  padding: 3px 6px 4px; gap: 3px; overflow: hidden;
+}
+/* 1줄 초슬림 상단 바 — 왼쪽: 제목(+소리 포커스 아이콘), 오른쪽: JACKPOT 금액 */
+html[data-embed="multi"] .topbar .top-row { display: none !important; }
+html[data-embed="multi"] .topbar { gap: 0; }
+html[data-embed="multi"] .topbar::after { display: none !important; }
+html[data-embed="multi"] .brand-row { align-items: center; gap: 6px; }
+html[data-embed="multi"] .eyebrow,
+html[data-embed="multi"] .brand-sub,
+html[data-embed="multi"] .title-ver,
+html[data-embed="multi"] .demo-badge,
+html[data-embed="multi"] .stage-demo-note,
+html[data-embed="multi"] .theme-toggle,
+html[data-embed="multi"] .umigwan-sign,
+html[data-embed="multi"] .rgrk,
+html[data-embed="multi"] .ver-badge { display: none !important; }
+html[data-embed="multi"] .brand-copy { display: flex; align-items: center; gap: 5px; flex: 1 1 auto; min-width: 0; }
+html[data-embed="multi"] .brand-title { font-size: clamp(14px, 2.7vw, 18px); letter-spacing: .07em; line-height: 1; }
+html[data-embed="multi"] .mf-snd {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 16px; height: 16px; font-size: 11px; line-height: 1; border-radius: 50%;
+  opacity: .36; filter: grayscale(1); transition: opacity .15s ease, filter .15s ease, box-shadow .15s ease;
+}
+html[data-embed="multi"] .mf-snd.on { opacity: 1; filter: none; box-shadow: 0 0 8px rgba(251,191,36,.85); text-shadow: 0 0 6px rgba(251,191,36,.95); }
+/* JACKPOT 금액 — 헤더와 같은 줄 오른쪽의 슬림 알약 (최근 당첨 기록 줄은 숨김) */
+html[data-embed="multi"] .stage > .jp-marquee { display: none; }
+html[data-embed="multi"] .brand-row > .jp-marquee {
+  flex: 0 1 auto; width: auto; max-width: 64%; margin: 0 0 0 auto; padding: 2px 9px;
+  border-radius: 999px; border-width: 1px; text-align: left; display: flex; align-items: center;
+}
+html[data-embed="multi"] .jp-marquee .jp-winner { display: none; }
+html[data-embed="multi"] .jp-marquee .jp-top { gap: 4px; }
+html[data-embed="multi"] .jp-marquee .jp-label { font-size: 9.5px; letter-spacing: .08em; }
+html[data-embed="multi"] .jp-marquee .jp-amt { font-size: 13px; }
+html[data-embed="multi"] .jp-marquee .jp-crown,
+html[data-embed="multi"] .jp-marquee .jp-spark { display: none; }
+/* 스테이지: 릴판이 남는 높이를 다 차지하고, 아래 한 줄에 [지갑 | SPIN] 나란히 */
+html[data-embed="multi"] .stage {
+  flex: 1 1 auto; min-height: 0;
+  display: grid; grid-template-columns: minmax(0, .82fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "mon mon" "wallet spin";
+  gap: 3px 6px; align-items: stretch;
+}
+html[data-embed="multi"] .stage > .monitor {
+  grid-area: mon; justify-self: center; align-self: center; margin-bottom: 0;
+  width: min(calc(100% - 6px), calc(100dvh - 80px)); max-width: 100%;
+  border-radius: 22px; padding: 6px;
+}
+html[data-embed="multi"] .stage > .monitor::after { border-radius: 30px; inset: -7px; }
+html[data-embed="multi"] .stage > .wallet {
+  grid-area: wallet; min-height: 36px; height: 36px; padding: 0 9px; border-radius: 14px; gap: 6px;
+}
+html[data-embed="multi"] .stage > .wallet .wallet-left { gap: 5px; }
+html[data-embed="multi"] .stage > .wallet .gem { width: 18px; height: 18px; }
+html[data-embed="multi"] .stage > .wallet .wallet-nums { flex-direction: row; align-items: baseline; gap: 4px; }
+html[data-embed="multi"] .stage > .wallet .wallet-label { font-size: 9.5px; }
+html[data-embed="multi"] .stage > .wallet .wallet-value { font-size: 16px; }
+html[data-embed="multi"] .stage > .wallet .bet-pill { display: none; }
+html[data-embed="multi"] .stage > .spin-btn { grid-area: spin; height: 36px; font-size: 18px; letter-spacing: .16em; }
+html[data-embed="multi"] .stage > .controls { display: none !important; }
+/* 당첨 바: 평소 안내 줄은 숨기고, 당첨·리치일 때만 릴판 아래 작은 알약으로 */
+html[data-embed="multi"] .stage > .winbar { display: none; }
+html[data-embed="multi"] .stage > .winbar.mf-win {
+  display: flex; position: absolute; left: 50%; bottom: 42px; transform: translateX(-50%);
+  z-index: 46; min-height: 0; max-width: 94%; padding: 3px 12px; border-radius: 999px;
+  font-size: 12px; white-space: nowrap; pointer-events: none;
+}
+html[data-embed="multi"] .stage > .winbar.mf-win .wb-ico { font-size: 13px; }
+html[data-embed="multi"] .stage > .winbar.mf-win .wb-main { font-size: 12.5px; font-weight: 800; }
+html[data-embed="multi"] .stage > .winbar.mf-win .wb-sub { display: none; }
+@media (max-width: 250px) {
+  html[data-embed="multi"] .app { padding: 2px 4px 3px; gap: 2px; }
+  html[data-embed="multi"] .brand-row { gap: 4px; }
+  html[data-embed="multi"] .brand-copy { gap: 3px; overflow: hidden; }
+  html[data-embed="multi"] .brand-title { font-size: 10px; letter-spacing: 0; }
+  html[data-embed="multi"] .mf-snd { width: 11px; height: 11px; font-size: 8px; }
+  html[data-embed="multi"] .brand-row > .jp-marquee { padding: 1px 5px; max-width: 60%; }
+  html[data-embed="multi"] .jp-marquee .jp-label,
+  html[data-embed="multi"] .jp-marquee .jp-unit,
+  html[data-embed="multi"] .jp-marquee .jp-crown { display: none; }
+  html[data-embed="multi"] .jp-marquee .jp-amt { font-size: 10px; letter-spacing: 0; }
+  html[data-embed="multi"] .stage {
+    grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto auto;
+    grid-template-areas: "mon" "wallet" "spin"; gap: 2px;
+  }
+  html[data-embed="multi"] .stage > .wallet { height: 26px; min-height: 26px; padding: 0 7px; border-radius: 10px; }
+  html[data-embed="multi"] .stage > .wallet .gem { width: 14px; height: 14px; }
+  html[data-embed="multi"] .stage > .wallet .wallet-label { font-size: 8.5px; }
+  html[data-embed="multi"] .stage > .wallet .wallet-value { font-size: 13px; }
+  html[data-embed="multi"] .stage > .spin-btn { height: 32px; font-size: 15px; letter-spacing: .12em; }
+  html[data-embed="multi"] .stage > .monitor { width: min(calc(100% - 2px), calc(100dvh - 62px)); padding: 4px; border-radius: 14px; }
+  html[data-embed="multi"] .stage > .monitor::after { inset: -5px; border-radius: 19px; }
+  html[data-embed="multi"] .stage > .winbar.mf-win { bottom: 62px; padding: 2px 9px; font-size: 10px; }
+  html[data-embed="multi"] .stage > .winbar.mf-win .wb-main { font-size: 10.5px; }
+}
 </style>
 <meta name="robots" content="noindex, nofollow">
 <script>
@@ -77,6 +182,8 @@ html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="5"]) .rs
     if (yain) document.title = '[W] 야인시대 · 4×4 · 10라인';
     if (casino) document.title = '[W] 카지노 로열 · 4×4 · 10라인';
     if (q.get('embed') === '1') document.documentElement.setAttribute('data-embed', '1');
+    /* v42 — 멀티 4분할 초슬림 모드(embed=multi 또는 multi=1) — 그리기 전에 먼저 표시해 깜빡임 0 */
+    if (q.get('embed') === 'multi' || q.get('multi') === '1') document.documentElement.setAttribute('data-embed', 'multi');
     var t = th;
     if (t !== 'light' && t !== 'dark') t = localStorage.getItem('redma_slot_theme_v1');
     if (t !== 'light' && t !== 'dark') t = 'dark';
@@ -120,7 +227,8 @@ html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="5"]) .rs
     <div class="brand-row">
       <div class="brand-copy">
         <div class="eyebrow" aria-hidden="true"><i></i><i></i></div>
-        <h1 class="brand-title"><span class="bt-redma">REDMA SLOT</span><span class="bt-poseidon">POSEIDON SLOT</span><span class="bt-yain">야인시대</span><span class="bt-casino">카지노 로열</span> <span class="title-ver" id="titleVer" aria-label="버전 v41">v41</span></h1>
+        <h1 class="brand-title"><span class="bt-redma">REDMA SLOT</span><span class="bt-poseidon">POSEIDON SLOT</span><span class="bt-yain">야인시대</span><span class="bt-casino">카지노 로열</span> <span class="title-ver" id="titleVer" aria-label="버전 v42">v42</span></h1>
+        <span class="mf-snd" id="msndDot" aria-hidden="true">🔇</span>
         <p class="brand-sub"><span class="bs-redma">4×4 · 10 LINES</span><span class="bs-poseidon">포세이돈 · 4×4 · 10 LINES</span><span class="bs-yain">야인시대 · 4×4 · 10 LINES</span><span class="bs-casino">CASINO ROYAL · 4×4 · 10 LINES</span></p>
         <span class="demo-badge" id="demoBadge" hidden aria-live="polite">테스트 <b id="demoCourse">코스 1/6</b><span class="demo-hold" id="demoHold"> · 1단계 꽝</span> <span class="demo-prog">(<b id="demoStep">1</b>/<span id="demoTotal">10</span>)</span></span>
         <span class="stage-demo-note" id="stageDemoNote" hidden aria-live="polite"><i class="sdn-led" aria-hidden="true"></i><b class="sdn-on">ON</b><span class="sdn-text" id="stageDemoText">1단계 예시중...</span></span>
@@ -380,13 +488,13 @@ html[data-machine="redma"][data-theme="dark"] body:has(.app[data-stage="5"]) .rs
 </div>
 <canvas id="fxCanvas" aria-hidden="true"></canvas>
 <div class="toast" id="toast" hidden></div>
-<span class="ver-badge" id="verBadge" aria-label="버전 v41" title="레드마 슬롯 v41">v41</span>
+<span class="ver-badge" id="verBadge" aria-label="버전 v42" title="레드마 슬롯 v42">v42</span>
 <button type="button" class="audio-guide" id="audioGuide" hidden aria-label="소리가 멈췄습니다. 탭하여 소리 켜기"><span aria-hidden="true">🔇</span> 탭하여 소리 켜기</button>
 
 <script src="engine.js"></script>
-<script src="app.js?v=41"></script>
-<script src="space-bg.js?v=41"></script>
-<script src="yain-weather.js?v=41"></script>
+<script src="app.js?v=42"></script>
+<script src="space-bg.js?v=42"></script>
+<script src="yain-weather.js?v=42"></script>
 <script src="../_shared/daily-ranking.js" data-game="redmaslot"></script>
 </body>
 </html>

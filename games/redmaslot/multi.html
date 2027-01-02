@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#05080F">
-<title>[W] 레드마 멀티 슬롯 v41</title>
+<title>[W] 레드마 멀티 슬롯 v42</title>
 <link rel="icon" type="image/svg+xml" href="../../favicon-working.svg">
 <link rel="icon" type="image/png" sizes="64x64" href="../../favicon-working.png">
 <link rel="apple-touch-icon" href="../../favicon-working.png">
 <meta name="robots" content="noindex, nofollow">
-<link rel="stylesheet" href="space-bg.css?v=41">
+<link rel="stylesheet" href="space-bg.css?v=42">
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; height: 100%; }
@@ -24,25 +24,26 @@
   }
   button { font-family: inherit; cursor: pointer; padding: 0; border: 0; background: none; color: inherit; }
 
-  /* ---------------- 상단 바 ---------------- */
+  /* ---------------- 상단 바 (v42: 뒤로 + 제목 1줄 — 머신별 소리 칩은 하단 🔊 전체 ON/OFF + 칸 클릭 포커스로 통합) ---------------- */
   .mbar {
-    flex: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 8px;
-    padding: calc(4px + env(safe-area-inset-top, 0px)) 10px 4px;
+    flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 6px;
+    padding: calc(3px + env(safe-area-inset-top, 0px)) 10px 3px;
     background: linear-gradient(180deg, rgba(18,24,38,.86) 0%, rgba(10,15,26,.8) 100%);
     border-bottom: 1px solid rgba(251,191,36,.28);
     box-shadow: 0 4px 16px rgba(0,0,0,.5);
     z-index: 5;
   }
   .mback {
-    display: inline-flex; align-items: center; gap: 4px; height: 30px; padding: 0 11px;
+    justify-self: start;
+    display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 10px;
     border-radius: 999px; border: 1px solid rgba(251,191,36,.45);
     background: rgba(15,23,42,.75); color: #FDE68A;
-    font-size: 12px; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
+    font-size: 11.5px; font-weight: 800; letter-spacing: .01em; white-space: nowrap;
   }
   .mback:active { transform: scale(.96); }
   .mtitle {
     margin: 0; text-align: center; white-space: nowrap;
-    font-size: clamp(12.5px, 3.8vw, 17px); font-weight: 900; letter-spacing: .09em; line-height: 1.1;
+    font-size: clamp(12.5px, 3.8vw, 16.5px); font-weight: 900; letter-spacing: .09em; line-height: 1.1;
     background: linear-gradient(180deg, #FFF7D6 0%, #FBBF24 70%, #D97706 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
     text-shadow: 0 0 18px rgba(251,191,36,.2);
@@ -54,39 +55,7 @@
     color: #CBD5E1; background: rgba(15,23,42,.85); border: 1px solid rgba(148,163,184,.4);
     -webkit-text-fill-color: #CBD5E1;
   }
-  .msound { display: flex; align-items: center; gap: 6px; justify-self: end; }
-  .mnote { font-size: 10px; font-weight: 700; color: #94A3B8; white-space: nowrap; margin-right: 2px; }
-  .sbtn {
-    display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px;
-    border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap;
-    border: 1px solid rgba(148,163,184,.34); background: rgba(15,23,42,.78); color: #94A3B8;
-    transition: transform .12s ease, border-color .15s ease, color .15s ease, background .15s ease;
-  }
-  .sbtn:active { transform: scale(.96); }
-  .sbtn.on {
-    color: #FFF7D6; border-color: rgba(250,214,120,.85);
-    background: linear-gradient(180deg, rgba(245,158,11,.34) 0%, rgba(146,64,14,.34) 100%);
-    box-shadow: 0 0 12px rgba(250,204,21,.28), inset 0 1px 0 rgba(255,243,200,.25);
-  }
-  .sbtn[data-machine="poseidon"].on {
-    color: #CFFAFE; border-color: rgba(125,240,255,.85);
-    background: linear-gradient(180deg, rgba(8,145,178,.45) 0%, rgba(14,116,144,.35) 100%);
-    box-shadow: 0 0 12px rgba(34,211,238,.32), inset 0 1px 0 rgba(255,255,255,.2);
-  }
-  .sbtn[data-machine="yain"].on {
-    color: #FFF3D6; border-color: rgba(255,208,138,.9);
-    background: linear-gradient(180deg, rgba(224,96,30,.62) 0%, rgba(142,26,18,.55) 100%);
-    box-shadow: 0 0 12px rgba(255,150,40,.4), inset 0 1px 0 rgba(255,240,200,.25);
-  }
-  .sbtn[data-machine="casino"].on {
-    color: #FFF8E6; border-color: rgba(255,224,150,.92);
-    background: linear-gradient(180deg, rgba(232,195,106,.58) 0%, rgba(142,26,34,.6) 100%);
-    box-shadow: 0 0 12px rgba(255,210,74,.42), inset 0 1px 0 rgba(255,240,200,.25);
-  }
-  @media (max-width: 700px) {
-    .msound { grid-column: 1 / -1; justify-self: center; flex-wrap: wrap; justify-content: center; }
-    .mnote { display: none; }
-  }
+  .mbar-sp { min-width: 1px; }
 
   /* ---------------- 분할 스테이지 (PC 좌우 2분할 · 모바일 상하 2분할) ---------------- */
   .mstage {
@@ -128,30 +97,50 @@
     border-color: rgba(232,196,106,.6);
     box-shadow: 0 0 20px rgba(232,195,106,.2), inset 0 0 0 1px rgba(255,255,255,.03);
   }
-  .pane iframe { display: block; width: 100%; height: 100%; border: 0; background: #05080f; }
-  .pane-tag {
-    position: absolute; top: 6px; left: 8px; z-index: 3; pointer-events: none;
-    padding: 2px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 900; letter-spacing: .05em;
-    color: #FEF3C7; background: rgba(8,12,22,.82); border: 1px solid rgba(251,191,36,.55);
-    box-shadow: 0 2px 8px rgba(0,0,0,.5);
+  /* v42 — 소리 포커스가 잡힌 칸: 테두리 점등 (클릭/탭 한 칸만 소리 ON) */
+  .pane.is-focus {
+    border-color: #FFF3C4 !important;
+    box-shadow: 0 0 0 2px rgba(255,232,140,.78), 0 0 28px rgba(251,191,36,.5), inset 0 0 18px rgba(251,191,36,.16) !important;
   }
-  .pane[data-machine="poseidon"] .pane-tag { color: #CFFAFE; border-color: rgba(125,240,255,.6); }
-  .pane[data-machine="yain"] .pane-tag { color: #FFE6BE; border-color: rgba(255,196,116,.65); }
-  .pane[data-machine="casino"] .pane-tag { color: #FFE9B8; border-color: rgba(232,196,106,.68); }
-  /* v35 멀티 4분할 — 모바일 2×2 작은 패널에서도 타이틀·태그가 깔끔하게 */
+  .pane iframe { display: block; width: 100%; height: 100%; border: 0; background: #05080f; }
+  /* v35 멀티 4분할 — 모바일 2×2 작은 패널에서도 깔끔하게 */
   .mstage[data-count="4"] .pane { border-radius: 12px; }
-  .mstage[data-count="4"] .pane-tag { font-size: 8.5px; padding: 1px 6px; top: 4px; left: 5px; }
 
-  /* ---------------- 하단 고정 전체 SPIN ---------------- */
+  /* ---------------- 하단 공통 컨트롤 바 (v42: 1줄 통합 — 🔊 전체 소리 | 전체 스핀·50판 오토 | 📋 배당표·랭킹) ---------------- */
   .mfoot {
-    position: relative; z-index: 1;
-    flex: none; padding: 3px 10px calc(5px + env(safe-area-inset-bottom, 0px));
+    position: relative; z-index: 6;
+    flex: none; padding: 3px 8px calc(5px + env(safe-area-inset-bottom, 0px));
     background: linear-gradient(180deg, rgba(10,14,24,.66) 0%, rgba(6,10,19,.86) 100%);
     border-top: 1px solid rgba(251,191,36,.28);
-    display: flex; justify-content: center;
   }
-  /* v39: 하단 전체 스핀 자리를 가로 50:50 두 버튼(왼쪽 전체 스핀 · 오른쪽 50판 오토)으로 분할 */
-  .msplit { display: flex; align-items: stretch; width: min(100%, 560px); gap: 6px; }
+  .mfoot-in {
+    display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; gap: 6px;
+    width: min(100%, 660px); margin: 0 auto;
+  }
+  /* 좌우 아이콘 버튼: 🔊 전체 소리 ON/OFF · 📋 배당표·랭킹 */
+  .mbtn {
+    width: 44px; height: 44px; border-radius: 50%;
+    display: inline-flex; align-items: center; justify-content: center;
+    border: 1.5px solid rgba(251,191,36,.5);
+    background: linear-gradient(180deg, rgba(38,30,22,.92), rgba(14,18,30,.92));
+    color: #FDE68A; font-size: 19px; line-height: 1;
+    box-shadow: 0 8px 18px -10px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.12);
+    transition: transform .1s ease, border-color .15s ease, background .15s ease, opacity .15s ease, box-shadow .15s ease;
+  }
+  .mbtn:active { transform: scale(.93); }
+  .mbtn .mbtn-ico { display: block; line-height: 1; }
+  .mbtn.msnd-all.on {
+    color: #FFF7D6; border-color: rgba(250,214,120,.92);
+    background: linear-gradient(180deg, rgba(245,158,11,.42) 0%, rgba(146,64,14,.4) 100%);
+    box-shadow: 0 0 14px rgba(250,204,21,.38), inset 0 1px 0 rgba(255,243,200,.28);
+  }
+  .mbtn.msnd-all:not(.on) {
+    color: #94A3B8; border-color: rgba(148,163,184,.34); background: rgba(15,23,42,.72); opacity: .86;
+  }
+  .mbtn.minfo { border-color: rgba(125,211,252,.5); color: #E0F2FE; background: linear-gradient(180deg, rgba(18,34,54,.92), rgba(10,18,32,.92)); }
+  .mbtn.minfo:hover { border-color: rgba(125,211,252,.85); }
+  /* 가운데: 전체 스핀 | 50판 오토 (50:50 반분할 유지) */
+  .msplit { display: flex; align-items: stretch; width: 100%; max-width: 560px; margin: 0 auto; gap: 6px; }
   .mspin {
     position: relative; overflow: hidden;
     flex: 1 1 0; min-width: 0; height: 44px; border-radius: 999px;
@@ -170,7 +159,7 @@
   .mspin .ms-ico { position: relative; z-index: 1; font-size: 19px; line-height: 1; text-shadow: none; }
   .mspin .ms-label { position: relative; z-index: 1; }
   .mspin:active { transform: scale(.985); }
-  /* v39: 오른쪽 절반 — 50판 오토 (골드) · 실행 중에는 정지 + 남은 판수 */
+  /* 오른쪽 절반 — 50판 오토 (골드) · 실행 중에는 정지 + 남은 판수 */
   .mspin.ms-auto {
     color: #2B1500; text-shadow: 0 1px 0 rgba(255,246,214,.6);
     background: linear-gradient(180deg, #FFE27A 0%, #FBBF24 48%, #D97706 100%);
@@ -191,6 +180,83 @@
     100% { filter: brightness(1); }
   }
   .mspin:disabled { opacity: .6; filter: saturate(.8); }
+  @media (max-width: 480px) {
+    .mfoot-in { grid-template-columns: 40px minmax(0, 1fr) 40px; gap: 5px; }
+    .mbtn { width: 40px; height: 40px; font-size: 17px; }
+    .msplit { gap: 5px; }
+  }
+
+  /* ---------------- 공통 모달: 4게임 배당표 · 오늘 랭킹 ---------------- */
+  .mm-modal { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; padding: 12px; }
+  .mm-modal[hidden] { display: none; }
+  .mm-backdrop { position: absolute; inset: 0; background: rgba(2,5,11,.72); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .mm-card {
+    position: relative; width: min(100%, 560px); max-height: min(88dvh, 760px); display: flex; flex-direction: column;
+    border-radius: 20px; overflow: hidden;
+    background: linear-gradient(180deg, #101827 0%, #0A1020 100%);
+    border: 1.5px solid rgba(251,191,36,.55);
+    box-shadow: 0 24px 60px -20px rgba(0,0,0,.85), 0 0 30px rgba(251,191,36,.12);
+  }
+  .mm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 12px 14px 8px; }
+  .mm-kicker { margin: 0 0 3px; font-size: 9.5px; font-weight: 800; letter-spacing: .18em; color: #FBBF24; }
+  .mm-head h2 { margin: 0; font-size: 17px; font-weight: 900; letter-spacing: -.01em; color: #F8FAFC; }
+  .mm-x {
+    flex: none; width: 32px; height: 32px; border-radius: 50%; font-size: 15px; font-weight: 800;
+    color: #CBD5E1; background: rgba(15,23,42,.8); border: 1px solid rgba(148,163,184,.4);
+  }
+  .mm-x:active { transform: scale(.94); }
+  .mm-tabs { display: flex; gap: 6px; padding: 0 14px 8px; }
+  .mm-tab {
+    flex: 1 1 0; height: 34px; border-radius: 999px; font-size: 12.5px; font-weight: 800; letter-spacing: .01em;
+    color: #94A3B8; background: rgba(15,23,42,.7); border: 1px solid rgba(148,163,184,.3);
+  }
+  .mm-tab.on {
+    color: #FFF7D6; border-color: rgba(250,214,120,.85);
+    background: linear-gradient(180deg, rgba(245,158,11,.34) 0%, rgba(146,64,14,.34) 100%);
+    box-shadow: 0 0 12px rgba(250,204,21,.24), inset 0 1px 0 rgba(255,243,200,.22);
+  }
+  .mm-body { overflow: auto; padding: 4px 14px 14px; -webkit-overflow-scrolling: touch; }
+  .mm-pane[hidden] { display: none; }
+  .mm-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+  .mm-chip {
+    height: 28px; padding: 0 10px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+    color: #CBD5E1; background: rgba(15,23,42,.7); border: 1px solid rgba(148,163,184,.32);
+  }
+  .mm-chip.on { color: #0B1220; background: linear-gradient(180deg, #FFE27A, #FBBF24); border-color: rgba(255,240,190,.95); }
+  .mm-sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 9px; }
+  .mm-sum div {
+    padding: 6px 4px; border-radius: 10px; text-align: center;
+    background: rgba(15,23,42,.6); border: 1px solid rgba(148,163,184,.22);
+  }
+  .mm-sum span { display: block; font-size: 9.5px; font-weight: 700; color: #94A3B8; }
+  .mm-sum b { display: block; margin-top: 1px; font-size: 12.5px; font-weight: 900; color: #FDE68A; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mm-table { width: 100%; border-collapse: collapse; }
+  .mm-table th, .mm-table td { padding: 5px 4px; text-align: center; border-bottom: 1px solid rgba(148,163,184,.14); font-size: 11px; }
+  .mm-table th { color: #94A3B8; font-weight: 700; font-size: 10px; letter-spacing: .02em; }
+  .mm-table td { color: #E2E8F0; font-variant-numeric: tabular-nums; }
+  .mm-table td.mm-sym { text-align: left; }
+  .mm-sym-in { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+  .mm-sym-in img { width: 24px; height: 24px; flex: none; }
+  .mm-sym-in b { font-size: 11.5px; font-weight: 800; color: #F8FAFC; line-height: 1.2; }
+  .mm-pay { font-weight: 900; color: #FEF3C7; }
+  .mm-pay i { display: inline-block; margin-left: 3px; padding: 0 4px; border-radius: 4px; font-style: normal; font-size: 8.5px; font-weight: 800; color: #1F1300; background: #FBBF24; vertical-align: 1px; }
+  .mm-note { margin: 8px 0 0; font-size: 10px; line-height: 1.5; color: #94A3B8; word-break: keep-all; }
+  .mm-h { margin: 12px 0 5px; font-size: 11.5px; font-weight: 800; color: #FDE68A; letter-spacing: .02em; }
+  .mm-list { display: flex; flex-direction: column; gap: 3px; }
+  .mm-row {
+    display: grid; grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 6px; align-items: center;
+    padding: 5px 8px; border-radius: 9px; background: rgba(15,23,42,.55); border: 1px solid rgba(148,163,184,.14);
+    font-size: 11.5px; color: #E2E8F0;
+  }
+  .mm-row.mm-headrow { background: none; border-color: transparent; color: #94A3B8; font-size: 10px; padding-top: 0; padding-bottom: 0; }
+  .mm-row .mm-rk { font-weight: 900; color: #FDE68A; text-align: center; }
+  .mm-row .mm-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  .mm-row .mm-pt { font-weight: 800; color: #FEF3C7; font-variant-numeric: tabular-nums; }
+  .mm-row .mm-pl { color: #94A3B8; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+  .mm-row.is-me { border-color: rgba(250,214,120,.7); background: rgba(245,158,11,.14); }
+  .mm-row.is-slot { border-color: rgba(244,63,94,.5); background: rgba(244,63,94,.1); }
+  .mm-empty { padding: 14px 8px; text-align: center; font-size: 11.5px; color: #94A3B8; line-height: 1.6; }
+  .mm-empty b { display: block; color: #E2E8F0; font-size: 12.5px; margin-bottom: 2px; }
 </style>
 </head>
 <body>
@@ -203,49 +269,118 @@
   </div>
   <header class="mbar">
     <button type="button" class="mback" id="btnBack">← 대기 창</button>
-    <h1 class="mtitle">REDMA MULTI SLOT <span class="mver">v41</span></h1>
-    <div class="msound" role="group" aria-label="머신별 소리 켜기/끄기">
-      <span class="mnote">한 번에 한 머신만 소리 ON</span>
-      <button type="button" class="sbtn" data-machine="redma" id="sndRedma" aria-pressed="false">🔇 적토마</button>
-      <button type="button" class="sbtn" data-machine="poseidon" id="sndPoseidon" aria-pressed="false">🔇 포세이돈</button>
-      <button type="button" class="sbtn" data-machine="yain" id="sndYain" aria-pressed="false">🔇 야인시대</button>
-      <button type="button" class="sbtn" data-machine="casino" id="sndCasino" aria-pressed="false">🔇 카지노 로열</button>
-    </div>
+    <h1 class="mtitle">REDMA MULTI SLOT <span class="mver">v42</span></h1>
+    <span class="mbar-sp" aria-hidden="true"></span>
   </header>
 
   <main class="mstage" id="mstage" data-count="0"></main>
 
   <footer class="mfoot">
-    <div class="msplit" id="mspinSplit" role="group" aria-label="전체 스핀 · 50판 오토">
-      <button type="button" class="mspin" id="btnSpinAll" aria-label="열린 모든 머신 동시 1회 스핀"><span class="ms-ico" aria-hidden="true">⚡</span><span class="ms-label">전체 스핀</span></button>
-      <button type="button" class="mspin ms-auto" id="btnAuto50" aria-pressed="false" aria-label="열린 모든 머신 50판 오토 스핀"><span class="ms-ico" aria-hidden="true">🔁</span><span class="ms-label" id="auto50Label">50판 오토</span></button>
+    <div class="mfoot-in">
+      <button type="button" class="mbtn msnd-all on" id="btnSoundAll" aria-pressed="true" aria-label="전체 소리 끄기" title="전체 소리 ON/OFF"><span class="mbtn-ico" id="sndAllIco" aria-hidden="true">🔊</span></button>
+      <div class="msplit" id="mspinSplit" role="group" aria-label="전체 스핀 · 50판 오토">
+        <button type="button" class="mspin" id="btnSpinAll" aria-label="열린 모든 머신 동시 1회 스핀"><span class="ms-ico" aria-hidden="true">⚡</span><span class="ms-label">전체 스핀</span></button>
+        <button type="button" class="mspin ms-auto" id="btnAuto50" aria-pressed="false" aria-label="열린 모든 머신 50판 오토 스핀"><span class="ms-ico" aria-hidden="true">🔁</span><span class="ms-label" id="auto50Label">50판 오토</span></button>
+      </div>
+      <button type="button" class="mbtn minfo" id="btnInfoAll" aria-haspopup="dialog" aria-controls="mmModal" aria-label="배당표·랭킹" title="배당표·랭킹"><span class="mbtn-ico" aria-hidden="true">📋</span></button>
     </div>
   </footer>
 
-<script src="space-bg.js?v=41"></script>
+  <!-- v42 — 공통 모달: 4게임 배당표 · 오늘 랭킹 -->
+  <div class="mm-modal" id="mmModal" hidden>
+    <div class="mm-backdrop" data-mm-close="1"></div>
+    <div class="mm-card" role="dialog" aria-modal="true" aria-labelledby="mmTitle">
+      <header class="mm-head">
+        <div>
+          <p class="mm-kicker">PAYTABLE · RANKING</p>
+          <h2 id="mmTitle">멀티 슬롯 배당표 · 오늘 랭킹</h2>
+        </div>
+        <button type="button" class="mm-x" id="mmClose" aria-label="닫기">✕</button>
+      </header>
+      <div class="mm-tabs" role="tablist" aria-label="배당표 · 오늘 랭킹">
+        <button type="button" class="mm-tab on" id="mmTabPay" role="tab" aria-selected="true" aria-controls="mmPanePay">🎰 4게임 배당표</button>
+        <button type="button" class="mm-tab" id="mmTabRank" role="tab" aria-selected="false" aria-controls="mmPaneRank">🏆 오늘 랭킹</button>
+      </div>
+      <div class="mm-body">
+        <section class="mm-pane" id="mmPanePay" role="tabpanel" aria-labelledby="mmTabPay">
+          <div class="mm-chips" id="mmChips" role="group" aria-label="머신 선택"></div>
+          <div class="mm-sum">
+            <div><span>1스핀 베팅</span><b>1,000레드</b></div>
+            <div><span>라인</span><b>10라인</b></div>
+            <div><span>당첨 빈도</span><b>71.4%</b></div>
+            <div><span>잭팟 WILD×4</span><b>600,000</b></div>
+          </div>
+          <div id="mmPayTable"></div>
+          <p class="mm-note">4게임 모두 같은 4×4 · 10라인 확률·배당 엔진을 쓰고 심볼 이름만 다릅니다. WILD는 다른 심볼을 대체합니다(자연 심볼 1개 이상). 가상 레드(게임 내 포인트) 전용 오락 콘텐츠이며 현금·상품으로 환전할 수 없습니다.</p>
+        </section>
+        <section class="mm-pane" id="mmPaneRank" role="tabpanel" aria-labelledby="mmTabRank" hidden>
+          <h3 class="mm-h">🏆 오늘(KST) 종합 랭킹 TOP 10</h3>
+          <div id="mmRankServer"><div class="mm-empty">오늘 순위를 불러오는 중…</div></div>
+          <h3 class="mm-h">내 오늘 기록 · 이 기기</h3>
+          <div id="mmRankMine"></div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+<script src="space-bg.js?v=42"></script>
 <script>
 (function () {
   'use strict';
-  var V = 'v=41';
+  var V = 'v=42';
   var params = new URLSearchParams(location.search);
 
-  /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 */
+  /* 머신 정의 — 로비(lobby.html)의 URL_SINGLE 과 같은 주소 체계 · v42: embed=multi (칸마다 초슬림 1줄 상단 바) */
   var DEFS = {
-    redma:    { name: '적토마',     tag: '적토마',     src: 'index.html?' + V + '&embed=1' },
-    poseidon: { name: '포세이돈',   tag: '포세이돈',   src: 'index.html?theme=poseidon&' + V + '&embed=1' },
-    yain:     { name: '야인시대',   tag: '야인시대',   src: 'index.html?theme=yain&' + V + '&embed=1' },
-    casino:   { name: '카지노 로열', tag: '카지노 로열', src: 'index.html?theme=casino&' + V + '&embed=1' }
+    redma:    { name: '적토마',     src: 'index.html?' + V + '&embed=multi' },
+    poseidon: { name: '포세이돈',   src: 'index.html?theme=poseidon&' + V + '&embed=multi' },
+    yain:     { name: '야인시대',   src: 'index.html?theme=yain&' + V + '&embed=multi' },
+    casino:   { name: '카지노 로열', src: 'index.html?theme=casino&' + V + '&embed=multi' }
   };
   var order = String(params.get('m') || '').split(',').map(function (s) { return s.trim(); }).filter(function (id, i, arr) { return DEFS[id] && arr.indexOf(id) === i; });
   if (!order.length) order = ['redma', 'poseidon', 'yain', 'casino'];
 
   var stage = document.getElementById('mstage');
-  var frames = {};
+  var frames = {}, panes = {};
 
-  /* 기본 소리: 첫 번째 머신만 ON, 나머지는 mute=1 (소리 겹침 방지) */
-  var soundOn = {};
-  order.forEach(function (id, idx) { soundOn[id] = idx === 0; });
+  /* ---------------- 소리: 하단 🔊 = 전체 ON/OFF (기본 ON · 포커스 1대만 소리) · 칸 클릭/탭 = 소리 포커스 이동 ---------------- */
+  var soundAll = true;
+  var focusId = order[0];
 
+  function isSound(id) { return soundAll && id === focusId; }
+  function post(id, msg) {
+    try { var f = frames[id]; if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); } catch (e) {}
+  }
+
+  var btnSoundAll = document.getElementById('btnSoundAll');
+  var sndAllIco = document.getElementById('sndAllIco');
+
+  function renderSoundUI() {
+    btnSoundAll.classList.toggle('on', soundAll);
+    btnSoundAll.setAttribute('aria-pressed', soundAll ? 'true' : 'false');
+    btnSoundAll.setAttribute('aria-label', soundAll ? '전체 소리 끄기' : '전체 소리 켜기');
+    btnSoundAll.title = soundAll ? '전체 소리 ON' : '전체 소리 OFF';
+    sndAllIco.textContent = soundAll ? '🔊' : '🔇';
+    order.forEach(function (id) {
+      var p = panes[id]; if (!p) return;
+      p.classList.toggle('is-focus', id === focusId);
+    });
+  }
+  function applySound() {
+    order.forEach(function (id) { post(id, { source: 'redgame-multi', type: 'rg-sound', on: isSound(id) }); });
+    renderSoundUI();
+  }
+  function focusPane(id) {
+    if (!frames[id] || focusId === id) return;
+    focusId = id;
+    applySound();
+  }
+  btnSoundAll.addEventListener('click', function () {
+    soundAll = !soundAll;
+    applySound();
+  });
+
+  /* ---------------- 4개 칸 생성 ---------------- */
   order.forEach(function (id) {
     var def = DEFS[id];
     var pane = document.createElement('section');
@@ -253,55 +388,35 @@
     pane.setAttribute('data-machine', id);
     var fr = document.createElement('iframe');
     fr.title = def.name + ' 슬롯';
-    fr.src = def.src + (soundOn[id] ? '' : '&mute=1');
     fr.setAttribute('allow', 'autoplay; fullscreen');
+    /* 소리 포커스가 아닌 칸은 mute=1 로 시작(소리 겹침 방지) — 포커스가 오면 postMessage(rg-sound)로 켠다 */
+    fr.src = def.src + (isSound(id) ? '' : '&mute=1');
+    fr.addEventListener('load', function () {
+      post(id, { source: 'redgame-multi', type: 'rg-sound', on: isSound(id) });
+      /* 같은 출처 iframe 내부 클릭/탭 → 이 칸으로 소리 포커스 이동 */
+      try {
+        var d = fr.contentDocument;
+        if (d) {
+          d.addEventListener('pointerdown', function () { focusPane(id); }, true);
+          d.addEventListener('focusin', function () { focusPane(id); }, true);
+        }
+      } catch (e) {}
+    });
+    pane.addEventListener('pointerdown', function () { focusPane(id); });
     pane.appendChild(fr);
     stage.appendChild(pane);
     frames[id] = fr;
+    panes[id] = pane;
   });
   stage.setAttribute('data-count', String(order.length));
-
-  /* ---------------- 소리 칩 (한 번에 한 머신만 ON) ---------------- */
-  var chips = {};
-  document.querySelectorAll('.sbtn').forEach(function (b) {
-    var id = b.getAttribute('data-machine');
-    if (!DEFS[id] || !frames[id]) { b.style.display = 'none'; return; }
-    chips[id] = b;
-    b.addEventListener('click', function () {
-      var next = !soundOn[id];
-      if (next) order.forEach(function (o) { soundOn[o] = (o === id); });
-      else soundOn[id] = false;
-      syncSound();
-    });
-  });
-  function renderChips() {
-    order.forEach(function (id) {
-      var b = chips[id]; if (!b) return;
-      var on = !!soundOn[id];
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.textContent = (on ? '🔊 ' : '🔇 ') + DEFS[id].name;
-    });
-  }
-  function post(id, msg) {
-    try { var f = frames[id]; if (f && f.contentWindow) f.contentWindow.postMessage(msg, '*'); } catch (e) {}
-  }
-  function syncSound() {
-    renderChips();
-    order.forEach(function (id) { post(id, { source: 'redgame-multi', type: 'rg-sound', on: !!soundOn[id] }); });
-  }
-  renderChips();
+  renderSoundUI();
 
   /* ---------------- 자식 iframe 메시지 ---------------- */
   window.addEventListener('message', function (ev) {
     var d = ev.data;
     if (!d || typeof d !== 'object') return;
     if (d.type === 'rg-back') { location.href = 'lobby.html?' + V; return; }
-    if (d.type === 'rg-sound-state' && d.machine && DEFS[d.machine] && frames[d.machine]) {
-      soundOn[d.machine] = !!d.on;
-      renderChips();
-      return;
-    }
+    /* rg-sound-state 는 참고용 — 전체 ON/OFF·포커스는 이 화면(부모)이 기준이다 */
     if (d.type === 'rg-toggle-theme') {
       var cur = 'dark';
       try { cur = localStorage.getItem('redma_slot_theme_v1') === 'light' ? 'light' : 'dark'; } catch (e) {}
@@ -417,6 +532,198 @@
   document.getElementById('btnBack').addEventListener('click', function () {
     location.href = 'lobby.html?' + V;
   });
+
+  /* ============================================================
+     v42 — 공통 모달: 4게임 배당표 · 오늘 랭킹
+     ============================================================ */
+  var SYMS = ['horseshoe', 'whip', 'saddle', 'carrot', 'trophy', 'goldsilk', 'champion', 'wild'];
+  var WEIGHTS = [22, 20, 19, 17, 6, 5, 4, 7];
+  var PAY4 = [1800, 2400, 3400, 3600, 9000, 18000, 90000, 600000];
+  var PAY3 = [40, 50, 60, 80, 200, 400, 1500, 5000];
+  var GRADE = ['저배당', '저배당', '저배당', '저배당', '중배당', '중배당', '고배당', '특수'];
+  var MACHINES = {
+    redma: {
+      name: '적토마', dir: 'icons/',
+      names: ['편자', '채찍', '안장', '당근', '우승 트로피', '골드 실크', '챔피언 백마', '레드마 WILD']
+    },
+    poseidon: {
+      name: '포세이돈', dir: 'icons-poseidon/',
+      names: ['진주 조개', '고대 닻', '에메랄드 불가사리', '소라 뿔나팔', '심해 보물상자', '해마 왕관', '황금 삼지창', '포세이돈 WILD']
+    },
+    yain: {
+      name: '야인시대', dir: 'icons-yain/',
+      names: ['일본 병사', '신상사', '쌍칼', '구마적', '하야시', '이정재', '시라소니', '김두한 WILD']
+    },
+    casino: {
+      name: '카지노 로열', dir: 'icons-casino/',
+      names: ['블랙 VIP 카드 & 스페이드 에이스', '턱시도 보우타이 & 다이아 커프링크스', 'VIP 티타늄 포커 칩 케이스', '드라이 마티니 & 셰이커', '크롬 피스톨', '스위스 스켈레톤 명품 시계', '실버 그랜드 투어러 슈퍼카', 'WILD 건배럴 골드 메달리온']
+    }
+  };
+  var GRADE_TXT = ['저배당', '저배당', '저배당', '저배당', '중배당', '중배당', '고배당', '특수'];
+  function lineProbs() {
+    var w = WEIGHTS[7] / 100;
+    return WEIGHTS.map(function (wt, s) {
+      var p = wt / 100;
+      var p4 = s === 7 ? Math.pow(w, 4) : Math.pow(p + w, 4) - Math.pow(w, 4);
+      var p3w = s === 7 ? Math.pow(w, 3) : Math.pow(p + w, 3) - Math.pow(w, 3);
+      return { p4: p4, p3: p3w * 2 };
+    });
+  }
+  var PROBS = lineProbs();
+  function fmt(n) { return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
+  var mmModal = document.getElementById('mmModal');
+  var mmClose = document.getElementById('mmClose');
+  var mmTabPay = document.getElementById('mmTabPay');
+  var mmTabRank = document.getElementById('mmTabRank');
+  var mmPanePay = document.getElementById('mmPanePay');
+  var mmPaneRank = document.getElementById('mmPaneRank');
+  var mmChips = document.getElementById('mmChips');
+  var mmPayTable = document.getElementById('mmPayTable');
+  var mmRankServer = document.getElementById('mmRankServer');
+  var mmRankMine = document.getElementById('mmRankMine');
+  var payMachine = order[0] || 'redma';
+  var rankLoadedAt = 0, rankLoading = false;
+
+  function renderPay() {
+    var m = MACHINES[payMachine] || MACHINES.redma;
+    mmChips.innerHTML = '';
+    order.forEach(function (id) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'mm-chip' + (id === payMachine ? ' on' : '');
+      b.textContent = MACHINES[id].name;
+      b.addEventListener('click', function () { payMachine = id; renderPay(); });
+      mmChips.appendChild(b);
+    });
+    var html = '<table class="mm-table"><thead><tr><th>심볼</th><th>등급</th><th>4매치 배당</th><th>4매치 확률</th><th>3매치 배당</th></tr></thead><tbody>';
+    for (var s = 0; s < 8; s++) {
+      html += '<tr>' +
+        '<td class="mm-sym"><span class="mm-sym-in"><img src="' + m.dir + SYMS[s] + '.webp" alt="" width="24" height="24"><b>' + esc(m.names[s]) + '</b></span></td>' +
+        '<td>' + GRADE_TXT[s] + '</td>' +
+        '<td class="mm-pay">' + fmt(PAY4[s]) + (s === 7 ? '<i>잭팟</i>' : '') + '</td>' +
+        '<td>' + (PROBS[s].p4 * 100).toFixed(4) + '%</td>' +
+        '<td class="mm-pay">' + fmt(PAY3[s]) + '</td></tr>';
+    }
+    html += '</tbody></table>';
+    mmPayTable.innerHTML = html;
+  }
+
+  /* ---------- 오늘 랭킹 ---------- */
+  var LS_RANK = 'redgame_daily_rank_v1';
+  var SUPA_URL = 'https://ggblsbarjqlquujqvfdw.supabase.co';
+  var SUPA_KEY = 'sb_publishable_YtpeEnAt-GVlT-mRHctUHw_PeoYJaAT';
+  var AUTH_KEY = 'sb-ggblsbarjqlquujqvfdw-auth-token';
+  var GAME_LABELS = {
+    'blind-race': '레드마컵 경마', crossword: '경마 낱말퍼즐', ladder: '레드마 사다리',
+    mario: '레드마리오', jigsaw: '경마 질주조각', gostop: '레드마 고스톱', redmaslot: '레드마 슬롯'
+  };
+  var GAME_ORDER = ['redmaslot', 'blind-race', 'crossword', 'ladder', 'mario', 'jigsaw', 'gostop'];
+  function kstDate() { return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10); }
+  function readLocalRank() {
+    try {
+      var o = JSON.parse(localStorage.getItem(LS_RANK) || 'null');
+      if (o && o.v === 1 && o.date === kstDate() && o.games && typeof o.games === 'object') return o;
+    } catch (e) {}
+    return null;
+  }
+  function renderRankMine() {
+    var o = readLocalRank();
+    var html = '';
+    if (!o) {
+      html = '<div class="mm-empty">오늘 이 기기에 기록된 점수가 아직 없습니다.<br>게임을 마치면 오늘의 점수가 쌓입니다.</div>';
+    } else {
+      var total = 0;
+      html += '<div class="mm-list"><div class="mm-row mm-headrow"><span></span><span>게임</span><span>오늘 점수</span><span>비고</span></div>';
+      GAME_ORDER.forEach(function (k) {
+        var v = Number(o.games[k]) || 0; if (!v) return;
+        total += v;
+        html += '<div class="mm-row' + (k === 'redmaslot' ? ' is-slot' : '') + '"><span class="mm-rk">' + (k === 'redmaslot' ? '🎰' : '·') + '</span>' +
+          '<span class="mm-nm">' + GAME_LABELS[k] + '</span><span class="mm-pt">+' + fmt(v) + 'P</span>' +
+          '<span class="mm-pl">' + (k === 'redmaslot' || k === 'gostop' ? '이 기기' : '서버 반영') + '</span></div>';
+      });
+      html += '</div><p class="mm-note">이 기기 오늘 합계 <b>+' + fmt(total) + 'P</b> · 날짜 ' + esc(o.date) + ' (KST)</p>';
+    }
+    mmRankMine.innerHTML = html;
+  }
+  function supaToken() {
+    try {
+      var raw = localStorage.getItem(AUTH_KEY);
+      if (!raw) {
+        var joined = '', part = '';
+        for (var i = 0; i < 8; i++) { part = localStorage.getItem(AUTH_KEY + '.' + i); if (part == null) break; joined += part; }
+        raw = joined;
+      }
+      if (!raw) return '';
+      var o = JSON.parse(raw);
+      return (o && o.access_token) ? String(o.access_token) : '';
+    } catch (e) { return ''; }
+  }
+  function renderRankServer(rows) {
+    if (rows == null) {
+      mmRankServer.innerHTML = '<div class="mm-empty">오늘 순위를 불러오지 못했어요.<br>잠시 후 다시 열어 주세요.</div>';
+      return;
+    }
+    var top = rows.filter(function (r) { return r && Number(r.rank) >= 1 && Number(r.rank) <= 10; })
+      .sort(function (a, b) { return Number(a.rank) - Number(b.rank); });
+    if (!top.length) {
+      mmRankServer.innerHTML = '<div class="mm-empty"><b>오늘 첫 기록의 주인공이 되어 보세요!</b>아직 올라온 기록이 없어요.</div>';
+      return;
+    }
+    var html = '<div class="mm-list"><div class="mm-row mm-headrow"><span>순위</span><span>닉네임</span><span>포인트</span><span>판수</span></div>';
+    top.forEach(function (r) {
+      var rk = Number(r.rank) || 0;
+      var medal = rk === 1 ? '🥇' : (rk === 2 ? '🥈' : (rk === 3 ? '🥉' : rk));
+      html += '<div class="mm-row' + (r.is_me === true ? ' is-me' : '') + '">' +
+        '<span class="mm-rk">' + medal + '</span>' +
+        '<span class="mm-nm">' + esc(r.display_name || '회원***') + (r.is_me === true ? ' <b style="color:#FDE68A">나</b>' : '') + '</span>' +
+        '<span class="mm-pt">+' + fmt(r.total_points) + 'P</span>' +
+        '<span class="mm-pl">' + fmt(r.plays) + '판</span></div>';
+    });
+    html += '</div>';
+    mmRankServer.innerHTML = html;
+  }
+  function loadRank(force) {
+    if (!force && rankLoadedAt && Date.now() - rankLoadedAt < 8000) return;
+    if (rankLoading) return;
+    rankLoading = true;
+    if (!rankLoadedAt) mmRankServer.innerHTML = '<div class="mm-empty">오늘 순위를 불러오는 중…</div>';
+    var tok = supaToken();
+    fetch(SUPA_URL + '/rest/v1/rpc/redma_game_leaderboard', {
+      method: 'POST',
+      headers: { 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + (tok || SUPA_KEY), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_date: null, p_game: null })
+    }).then(function (r) { if (!r.ok) throw new Error('http_' + r.status); return r.json(); })
+      .then(function (rows) {
+        rankLoading = false; rankLoadedAt = Date.now();
+        renderRankServer(Array.isArray(rows) ? rows : []);
+      })
+      .catch(function () { rankLoading = false; renderRankServer(null); });
+  }
+
+  var mmTab = 'pay';
+  function setTab(t) {
+    mmTab = t === 'rank' ? 'rank' : 'pay';
+    var pay = mmTab === 'pay';
+    mmTabPay.classList.toggle('on', pay); mmTabRank.classList.toggle('on', !pay);
+    mmTabPay.setAttribute('aria-selected', pay ? 'true' : 'false');
+    mmTabRank.setAttribute('aria-selected', pay ? 'false' : 'true');
+    mmPanePay.hidden = !pay; mmPaneRank.hidden = pay;
+    if (!pay) { renderRankMine(); loadRank(true); }
+  }
+  function openModal(tab) {
+    mmModal.hidden = false;
+    renderPay();
+    setTab(tab || mmTab);
+    setTimeout(function () { try { mmClose.focus(); } catch (e) {} }, 30);
+  }
+  function closeModal() { mmModal.hidden = true; }
+  document.getElementById('btnInfoAll').addEventListener('click', function () { openModal('pay'); });
+  mmTabPay.addEventListener('click', function () { setTab('pay'); });
+  mmTabRank.addEventListener('click', function () { setTab('rank'); });
+  mmClose.addEventListener('click', closeModal);
+  mmModal.addEventListener('click', function (ev) { if (ev.target && ev.target.getAttribute && ev.target.getAttribute('data-mm-close')) closeModal(); });
+  window.addEventListener('keydown', function (ev) { if ((ev.key === 'Escape' || ev.key === 'Esc') && !mmModal.hidden) closeModal(); });
 })();
 </script>
 </body>

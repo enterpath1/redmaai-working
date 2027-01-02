@@ -15,7 +15,10 @@
   /* ---------------- 환경 ---------------- */
   var params;
   try { params = new URLSearchParams(location.search); } catch (e) { params = { get: function () { return null; } }; }
-  var EMBED = params.get('embed') === '1';
+  /* v42 — 멀티 4분할 초슬림 임베드(embed=multi 또는 multi=1)도 embed 모드로 취급. 허브 embed=1 · 단독 접속은 그대로 */
+  var EMBED_RAW = params.get('embed');
+  var EMBED_MULTI = EMBED_RAW === 'multi' || params.get('multi') === '1';
+  var EMBED = EMBED_RAW === '1' || EMBED_MULTI;
   /* v32 — 2호기 포세이돈 / v33 — 3호기 야인시대: ?theme=poseidon|yain 하나로 테마 전환(engine.js·1~5단계 예시 음악·배율 로직 100% 공유) */
   /* v35 — 4호기 카지노 로열: ?theme=casino 추가 (1~3호기 코드 경로 100% 불변) */
   var MACHINE = (params.get('theme') === 'poseidon') ? 'poseidon' : (params.get('theme') === 'yain' ? 'yain' : (params.get('theme') === 'casino' ? 'casino' : 'redma'));
@@ -188,6 +191,7 @@
   var btnSound = $('btnSound'), sndIco = $('sndIco'), sndTxt = $('sndTxt'), btnTheme = $('btnTheme');
   var themeIco = $('themeIco'), themeTxt = $('themeTxt'), btnInfo = $('btnInfo');
   var btnBack = $('btnBack');
+  var msndDot = $('msndDot');   /* v42 — embed=multi 전용: 칸 제목 옆 소리 포커스 아이콘 */
   var stageChip = $('stageChip'), stageStep = $('stageStep'), stageName = $('stageName'), finalBadge = $('finalBadge');
   var stageDemoNoteEl = $('stageDemoNote'), stageDemoTextEl = $('stageDemoText');
   var entryBannerEl = $('entryBanner');
@@ -5059,7 +5063,21 @@
       }
     })();
 
-    /* ---------- 물고기 그리기 (v41 실사 열대어 — 무리 지어 자연스럽게, 원근 레이어별 크기·투명도) ---------- */
+    /* ---------- v42 — 생물 부위별 살랑 움직임 (경량 캔버스 슬라이스 변형) ----------
+       · 통짜 drawImage 1장 → 가는 스트립/셀 조각으로 나눠 조각마다 미세한 변위를 주는 '연속 변위장' 방식
+       · 조각 경계는 서로 맞닿게(0.5px 격자 타일) 그려 이음새 없이 매끄럽게 — 변위는 이웃 조각끼리 연속으로 이어진다
+       · 포세이돈(data-machine="poseidon") 배경 캔버스 안에서만 실행 — 다른 머신은 이 코드에 진입하지 않는다 */
+    var SEA_SLICES = { turtle: 0, fish: 0, jelly: 0 };   /* 이번 프레임에 그린 조각 수 (검증용) */
+
+    /* 물고기 꼬리: 뒤쪽 절반~꼬리 세로 스트립이 헤엄 박자에 맞춘 사인파로 흔들린다 (머리 쪽 u>0.72 는 안정) */
+    function fishStripDy(f, u, tm) {
+      if (u >= 0.72) return 0;
+      var ramp = Math.pow((0.72 - u) / 0.72, 1.35);                 /* 꼬리 끝(u=0)으로 갈수록 커진다 */
+      var om = (f.fear ? 0.0052 : 0.0033) * f.wag;                  /* 놀람 도피 중엔 꼬리도 더 빠르게 */
+      return ramp * Math.sin(om * tm - 3.1 * u + f.phase);
+    }
+
+    /* ---------- 물고기 그리기 (v41 실사 열대어 + v42 꼬리 스트립 살랑) ---------- */
     function drawFish(f, now) {
       var S = SPR.fish; if (!S.ready) return;
       var L = LAYERS[f.layer];
@@ -5078,13 +5096,52 @@
       } else {
         ctx.scale(f.dir, 1);                               /* dir=-1 → 좌우 반전(왼쪽을 향한 채 왼쪽으로 유영) */
       }
-      ctx.rotate(wag * (f.fear ? 0.10 : 0.055));           /* 꼬리 흔들림을 온몸의 미세한 요동으로 */
       ctx.globalAlpha = L.alpha * (f.inA == null ? 1 : f.inA);
-      ctx.drawImage(S.img, -w * 0.5, -h * 0.5, w, h);
+      var nS = f.layer === 2 ? 8 : (f.layer === 1 ? 5 : 1);   /* 원경 작은 물고기는 통짜(성능) */
+      if (nS <= 1) {
+        ctx.rotate(wag * (f.fear ? 0.10 : 0.055));
+        ctx.drawImage(S.img, -w * 0.5, -h * 0.5, w, h);
+      } else {
+        ctx.rotate(wag * (f.fear ? 0.040 : 0.020));         /* 머리 쪽 안정 — 온몸 회전은 아주 작게 */
+        var SWf = S.img.naturalWidth || 560, SHf = S.img.naturalHeight || 370;
+        var ampF = h * (f.fear ? 0.100 : 0.068);            /* 꼬리 끝 세로 진폭 (몸 높이의 ~7%, 살짝) */
+        for (var i = 0; i < nS; i++) {
+          var u0 = i / nS, u1 = (i + 1) / nS, uc = (u0 + u1) * 0.5;
+          var xa = -w * 0.5 + Math.round(u0 * w * 2) / 2, xb = -w * 0.5 + Math.round(u1 * w * 2) / 2;
+          var dyF = ampF * fishStripDy(f, uc, t);
+          ctx.drawImage(S.img, u0 * SWf, 0, (u1 - u0) * SWf, SHf, xa, -h * 0.5 + dyF, xb - xa, h);
+        }
+        SEA_SLICES.fish += nS;
+      }
       ctx.restore();
     }
 
-    /* ---------- 바다거북 그리기 (v41 실사 3D 바다거북) — 천천히 유유히: 느린 좌우 기울기 + 완만한 노젓기 호흡 ---------- */
+    /* 바다거북 다리: 등껍질·머리(상단)는 고정, 앞지느러미(팔)·뒷지느러미(다리)가 어깨/엉덩이를 축으로 느리게 노젓는다
+       · 셀(열×밴드)마다 '축 회전' 변위( dx=−θ·(y−py), dy=θ·(x−px) )를 코사인 종 모양 가중치로 부드럽게 준다 */
+    var TURTLE_PADDLES = [
+      /* cu·wu = 가로 영역(정규화 0~1) · pu·pv = 회전 축(어깨/엉덩이) · v0 = 축 높이(이 위는 고정) · ax = 회전 폭(rad) */
+      { cu: 0.515, wu: 0.195, pu: 0.630, pv: 0.500, v0: 0.48, ax: 0.075, om: 1.15, ph: 0.00 },   /* 앞지느러미(몸통 쪽 큰 팔) */
+      { cu: 0.755, wu: 0.125, pu: 0.735, pv: 0.460, v0: 0.44, ax: 0.068, om: 1.15, ph: 0.55 },   /* 앞지느러미(오른쪽 팔) */
+      { cu: 0.090, wu: 0.110, pu: 0.160, pv: 0.440, v0: 0.42, ax: 0.070, om: 0.86, ph: 1.25 },   /* 뒷지느러미(왼쪽 다리) */
+      { cu: 0.245, wu: 0.062, pu: 0.240, pv: 0.480, v0: 0.46, ax: 0.055, om: 0.86, ph: 2.05 }    /* 뒷지느러미(안쪽 다리) */
+    ];
+    function turtleCellDisp(u, v, ts, tr, w, h) {
+      var X = (u - 0.5) * w, Y = (v - 0.5) * h, dx = 0, dy = 0;
+      for (var i = 0; i < TURTLE_PADDLES.length; i++) {
+        var F = TURTLE_PADDLES[i];
+        if (v <= F.v0) continue;
+        var du = Math.abs(u - F.cu); if (du >= F.wu) continue;
+        var bu = 0.5 + 0.5 * Math.cos(Math.PI * du / F.wu);       /* 가로: 종 모양(가장자리에서 0) */
+        var bv = (v - F.v0) / (0.98 - F.v0); if (bv > 1) bv = 1;
+        var k = bu * bv * bv * (3 - 2 * bv);                       /* 세로: 축에서 아래(지느러미 끝)로 갈수록 커진다 */
+        var th = F.ax * Math.sin(ts * F.om * tr.paddle + tr.phase + F.ph);
+        dx += -th * (Y - (F.pv - 0.5) * h) * k;
+        dy += th * (X - (F.pu - 0.5) * w) * k;
+      }
+      return { x: dx, y: dy };
+    }
+
+    /* ---------- 바다거북 그리기 (v41 실사 3D + v42 팔·다리 셀 슬라이스 노젓기) ---------- */
     function drawTurtle(tr, now, dt) {
       var S = SPR.turtle; if (!S.ready) return;
       var t = (now - t0) / 1000;
@@ -5105,11 +5162,44 @@
       hg.addColorStop(0, 'rgba(94,208,230,.13)'); hg.addColorStop(0.55, 'rgba(60,170,210,.05)'); hg.addColorStop(1, 'rgba(40,140,200,0)');
       ctx.fillStyle = hg; ctx.beginPath(); ctx.ellipse(0, 0, w * 0.62, h * 0.82, 0, 0, 6.2832); ctx.fill();
       ctx.restore();
-      ctx.drawImage(S.img, -w * 0.5, -h * 0.5, w, h);
+      /* 등껍질·머리 윗면(고정) 1장 + 아래 절반은 열×밴드 셀로 나눠 지느러미만 부드럽게 노젓는다 */
+      var SWt = S.img.naturalWidth || 560, SHt = S.img.naturalHeight || 279;
+      var V0t = 0.40;
+      var splitY = Math.round(h * V0t * 2) / 2, srcSplitY = Math.round(SHt * V0t);
+      ctx.drawImage(S.img, 0, 0, SWt, srcSplitY, -w * 0.5, -h * 0.5, w, splitY);
+      var near = tr.par > 10 || tr.size > 90;
+      var nC = near ? 12 : 6, nB = near ? 3 : 2;
+      for (var c = 0; c < nC; c++) {
+        var u0 = c / nC, u1 = (c + 1) / nC, uc = (u0 + u1) * 0.5;
+        var xa = -w * 0.5 + Math.round(u0 * w * 2) / 2, xb = -w * 0.5 + Math.round(u1 * w * 2) / 2;
+        for (var b = 0; b < nB; b++) {
+          var v0 = V0t + (1 - V0t) * b / nB, v1 = V0t + (1 - V0t) * (b + 1) / nB, vc = (v0 + v1) * 0.5;
+          var d = turtleCellDisp(uc, vc, t, tr, w, h);
+          var ya = -h * 0.5 + Math.round(v0 * h * 2) / 2, yb = -h * 0.5 + Math.round(v1 * h * 2) / 2;
+          var sya = srcSplitY + (SHt - srcSplitY) * b / nB, syb = srcSplitY + (SHt - srcSplitY) * (b + 1) / nB;
+          /* 오른쪽·아래로 0.6px 살짝 겹쳐 이웃 셀 변위 차로 생길 수 있는 실금을 덮는다(불투명 몸통이라 겹침 티 0) */
+          ctx.drawImage(S.img, u0 * SWt, sya, (u1 - u0) * SWt, syb - sya, xa + d.x, ya + d.y, xb - xa + 0.6, yb - ya + 0.6);
+        }
+      }
+      SEA_SLICES.turtle += nC * nB + 1;
       ctx.restore();
     }
 
-    /* ---------- 발광 해파리 그리기 (v41 실사 3D 발광 해파리) — 우산 수축·이완 리듬(둥실) + 가산 발광 ---------- */
+    /* 발광 해파리 전용 오프스크린 캔버스 — 촉수 행 스트립을 source-over 로 이어 붙인 뒤 메인 캔버스에 'lighter' 로 한 번에 합성
+       (가산 합성 위에서 조각이 겹치면 밝은 줄이 생기므로, 조각은 오프스크린에서 맞닿게 그리고 마지막에 한 번만 더한다) */
+    var JELLY_TMP = (function () {
+      var c = document.createElement('canvas'); c.width = 256; c.height = 256;
+      return { cv: c, ctx: c.getContext('2d'), half: 128 };
+    })();
+    /* 촉수 웨이브: 아래로 갈수록 진폭이 커지고 위상이 늦어진다 */
+    function jellyTentDx(j, v, w, ts) {
+      var V0 = 0.34;
+      if (v <= V0) return 0;
+      var rv = Math.pow((v - V0) / (1 - V0), 1.25);
+      return w * 0.052 * rv * Math.sin(1.45 * ts - 2.6 * v + j.phase * 0.6);
+    }
+
+    /* ---------- 발광 해파리 그리기 (v41 실사 3D + v42 우산 수축·이완 + 촉수 가로 스트립 웨이브) ---------- */
     function drawJelly(j, now, dt) {
       var S = SPR.jelly; if (!S.ready) return;
       var t = (now - t0) / 1000;
@@ -5121,13 +5211,32 @@
       var w = s * 2.35, h = w * S.aspect;
       var alpha = j.alpha * (j.inA == null ? 1 : j.inA);
       if (alpha <= 0.004) return;
+      var SWj = S.img.naturalWidth || 560, SHj = S.img.naturalHeight || 480;
+      var V0j = 0.34;                                        /* 이 위 = 우산(몸통) · 아래 = 촉수(다리) */
+      var nR = s > 32 ? 5 : 3;
+      var tc = JELLY_TMP.ctx, hf = JELLY_TMP.half;
+      tc.setTransform(1, 0, 0, 1, 0, 0);
+      tc.clearRect(0, 0, 256, 256);
+      tc.save();
+      tc.translate(hf, hf);
+      var splitY = Math.round(h * V0j * 2) / 2, srcSplitY = Math.round(SHj * V0j);
+      tc.drawImage(S.img, 0, 0, SWj, srcSplitY, -w * 0.5, -h * 0.5, w, splitY);   /* 우산(고정부) — 호흡은 바깥 스케일 */
+      for (var r = 0; r < nR; r++) {
+        var v0 = V0j + (1 - V0j) * r / nR, v1 = V0j + (1 - V0j) * (r + 1) / nR, vc = (v0 + v1) * 0.5;
+        var ya = -h * 0.5 + Math.round(v0 * h * 2) / 2, yb = -h * 0.5 + Math.round(v1 * h * 2) / 2;
+        var sya = srcSplitY + (SHj - srcSplitY) * r / nR, syb = srcSplitY + (SHj - srcSplitY) * (r + 1) / nR;
+        var dxJ = jellyTentDx(j, vc, w, t);
+        tc.drawImage(S.img, 0, sya, SWj, syb - sya, -w * 0.5 + dxJ, ya, w, yb - ya);
+      }
+      tc.restore();
+      SEA_SLICES.jelly += nR + 1;
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';              /* 검정 위 발광을 그대로 더하는 방식 — 심해에서 은은하게 빛난다 */
       ctx.translate(x, y + Math.sin(j.phase) * s * 0.08);    /* 살짝 위아래로 둥실 */
       ctx.rotate(Math.sin(t * 0.32 + j.phase * 0.5) * 0.09 + (j.drift || 0) * 0.012);
       ctx.scale(1 - 0.055 * k, 1 + 0.045 * k);               /* 우산 수축(가로 ↓ 세로 ↑) · 이완(가로 ↑ 세로 ↓) 호흡 */
       ctx.globalAlpha = Math.min(1, alpha * 1.06);
-      ctx.drawImage(S.img, -w * 0.5, -h * 0.5, w, h);
+      ctx.drawImage(JELLY_TMP.cv, -hf, -hf);
       ctx.restore();
     }
 
@@ -5289,6 +5398,7 @@
         if (W !== window.innerWidth || H !== window.innerHeight) { resize(); initFish(); initTurtles(); initJellies(); initBubbles(); initMotes(); }
         par.x += (par.tx - par.x) * Math.min(1, dt / 180); par.y += (par.ty - par.y) * Math.min(1, dt / 180);
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        SEA_SLICES.turtle = 0; SEA_SLICES.fish = 0; SEA_SLICES.jelly = 0;   /* v42 — 이번 프레임 조각 수 리셋 */
         ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
         /* 배경 물 자체가 살짝 유영하듯 일렁임(느린 scale·pan·rotate) — 캔버스 고정 레이어라 릴판 좌표 무영향 */
         drawWater(now);
@@ -5367,7 +5477,7 @@
         turtles: { n: turtles.length, sizes: turtles.map(function (t) { return Math.round(t.size); }), sample: turtles.length ? { x: +turtles[0].x.toFixed(1), y: +turtles[0].y.toFixed(1), dir: turtles[0].dir, phase: +turtles[0].phase.toFixed(2) } : null },
         jellies: { n: jellies.length, hues: jellies.map(function (j) { return j.hue; }), sample: jellies.length ? { x: +jellies[0].x.toFixed(1), y: +jellies[0].y.toFixed(1), size: Math.round(jellies[0].size), phase: +jellies[0].phase.toFixed(2) } : null },
         fear: { count: fear.count, power: fear.lastPower, lastAt: Math.round(fear.lastAt), x: Math.round(fear.lastX), y: Math.round(fear.lastY), fleeing: fleeing, away: awayN, active: performance.now() < fear.until, bubbles: fleeBubbles.length },
-        bubbles: bubbles.length, motes: motes.length, rays: 9, fogBands: 2, waterReady: waterReady, sprites: { turtle3d: SPR.turtle.ready, jelly3d: SPR.jelly.ready, fish3d: SPR.fish.ready, turtleSrc: SPR.turtle.src, jellySrc: SPR.jelly.src, fishSrc: SPR.fish.src, turtleAspect: +SPR.turtle.aspect.toFixed(3), jellyAspect: +SPR.jelly.aspect.toFixed(3), fishAspect: +SPR.fish.aspect.toFixed(3) },
+        bubbles: bubbles.length, motes: motes.length, rays: 9, fogBands: 2, waterReady: waterReady, parts: { turtle: SEA_SLICES.turtle, fish: SEA_SLICES.fish, jelly: SEA_SLICES.jelly, enabled: true }, sprites: { turtle3d: SPR.turtle.ready, jelly3d: SPR.jelly.ready, fish3d: SPR.fish.ready, turtleSrc: SPR.turtle.src, jellySrc: SPR.jelly.src, fishSrc: SPR.fish.src, turtleAspect: +SPR.turtle.aspect.toFixed(3), jellyAspect: +SPR.jelly.aspect.toFixed(3), fishAspect: +SPR.fish.aspect.toFixed(3) },
         shark: { on: shark.on, alpha: +shark.a.toFixed(3), x: Math.round(shark.x), dir: shark.dir, jaw: +shark.jaw.toFixed(2), lunge: shark.lunge ? { side: shark.lunge.side, tHitIn: Math.round(shark.lunge.tHit - performance.now()) } : null, len: Math.round(sharkLen()), sprite3d: poseidonSharkReady, spriteSrc: 'icons-poseidon/shark-3d.webp', mode: shark.mode, vx: Math.round(shark.vx), yOff: Math.round(shark.yOff), tilt: +shark.tilt.toFixed(3), turning: !!shark.turn, trail: shark.trail.length, glowBaked: !!poseidonSharkGlowCv },
         par: { x: +par.x.toFixed(2), y: +par.y.toFixed(2) }
       };
@@ -7140,6 +7250,8 @@
 
   function setWinbar(cls, ico, main, sub) {
     winbarEl.className = 'winbar' + (cls ? ' ' + cls : '');
+    /* v42 멀티 4분할: 안내 문구 줄은 숨기고, 당첨·리치일 때만 릴판 위에 작은 알약으로 띄운다 */
+    if (EMBED_MULTI) winbarEl.classList.toggle('mf-win', /(^|\s)(win|reach)(\s|$)/.test(cls || ''));
     wbIco.textContent = ico || '🎰';
     wbMain.textContent = main || '';
     wbMain.style.color = ''; /* tier color via class */
@@ -8257,6 +8369,8 @@
     sndTxt.textContent = state.sound ? '소리 ON' : '소리 OFF';
     btnSound.classList.toggle('off', !state.sound);
     btnSound.setAttribute('aria-pressed', state.sound ? 'true' : 'false');
+    /* v42 멀티 4분할: 이 칸이 소리 포커스면 제목 옆 🔊 점등 */
+    if (msndDot) { msndDot.textContent = state.sound ? '🔊' : '🔇'; msndDot.classList.toggle('on', !!state.sound); }
     updateAudioGuide();       /* 소리 OFF면 "탭하여 소리 켜기" 배지도 즉시 숨김 (v11) */
     /* v32 멀티 슬롯: 부모(multi.html)가 머신별 음소거 상태를 동기화할 수 있게 알린다 */
     try { if (EMBED && window.parent && window.parent !== window) window.parent.postMessage({ source: 'redgame-redmaslot', type: 'rg-sound-state', machine: MACHINE, on: !!state.sound }, '*'); } catch (e) {}
@@ -8622,8 +8736,16 @@
     ['pointerdown', 'mousedown', 'touchstart'].forEach(function (t) { bar.addEventListener(t, function (e) { e.stopPropagation(); }, true); });
     document.body.appendChild(bar);
   }
+  /* v42 — 멀티 4분할 초슬림 임베드(embed=multi / multi=1): JACKPOT 금액을 헤더 '제목'과 같은 1줄로 옮긴다 */
+  function applyMultiEmbed() {
+    if (!EMBED_MULTI) return;
+    var br = document.querySelector('.brand-row');
+    var jp = $('jpMarquee');
+    if (br && jp && jp.parentNode !== br) br.appendChild(jp);
+  }
   function init() {
     applyMachineUI();
+    applyMultiEmbed();
     buildPaytable();
     applyTheme(document.documentElement.getAttribute('data-theme') || 'dark');
     renderSound();
